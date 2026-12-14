@@ -1,0 +1,563 @@
+// Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
+// roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
+// createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import * as TC from './terrain-core.js?v=0.5.3';
+import { $, fmt, work } from './app-shared.js?v=0.5.3';
+
+export function createViewer() {
+  return (() => {
+  const el = $('view3d');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.localClippingEnabled = true;
+  el.appendChild(renderer.domElement);
+  const labelR = new CSS2DRenderer(); labelR.domElement.className = 'labels'; el.appendChild(labelR.domElement);
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xeef3f6, 0x5f6b72, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff6ea, 2.6);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.5;
+  scene.add(sun, sun.target);
+
+  const persp = new THREE.PerspectiveCamera(35, 1, 1, 400000);
+  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -400000, 400000);
+  const ctlP = new OrbitControls(persp, renderer.domElement), ctlO = new OrbitControls(ortho, renderer.domElement);
+  for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => dirty = true); }
+  ctlO.enabled = false;
+  let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
+
+  const group = new THREE.Group(); scene.add(group);                // terrain: scaled vertically by the exaggeration
+  const things = new THREE.Group(); scene.add(things);              // buildings and trees: true height, placed on the exaggerated ground
+  const mkMats = () => ({
+    model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
+    imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
+    hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+  });
+  const mats = mkMats(), mats30 = mkMats();
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
+  const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
+  const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+  let M = null;
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true };
+
+  function dispose() {
+    if (!M) return;
+    for (const o of [M.mesh, M.walls, M.bottom, M.mesh30]) o?.geometry.dispose();
+    M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
+    for (const l of M.cmpLabels || []) l.element.remove();
+    M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
+    group.clear(); things.clear();
+    for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
+    M = null;
+  }
+
+  function niceStep(span) { for (const s of [25, 50, 100, 200, 250, 500, 1000, 2000]) if (span / s <= 6) return s; return 5000; }
+  function makeGrid(m) {
+    const gr = new THREE.Group(), W = m.width, D = m.depth, step = niceStep(Math.max(W, D)), pad = step * 0.35;
+    const pts = [], x0 = -W / 2, z1 = D / 2, y = m.base;
+    for (let d = 0; d <= W + 1e-6; d += step) pts.push(x0 + d, y, -D / 2 - pad, x0 + d, y, z1 + pad);
+    for (let d = 0; d <= D + 1e-6; d += step) pts.push(-W / 2 - pad, y, z1 - d, W / 2 + pad, y, z1 - d);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    gr.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9aa8b0, transparent: true, opacity: 0.45 })));
+    const label = (text, px, pz) => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = text; const o = new CSS2DObject(d); o.position.set(px, y, pz); gr.add(o); };
+    const fmtD = d => d === 0 ? '0' : d >= 1000 ? `${fmt(d / 1000, d % 1000 ? 1 : 0)} km` : `${d} m`;
+    for (let d = 0; d <= W + 1e-6; d += step) label(fmtD(d), x0 + d, z1 + pad * 1.6);
+    for (let d = step; d <= D + 1e-6; d += step) label(fmtD(d), -W / 2 - pad * 1.9, z1 - d);
+    return gr;
+  }
+
+  function placeSun() {
+    if (!M) return;
+    const S = Math.max(M.m.width, M.m.depth), alt = 38 * Math.PI / 180, az = 315 * Math.PI / 180;   // from the north-west
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
+    const c = sun.shadow.camera; c.left = c.bottom = -S * 0.8; c.right = c.top = S * 0.8; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
+  }
+
+  const terrainGeo = m => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+    geo.computeBoundingSphere(); return geo;
+  };
+  const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.channel = channel; return t; };
+
+  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false } = {}) {
+    const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
+    dispose();
+    const mesh = new THREE.Mesh(terrainGeo(m), mats.model); mesh.castShadow = mesh.receiveShadow = true;
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.BufferAttribute(m.wallPos, 3)); wg.setAttribute('normal', new THREE.BufferAttribute(m.wallNor, 3));
+    const walls = new THREE.Mesh(wg, wallMat); walls.receiveShadow = false;   // shadows on the base walls read as smears
+    const bg = g.frame.shape === 'circle' ? new THREE.CircleGeometry(m.width / 2, 128) : new THREE.PlaneGeometry(m.width, m.depth);
+    bg.rotateX(Math.PI / 2);
+    const bottom = new THREE.Mesh(bg, wallMat); bottom.position.y = m.base;
+    const grid = makeGrid(m); grid.visible = $('gridBtn').classList.contains('on');
+    group.add(mesh, walls, bottom, grid);
+    let mesh30 = null;
+    if (m30) { mesh30 = new THREE.Mesh(terrainGeo(m30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false; group.add(mesh30); }
+    let extrasDone; const extrasReady = new Promise(r => extrasDone = r);
+    M = { mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone };
+    composeTextures();
+    group.scale.y = ex; placeSun();
+    if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
+    else setView(view);
+    setLook(look); setCompare(compareOn);
+    if (preview) { status('Preview shown · reading full lidar detail…'); return; }
+    status(null);
+    loadContext();
+  }
+
+  // Lidar surface model and the 30 m comparison model, which arrive after the ground model.
+  async function setExtras(promise) {
+    const model = M;
+    try {
+      const x = await promise;
+      if (M !== model) return;
+      M.g.dsm = x.dsm; M.g.z30 = x.z30;
+      if (x.mesh30) {
+        const mesh30 = new THREE.Mesh(terrainGeo(x.mesh30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false;
+        if (M.uv1) mesh30.geometry.setAttribute('uv1', new THREE.BufferAttribute(M.uv1, 2));
+        group.add(mesh30); M.mesh30 = mesh30; M.hs30Canvas = x.hs30Canvas;
+        composeTextures(); applyLook();
+      }
+      $('cmpBtn').disabled = !M.mesh30;
+    } catch (err) { console.warn('Extras failed', err); }
+    finally { if (M === model) { M.extrasDone(); if (/surface/.test($('imgNote').textContent)) status(null); } }
+  }
+
+  // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
+  async function loadContext() {
+    const model = M; status('Loading buildings, roads and water…');
+    try {
+      const ctx = await work('context', model.g.frame, {});
+      if (M !== model) return;
+      M.ctx = ctx; paintOverlay(); composeTextures(); makeBuildings();
+      const b = ctx.buildings, w = ctx.lines;
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
+      const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
+      M.ctxSummary = `${bTxt}<br>${wTxt}`;
+      $('info3d').innerHTML += `<br>${M.ctxSummary}`;
+      status(null);
+      await M.extrasReady;
+      if (M === model && layers.trees) loadTrees();
+    } catch (err) { console.error(err); status('Could not load buildings, roads and water', 4000); }
+  }
+
+  const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c', cutline: '#e6dcc4', pipeRow: '#ead6b0', pipe: '#c9782c' };
+  // Overlay size: up to 4 px per grid cell, at most 4096 px a side.
+  function paintOverlay() {
+    const { g, ctx } = M; if (!ctx?.lines?.lp) return;
+    const k = Math.max(1, Math.min(4, Math.floor(4096 / Math.max(g.nx, g.ny))));
+    M.overlay = { w: g.nx * k, h: g.ny * k };
+  }
+
+  // Composite textures: plain model and hillshade with the chosen map layers painted on top.
+  function composeTextures() {
+    if (!M) return;
+    const { g } = M, ov = M.overlay;
+    const W = ov ? ov.w : g.nx * 2, H = ov ? ov.h : g.ny * 2;
+    const draw = (base, into) => {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+      if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#ebeef0'; c.fillRect(0, 0, W, H); }
+      if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
+      if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, layers); c.restore(); }
+      const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
+    };
+    draw(null, mats.model); draw(M.hsCanvas, mats.hillshade);
+    if (M.mesh30) { draw(null, mats30.model); if (M.hs30Canvas) draw(M.hs30Canvas, mats30.hillshade); }
+  }
+  // Ponds found in the lidar, as an image the size of the grid.
+  function pondCanvas() {
+    if (M.pondCv) return M.pondCv;
+    const { g } = M, cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.ny;
+    const c = cv.getContext('2d'), im = c.createImageData(g.nx, g.ny), m = g.ponds.mask;
+    for (let k = 0; k < m.length; k++) if (m[k]) { im.data[4 * k] = 0x8f; im.data[4 * k + 1] = 0xc2; im.data[4 * k + 2] = 0xe4; im.data[4 * k + 3] = 255; }
+    c.putImageData(im, 0, 0); return (M.pondCv = cv);
+  }
+
+  // Paint water, streams and roads (model coordinates) into a 2D context that already has the model-to-pixel transform.
+  function paintInto(t, show) {
+    const L = M.ctx.lines, sx = t.getTransform().a;
+    const ring = (o, n) => { t.moveTo(L.pp[2 * o], L.pp[2 * o + 1]); for (let i = 1; i < n; i++) t.lineTo(L.pp[2 * (o + i)], L.pp[2 * (o + i) + 1]); t.closePath(); };
+    const lines = (kinds, color, extra = 0, dash = null) => {
+      t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
+      for (let i = 0; i < L.lk.length; i++) {
+        if (!kinds.includes(L.lk[i])) continue;
+        t.lineWidth = L.lw[i] + extra; t.beginPath();
+        for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);
+        t.stroke();
+      }
+      t.setLineDash([]);
+    };
+    if (show.water) {
+      for (const kind of [11, 10]) {                                // wetlands first, open water on top
+        t.fillStyle = kind === 10 ? OV.water : OV.wetland;
+        for (let p = 0; p < L.pk.length; p++) {
+          if (L.pk[p] !== kind) continue;
+          t.beginPath(); for (let r = 0; r < L.rpoly.length; r++) if (L.rpoly[r] === p) ring(L.rs[r], L.rs[r + 1] - L.rs[r]); t.fill('evenodd');
+        }
+      }
+      lines([2], OV.stream); lines([3], OV.stream, 0, [6, 5]);
+    }
+    if (show.rows) { lines([5], OV.cutline); lines([6], OV.pipeRow); lines([6], OV.pipe, -18.6); }   // corridors, then the pipe centre line (1.4 m)
+    if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
+  }
+
+  // Ground height (model units, before exaggeration) at a model point.
+  function groundAt(x, z) {
+    const { g } = M, i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2);
+    if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return NaN;
+    return g.z[j * g.nx + i] - g.zmin;
+  }
+
+  // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
+  // Each vertex keeps its building's base (scaled with the terrain) and its own height above it (true metres).
+  function makeBuildings() {
+    const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
+    const pos = [], base = [], top = [], idx = [];
+    const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2); };
+    for (let b = 0; b < B.base.length; b++) {
+      const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
+      if (t === 2) {                                                // tank: cylinder with a shallow cone roof
+        const [cx, cz, r] = P, n = 40;
+        for (let i = 0; i < n; i++) {
+          const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+          const p0 = [cx + r * Math.cos(a0), cz + r * Math.sin(a0)], p1 = [cx + r * Math.cos(a1), cz + r * Math.sin(a1)];
+          quad([...p0, 0], [...p1, 0], [...p1, h], [...p0, h], bb);
+          tri([...p0, h], [...p1, h], [cx, cz, h + Math.min(2.5, r * 0.08)], bb);
+        }
+        continue;
+      }
+      if (t === 1) {                                                // gable: ridge along the long axis
+        const [cx, cz, ux, uz, hl, hw, eave, ridge] = P;
+        const at = (u, v, y) => [cx + u * ux - v * uz, cz + u * uz + v * ux, y];
+        const A = at(-hl, -hw, 0), Bv = at(hl, -hw, 0), C = at(hl, hw, 0), Dv = at(-hl, hw, 0);
+        const Ae = at(-hl, -hw, eave), Be = at(hl, -hw, eave), Ce = at(hl, hw, eave), De = at(-hl, hw, eave);
+        const R0 = at(-hl, 0, ridge), R1 = at(hl, 0, ridge);
+        quad(A, Bv, Be, Ae, bb); quad(C, Dv, De, Ce, bb);             // long walls
+        quad(Bv, C, Ce, Be, bb); quad(Dv, A, Ae, De, bb);             // end walls up to the eaves
+        tri(Be, Ce, R1, bb); tri(De, Ae, R0, bb);                     // gable ends
+        quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);           // roof planes
+        continue;
+      }
+      const s0 = B.starts[b], s1 = B.starts[b + 1], n = s1 - s0; if (n < 3) continue;   // flat footprint or lidar box
+      const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
+      for (let i = 0; i < n; i++) { const a2 = contour[i], c2 = contour[(i + 1) % n]; quad([a2.x, a2.y, 0], [c2.x, c2.y, 0], [c2.x, c2.y, h], [a2.x, a2.y, h], bb); }
+      const r0 = pos.length / 3;
+      for (const p2 of contour) { pos.push(p2.x, 0, p2.y); base.push(bb); top.push(h); }
+      for (const tt of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    M.bldBase = new Float32Array(base); M.bldTop = new Float32Array(top);
+    const mesh = new THREE.Mesh(geo, bldMat); mesh.castShadow = mesh.receiveShadow = true;
+    M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
+  }
+
+  // ---------- trees: lidar canopy where there is a surface model, imagery otherwise ----------
+  // Lidar: a tree only where the surface stands >= 2.5 m above ground; crowns are local height peaks in a window that
+  // grows with height; crown width follows height. Imagery (when loaded) sets conifer or leafy. Trees stay off roads,
+  // water, buildings and rights-of-way.
+  async function loadTrees() {
+    if (!M || M.trees || M.treesLoading) return;
+    M.treesLoading = true;
+    const model = M, g = M.g;
+    await loadImagery().catch(() => {});
+    if (M !== model) return;
+    status('Placing trees…');
+    await new Promise(r => setTimeout(r, 30));
+    const N = g.nx * g.ny, img = M.imageryData, uv1 = M.uv1;
+    const rgb = k => {
+      if (!img || !uv1) return null;
+      const px = Math.min(img.width - 1, Math.max(0, Math.floor(uv1[2 * k] * img.width))), py = Math.min(img.height - 1, Math.max(0, Math.floor((1 - uv1[2 * k + 1]) * img.height)));
+      const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
+    };
+    // blocked cells: roads, water, rights-of-way (with a margin) and buildings
+    const block = new Uint8Array(N);
+    if (M.ctx?.lines?.lp || M.ctx?.buildings?.pts) {
+      const t = document.createElement('canvas'); t.width = g.nx; t.height = g.ny; const tc = t.getContext('2d', { willReadFrequently: true });
+      tc.setTransform(g.nx / M.m.width, 0, 0, g.ny / M.m.depth, g.nx / 2, g.ny / 2);
+      if (M.ctx.lines?.lp) paintInto(tc, { water: true, roads: true, rows: true });
+      const B = M.ctx.buildings;
+      if (B?.pts) {                                                 // buildings and tanks with a 3 m margin
+        tc.fillStyle = '#000'; tc.strokeStyle = '#000'; tc.lineWidth = 6; tc.lineJoin = 'round';
+        for (let b = 0; b < B.base.length; b++) {
+          tc.beginPath();
+          if (B.type?.[b] === 2) { const P = B.params.subarray(b * 8, b * 8 + 3); tc.arc(P[0], P[1], P[2], 0, Math.PI * 2); }
+          else for (let i = B.starts[b]; i < B.starts[b + 1]; i++) i === B.starts[b] ? tc.moveTo(B.pts[2 * i], B.pts[2 * i + 1]) : tc.lineTo(B.pts[2 * i], B.pts[2 * i + 1]);
+          tc.closePath(); tc.fill(); tc.stroke();
+        }
+      }
+      const bd = tc.getImageData(0, 0, g.nx, g.ny).data; for (let i = 0; i < N; i++) block[i] = bd[4 * i + 3] > 40 ? 1 : 0;
+    }
+    if (g.ponds) for (let i = 0; i < N; i++) if (g.ponds.mask[i]) block[i] = 1;
+    const hash = k => { let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
+    const trees = []; let source = 'lidar';
+    if (g.dsm) {
+      const chm = new Float32Array(N);
+      for (let k = 0; k < N; k++) { const c = g.dsm[k] - g.z[k]; chm[k] = c === c && !block[k] ? c : 0; }
+      for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
+        const k = j * g.nx + i, h = chm[k]; if (h < 2.5 || h > 50) continue;
+        // canopy, not a pole, stack or tank rim: most neighbours are canopy too, and the imagery is green
+        let near = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (chm[k + b * g.nx + a] >= 2) near++;
+        if (near < 5) continue;
+        const c0 = rgb(k); if (c0 && (2 * c0[1] - c0[0] - c0[2]) / (c0[0] + c0[1] + c0[2] + 1) < -0.02) continue;
+        const r = Math.max(1, Math.min(5, Math.round((0.6 + 0.09 * h) / g.cell)));
+        let peak = true;
+        for (let b = -r; b <= r && peak; b++) { const jj = j + b; if (jj < 0 || jj >= g.ny) continue;
+          for (let a = -r; a <= r; a++) { const ii = i + a; if (ii < 0 || ii >= g.nx || (!a && !b)) continue;
+            const v = chm[jj * g.nx + ii]; if (v > h || (v === h && jj * g.nx + ii < k)) { peak = false; break; } } }
+        if (!peak) continue;
+        const c = rgb(k), rnd = hash(k);
+        // conifer: dark and blue-green in the imagery; leafy: brighter, yellower
+        let conifer = rnd < 0.5;
+        if (c) { const bright = (c[0] + c[1] + c[2]) / 3, exg = (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1); conifer = bright < 78 || (bright < 100 && exg < 0.08); }
+        const crown = Math.min(7, Math.max(1.0, (conifer ? 0.16 : 0.24) * h + 0.4));
+        trees.push({ x: (i - (g.nx - 1) / 2) * g.cell, z: (j - (g.ny - 1) / 2) * g.cell, h, r: crown, conifer, v: rnd });
+      }
+    } else if (img) {
+      source = 'imagery';                                           // no lidar surface: stricter imagery detection
+      const score = new Float32Array(N), mask = new Uint8Array(N);
+      for (let k = 0; k < N; k++) {
+        if (block[k] || Number.isNaN(g.z[k])) continue;
+        const c = rgb(k), sum = c[0] + c[1] + c[2] + 1, bright = sum / 3, exg = (2 * c[1] - c[0] - c[2]) / sum;
+        if (exg > 0.06 && bright < 95) { mask[k] = 1; score[k] = exg * (130 - bright); }
+      }
+      const rad = Math.max(1, Math.round(3 / g.cell));
+      for (let j = rad; j < g.ny - rad; j++) for (let i = rad; i < g.nx - rad; i++) {
+        const k = j * g.nx + i; if (!mask[k]) continue; let best = true;
+        for (let b = -rad; b <= rad && best; b++) for (let a = -rad; a <= rad; a++) { if (!a && !b) continue; if (score[k + b * g.nx + a] > score[k]) { best = false; break; } }
+        if (best) { const rnd = hash(k), h = 9 + rnd * 9; trees.push({ x: (i - (g.nx - 1) / 2) * g.cell, z: (j - (g.ny - 1) / 2) * g.cell, h, r: 0.2 * h, conifer: rnd < 0.5, v: rnd }); }
+      }
+    }
+    const MAX = 120000; const keep = trees.length > MAX ? trees.filter((_, i) => i % Math.ceil(trees.length / MAX) === 0) : trees;
+    // two shapes: conifer cone, leafy crown
+    const cone = new THREE.ConeGeometry(1, 1, 7); cone.translate(0, 0.5, 0);
+    const blob = new THREE.IcosahedronGeometry(1, 1); blob.translate(0, 1, 0);
+    const sets = [];
+    for (const conifer of [true, false]) {
+      const list = keep.filter(t => t.conifer === conifer); if (!list.length) continue;
+      const inst = new THREE.InstancedMesh(conifer ? cone : blob, treeMat, list.length);
+      inst.castShadow = inst.receiveShadow = true;
+      const col = new THREE.Color();
+      list.forEach((t, n) => { conifer ? col.setHSL(0.36 + t.v * 0.04, 0.30 + t.v * 0.1, 0.22 + t.v * 0.07) : col.setHSL(0.24 + t.v * 0.05, 0.36 + t.v * 0.1, 0.33 + t.v * 0.08); inst.setColorAt(n, col); });
+      things.add(inst); sets.push({ inst, list, conifer });
+    }
+    M.treeSets = sets; M.trees = sets[0]?.inst || true; placeThings();
+    for (const st of sets) st.inst.visible = layers.trees;
+    M.treesLoading = false; status(null);
+    const nCon = keep.filter(t => t.conifer).length;
+    $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? 'lidar canopy' : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
+    dirty = true;
+  }
+
+  // Put buildings and trees on the exaggerated ground; their own heights stay true.
+  const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
+  function placeThings() {
+    if (!M) return;
+    if (M.bld) {
+      const p = M.bld.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
+      p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
+    }
+    for (const st of M.treeSets || []) {
+      st.list.forEach((t, n) => {
+        const gnd = groundAt(t.x, t.z), y0 = (gnd === gnd ? gnd : 0) * ex;
+        if (st.conifer) { tmpP.set(t.x, y0 + t.h * 0.12, t.z); tmpS.set(t.r, t.h * 0.88, t.r); }   // cone from just above the ground to the top
+        else { tmpP.set(t.x, y0 + t.h * 0.35, t.z); tmpS.set(t.r, t.h * 0.325, t.r); }          // crown on an implied trunk
+        tmpM.compose(tmpP, tmpQ, tmpS); st.inst.setMatrixAt(n, tmpM);
+      });
+      st.inst.instanceMatrix.needsUpdate = true; st.inst.computeBoundingSphere();
+    }
+    dirty = true;
+  }
+
+  // ---------- imagery: Esri tiles (Web Mercator) mapped with a second set of texture coordinates ----------
+  async function loadImagery() {
+    if (!M) return; if (M.imagery) return M.imagery;
+    const g = M.g;
+    const corners = TC.gridCorners(g), lons = corners.map(c => c[0]), lats = corners.map(c => c[1]);
+    const lat = (Math.min(...lats) + Math.max(...lats)) / 2, span = Math.max(M.m.width, M.m.depth);
+    const target = Math.max(g.cell * 0.7, span / 4096);
+    let z = Math.max(10, Math.min(19, Math.floor(Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) / target))));
+    const tx = (lon, z) => (lon + 180) / 360 * 2 ** z;
+    const ty = (la, z) => { const s = Math.sin(la * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
+    let x0, x1, y0, y1;
+    for (;;) {
+      x0 = Math.floor(tx(Math.min(...lons), z)); x1 = Math.floor(tx(Math.max(...lons), z));
+      y0 = Math.floor(ty(Math.max(...lats), z)); y1 = Math.floor(ty(Math.min(...lats), z));
+      if ((x1 - x0 + 1) * 256 <= 4096 && (y1 - y0 + 1) * 256 <= 4096) break; z--;
+    }
+    const cv = document.createElement('canvas'); cv.width = (x1 - x0 + 1) * 256; cv.height = (y1 - y0 + 1) * 256;
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); let done = 0; const total = (x1 - x0 + 1) * (y1 - y0 + 1);
+    status('Loading imagery…');
+    const model = M;
+    M.imagery = (async () => {
+      const jobs = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) jobs.push(new Promise(res => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => { ctx.drawImage(im, (x - x0) * 256, (y - y0) * 256); res(); status(`Loading imagery… ${++done} of ${total}`); };
+        im.onerror = () => res();
+        im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+      }));
+      await Promise.all(jobs);
+      if (M !== model) return;
+      const uv1 = TC.mercatorUV(g, { z, x0: x0 * 256, y0: y0 * 256, width: cv.width, height: cv.height });
+      M.uv1 = uv1;
+      M.imageryData = ctx.getImageData(0, 0, cv.width, cv.height);
+      M.mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      if (M.mesh30) M.mesh30.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      const tex = canvasTex(cv, 1);
+      mats.imagery.map = tex; mats.imagery.needsUpdate = true; mats30.imagery.map = tex; mats30.imagery.needsUpdate = true;
+      status(null);
+      applyLook(); dirty = true;
+    })();
+    return M.imagery;
+  }
+
+  function applyLook() {
+    if (!M) return;
+    const key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key];
+    M.mesh.castShadow = key !== 'hillshade';
+    applyClipping(); dirty = true;
+  }
+  function setLook(l) {
+    look = l;
+    document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === l));
+    if (!M) return;
+    if (l === 'imagery' && !mats.imagery.map) loadImagery();
+    applyLook();
+  }
+
+  // ---------- before / after: national 30 m model against lidar, split by a moving cut ----------
+  let compareOn = false, split = 0.5;
+  const planeL = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), plane30 = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+  function applyClipping() {
+    if (!M) return;
+    const W = M.m.width, sx = -W / 2 + split * W;
+    planeL.constant = -sx; plane30.constant = sx;
+    const on = compareOn && !!M.mesh30;
+    for (const k of ['model', 'imagery', 'hillshade']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
+    wallMat.clippingPlanes = null;
+    if (M.mesh30) M.mesh30.visible = on;
+    if (M.bld) { M.bld.material.clippingPlanes = on ? [planeL] : null; M.bld.castShadow = !on; }
+    treeMat.clippingPlanes = on ? [planeL] : null;
+    for (const st of M.treeSets || []) st.inst.castShadow = !on;     // shadow maps ignore the cut: no stray shadows on the 30 m side
+    if (on) {
+      if (!M.cmpLabels) {
+        const mk = () => { const d = document.createElement('div'); d.className = 'lbl cmp'; const o = new CSS2DObject(d); group.add(o); return o; };
+        M.cmpLabels = [mk(), mk()];
+      }
+      const [a, b] = M.cmpLabels, y = M.m.relief * 1.05 + 10, D = M.m.depth;
+      a.element.textContent = 'MRDEM 30 m (national)';
+      b.element.textContent = `Lidar ${M.g.source.replace('HRDEM ', '')}${M.survey ? ` · ${M.survey.name}` : ''}`;
+      a.position.set((-W / 2 + sx) / 2, y, -D / 2); b.position.set((sx + W / 2) / 2, y, -D / 2);
+      a.visible = split > 0.12; b.visible = split < 0.88;
+    } else if (M.cmpLabels) M.cmpLabels.forEach(o => o.visible = false);
+    dirty = true;
+  }
+  function setCompare(on) {
+    $('cmpBtn').disabled = !M?.mesh30;
+    compareOn = on && !!M?.mesh30;
+    $('cmpBtn').classList.toggle('on', compareOn); $('cmpBar').classList.toggle('hidden', !compareOn);
+    applyClipping();
+  }
+
+  function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return w / Math.max(1, h); }   // el is 0 × 0 while hidden
+  function setView(v) {
+    view = v;
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+    if (!M) return;
+    const S = Math.max(M.m.width, M.m.depth), target = new THREE.Vector3(0, M.m.relief * 0.3 * ex, 0);
+    const place = (camera, az, el2, dist) => {
+      const a = az * Math.PI / 180, e = el2 * Math.PI / 180;
+      camera.position.set(target.x + Math.sin(a) * Math.cos(e) * dist, target.y + Math.sin(e) * dist, target.z + Math.cos(a) * Math.cos(e) * dist);
+    };
+    ctl.enabled = false;
+    if (v === 'persp') {
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, -28, 34, S * 1.95 * Math.max(1, 1.2 / aspect()));
+      ctlP.enableRotate = true;
+    } else {
+      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.62 : 0.72) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
+      if (v === 'plan') { ortho.up.set(0, 0, -1); place(ortho, 0, 89.999, S * 3); ctlO.enableRotate = false; }
+      else { ortho.up.set(0, 1, 0); place(ortho, -45, 35.264, S * 3); ctlO.enableRotate = true; }
+    }
+    ctl.enabled = true; ctl.target.copy(target); cam.lookAt(target);
+    resize(); ctl.update(); dirty = true;
+  }
+
+  function resize() {
+    const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+    labelR.setSize(w, h);
+    persp.aspect = w / h; persp.updateProjectionMatrix();
+    ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix();
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(el);
+
+  const compass = $('compass').querySelector('svg');
+  function loop() {
+    requestAnimationFrame(loop);
+    if (el.classList.contains('hidden')) return;
+    const moved = ctl.update();
+    if (!moved && !dirty) return;
+    renderer.render(scene, cam); labelR.render(scene, cam);
+    const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
+    compass.style.transform = `rotate(${az}rad)`;
+    dirty = false;
+  }
+  requestAnimationFrame(loop);
+
+  function status(msg, ms) {
+    const n = $('imgNote'); clearTimeout(status.h);
+    if (!msg) { n.classList.add('hidden'); return; }
+    n.textContent = msg; n.classList.toggle('hidden', !document.body.classList.contains('mode3d'));
+    if (ms) status.h = setTimeout(() => n.classList.add('hidden'), ms);
+  }
+
+  // Controls in the 3D bar.
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => setLook(b.dataset.look));
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+  let exTimer = 0;
+  $('vx').oninput = () => {
+    ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex;
+    clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
+  };
+  $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
+  $('resetBtn').onclick = () => setView(view);
+  $('cmpBtn').onclick = () => setCompare(!compareOn);
+  $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
+  $('layersBtn').onclick = e => { e.stopPropagation(); $('layersPnl').classList.toggle('hidden'); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
+  addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); } });
+  document.querySelectorAll('#layersPnl input').forEach(cb => cb.onchange = () => {
+    layers[cb.dataset.layer] = cb.checked;
+    if (!M) return;
+    if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
+    if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
+    if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
+    dirty = true;
+  });
+
+  function reloadContext() {
+    if (!M || M.preview) return;
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null;
+    for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
+    M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from/.test(l)).join('<br>');
+    loadContext();
+  }
+  return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  })();
+}
