@@ -6,10 +6,11 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**Status:** Phase 0, data test. See [ROADMAP.md](ROADMAP.md).
+**Status:** Phase 1 done (frame your site). Next: Phase 2, the 3D model. See [ROADMAP.md](ROADMAP.md).
 
 ## Try it
 
+- Dev build: https://chromamaps.github.io/terraform/dev.html
 - Phase 0 data test: https://chromamaps.github.io/terraform/tests/data-test.html
 
 ## How it works
@@ -17,15 +18,15 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 - Static site on GitHub Pages: no server, no install, no account
 - Reads only the needed part of each Cloud Optimized GeoTIFF (COG) over HTTP range requests
 - three.js for 3D, MapLibre GL for the map, geotiff.js and proj4js for the data
-- `terrain-core.js` (coming in Phase 2) is the shared terrain engine that [Slope Walk](https://github.com/ChromaMaps/slopewalk) can reuse
+- `terrain-core.js` is the shared terrain engine that [Slope Walk](https://github.com/ChromaMaps/slopewalk) can reuse
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
 | `index.html` | Stable app (placeholder until Phase 1) |
-| `dev.html` | Working build (from Phase 1) |
-| `terrain-core.js` | Shared terrain engine (from Phase 2) |
+| `dev.html` | Working build |
+| `terrain-core.js` | Shared terrain engine |
 | `tests/` | Data and performance tests |
 | `data/` | Small hosted overlays |
 | `docs/data-sources.md` | Data sources, endpoints, licences and credit text |
