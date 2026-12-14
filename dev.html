@@ -713,7 +713,7 @@ const V = (() => {
     dirty = true;
   }
 
-  function aspect() { return el.clientWidth / Math.max(1, el.clientHeight); }
+  function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return w / Math.max(1, h); }   // el is 0 × 0 while hidden
   function setView(v) {
     view = v;
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
