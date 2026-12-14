@@ -70,7 +70,31 @@ Planned 2026-12-14 after review: trees covered grass, berms and cleared RoWs; so
 - [ ] Berms, cobble swales and bank armouring: detection from lidar plus rock and cobble textures in 3D (waiting on example screenshots)
 - [ ] Check tanks and roofs against a known terminal with lidar
 
-## Phase 3 — Slope, hillshade and curvature (v0.5)
+## Phase 2 refinement track (v0.6 – v0.8)
+
+Replanned 2026-12-14: refine the 3D model further before slope analysis.
+
+### 2D — Look and readability
+- [ ] Render styles: Arctic (white, soft shadows, ambient occlusion, contours), Analytic (height tint, slope shading, water), Illustrative (imagery, soft shading), Signal (dark, glowing chosen layers)
+- [ ] Ambient occlusion and sky light
+- [ ] Contours in the terrain shader, user interval, labelled index contours
+- [ ] Full-resolution normal map for sharper relief
+
+### 2E — Pipelines in 3D
+- [ ] Pipe as a tube at depth of cover (default 1.2 m); x-ray / see-through ground; pipe shown where it crosses the base walls
+- [ ] RoW corridor shading and centreline
+- [ ] KP ticks and labels every 100 m
+- [ ] Crossings with roads, streams and other pipelines
+- [ ] Colour by substance; click for licence, line number, diameter, substance (GeoDesk file)
+- [ ] Profile along the pipeline (ground, pipe, crossings)
+
+### 2F — Elevation quality
+- [ ] Survey picker: build from any lidar survey covering the site; compare two real surveys
+- [ ] Show which survey covers which part of the frame
+- [ ] Clean-ups that do not invent ground (gaps, water levels, light smoothing at coarse grids)
+- [ ] 30 m-only sites: optional imagery-guided refinement, labelled estimated
+
+## Phase 3 — Slope, hillshade and curvature (v0.9)
 
 First geohazard release. Top priority.
 

@@ -95,3 +95,8 @@ Compared with LANDFORM at Enbridge Cheecham.
 - No shadows on the base walls (building shadows smeared down the sides)
 - Mapterhorn reader (`tiles.mapterhorn.com`, Terrarium WebP). Its Canada tiles are NRCan's HRDEM ("Canada DTM 2018-2024"), finest zoom 15 (about 1.3 m). Against NRCan's COGs at Cheecham (3 km, 4 m cells): mean −0.014 m, RMS 0.10 m, max 1.16 m. Slower on a cold cache (5.1 s against 2.0 s), so NRCan stays the default and Mapterhorn is the backup.
 - Build info names the reader used (`via NRCan COG`)
+
+## v0.5.3 — 2026-12-14
+
+- Split `dev.html` (1,224 lines) into `dev.html` (page and build wiring, 506), `viewer3d.js` (three.js viewer, 563), `styles.css` (146) and `app-shared.js` (helpers and worker client, 24). No change in behaviour; smoke-tested in headless Chrome.
+- Roadmap: Phase 2 refinement track (2D look, 2E pipelines in 3D, 2F elevation quality) before slope analysis
