@@ -608,9 +608,14 @@ $('buildBtn').onclick = async () => {
     window.terraform = { grid: g, hs, mesh, core: TC };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z, $('preview'));
     const url = cv.toDataURL('image/png'), corners = TC.gridCorners(g);
-    if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
-    else { map.addSource('preview', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade'); }
-    map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
+    const showPreview = () => {                                     // the map style may still be loading: never fail the build over it
+      try {
+        if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
+        else { map.addSource('preview', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade'); }
+        map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
+      } catch (err) { map.once('idle', showPreview); }
+    };
+    showPreview();
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + MRDEM-30` : 'MRDEM-30';
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
