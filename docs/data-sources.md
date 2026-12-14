@@ -49,6 +49,12 @@ References:
 | AER pipelines service | Not usable from the browser (no CORS) | `gisservices.aer.ca` | — |
 | ABMI Human Footprint Inventory | Candidate for pipelines and seismic polygons (download only) | `ftp.public.abmi.ca/GISData/HumanFootprint/` | ABMI terms |
 
+## Mapterhorn (backup elevation source)
+
+| Source | Use | Endpoint | Licence |
+| --- | --- | --- | --- |
+| Mapterhorn terrain tiles | Backup DTM when NRCan's files fail; in Canada built from NRCan HRDEM ("Canada DTM 2018-2024"), zoom 15 max (~1.3 m at 56° N); zoom 12 and below Copernicus GLO-30 | `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp` (Terrarium, 512 px); sources in `https://download.mapterhorn.com/attribution.json` | Per source (NRCan: Open Government Licence – Canada); © Mapterhorn |
+
 ## Checked for later phases
 
 | Source | Use | Endpoint |

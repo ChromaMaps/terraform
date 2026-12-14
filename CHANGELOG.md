@@ -85,3 +85,13 @@ Phase 2C, first pass: a right-of-way ready model.
 - Buildings: slivers dropped; round footprints become tanks (cylinder and cone roof); gable roofs from the lidar ridge on near-rectangular footprints; structures missing from the footprints found in lidar (raised, plane-flat roof, at least 40 m²)
 - Fixed: a build could fail with "Style is not done loading" when the map style was still loading
 - Results: boreal site north of Fort McMurray 19,188 trees and 47 cutlines (lidar-found structures 8, down from 192 before the roof-plane test); Edmonton river valley 5,777 trees, 156 gable roofs, 14 slivers dropped
+
+## v0.5.2 — 2026-12-14
+
+Compared with LANDFORM at Enbridge Cheecham.
+
+- Ponds and containment water found in the lidar: hydro-flattened patches (exactly flat, lower than their banks, at least 120 m²), painted as water; trees kept out
+- Trees need a canopy cluster (5 of 9 neighbours over 2 m) and green imagery, and stay 3 m clear of buildings and tanks: no more trees on tank rims, poles or stacks
+- No shadows on the base walls (building shadows smeared down the sides)
+- Mapterhorn reader (`tiles.mapterhorn.com`, Terrarium WebP). Its Canada tiles are NRCan's HRDEM ("Canada DTM 2018-2024"), finest zoom 15 (about 1.3 m). Against NRCan's COGs at Cheecham (3 km, 4 m cells): mean −0.014 m, RMS 0.10 m, max 1.16 m. Slower on a cold cache (5.1 s against 2.0 s), so NRCan stays the default and Mapterhorn is the backup.
+- Build info names the reader used (`via NRCan COG`)

@@ -286,7 +286,7 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
 // Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
 // Pass `cell` to force a coarser grid (the quick preview).
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'auto' } = {}) {
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'nrcan' } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -310,15 +310,21 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   const projectsP = findProjects(ll).catch(() => []);
   const z = new Float32Array(nx * ny).fill(NaN);
   let lidarCells = 0, via = 'NRCan COG', mt = null;
-  // Mapterhorn first when there is lidar (small WebP tiles of the same HRDEM); NRCan's COGs if it lacks the zoom.
-  if (tiles.length && source !== 'nrcan' && cell >= 2) {             // Mapterhorn's Canada tiles come from the 2 m HRDEM
+  // NRCan's COGs by default (1 m, our own tile cache). Mapterhorn (the same HRDEM, resampled to 2 m-class web tiles;
+  // RMS 0.10 m against NRCan at Cheecham) on request, or as a backup when the COGs fail.
+  if (tiles.length && source === 'mapterhorn' && cell >= 2) {
     mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
     if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
   }
   const xy = cellCentres(f, nx, ny, cell);
   if (!lidarCells && tiles.length) {
-    const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
-    lidarCells = sampleInto(z, xy, lidar);
+    try {
+      const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
+      lidarCells = sampleInto(z, xy, lidar);
+    } catch (err) {
+      mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
+      if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom} (NRCan files failed)`; } else throw err;
+    }
   }
   step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
