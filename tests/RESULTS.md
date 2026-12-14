@@ -56,3 +56,14 @@ Opening a 500 km COG cold makes about 15 requests in a row at about 0.35 s each.
 | Fort McMurray, 2.5 km circle, warm | 5.3 s; 1.57 M triangles |
 | Imagery drape, 3 km site | 25 tiles in about 0.5 s |
 | Orbit, 1.57 M triangles with shadows | median 6.9 ms a frame (about 145 fps), 95th percentile 7.3 ms |
+
+## 2026-12-14 — Why builds were slow, and the fix
+
+| Step, cold 1 m tile | geotiff.js 2.1.3 | geotiff.js 3.0.5 | cog-lite |
+| --- | --- | --- | --- |
+| Open file (first image) | 22.3 s | 0.17 s | 0.28 s (one 64 KB request) |
+| Count levels | 11.3 s | 1.6 s | included in open |
+| Read 1800 × 1800 at 2 m | — | 9.7 s (19.7 s split in parallel) | 3.6 s |
+| Full build, 3 × 3 km, 2 M triangles | 40–56 s | — | 6.4 s |
+
+Bandwidth to the NRCan bucket was 40–70 Mbps, so the time went to request round trips, not data. cog-lite and geotiff.js 3.0.5 return identical values (377,000 cells compared).

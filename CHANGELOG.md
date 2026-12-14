@@ -42,3 +42,9 @@ Phase 2: the 3D model. Build now opens the model; switch with Map / 3D in the to
 - Coverage, grid build, hillshade and mesh arrays run in a Web Worker (`build-worker.js`), so the page stays responsive
 - Imagery: Esri tiles stitched in Web Mercator and mapped to the mesh with a second UV set (`terrain-core.js` `mercatorUV`), up to 4096 px
 - `terrain-core.js` 0.2.0 adds `meshArrays` and `mercatorUV`
+
+## v0.2.1 — 2026-12-14
+
+- Builds about 9× faster. New `cog-lite.js` reads only the header, the index entries and the tiles a site needs, merging neighbouring tiles into one request. geotiff.js 2 read each 500 km tile's whole index first (about 1 million entries), which took 30–50 s cold.
+- Cold 3 × 3 km site at Hinton, full detail (2 M triangles): 6.4 s, was about 56 s at Grande Prairie
+- Checked pixel for pixel against geotiff.js 3.0.5 (377,000 cells, no difference); geotiff.js 3.0.5 stays as a fallback
