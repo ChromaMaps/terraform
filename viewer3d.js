@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.4';
-import { $, fmt, work } from './app-shared.js?v=0.5.4';
+import * as TC from './terrain-core.js?v=0.5.5';
+import { $, fmt, work } from './app-shared.js?v=0.5.5';
 
 export function createViewer() {
   return (() => {
@@ -93,7 +93,7 @@ export function createViewer() {
   };
   const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.channel = channel; return t; };
 
-  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false } = {}) {
+  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false, savedImagery = null } = {}) {
     const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
     dispose();
     const mesh = new THREE.Mesh(terrainGeo(m), mats.model); mesh.castShadow = mesh.receiveShadow = true;
@@ -108,7 +108,7 @@ export function createViewer() {
     let mesh30 = null;
     if (m30) { mesh30 = new THREE.Mesh(terrainGeo(m30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false; group.add(mesh30); }
     let extrasDone; const extrasReady = new Promise(r => extrasDone = r);
-    M = { mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone };
+    M = { mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone, savedImagery };
     composeTextures();
     group.scale.y = ex; placeSun();
     if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
@@ -126,7 +126,7 @@ export function createViewer() {
     try {
       const x = await promise;
       if (M !== model) return;
-      M.g.dsm = x.dsm; M.g.z30 = x.z30;
+      M.g.z30 = x.z30;
       if (x.mesh30) {
         const mesh30 = new THREE.Mesh(terrainGeo(x.mesh30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false;
         if (M.uv1) mesh30.geometry.setAttribute('uv1', new THREE.BufferAttribute(M.uv1, 2));
@@ -141,9 +141,12 @@ export function createViewer() {
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
   async function loadContext() {
     const model = M; status('Loading buildings, roads and water…');
+    // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
+    const surface = layers.buildings || layers.trees ? (fineSurface() ? 1 : 2) : 0;
     try {
-      const ctx = await work('context', model.g.frame, {});
+      const ctx = await work('context', model.g.frame, { surface });
       if (M !== model) return;
+      M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       M.ctx = ctx; paintOverlay(); composeTextures(); makeBuildings();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
@@ -151,7 +154,6 @@ export function createViewer() {
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
-      await M.extrasReady;
       if (M === model && layers.trees) loadTrees();
     } catch (err) { console.error(err); status('Could not load buildings, roads and water', 4000); }
   }
@@ -361,7 +363,7 @@ export function createViewer() {
     for (const st of sets) st.inst.visible = layers.trees;
     M.treesLoading = false; status(null);
     const nCon = keep.filter(t => t.conifer).length;
-    $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? 'lidar canopy' : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
+    $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? `lidar canopy (${M.surfaceCell} m surface)` : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
     dirty = true;
   }
 
@@ -405,9 +407,13 @@ export function createViewer() {
     const cv = document.createElement('canvas'); cv.width = (x1 - x0 + 1) * 256; cv.height = (y1 - y0 + 1) * 256;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); let done = 0; const total = (x1 - x0 + 1) * (y1 - y0 + 1);
     status('Loading imagery…');
-    const model = M;
+    const model = M, saved = M.savedImagery;
+    if (saved) { z = saved.meta.z; x0 = saved.meta.x0 / 256; y0 = saved.meta.y0 / 256; cv.width = saved.meta.width; cv.height = saved.meta.height; }
+    M.imgMeta = { z, x0: x0 * 256, y0: y0 * 256, width: cv.width, height: cv.height }; M.imgCanvas = cv;
     M.imagery = (async () => {
       const jobs = [];
+      if (saved) jobs.push(createImageBitmap(saved.blob).then(b => ctx.drawImage(b, 0, 0)).catch(() => {}));   // saved for field: no download
+      else
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) jobs.push(new Promise(res => {
         const im = new Image(); im.crossOrigin = 'anonymous';
         im.onload = () => { ctx.drawImage(im, (x - x0) * 256, (y - y0) * 256); res(); status(`Loading imagery… ${++done} of ${total}`); };
@@ -549,11 +555,28 @@ export function createViewer() {
   document.querySelectorAll('#layersPnl input').forEach(cb => cb.onchange = () => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
+    if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
   });
+
+  // Surface model at 1 m (the grid's own cell) instead of 2 m: finer crowns and roofs, about 4× the download.
+  const fineSurface = () => { try { return localStorage.getItem('terraform.surface1m') === '1'; } catch { return false; } };
+  $('surface1m').checked = fineSurface();
+  $('surface1m').onchange = () => {
+    try { localStorage.setItem('terraform.surface1m', $('surface1m').checked ? '1' : '0'); } catch {}
+    if (M && !M.preview && M.g.cell < 2) reloadContext();
+  };
+
+  // What "Save for field" keeps besides the grids: the imagery mosaic as JPEG, with its placement.
+  async function fieldPack() {
+    if (!M || M.preview) throw new Error('Build a model first');
+    await loadImagery().catch(() => {});
+    const blob = M.imgCanvas && M.imageryData ? await new Promise(r => M.imgCanvas.toBlob(r, 'image/jpeg', 0.86)) : null;
+    return { imagery: blob, imgMeta: blob ? M.imgMeta : null, contextReady: !!M.ctx };
+  }
 
   function reloadContext() {
     if (!M || M.preview) return;
@@ -563,6 +586,6 @@ export function createViewer() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from/.test(l)).join('<br>');
     loadContext();
   }
-  return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { setModel, setExtras, status, reloadContext, fieldPack, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

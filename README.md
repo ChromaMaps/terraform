@@ -29,6 +29,7 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 | `viewer3d.js` | 3D viewer (three.js) |
 | `styles.css` | Styles |
 | `app-shared.js` | Shared helpers and the build-worker client |
+| `site-store.js` | Saved sites on the device (IndexedDB): recent builds and Save for field |
 | `terrain-core.js` | Shared terrain engine |
 | `build-worker.js` | Web Worker that runs `terrain-core.js` off the main thread |
 | `cog-lite.js` | Small reader for NRCan Cloud Optimized GeoTIFFs |

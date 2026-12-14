@@ -33,27 +33,75 @@ async function fetchRange(url, start, len, onBytes, tries = 3) {
 
 // Persistent cache of header blocks and compressed tiles (Cache API), so a site seen before loads from disk.
 // Keys look like https://terraform.cache/<file>/t<offset>-<length> (a path, not a #fragment: the Cache API
-// ignores fragments, which once mapped every tile of a file to one entry). Trimmed to the newest MAX_ENTRIES.
-const CACHE_NAME = 'terraform-cog-v2', MAX_ENTRIES = 800;
-let cacheP = null, puts = 0;
+// ignores fragments, which once mapped every tile of a file to one entry).
+// Size limit in bytes, not entries: about 40% of what the browser allows this site, between 200 MB and 2 GB.
+// The least recently used entries go first. The Cache API does not record use, so a small index
+// (key -> [bytes, last used]) is kept in the cache itself and written a few seconds after changes.
+const CACHE_NAME = 'terraform-cog-v3', INDEX_KEY = 'https://terraform.cache/__index';
+const MB = 1048576;
+let cacheP = null, indexP = null, budget = 500 * MB, flushT = 0, trimming = false;
 function store() {
   return cacheP ??= (typeof caches !== 'undefined'
-    ? caches.delete('terraform-cog-v1').catch(() => {}).then(() => caches.open(CACHE_NAME)).catch(() => null)
+    ? Promise.all(['terraform-cog-v1', 'terraform-cog-v2'].map(n => caches.delete(n).catch(() => {}))).then(() => caches.open(CACHE_NAME)).catch(() => null)
     : Promise.resolve(null));
+}
+function index() {
+  return indexP ??= (async () => {
+    const c = await store(); if (!c) return null;
+    try { const q = await navigator.storage?.estimate?.(); if (q?.quota) budget = Math.min(2048 * MB, Math.max(200 * MB, q.quota * 0.4)); } catch {}
+    const r = await c.match(INDEX_KEY).catch(() => null);
+    const m = new Map(r ? await r.json().catch(() => []) : []);
+    if (!r) {                                                        // index lost: rebuild from the keys, sizes from the tags
+      for (const k of await c.keys()) { if (k.url === INDEX_KEY) continue; const t = /\/(?:t\d+-(\d+)|b\d+)$/.exec(k.url); if (t) m.set(k.url, [t[1] ? +t[1] : BLOCK, 0]); }
+    }
+    return m;
+  })();
+}
+function flushSoon() {
+  clearTimeout(flushT);
+  flushT = setTimeout(async () => { const c = await store(), m = await index(); if (c && m) c.put(INDEX_KEY, new Response(JSON.stringify([...m]))).catch(() => {}); }, 3000);
+}
+async function trim() {
+  if (trimming) return; trimming = true;
+  try {
+    const c = await store(), m = await index(); if (!c || !m) return;
+    let total = 0; for (const [, v] of m) total += v[0];
+    if (total <= budget) return;
+    const old = [...m].sort((a, b) => a[1][1] - b[1][1]);
+    for (const [k, v] of old) { if (total <= budget * 0.85) break; await c.delete(k).catch(() => {}); m.delete(k); total -= v[0]; }
+    flushSoon();
+  } finally { trimming = false; }
 }
 const keyOf = (url, tag) => `https://terraform.cache/${encodeURIComponent(url)}/${tag}`;
 async function cacheGet(url, tag, expect) {
   const c = await store(); if (!c) return null;
-  const r = await c.match(keyOf(url, tag)); if (!r) return null;
+  const key = keyOf(url, tag), r = await c.match(key); if (!r) return null;
   const b = new Uint8Array(await r.arrayBuffer());
-  return expect == null || b.length === expect ? b : null;          // never trust a cached entry of the wrong size
+  if (expect != null && b.length !== expect) return null;          // never trust a cached entry of the wrong size
+  const m = await index(); if (m) { m.set(key, [b.length, Date.now()]); flushSoon(); }
+  return b;
 }
 async function cachePut(url, tag, bytes) {
   const c = await store(); if (!c) return;
-  try { await c.put(keyOf(url, tag), new Response(bytes)); } catch { return; }
-  if (++puts % 50 === 0) { const keys = await c.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await c.delete(k); }
+  const key = keyOf(url, tag);
+  try { await c.put(key, new Response(bytes)); } catch { trim(); return; }   // over quota: make room for next time
+  const m = await index(); if (!m) return;
+  m.set(key, [bytes.length, Date.now()]); flushSoon();
+  if (m.size % 25 === 0) trim();
 }
-export async function clearCache() { if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME); cacheP = null; }
+// { bytes, entries, budget } of the tile cache.
+export async function cacheStats() {
+  const m = await index(); if (!m) return { bytes: 0, entries: 0, budget: 0 };
+  let bytes = 0; for (const [, v] of m) bytes += v[0];
+  return { bytes, entries: m.size, budget };
+}
+// For tests: put/get through the cache, and a smaller limit.
+export const _cache = { put: cachePut, get: cacheGet, setBudget: b => { budget = b; }, index, trim };
+export async function clearCache() {
+  clearTimeout(flushT);
+  if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME);
+  cacheP = null; indexP = null;
+}
 
 export class Cog {
   constructor(url) { this.url = url; this.blocks = new Map(); this.pending = new Map(); }

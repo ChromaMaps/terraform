@@ -144,3 +144,15 @@
     #bar3d .seg, #bar3d .gb, #bar3d .vx { flex:none; }
     #info3d { display:none; }
   }
+
+/* saved sites, storage, surface toggle (v0.5.5) */
+.saved { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; }
+.saved .muted, .muted { color: #8a9aa5; font-size: 12px; }
+.srow { display: flex; gap: 4px; align-items: stretch; }
+.sopen { flex: 1; text-align: left; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: inherit; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.sopen small { display: block; color: #8a9aa5; font-size: 11px; margin-top: 1px; }
+.sopen:hover { border-color: #c8f25a; }
+.sdel { background: none; border: 1px solid rgba(255,255,255,.1); color: #8a9aa5; border-radius: 8px; width: 30px; cursor: pointer; }
+.sdel:hover { color: #ff8a80; border-color: #ff8a80; }
+.gb.small { font-size: 12px; padding: 6px 10px; margin-top: 6px; }
+#layersPnl label.sub { padding-left: 22px; font-size: 12px; }

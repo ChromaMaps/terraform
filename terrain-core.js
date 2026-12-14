@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.5.4';
+import { Cog } from './cog-lite.js?v=0.5.5';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.5.4';
+export const VERSION = '0.5.5';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -366,21 +366,32 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', via, ms: performance.now() - t0 };
 }
 
-// Extra layers on the same grid, read after the model is on screen:
-//   dsm — lidar surface model (ground plus buildings and trees), for building and tree heights;
-//   z30 — the 30 m national model (MRDEM-30), for the before / after comparison.
+// Extra layers on the same grid, read after the model is on screen.
+//   buildSurface — lidar surface model (ground plus buildings and trees), for building and tree heights.
+//     `cell` sets the level read: 2 m by default (a quarter of the 1 m download; crowns and roofs still show),
+//     or the grid's own cell for full detail. Sampled onto the grid's cells either way.
+//   buildZ30 — the 30 m national model (MRDEM-30), for the before / after comparison.
+export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () => {} } = {}) {
+  if (!g.tiles?.length) return null;
+  const f = g.frame, xy = g.xy || (g.xy = cellCentres(f, g.nx, g.ny, g.cell)), { lcc } = frameBounds(f, cell * 2);
+  const prog = progress(d => onStep('surface', 'run', d));
+  const s = (await Promise.all(g.tiles.map(h => readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, cell, prog).catch(() => null)))).filter(Boolean);
+  if (!s.length) return null;
+  const dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s);
+  for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
+  return dsm;
+}
+export async function buildZ30(g) {
+  const f = g.frame, xy = g.xy || (g.xy = cellCentres(f, g.nx, g.ny, g.cell));
+  const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null);
+  if (!mr) return null;
+  const z30 = new Float32Array(g.z.length).fill(NaN); sampleInto(z30, xy, [mr]);
+  for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) z30[k] = NaN;
+  return z30;
+}
+// Both, as before (Slope Walk and older callers). Surface at the grid's own cell.
 export async function buildExtras(g, { onStep = () => {} } = {}) {
-  const f = g.frame, xy = g.xy || cellCentres(f, g.nx, g.ny, g.cell), { lcc } = frameBounds(f, g.cell * 2);
-  const prog = progress(d => onStep('extras', 'run', d));
-  const [dsmS, mr] = await Promise.all([
-    Promise.all(g.tiles.map(h => readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, g.cell, prog).catch(() => null))),
-    readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null),
-  ]);
-  let dsm = null, z30 = null;
-  const s = dsmS.filter(Boolean);
-  if (s.length) { dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s); }
-  if (mr) { z30 = new Float32Array(g.z.length).fill(NaN); sampleInto(z30, xy, [mr]); }
-  for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) { if (dsm) dsm[k] = NaN; if (z30) z30[k] = NaN; }
+  const [dsm, z30] = await Promise.all([buildSurface(g, { cell: g.cell, onStep: (s, st, d) => onStep('extras', st, d) }), buildZ30(g)]);
   return { dsm, z30 };
 }
 

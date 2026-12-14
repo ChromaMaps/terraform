@@ -9,7 +9,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.4">
+<link rel="stylesheet" href="./styles.css?v=0.5.5">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -70,6 +70,13 @@
     <svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Build model</span>
   </button>
   <p class="hint">Sites from 0.5 to 5 km. Lidar from NRCan HRDEM (1–2 m); 30 m MRDEM fills any gaps.</p>
+
+  <h4>Saved for field</h4>
+  <div id="savedList" class="saved"><small class="muted">None yet. Build a site, then use Save for field in 3D.</small></div>
+  <h4>Storage on this device</h4>
+  <div class="row"><span class="k">Lidar tiles</span><b id="stTiles">–</b></div>
+  <div class="row"><span class="k">Sites</span><b id="stSites">–</b></div>
+  <button id="clearTiles" class="gb small" type="button" title="Delete downloaded lidar tiles. Saved sites stay.">Clear lidar tiles</button>
 </aside>
 
 <aside id="buildPnl" class="pnl hidden" aria-label="Build progress">
@@ -104,7 +111,8 @@
 <div id="cmpBar" class="hidden"><span>30 m national</span><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
   <label><input type="checkbox" data-layer="buildings" checked> Buildings <small>Overture · lidar heights</small></label>
-  <label><input type="checkbox" data-layer="trees" checked> Trees <small>from imagery</small></label>
+  <label><input type="checkbox" data-layer="trees" checked> Trees <small>lidar canopy · imagery</small></label>
+  <label class="sub"><input type="checkbox" id="surface1m"> Surface at 1 m <small>finer tree crowns and roofs · about 4× the download (default 2 m)</small></label>
   <label><input type="checkbox" data-layer="roads" checked> Roads <small>OpenStreetMap</small></label>
   <label><input type="checkbox" data-layer="water" checked> Water and streams <small>Alberta hydrography / OSM</small></label>
   <label><input type="checkbox" data-layer="rows" checked> Rights-of-way <small>AB cutlines · pipelines</small></label>
@@ -129,6 +137,8 @@
     <svg viewBox="0 0 20 20"><path d="M10 2v16 M3 5h5v10H3z M12 5h5v10h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Compare</span></button>
   <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
     <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
+  <button type="button" id="fieldBtn" class="gb" title="Keep this site on this device, with imagery, buildings and water, to open without downloading">
+    <svg viewBox="0 0 20 20"><path d="M5 2h10v16l-5-4-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span class="t">Save for field</span></button>
   <button type="button" id="resetBtn" class="gb" title="Reset view">
     <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
 </div>
@@ -137,9 +147,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.4';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.4';
-import { createViewer } from './viewer3d.js?v=0.5.4';
+import * as TC from './terrain-core.js?v=0.5.5';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.5';
+import { createViewer } from './viewer3d.js?v=0.5.5';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -418,7 +428,8 @@ if (innerWidth <= 760) fold(true);
 $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
 $('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none'); };
 
-$('buildBtn').onclick = async () => {
+$('buildBtn').onclick = () => build();
+async function build({ maxCells: forceCells } = {}) {
   if (building) return;
   const f = frame;
   building = f; $('buildBtn').disabled = true;
@@ -428,9 +439,9 @@ $('buildBtn').onclick = async () => {
   let current = 'find';
   try {
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
-    const maxCells = maxCellsFor();
+    const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
-    const { grid: g, hs, mesh, ponds } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
       $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Reading full lidar detail…`;
@@ -443,8 +454,10 @@ $('buildBtn').onclick = async () => {
     let url = null;
     const showPreview = () => {                                     // the map style may still be loading: never fail the build over it
       try {
+        if (!map.getLayer('frame-shade')) { map.once('idle', showPreview); return; }   // map layers not ready yet
         if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
-        else { map.addSource('preview', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade'); }
+        else map.addSource('preview', { type: 'image', url, coordinates: corners });
+        if (!map.getLayer('preview')) map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade');
         map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
       } catch (err) { map.once('idle', showPreview); }
     };
@@ -453,13 +466,13 @@ $('buildBtn').onclick = async () => {
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + MRDEM-30` : 'MRDEM-30';
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
-    $('rTime').textContent = `${fmt(g.ms / 1000, 1)} s`;
+    $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
     const pj = g.projects || [], newest = pj[0];
     const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? 'HRDEM (project not listed)' : 'none — 30 m only');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
-    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown });
+    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown, savedImagery });
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
@@ -468,8 +481,8 @@ $('buildBtn').onclick = async () => {
     console.error(err);
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
-  } finally { building = false; $('buildBtn').disabled = false; }
-};
+  } finally { building = false; $('buildBtn').disabled = false; refreshStorage(); }
+}
 
 
 // ---------- pipelines file (GeoDesk) ----------
@@ -483,7 +496,52 @@ $('pipeFile').onchange = async () => {
 
 // ---------- 3D viewer ----------
 const V = createViewer();
-hooks.extrasProgress = d => V.status(`Loading lidar surface and 30 m model… ${d}`);
+hooks.extrasProgress = d => V.status(d);
+
+// ---------- saved sites and storage ----------
+const mb = b => b >= 1073741824 ? `${fmt(b / 1073741824, 1)} GB` : `${fmt(b / 1048576, b < 10485760 ? 1 : 0)} MB`;
+async function refreshStorage() {
+  try {
+    const st = await work('storage', null, {});
+    $('stTiles').textContent = `${mb(st.tiles.bytes)} of ${mb(st.tiles.budget)}`;
+    $('stSites').textContent = `${st.sites.sites} (${st.sites.pinned} for field) · ${mb(st.sites.bytes)}`;
+    const pins = st.list.filter(r => r.pinned), box = $('savedList');
+    if (!pins.length) { box.innerHTML = '<small class="muted">None yet. Build a site, then use Save for field in 3D.</small>'; return; }
+    box.innerHTML = '';
+    for (const r of pins) {
+      const row = document.createElement('div'); row.className = 'srow';
+      const open = document.createElement('button'); open.type = 'button'; open.className = 'sopen';
+      open.innerHTML = `${r.name || `${r.frame.lat.toFixed(4)}, ${r.frame.lon.toFixed(4)}`}<small>${fmt(r.frame.width)} × ${fmt(r.frame.height)} m · ${mb(r.bytes)} · ${new Date(r.savedAt).toLocaleDateString('en-CA')}</small>`;
+      open.onclick = () => { setFrame(r.frame); fitFrame(); build({ maxCells: r.maxCells }); };
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = '✕'; del.title = 'Delete this saved site';
+      del.onclick = async () => {
+        if (!confirm(`Delete "${r.name || 'this site'}" from this device? It can be built again with a connection.`)) return;
+        await work('removeSite', null, { key: r.key }); refreshStorage();
+      };
+      row.append(open, del); box.appendChild(row);
+    }
+  } catch (err) { console.warn('Storage', err); }
+}
+$('clearTiles').onclick = async () => {
+  if (!confirm('Delete downloaded lidar tiles from this device? Saved sites stay; other sites download again.')) return;
+  await work('clearTiles', null, {}); toast('Lidar tiles cleared'); refreshStorage();
+};
+$('fieldBtn').onclick = async () => {
+  const btn = $('fieldBtn'); if (btn.disabled) return;
+  const name = prompt('Name for this site', $('q').value.trim() || `${frame.lat.toFixed(4)}, ${frame.lon.toFixed(4)}`);
+  if (name === null) return;
+  btn.disabled = true; V.status('Saving for field…');
+  try {
+    try { await navigator.storage?.persist?.(); } catch {}         // ask the browser not to clear this site's storage
+    const pack = await V.fieldPack();
+    const meta = await work('pin', null, { name, imagery: pack.imagery, imgMeta: pack.imgMeta });
+    V.status(null);
+    toast(`Saved for field: ${name} (${mb(meta?.bytes || 0)})${pack.contextReady ? '' : ' · buildings and water not loaded yet'}`, 4500);
+    refreshStorage();
+  } catch (err) { console.error(err); V.status(null); toast('Could not save this site'); }
+  finally { btn.disabled = false; }
+};
+refreshStorage();
 
 // ---------- Map / 3D switch ----------
 function setMode(m) {

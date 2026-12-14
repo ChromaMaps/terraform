@@ -111,3 +111,14 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Coverage warm-up prefetches tiles only at the level Build will read, and only for windows of about 24 MB or less (it used to download whole windows while the frame was being dragged).
 - Page start no longer waits more than 2.5 s for the OpenFreeMap style; the map overlay PNG is encoded asynchronously.
 - cog-lite: float32 tiles read in place (no per-pixel DataView). Verified byte-exact on LZW, LZW + predictor 3, Deflate + predictor 3, uncompressed, big-endian.
+
+## v0.5.5 — 2026-12-14 · cache, saved sites, lighter surface model
+
+- Lidar tile cache limited by size, not count: about 40% of what the browser allows, 200 MB to 2 GB. Least recently used tiles go first (an index of size and last use is kept in the cache). Old caches (v1, v2) are deleted.
+- Sites are saved on the device (IndexedDB, `site-store.js`) after every build: opening a site again skips download and decoding. The 8 most recent are kept.
+- **Save for field** (3D bar): keeps a site with its 30 m grid, lidar surface, buildings, roads, water and imagery, and is never removed automatically. Saved sites are listed in the frame panel; tap one to open it. Asks the browser for persistent storage.
+- Storage panel: tile cache size and limit, saved sites and their size, **Clear lidar tiles**.
+- Lidar surface model (for building and tree heights) is read at 2 m by default (a quarter of the 1 m download) and only when Buildings or Trees are on. **Surface at 1 m** in Layers reads it at the grid's own cell; the choice is remembered.
+- The 30 m comparison grid is read on its own (`buildZ30`); `buildSurface(g, { cell })` replaces the surface half of `buildExtras`, which stays for older callers.
+- Map overlay waits for the map's own layers before adding the hillshade preview.
+- Tested: tile cache LRU and site store in node (fake IndexedDB, in-memory Cache API); saved site open, Save for field and storage panel in headless Chrome with no network.

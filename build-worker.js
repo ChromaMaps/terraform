@@ -1,18 +1,37 @@
 // Terraform build worker: coverage checks, grid builds, mesh arrays and context data, off the main thread.
 // One worker per page, so opened COGs, thumbnails and vector tiles stay cached between calls.
 //
-// A build answers three times:
+// A build answers up to three times:
 //   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
 //   2. the full-detail ground model (the job's result);
-//   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
-import * as TC from './terrain-core.js?v=0.5.4';
+//   3. the 30 m comparison grid, with cmd 'extras'.
+// The lidar surface model (building and tree heights) is read only when the context step asks for it,
+// at 2 m unless the page asks for the grid's own cell.
+// A site built before opens from the site store (IndexedDB): no download, no decoding.
+import * as TC from './terrain-core.js?v=0.5.5';
+import * as SS from './site-store.js?v=0.5.5';
+import { cacheStats, clearCache } from './cog-lite.js?v=0.5.5';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
-let last = null, extrasP = null, CC = null;
+let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
   return { hs, m, buffers: [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer] };
+}
+const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'lidarShare', 'source', 'via'];
+const pickGrid = g => Object.fromEntries(GRID_FIELDS.map(k => [k, g[k]]));
+
+// Lidar surface model on the current grid at `cell` metres, read once per cell size (and saved with the site).
+function surface(cell) {
+  const g = last; if (!g?.tiles?.length) return Promise.resolve(null);
+  cell = Math.max(g.cell, cell);
+  if (surf?.g === g && surf.cell === cell) return surf.p;
+  const saved = g.saved?.dsm?.cell === cell ? g.saved.dsm.data : null;
+  const p = saved ? Promise.resolve(saved) : TC.buildSurface(g, { cell, onStep: (s, st, d) => send({ id: 0, extrasProgress: `Lidar surface (${cell} m)… ${d}` }) })
+    .then(dsm => { if (dsm) SS.patch(g.key, { dsm: { cell, data: dsm.slice() } }); return dsm; });
+  surf = { g, cell, p };
+  return p;
 }
 
 onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
@@ -21,54 +40,99 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       send({ id, ok: true, result: await TC.checkCoverage(frame, opts) });   // opts.maxCells: the page's detail
 
     } else if (cmd === 'build') {
-      extrasP = null; last = null;
-      // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-      import('./context-core.js?v=0.5.4').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+      z30P = null; surf = null; last = null;
+      const key = SS.siteKey(frame, opts.maxCells || 1024);
       const onStep = (step, state, detail) => send({ id, step: [step, state, detail] });
-      const full = TC.buildGrid(frame, { ...opts, onStep });
-      // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
-      const span = Math.max(frame.width, frame.height);
-      const preview = opts.preview === false ? null : TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) })
-        .then(g => { delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
-        .catch(() => {});
-      const g = await full;
-      await preview;                                                // keep the order: preview, then full
+      const rec = opts.fresh ? null : await SS.getData(key);
+      let g;
+      if (rec?.grid) {                                              // opened from the site store
+        const meta = await SS.getMeta(key);
+        g = { ...rec.grid, z: new Float32Array(rec.grid.z), frame, ms: 0, fromStore: meta?.pinned ? 'field' : 'recent' };
+        for (const s of ['find', 'read', 'fill', 'grid']) onStep(s, 'done', s === 'read' ? (meta?.pinned ? `Saved for field${meta.name ? `: ${meta.name}` : ''}` : 'Saved from an earlier build') : '');
+        SS.touch(key);
+      } else {
+        // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
+        import('./context-core.js?v=0.5.5').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        const full = TC.buildGrid(frame, { ...opts, onStep });
+        // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
+        const span = Math.max(frame.width, frame.height);
+        const preview = opts.preview === false ? null : TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) })
+          .then(g => { delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
+          .catch(() => {});
+        g = await full;
+        await preview;                                              // keep the order: preview, then full
+        SS.patch(key, { grid: { ...pickGrid(g), z: g.z.slice() } }, { frame, maxCells: opts.maxCells || 1024 });
+      }
       send({ id, step: ['mesh', 'run'] });
       const xy = g.xy; delete g.xy;                                // projected cells stay here, for the extras
-      last = { ...g, z: g.z.slice(), xy };
+      last = { ...g, z: g.z.slice(), xy, key, saved: rec };
       const ponds = TC.findPonds(g);
       const p = meshPack(g);
       send({ id, step: ['mesh', 'done', `${(p.m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
-      send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m, ponds } }, [...p.buffers, ponds.mask.buffer]);
-      // Extras start at once; the page asks for them with cmd 'extras'.
+      const savedImagery = rec?.imagery ? { blob: rec.imagery, meta: rec.imgMeta } : null;
+      send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m, ponds, savedImagery } }, [...p.buffers, ponds.mask.buffer]);
       const base = last;
-      extrasP = TC.buildExtras(base, { onStep: (s, st, d) => send({ id: 0, extrasProgress: d }) }).then(x => { if (last === base) Object.assign(last, x); return x; });
+      z30P = rec?.z30 ? Promise.resolve(rec.z30)
+        : TC.buildZ30(base).then(z30 => { if (z30) SS.patch(key, { z30: z30.slice() }); return z30; });
 
-    } else if (cmd === 'extras') {
-      if (!extrasP) throw new Error('Build a model first');
-      const g = last, { dsm, z30 } = await extrasP;
+    } else if (cmd === 'extras') {                                  // the 30 m comparison model
+      if (!z30P) throw new Error('Build a model first');
+      const g = last, z30 = await z30P;
       let mesh30 = null, hs30 = null; const buffers = [];
       if (z30) {
         mesh30 = TC.meshArrays(g, { z: z30 }); hs30 = TC.hillshade(g, { exaggeration: 1.5, z: z30 });
         buffers.push(mesh30.pos.buffer, mesh30.nor.buffer, mesh30.uv.buffer, mesh30.index.buffer, mesh30.wallPos.buffer, mesh30.wallNor.buffer, hs30.buffer);
       }
-      send({ id, ok: true, result: { dsm: dsm ? dsm.slice() : null, z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
+      send({ id, ok: true, result: { z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.5.4');
-      send({ id, ok: true, result: CC.setPipelinesFile(opts.file || null) });
+      CC ??= await import('./context-core.js?v=0.5.5');
+      pipesLoaded = CC.setPipelinesFile(opts.file || null);
+      send({ id, ok: true, result: pipesLoaded });
 
     } else if (cmd === 'context') {
+      // opts.surface: 0 (no lidar surface: buildings get source or default heights), 2 (2 m) or 1 (the grid's own cell).
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.5.4');
-      const [lw, b] = await Promise.all([
-        CC.linesAndWater(last).catch(err => ({ error: err.message })),
-        (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),
-      ]);
-      const buffers = [];
+      const g = last, want = opts.surface ? (opts.surface === 1 ? g.cell : 2) : 0;
+      const dsm = want ? await surface(want).catch(() => null) : null;
+      const cell = dsm ? Math.max(g.cell, want) : 0;
+      const sc = g.saved?.ctx;
+      let result;
+      if (sc && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
+      else {
+        CC ??= await import('./context-core.js?v=0.5.5');
+        const [lines, buildings] = await Promise.all([
+          CC.linesAndWater(g).catch(err => ({ error: err.message })),
+          CC.buildings(g, { dsm }).catch(err => ({ error: err.message })),
+        ]);
+        result = { buildings, lines };
+        if (lines.lp && buildings.pts) {
+          const data = structuredClone(result);
+          SS.patch(g.key, { ctx: { cell, pipes: pipesLoaded, data } });
+          if (g.saved) g.saved.ctx = { cell, pipes: pipesLoaded, data };
+        }
+      }
+      const b = result.buildings, lw = result.lines, buffers = [];
       if (b.pts) buffers.push(b.pts.buffer, b.starts.buffer, b.base.buffer, b.height.buffer, b.type.buffer, b.params.buffer);
       if (lw.lp) buffers.push(lw.lp.buffer, lw.ls.buffer, lw.lk.buffer, lw.lw.buffer, lw.pp.buffer, lw.rs.buffer, lw.rpoly.buffer, lw.pk.buffer);
-      send({ id, ok: true, result: { buildings: b, lines: lw } }, buffers);
+      const d = dsm ? dsm.slice() : null; if (d) buffers.push(d.buffer);
+      send({ id, ok: true, result: { ...result, dsm: d, surfaceCell: cell } }, buffers);
+
+    } else if (cmd === 'pin') {                                     // Save for field: keep with imagery, never trimmed
+      if (!last) throw new Error('Build a model first');
+      if (opts.imagery) await SS.patch(last.key, { imagery: opts.imagery, imgMeta: opts.imgMeta });
+      await SS.pin(last.key, opts.name || null, true);
+      send({ id, ok: true, result: await SS.getMeta(last.key) });
+
+    } else if (cmd === 'storage') {
+      const [tiles, sites, list] = await Promise.all([cacheStats(), SS.stats(), SS.list()]);
+      send({ id, ok: true, result: { tiles, sites, list: list.map(({ key, name, frame, maxCells, pinned, bytes, savedAt, usedAt }) => ({ key, name, frame, maxCells, pinned, bytes, savedAt, usedAt })) } });
+
+    } else if (cmd === 'clearTiles') {
+      await clearCache(); send({ id, ok: true, result: true });
+
+    } else if (cmd === 'removeSite') {
+      await SS.remove(opts.key); send({ id, ok: true, result: true });
 
     } else throw new Error(`Unknown command ${cmd}`);
   } catch (err) {
