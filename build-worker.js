@@ -5,7 +5,7 @@
 //   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
 //   2. the full-detail ground model (the job's result);
 //   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
-import * as TC from './terrain-core.js?v=0.4.0';
+import * as TC from './terrain-core.js?v=0.5.0';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, extrasP = null, CC = null;
@@ -33,9 +33,10 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       await preview;                                                // keep the order: preview, then full
       send({ id, step: ['mesh', 'run'] });
       last = { ...g, z: g.z.slice() };
+      const ponds = TC.findPonds(g);
       const p = meshPack(g);
       send({ id, step: ['mesh', 'done', `${(p.m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
-      send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers);
+      send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m, ponds } }, [...p.buffers, ponds.mask.buffer]);
       // Extras start at once; the page asks for them with cmd 'extras'.
       const base = last;
       extrasP = TC.buildExtras(base, { onStep: (s, st, d) => send({ id: 0, extrasProgress: d }) }).then(x => { if (last === base) Object.assign(last, x); return x; });
@@ -51,12 +52,12 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       send({ id, ok: true, result: { dsm: dsm ? dsm.slice() : null, z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.4.1');
+      CC ??= await import('./context-core.js?v=0.5.0');
       send({ id, ok: true, result: CC.setPipelinesFile(opts.file || null) });
 
     } else if (cmd === 'context') {
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.4.1');
+      CC ??= await import('./context-core.js?v=0.5.0');
       const [lw, b] = await Promise.all([
         CC.linesAndWater(last).catch(err => ({ error: err.message })),
         (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),

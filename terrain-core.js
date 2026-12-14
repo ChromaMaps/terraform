@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.4.0';
+import { Cog } from './cog-lite.js?v=0.5.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -201,6 +201,60 @@ export async function checkCoverage(f, { signal, warm = true } = {}) {
 }
 
 // ---------- build ----------
+// ---------- Mapterhorn terrain tiles ----------
+// Open terrain tiles (Terrarium RGB in 512 px WebP, Web Mercator). In Canada, zoom 13 and up come from NRCan's
+// HRDEM (the same lidar), about 10x smaller to download than the COGs. Zoom 12 and below is Copernicus 30 m.
+export const MAPTERHORN = 'https://tiles.mapterhorn.com';
+const mtCache = new Map();
+async function mapterhornTile(z, x, y, prog) {
+  const key = `${z}/${x}/${y}`;
+  if (!mtCache.has(key)) mtCache.set(key, (async () => {
+    const r = await fetch(`${MAPTERHORN}/${key}.webp`);
+    if (!r.ok) return null;
+    const blob = await r.blob(); prog?.onBytes?.(blob.size);
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d', { willReadFrequently: true });
+    c.drawImage(bmp, 0, 0);
+    const d = c.getImageData(0, 0, bmp.width, bmp.height).data, out = new Float32Array(bmp.width * bmp.height);
+    for (let i = 0; i < out.length; i++) out[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+    return { z: out, w: bmp.width };
+  })().catch(() => null));
+  return mtCache.get(key);
+}
+// Zoom whose pixels are at least as fine as `cell` metres at this latitude (512 px tiles).
+const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
+function mapterhornZoom(lat, cell) { let z = 10; while (z < 17 && mercRes(lat, z) > cell * 1.05) z++; return z; }
+
+// Read Mapterhorn onto the grid cells (lon/lat per cell). Returns the number of cells filled, or -1 when the
+// lidar zoom is not available here (then the caller uses NRCan's files).
+async function readMapterhorn(f, nx, ny, cell, z, prog) {
+  const zoom = mapterhornZoom(f.lat, cell);
+  if (zoom < 13) return { zoom, filled: -1 };
+  const W = 2 ** zoom * 512;
+  const lonlat = new Float64Array(nx * ny * 2);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const [lon, lat] = fromUTM(f.zone, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell), s = Math.sin(lat * Math.PI / 180);
+    const px = (lon + 180) / 360 * W, py = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * W, k = j * nx + i;
+    lonlat[2 * k] = px; lonlat[2 * k + 1] = py;
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  const tx0 = Math.floor((x0 - 1) / 512), tx1 = Math.floor((x1 + 1) / 512), ty0 = Math.floor((y0 - 1) / 512), ty1 = Math.floor((y1 + 1) / 512);
+  prog?.onTotal?.(0);
+  const tiles = new Map(), jobs = [];
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push(mapterhornTile(zoom, tx, ty, prog).then(t => tiles.set(`${tx}/${ty}`, t)));
+  await Promise.all(jobs);
+  if ([...tiles.values()].some(t => !t)) return { zoom, filled: -1 };   // a tile missing at this zoom: no lidar tiles here
+  const at = (px, py) => { const tx = Math.floor(px / 512), ty = Math.floor(py / 512), t = tiles.get(`${tx}/${ty}`); return t ? t.z[(py - ty * 512) * 512 + (px - tx * 512)] : NaN; };
+  let filled = 0;
+  for (let k = 0; k < nx * ny; k++) {                               // bilinear on pixel centres
+    const fx = lonlat[2 * k] - 0.5, fy = lonlat[2 * k + 1] - 0.5, i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j;
+    const v = (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+    if (v === v && v > -500) { z[k] = v; filled++; }
+  }
+  return { zoom, filled };
+}
+
 // Download progress shared by the reads of one build: "3.4 of 9.8 MB".
 function progress(report) {
   let total = 0, got = 0, last = 0;
@@ -231,7 +285,7 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
 // Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
 // Pass `cell` to force a coarser grid (the quick preview).
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell } = {}) {
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'auto' } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -253,11 +307,19 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   step('read', 'run');
   const prog = progress(d => step('read', 'run', d));
   const projectsP = findProjects(ll).catch(() => []);
-  const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
-  step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m` : 'skipped');
-
-  const z = new Float32Array(nx * ny).fill(NaN), xy = cellCentres(f, nx, ny, cell);
-  const lidarCells = sampleInto(z, xy, lidar);
+  const z = new Float32Array(nx * ny).fill(NaN);
+  let lidarCells = 0, via = 'NRCan COG', mt = null;
+  // Mapterhorn first when there is lidar (small WebP tiles of the same HRDEM); NRCan's COGs if it lacks the zoom.
+  if (tiles.length && source !== 'nrcan') {
+    mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
+    if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
+  }
+  const xy = cellCentres(f, nx, ny, cell);
+  if (!lidarCells && tiles.length) {
+    const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
+    lidarCells = sampleInto(z, xy, lidar);
+  }
+  step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   if (lidarCells < z.length) {
     const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30);
@@ -274,7 +336,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 
   const projects = await projectsP;
   return { z, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
-    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', ms: performance.now() - t0 };
+    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', via, ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen:
@@ -387,4 +449,39 @@ export function mercatorUV(g, m) {
     }
   }
   return out;
+}
+
+// ---------- ponds ----------
+// Lidar ground models flatten water to one level (hydro-flattening), so ponds, dugouts and lakes show as patches
+// that are exactly flat and lower than their banks. Mask of those cells (1), with the count found.
+export function findPonds(g, { minArea = 120, flatTol = 0.03, rim = 0.15 } = {}) {
+  const { z, nx, ny, cell } = g, N = nx * ny, flat = new Uint8Array(N), mask = new Uint8Array(N), seen = new Uint8Array(N);
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i, v = z[k]; if (v !== v) continue;
+    if (Math.abs(z[k - 1] - v) <= flatTol && Math.abs(z[k + 1] - v) <= flatTol && Math.abs(z[k - nx] - v) <= flatTol && Math.abs(z[k + nx] - v) <= flatTol) flat[k] = 1;
+  }
+  const minCells = Math.ceil(minArea / (cell * cell)); let count = 0;
+  for (let k0 = 0; k0 < N; k0++) {
+    if (!flat[k0] || seen[k0]) continue;
+    const stack = [k0], cells = []; seen[k0] = 1;
+    while (stack.length) { const k = stack.pop(); cells.push(k);
+      for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && flat[n] && !seen[n] && Math.abs(z[n] - z[k0]) <= 0.1) { seen[n] = 1; stack.push(n); } } }
+    if (cells.length < minCells) continue;
+    // banks: cells just outside the patch should stand higher (water sits low)
+    let level = 0; for (const k of cells) level += z[k]; level /= cells.length;
+    let higher = 0, edge = 0;
+    // step outward from the patch until the ground leaves the water level, then compare
+    for (const k of cells) for (const d of [1, -1, nx, -nx]) {
+      const n1 = k + d; if (n1 < 0 || n1 >= N || seen[n1] && flat[n1]) continue;
+      let n = n1, v = z[n], steps = 0;
+      while (v === v && Math.abs(v - level) <= flatTol && steps < 4) { n += d; if (n < 0 || n >= N) break; v = z[n]; steps++; }
+      if (v !== v) continue; edge++; if (v > level + rim * 0.3) higher++;
+    }
+    if (!edge || higher / edge < 0.75) continue;
+    for (const k of cells) mask[k] = 1;
+    // include the shoreline ring
+    for (const k of cells) for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && !mask[n] && z[n] - level < rim) mask[n] = 1; }
+    count++;
+  }
+  return { mask, count };
 }
