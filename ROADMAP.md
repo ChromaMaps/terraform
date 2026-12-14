@@ -16,20 +16,22 @@ Prove the browser can pull NRCan lidar directly before building anything else.
 
 **Done when** a heightmap from NRCan lidar shows in the browser on GitHub Pages.
 
-## Phase 1 — Frame your site (v0.1)
+## Phase 1 — Frame your site (v0.1) — done 2026-12-14
 
-- [ ] Full-screen 2D map (MapLibre) with imagery and a dark base map
-- [ ] Place search limited to Canada; paste lat/long or UTM
-- [ ] Draw a rectangle or circle, set size 0.5–5 km, drag to move
-- [ ] Coverage badge: Lidar 1 m, Lidar 2 m or 30 m only
-- [ ] Build button with a step-by-step progress panel
-- [ ] ChromaMaps glass style: top menu bar, collapsible panels
+- [x] Full-screen 2D map (MapLibre) with imagery and a dark base map (Esri)
+- [x] Place search limited to Canada; paste lat/long or UTM
+- [x] Draw a rectangle or circle, set size 0.5–5 km, drag to move
+- [x] Coverage badge: Lidar 1 m, Lidar 2 m or 30 m only (from tile thumbnails, ~1–3 s)
+- [x] Build button with a step-by-step progress panel
+- [x] ChromaMaps glass style: top menu bar, collapsible panels (phone panel folds)
 
 **Done when** you can frame a site anywhere in Canada and see what elevation data it has.
 
+Extras done early: site kept in the URL (shareable link), Build reads a north-up UTM height grid and shows a hillshade preview on the map (`terrain-core.js` `buildGrid`), so Phase 2 starts from a working grid.
+
 ## Phase 2 — Build the 3D terrain (v0.2)
 
-- [ ] `terrain-core.js`: find tiles, read windows, reproject to UTM, mosaic, fill gaps from MRDEM
+- [x] `terrain-core.js`: find tiles, read windows, reproject to UTM, mosaic, fill gaps from MRDEM (done in Phase 1)
 - [ ] Do the heavy work in a Web Worker
 - [ ] three.js model with a solid base block; perspective, axonometric and plan views
 - [ ] Vertical exaggeration slider, grid with distance labels, north arrow

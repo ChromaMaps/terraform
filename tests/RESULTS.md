@@ -35,3 +35,15 @@ Elevation and hillshade drew correctly; gullies on the valley wall are clear in 
 - Most time goes to opening the file and fetching tile headers. Cache the opened file per session and read tiles in parallel workers.
 - MRDEM-30 is one national file and slowest to open. Load it only when lidar has gaps, or in the background.
 - The test box is square in EPSG:3979, so it sits about 13° off true north at Fort McMurray. Phase 2 must reproject onto a UTM grid so the model is north-up.
+
+## 2026-12-14 — Phase 1 timings (dev.html, desktop, Edmonton)
+
+| Case | Result |
+| --- | --- |
+| Coverage, no lidar (53.5, -73.0), cold | 30 m only in 0.6 s |
+| Coverage, lidar city (Regina), cold tile | Lidar 1 m in 1.0 s |
+| Coverage by reading COGs (old method), cold tile | 27–39 s: replaced by thumbnails |
+| Build, Fort McMurray 2 × 2 km, cold | 8.2 s, 1000 × 1000 at 2 m, HRDEM 1 m |
+| Build, Regina 2.5 × 2 km, warmed by coverage check | 2.6 s, 1000 × 800 at 2.5 m |
+
+Opening a 500 km COG cold makes about 15 requests in a row at about 0.35 s each. Tile thumbnails (600 px, transparent where no lidar) answer coverage in one request.
