@@ -48,3 +48,16 @@ Phase 2: the 3D model. Build now opens the model; switch with Map / 3D in the to
 - Builds about 9× faster. New `cog-lite.js` reads only the header, the index entries and the tiles a site needs, merging neighbouring tiles into one request. geotiff.js 2 read each 500 km tile's whole index first (about 1 million entries), which took 30–50 s cold.
 - Cold 3 × 3 km site at Hinton, full detail (2 M triangles): 6.4 s, was about 56 s at Grande Prairie
 - Checked pixel for pixel against geotiff.js 3.0.5 (377,000 cells, no difference); geotiff.js 3.0.5 stays as a fallback
+
+## v0.3.0 — 2026-12-14
+
+Phase 2B: a better model, after reviewing LANDFORM.
+
+- Map: the dark map is now OpenStreetMap vector tiles (OpenFreeMap); imagery stays Esri
+- Lidar survey shown for each site (name, month and year, older surveys), from NRCan's `hrdem-lidar` catalogue
+- Compare: a slider cuts the model between the 30 m national DEM (MRDEM-30) and lidar
+- Buildings from Overture Maps (OpenStreetMap, Microsoft, Google, Esri footprints) with heights from lidar (surface minus ground, 75th percentile), else the footprint's height, else 6 m; they keep true height at any exaggeration
+- Roads and rail (OpenStreetMap) and water painted on the terrain; in Alberta, lakes, rivers, streams and wetlands from Government of Alberta base hydrography
+- Trees found in the imagery (green, darker than grass, local maxima, kept off roads, water and buildings), heights from lidar where it has a surface model; up to 90,000 instanced crowns
+- Layers menu (buildings, trees, roads, water); new `context-core.js`; `buildGrid` also reads the lidar surface model and the 30 m grid
+- Fort McMurray 2 × 2 km: model in 9 s, then 1,392 buildings, 472 roads and streams and 76,713 trees in 5 s more; orbit about 140 fps

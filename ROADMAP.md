@@ -39,7 +39,21 @@ Extras done early: site kept in the URL (shareable link), Build reads a north-up
 
 **Done when** a 3 km Athabasca site builds in under 30 seconds and is smooth to orbit. Result: 10.5–18.9 s cold, 2 M triangles, orbit at about 145 fps on a desktop GPU.
 
-## Phase 3 — Slope, hillshade and curvature (v0.3)
+## Phase 2B — Better model (v0.3) — done 2026-12-14
+
+Added after reviewing LANDFORM, before Phase 3.
+
+- [x] Fix slow builds: `cog-lite.js` reads only the tiles a site needs (3 km cold: ~56 s to ~6–9 s)
+- [x] Map: Esri imagery plus OpenStreetMap vector map (OpenFreeMap), on MapLibre
+- [x] Lidar survey name and date for each site (NRCan `hrdem-lidar` projects), older surveys listed
+- [x] Before / after: slider cutting between the 30 m national model (MRDEM-30) and lidar
+- [x] Buildings: Overture Maps footprints (OSM, Microsoft, Google, Esri), heights from lidar surface minus ground
+- [x] Roads (OpenStreetMap) and water painted on the terrain; Alberta base hydrography (lakes, rivers, streams, wetlands) in Alberta
+- [x] Trees detected from imagery (LANDFORM-style), heights from lidar where it has a surface model
+- [x] Layers menu: buildings, trees, roads, water
+- [ ] Phone check of the 3D view and layers
+
+## Phase 3 — Slope, hillshade and curvature (v0.4)
 
 First geohazard release. Top priority.
 
@@ -52,35 +66,35 @@ First geohazard release. Top priority.
 
 **Done when** scarps, gullies and steep slopes on a real site are faster to pick out than in Global Mapper.
 
-## Phase 4 — Sections and measuring (v0.4)
+## Phase 4 — Sections and measuring (v0.5)
 
 - [ ] Draw a section line; profile chart with slope angles
 - [ ] Several sections per site, labelled A–A′, B–B′
 - [ ] Measure distance, height difference and area
 - [ ] Export a section as PNG or CSV
 
-## Phase 5 — Context overlays (v0.5)
+## Phase 5 — Context overlays (v0.6)
 
 - [ ] AER pipelines (reuse GeoDesk layer)
 - [ ] AGS landslide susceptibility v2 and Canadian Landslide Database points
-- [ ] OpenStreetMap roads, rivers and lakes
+- [x] OpenStreetMap roads, rivers and lakes (done in Phase 2B)
 - [ ] Import KML, KMZ, CSV or GeoJSON (sites, instruments, pins)
 
-## Phase 6 — Exports for reports (v0.6)
+## Phase 6 — Exports for reports (v0.7)
 
 - [ ] Report figure PNG: scale bar, north arrow, legend, title block, data credits
 - [ ] GeoTIFF of the DEM and each analysis layer
 - [ ] KMZ; OBJ, GLB or STL
 - [ ] Save and reopen a site as a project file
 
-## Phase 7 — Change detection (v0.7)
+## Phase 7 — Change detection (v0.8)
 
-- [ ] Compare two surveys: two HRDEM projects or two GeoTIFFs
+- [ ] Compare two surveys: two HRDEM projects (listed per site since Phase 2B) or two GeoTIFFs
 - [ ] Elevation difference map with threshold; gain and loss volumes
 
-## Phase 8 — Drainage and water (v0.8)
+## Phase 8 — Drainage and water (v0.9)
 
-- [ ] Flow direction, flow accumulation, drainage lines, closed depressions
+- [ ] Flow direction, flow accumulation, drainage lines, closed depressions, checked against Alberta base hydrography
 - [ ] Rain runoff animation (reuse Slope Walk water work)
 
 ## Phase 9 — Hand-off and polish (v1.0)

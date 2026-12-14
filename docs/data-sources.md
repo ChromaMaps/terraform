@@ -24,6 +24,29 @@ References:
 - STAC usage examples: https://nrcan.github.io/CanElevation/stac-dem-mosaics
 - AWS registry: https://registry.opendata.aws/canelevation-dem/
 
+## Survey history
+
+| Source | Use | Endpoint |
+| --- | --- | --- |
+| HRDEM by lidar project | Survey name and date per site; older surveys for change detection | STAC `https://datacube.services.geo.ca/stac/api/search?collections=hrdem-lidar` (e.g. `AB-Hinton_UTM11_2021-1m`, 2021-05-30) |
+
+## Context in 3D (Phase 2B)
+
+| Source | Use | Endpoint | Licence |
+| --- | --- | --- | --- |
+| Overture Maps buildings | Building footprints (OSM, Microsoft, Google, Esri) | PMTiles `https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles` (Overture marks these tiles as for inspection, not production) | ODbL 1.0 / CDLA Permissive 2.0 |
+| OpenFreeMap (OpenStreetMap) | Dark map; roads, rail, water outside Alberta | `https://tiles.openfreemap.org/planet`, style `https://tiles.openfreemap.org/styles/dark` | ODbL 1.0, © OpenMapTiles © OpenStreetMap contributors |
+| Alberta base hydrography | Lakes and rivers (layer 72), wetlands and sandbars (77), streams (107), intermittent streams (108) | `https://geospatial.alberta.ca/titan/rest/services/environment/base_water_feature/MapServer` (GeoJSON query) | Open Government Licence – Alberta |
+| HRDEM surface model (DSM) | Building and tree heights (surface minus ground) | Same COGs as the DTM, `-dsm.tif` | Open Government Licence – Canada |
+| Esri World Imagery | Tree detection and imagery drape | Tile service | Esri terms, attribution required |
+
+## Checked for later phases
+
+| Source | Use | Endpoint |
+| --- | --- | --- |
+| Canadian Hydrospatial Network | Lidar-derived flowlines, catchments, waterbodies | `https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer` (browser access works) |
+| AGS layers on GeoDiscover | Surficial geology (Map 601), bedrock depth 2024, groundwater yield, sand and gravel, wetlands | `https://geospatial.alberta.ca/arcgis/rest/services/Hosted/…` (browser access works) |
+
 ## Overlays (Phase 5)
 
 | Source | Use | Licence |

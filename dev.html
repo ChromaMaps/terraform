@@ -958,8 +958,9 @@ const V = (() => {
     for (const k of ['model', 'imagery', 'hillshade']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
-    if (M.bld) M.bld.material.clippingPlanes = on ? [planeL] : null;
+    if (M.bld) { M.bld.material.clippingPlanes = on ? [planeL] : null; M.bld.castShadow = !on; }
     treeMat.clippingPlanes = on ? [planeL] : null;
+    if (M.trees) M.trees.castShadow = !on;                         // shadow maps ignore the cut: no stray shadows on the 30 m side
     if (on) {
       if (!M.cmpLabels) {
         const mk = () => { const d = document.createElement('div'); d.className = 'lbl cmp'; const o = new CSS2DObject(d); group.add(o); return o; };

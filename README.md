@@ -6,7 +6,7 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**Status:** Phase 2 done (3D model). Next: Phase 3, slope, hillshade and curvature. See [ROADMAP.md](ROADMAP.md).
+**Status:** Phase 2B done (faster builds, buildings, trees, roads, water, survey year, before/after). Next: Phase 3, slope, hillshade and curvature. See [ROADMAP.md](ROADMAP.md).
 
 ## Try it
 
@@ -28,6 +28,8 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 | `dev.html` | Working build |
 | `terrain-core.js` | Shared terrain engine |
 | `build-worker.js` | Web Worker that runs `terrain-core.js` off the main thread |
+| `cog-lite.js` | Small reader for NRCan Cloud Optimized GeoTIFFs |
+| `context-core.js` | Buildings, roads and water for a built model |
 | `tests/` | Data and performance tests |
 | `data/` | Small hosted overlays |
 | `docs/data-sources.md` | Data sources, endpoints, licences and credit text |
@@ -36,4 +38,4 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 
 ## Data credits
 
-Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada, CanElevation Series). MRDEM-30 was produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. Full list in [docs/data-sources.md](docs/data-sources.md).
+Buildings © Overture Maps Foundation. Map © OpenMapTiles © OpenStreetMap contributors. Alberta hydrography: Open Government Licence – Alberta. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada, CanElevation Series). MRDEM-30 was produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. Full list in [docs/data-sources.md](docs/data-sources.md).
