@@ -161,7 +161,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#c8f25a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.3.1</small>
+    <span>Terraform</span><small>dev · v0.3.2</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -272,13 +272,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.3.1';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.3.2';   // bump with each terrain-core change (Pages caches for 10 min)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 // ---------- build worker: coverage, grid and mesh run off the main thread ----------
-const worker = new Worker('./build-worker.js?v=0.3.1', { type: 'module' });
+const worker = new Worker('./build-worker.js?v=0.3.2', { type: 'module' });
 const jobs = new Map(); let jobId = 0;
 worker.onmessage = ({ data }) => {
   if (data.extrasProgress) { V.status(`Loading lidar surface and 30 m model… ${data.extrasProgress}`); return; }

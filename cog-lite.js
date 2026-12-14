@@ -31,12 +31,22 @@ async function fetchRange(url, start, len, onBytes, tries = 3) {
 }
 
 // Persistent cache of header blocks and compressed tiles (Cache API), so a site seen before loads from disk.
-// Keys look like https://terraform.cache/<file>#t<offset>-<length>. Trimmed to the newest MAX_ENTRIES.
-const CACHE_NAME = 'terraform-cog-v1', MAX_ENTRIES = 800;
+// Keys look like https://terraform.cache/<file>/t<offset>-<length> (a path, not a #fragment: the Cache API
+// ignores fragments, which once mapped every tile of a file to one entry). Trimmed to the newest MAX_ENTRIES.
+const CACHE_NAME = 'terraform-cog-v2', MAX_ENTRIES = 800;
 let cacheP = null, puts = 0;
-function store() { return cacheP ??= (typeof caches !== 'undefined' ? caches.open(CACHE_NAME).catch(() => null) : Promise.resolve(null)); }
-const keyOf = (url, tag) => `https://terraform.cache/${encodeURIComponent(url)}#${tag}`;
-async function cacheGet(url, tag) { const c = await store(); if (!c) return null; const r = await c.match(keyOf(url, tag)); return r ? new Uint8Array(await r.arrayBuffer()) : null; }
+function store() {
+  return cacheP ??= (typeof caches !== 'undefined'
+    ? caches.delete('terraform-cog-v1').catch(() => {}).then(() => caches.open(CACHE_NAME)).catch(() => null)
+    : Promise.resolve(null));
+}
+const keyOf = (url, tag) => `https://terraform.cache/${encodeURIComponent(url)}/${tag}`;
+async function cacheGet(url, tag, expect) {
+  const c = await store(); if (!c) return null;
+  const r = await c.match(keyOf(url, tag)); if (!r) return null;
+  const b = new Uint8Array(await r.arrayBuffer());
+  return expect == null || b.length === expect ? b : null;          // never trust a cached entry of the wrong size
+}
 async function cachePut(url, tag, bytes) {
   const c = await store(); if (!c) return;
   try { await c.put(keyOf(url, tag), new Response(bytes)); } catch { return; }
@@ -56,11 +66,11 @@ export class Cog {
       let j = i; while (j + 1 < missing.length && missing[j + 1] === missing[j] + 1) j++;
       const s = missing[i], n = missing[j] - s + 1;
       const p = (async () => {
-        const cached = await Promise.all(Array.from({ length: n }, (_, k) => cacheGet(this.url, `b${s + k}`)));
+        const cached = await Promise.all(Array.from({ length: n }, (_, k) => cacheGet(this.url, `b${s + k}`, BLOCK)));
         if (cached.every(Boolean)) return cached;
         const a = new Uint8Array(await fetchRange(this.url, s * BLOCK, n * BLOCK));
         const parts = Array.from({ length: n }, (_, k) => a.subarray(k * BLOCK, (k + 1) * BLOCK));
-        parts.forEach((b, k) => { if (b.length) cachePut(this.url, `b${s + k}`, b.slice()); });
+        parts.forEach((b, k) => { if (b.length === BLOCK) cachePut(this.url, `b${s + k}`, b.slice()); });
         return parts;
       })();
       for (let k = 0; k < n; k++) this.blocks.set(s + k, p.then(a => a[k]));
@@ -169,15 +179,16 @@ export class Cog {
     const W = x1 - x0, H = y1 - y0, out = new Float32Array(Math.max(0, W * H)).fill(NaN);
     if (W <= 0 || H <= 0) return { data: out, w: 0, h: 0 };
     const tx0 = Math.floor(x0 / l.tw), tx1 = Math.floor((x1 - 1) / l.tw), ty0 = Math.floor(y0 / l.th), ty1 = Math.floor((y1 - 1) / l.th);
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 4096) throw new Error('Window too large');
     const first = ty0 * l.across + tx0, n = (ty1 - ty0) * l.across + (tx1 - tx0) + 1;
     const [offs, cnts] = await Promise.all([this.entries(l.tags[T.TileOffsets], first, n), this.entries(l.tags[T.TileByteCounts], first, n)]);
     const tiles = [];
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const k = (ty - ty0) * l.across + (tx - tx0);
-      if (cnts[k] > 0) tiles.push({ tx, ty, off: offs[k], len: cnts[k] });
+      if (cnts[k] > 0 && cnts[k] < 64 * 1048576) tiles.push({ tx, ty, off: offs[k], len: cnts[k] });
     }
     // Tiles already on disk; the rest are fetched, with neighbours merged into one request (gap up to 256 KB).
-    const hits = await Promise.all(tiles.map(t => cacheGet(this.url, `t${t.off}-${t.len}`)));
+    const hits = await Promise.all(tiles.map(t => cacheGet(this.url, `t${t.off}-${t.len}`, t.len)));
     const todo = [], waits = [];
     tiles.forEach((t, i) => {
       if (hits[i]) t.bytes = hits[i];
