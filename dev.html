@@ -350,7 +350,7 @@ document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFram
 // ---------- coverage badge ----------
 let covTimer = 0, covToken = 0, lastCov = null;
 const frameKey = f => `${f.lat.toFixed(6)},${f.lon.toFixed(6)},${f.width},${f.height},${f.shape}`;
-function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
+function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge keep ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
 function scheduleCoverage(delay = 700) {
   clearTimeout(covTimer);
   setBadge('wait', 'Checking…', 'Looking for lidar in this frame');
