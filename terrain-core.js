@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.3.0';
+import { Cog } from './cog-lite.js?v=0.3.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -72,11 +72,11 @@ function frameBounds(f, pad = 0) {
 const cogCache = new Map();          // href -> Promise<reader>
 function openCog(href) {
   if (!cogCache.has(href)) cogCache.set(href, Cog.open(href).then(c => ({
-    nodata: c.nodata, read: async (cell, box) => {
+    nodata: c.nodata, read: async (cell, box, prog = {}) => {
       const l = c.pick(cell);
       const x0 = Math.floor((box[0] - c.ox) / l.res), x1 = Math.ceil((box[2] - c.ox) / l.res);
       const y0 = Math.floor((c.oy - box[3]) / l.res), y1 = Math.ceil((c.oy - box[1]) / l.res);
-      const r = await c.read(l, x0, y0, x1, y1);
+      const r = await c.read(l, x0, y0, x1, y1, prog);
       return { data: r.data, w: r.w, h: r.h, res: l.res, wx: c.ox + Math.max(0, x0) * l.res, wy: c.oy - Math.max(0, y0) * l.res };
     },
   })).catch(async err => {
@@ -147,9 +147,9 @@ function thumbMask(tile) {
 }
 
 // Read a window of a COG covering an EPSG:3979 box at about `cell` metres. Returns a sampler.
-async function readWindow(href, box, cell) {
+async function readWindow(href, box, cell, prog) {
   const cog = await openCog(href);
-  const { data, w, h, res, wx, wy } = await cog.read(cell, box);
+  const { data, w, h, res, wx, wy } = await cog.read(cell, box, prog);
   if (!w || !h) return null;
   return {
     res, w, h,
@@ -201,10 +201,37 @@ export async function checkCoverage(f, { signal, warm = true } = {}) {
 }
 
 // ---------- build ----------
-// Build a north-up UTM height grid for the frame. Lidar first, MRDEM-30 fills any gaps.
+// Download progress shared by the reads of one build: "3.4 of 9.8 MB".
+function progress(report) {
+  let total = 0, got = 0, last = 0;
+  const say = () => { const now = performance.now(); if (now - last < 150 && got < total) return; last = now;
+    report(total ? `${(got / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB` : 'from cache'); };
+  return { onTotal: (todo) => { total += todo; say(); }, onBytes: n => { got += n; say(); } };
+}
+
+// Grid cell centres projected to EPSG:3979, once per grid.
+function cellCentres(f, nx, ny, cell) {
+  const P = proj4(utmDef(f.zone), 'EPSG:3979'), xy = new Float64Array(nx * ny * 2);
+  for (let j = 0; j < ny; j++) {
+    const n = f.ymax - (j + 0.5) * cell;
+    for (let i = 0; i < nx; i++) { const [x, y] = P.forward([f.xmin + (i + 0.5) * cell, n]); const k = j * nx + i; xy[2 * k] = x; xy[2 * k + 1] = y; }
+  }
+  return xy;
+}
+const sampleInto = (out, xy, samplers, onlyNaN = false) => {
+  let hit = 0;
+  for (let k = 0; k < out.length; k++) {
+    if (onlyNaN && !Number.isNaN(out[k])) continue;
+    for (const s of samplers) { const v = s.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { out[k] = v; hit++; break; } }
+  }
+  return hit;
+};
+
+// Build a north-up UTM height grid (bare ground, DTM) for the frame. Lidar first, MRDEM-30 fills any gaps.
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
 // Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, dsm: wantDsm = false, compare = false } = {}) {
+// Pass `cell` to force a coarser grid (the quick preview).
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -214,57 +241,55 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let tiles = coverage?.level === '30m' ? [] : await findTiles(collection, ll);
   if (!tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : 30;
-  const cell = Math.max(native, Math.ceil(Math.max(f.width, f.height) / maxCells * 4) / 4);   // 0.25 m steps
+  const cell = forceCell ?? Math.max(native, Math.ceil(Math.max(f.width, f.height) / maxCells * 4) / 4);   // 0.25 m steps
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
   step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
+  const prog = progress(d => step('read', 'run', d));
   const projectsP = findProjects(ll).catch(() => []);
-  const dsmP = wantDsm && tiles.length ? Promise.all(tiles.map(t => readWindow(t.href.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, cell).catch(() => null))) : Promise.resolve([]);
-  const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell)))).filter(Boolean);
+  const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
   step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m` : 'skipped');
 
-  // Project every grid cell centre to EPSG:3979 once.
-  const z = new Float32Array(nx * ny).fill(NaN);
-  const P = proj4(utmDef(f.zone), 'EPSG:3979');
-  const xy = new Float64Array(nx * ny * 2);
-  for (let j = 0; j < ny; j++) {
-    const n = f.ymax - (j + 0.5) * cell;
-    for (let i = 0; i < nx; i++) {
-      const [x, y] = P.forward([f.xmin + (i + 0.5) * cell, n]);
-      const k = j * nx + i; xy[2 * k] = x; xy[2 * k + 1] = y;
-    }
-  }
-  let lidarCells = 0;
-  for (let k = 0; k < z.length; k++) {
-    for (const s of lidar) { const v = s.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { z[k] = v; lidarCells++; break; } }
-  }
-
-  let gaps = z.length - lidarCells, z30 = null;
+  const z = new Float32Array(nx * ny).fill(NaN), xy = cellCentres(f, nx, ny, cell);
+  const lidarCells = sampleInto(z, xy, lidar);
   step('fill', 'run');
-  if (gaps || compare) {
+  if (lidarCells < z.length) {
     const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30);
-    if (mr && compare) { z30 = new Float32Array(z.length); for (let k = 0; k < z.length; k++) z30[k] = mr.sample(xy[2 * k], xy[2 * k + 1]); }
-    if (mr) for (let k = 0; k < z.length; k++) if (Number.isNaN(z[k])) { const v = z30 ? z30[k] : mr.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { z[k] = v; gaps--; } }
+    if (mr) sampleInto(z, xy, [mr], true);
   }
-  let dsm = null;
-  const dsmS = (await dsmP).filter(Boolean);
-  if (dsmS.length) { dsm = new Float32Array(z.length).fill(NaN); for (let k = 0; k < z.length; k++) for (const s of dsmS) { const v = s.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { dsm[k] = v; break; } } }
   step('fill', 'done', lidarCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - lidarCells / z.length))}% filled from 30 m`);
 
   step('grid', 'run');
   if (f.shape === 'circle') for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
-    if (!inFrame(f, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell)) { const k = j * nx + i; z[k] = NaN; if (z30) z30[k] = NaN; if (dsm) dsm[k] = NaN; }
+    if (!inFrame(f, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell)) z[j * nx + i] = NaN;
   let zmin = Infinity, zmax = -Infinity;
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
-  if (z30) for (let k = 0; k < z.length; k++) if (Number.isNaN(z[k])) z30[k] = NaN;
   const projects = await projectsP;
-  return { z, z30, dsm, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
-    lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', ms: performance.now() - t0 };
+  return { z, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
+    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', ms: performance.now() - t0 };
+}
+
+// Extra layers on the same grid, read after the model is on screen:
+//   dsm — lidar surface model (ground plus buildings and trees), for building and tree heights;
+//   z30 — the 30 m national model (MRDEM-30), for the before / after comparison.
+export async function buildExtras(g, { onStep = () => {} } = {}) {
+  const f = g.frame, xy = cellCentres(f, g.nx, g.ny, g.cell), { lcc } = frameBounds(f, g.cell * 2);
+  const prog = progress(d => onStep('extras', 'run', d));
+  const [dsmS, mr] = await Promise.all([
+    Promise.all(g.tiles.map(h => readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, g.cell, prog).catch(() => null))),
+    readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null),
+  ]);
+  let dsm = null, z30 = null;
+  const s = dsmS.filter(Boolean);
+  if (s.length) { dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s); }
+  if (mr) { z30 = new Float32Array(g.z.length).fill(NaN); sampleInto(z30, xy, [mr]); }
+  for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) { if (dsm) dsm[k] = NaN; if (z30) z30[k] = NaN; }
+  return { dsm, z30 };
 }
 
 // ---------- analysis ----------

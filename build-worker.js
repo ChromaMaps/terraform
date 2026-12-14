@@ -1,39 +1,67 @@
-// Terraform build worker: runs coverage checks, grid builds, mesh arrays and context data off the main thread.
+// Terraform build worker: coverage checks, grid builds, mesh arrays and context data, off the main thread.
 // One worker per page, so opened COGs, thumbnails and vector tiles stay cached between calls.
-import * as TC from './terrain-core.js?v=0.3.0';
+//
+// A build answers three times:
+//   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
+//   2. the full-detail ground model (the job's result);
+//   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
+import * as TC from './terrain-core.js?v=0.3.1';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
-let last = null;                                                    // copy of the last grid, for context requests
-let CC = null;                                                      // context-core, loaded on first use
+let last = null, extrasP = null, CC = null;
+
+function meshPack(g) {
+  const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
+  return { hs, m, buffers: [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer] };
+}
 
 onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
   try {
     if (cmd === 'coverage') {
       send({ id, ok: true, result: await TC.checkCoverage(frame, opts) });
+
     } else if (cmd === 'build') {
-      const g = await TC.buildGrid(frame, { ...opts, dsm: true, compare: true, onStep: (step, state, detail) => send({ id, step: [step, state, detail] }) });
+      extrasP = null; last = null;
+      const onStep = (step, state, detail) => send({ id, step: [step, state, detail] });
+      const full = TC.buildGrid(frame, { ...opts, onStep });
+      // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
+      const span = Math.max(frame.width, frame.height);
+      const preview = opts.preview === false ? null : TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) })
+        .then(g => { const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
+        .catch(() => {});
+      const g = await full;
+      await preview;                                                // keep the order: preview, then full
       send({ id, step: ['mesh', 'run'] });
-      last = { ...g, z: g.z.slice(), dsm: g.dsm ? g.dsm.slice() : null };
-      const hs = TC.hillshade(g, { exaggeration: 1.5 });
-      const m = TC.meshArrays(g);
-      let m30 = null, hs30 = null;
-      if (g.z30) { m30 = TC.meshArrays(g, { z: g.z30 }); hs30 = TC.hillshade(g, { exaggeration: 1.5, z: g.z30 }); }
-      send({ id, step: ['mesh', 'done', `${(m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
-      const buffers = [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer];
-      if (m30) buffers.push(m30.pos.buffer, m30.nor.buffer, m30.uv.buffer, m30.index.buffer, m30.wallPos.buffer, m30.wallNor.buffer, hs30.buffer, g.z30.buffer);
-      if (g.dsm) buffers.push(g.dsm.buffer);
-      send({ id, ok: true, result: { grid: g, hs, mesh: m, mesh30: m30, hs30 } }, buffers);
+      last = { ...g, z: g.z.slice() };
+      const p = meshPack(g);
+      send({ id, step: ['mesh', 'done', `${(p.m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
+      send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers);
+      // Extras start at once; the page asks for them with cmd 'extras'.
+      const base = last;
+      extrasP = TC.buildExtras(base, { onStep: (s, st, d) => send({ id: 0, extrasProgress: d }) }).then(x => { if (last === base) Object.assign(last, x); return x; });
+
+    } else if (cmd === 'extras') {
+      if (!extrasP) throw new Error('Build a model first');
+      const g = last, { dsm, z30 } = await extrasP;
+      let mesh30 = null, hs30 = null; const buffers = [];
+      if (z30) {
+        mesh30 = TC.meshArrays(g, { z: z30 }); hs30 = TC.hillshade(g, { exaggeration: 1.5, z: z30 });
+        buffers.push(mesh30.pos.buffer, mesh30.nor.buffer, mesh30.uv.buffer, mesh30.index.buffer, mesh30.wallPos.buffer, mesh30.wallNor.buffer, hs30.buffer);
+      }
+      send({ id, ok: true, result: { dsm: dsm ? dsm.slice() : null, z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
+
     } else if (cmd === 'context') {
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.3.0');
-      const [b, w] = await Promise.all([
-        CC.buildings(last, { dsm: last.dsm }).catch(err => ({ error: err.message })),
+      CC ??= await import('./context-core.js?v=0.3.1');
+      const [lw, b] = await Promise.all([
         CC.linesAndWater(last).catch(err => ({ error: err.message })),
+        (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),
       ]);
       const buffers = [];
       if (b.pts) buffers.push(b.pts.buffer, b.starts.buffer, b.base.buffer, b.height.buffer);
-      if (w.lp) buffers.push(w.lp.buffer, w.ls.buffer, w.lk.buffer, w.lw.buffer, w.pp.buffer, w.rs.buffer, w.rpoly.buffer, w.pk.buffer);
-      send({ id, ok: true, result: { buildings: b, lines: w } }, buffers);
+      if (lw.lp) buffers.push(lw.lp.buffer, lw.ls.buffer, lw.lk.buffer, lw.lw.buffer, lw.pp.buffer, lw.rs.buffer, lw.rpoly.buffer, lw.pk.buffer);
+      send({ id, ok: true, result: { buildings: b, lines: lw } }, buffers);
+
     } else throw new Error(`Unknown command ${cmd}`);
   } catch (err) {
     send({ id, ok: false, error: err.message || String(err) });

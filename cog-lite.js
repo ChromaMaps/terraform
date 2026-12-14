@@ -15,19 +15,37 @@ const T = { ImageWidth: 256, ImageLength: 257, BitsPerSample: 258, Compression: 
   ModelPixelScale: 33550, ModelTiepoint: 33922, GdalNoData: 42113 };
 const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8, 17: 8, 18: 8 };
 
-async function fetchRange(url, start, len, tries = 3) {
+// Range request; reports bytes as they arrive through onBytes(n).
+async function fetchRange(url, start, len, onBytes, tries = 3) {
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + len - 1}` } });
       if (r.status !== 206 && r.status !== 200) throw new Error(`HTTP ${r.status}`);
-      const buf = await r.arrayBuffer();
-      return r.status === 200 ? buf.slice(start, start + len) : buf;
+      if (r.status === 200) return (await r.arrayBuffer()).slice(start, start + len);
+      if (!onBytes || !r.body) return await r.arrayBuffer();
+      const out = new Uint8Array(len), reader = r.body.getReader(); let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; out.set(value.subarray(0, Math.min(value.length, len - got)), got); got += value.length; onBytes(value.length); }
+      return out.buffer;
     } catch (err) { if (i >= tries - 1) throw err; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
   }
 }
 
+// Persistent cache of header blocks and compressed tiles (Cache API), so a site seen before loads from disk.
+// Keys look like https://terraform.cache/<file>#t<offset>-<length>. Trimmed to the newest MAX_ENTRIES.
+const CACHE_NAME = 'terraform-cog-v1', MAX_ENTRIES = 800;
+let cacheP = null, puts = 0;
+function store() { return cacheP ??= (typeof caches !== 'undefined' ? caches.open(CACHE_NAME).catch(() => null) : Promise.resolve(null)); }
+const keyOf = (url, tag) => `https://terraform.cache/${encodeURIComponent(url)}#${tag}`;
+async function cacheGet(url, tag) { const c = await store(); if (!c) return null; const r = await c.match(keyOf(url, tag)); return r ? new Uint8Array(await r.arrayBuffer()) : null; }
+async function cachePut(url, tag, bytes) {
+  const c = await store(); if (!c) return;
+  try { await c.put(keyOf(url, tag), new Response(bytes)); } catch { return; }
+  if (++puts % 50 === 0) { const keys = await c.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await c.delete(k); }
+}
+export async function clearCache() { if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME); cacheP = null; }
+
 export class Cog {
-  constructor(url) { this.url = url; this.blocks = new Map(); }
+  constructor(url) { this.url = url; this.blocks = new Map(); this.pending = new Map(); }
 
   // Bytes [off, off + len) from cached 64 KB blocks (header, directories and tile index tables).
   async bytes(off, len) {
@@ -36,8 +54,16 @@ export class Cog {
     // fetch runs of consecutive missing blocks in one request
     for (let i = 0; i < missing.length;) {
       let j = i; while (j + 1 < missing.length && missing[j + 1] === missing[j] + 1) j++;
-      const s = missing[i], n = missing[j] - s + 1, p = fetchRange(this.url, s * BLOCK, n * BLOCK).then(buf => new Uint8Array(buf));
-      for (let k = 0; k < n; k++) this.blocks.set(s + k, p.then(a => a.subarray(k * BLOCK, (k + 1) * BLOCK)));
+      const s = missing[i], n = missing[j] - s + 1;
+      const p = (async () => {
+        const cached = await Promise.all(Array.from({ length: n }, (_, k) => cacheGet(this.url, `b${s + k}`)));
+        if (cached.every(Boolean)) return cached;
+        const a = new Uint8Array(await fetchRange(this.url, s * BLOCK, n * BLOCK));
+        const parts = Array.from({ length: n }, (_, k) => a.subarray(k * BLOCK, (k + 1) * BLOCK));
+        parts.forEach((b, k) => { if (b.length) cachePut(this.url, `b${s + k}`, b.slice()); });
+        return parts;
+      })();
+      for (let k = 0; k < n; k++) this.blocks.set(s + k, p.then(a => a[k]));
       i = j + 1;
     }
     const parts = await Promise.all(Array.from({ length: b1 - b0 + 1 }, (_, k) => this.blocks.get(b0 + k)));
@@ -138,7 +164,7 @@ export class Cog {
   pick(cell) { let best = this.levels[0]; for (const l of this.levels) if (l.res <= cell * 1.01 && l.res > best.res) best = l; return best; }
 
   // Read pixel window [x0, x1) × [y0, y1) of a level as Float32Array (nodata as NaN).
-  async read(l, x0, y0, x1, y1) {
+  async read(l, x0, y0, x1, y1, { onBytes, onTotal } = {}) {
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(l.w, x1); y1 = Math.min(l.h, y1);
     const W = x1 - x0, H = y1 - y0, out = new Float32Array(Math.max(0, W * H)).fill(NaN);
     if (W <= 0 || H <= 0) return { data: out, w: 0, h: 0 };
@@ -150,19 +176,33 @@ export class Cog {
       const k = (ty - ty0) * l.across + (tx - tx0);
       if (cnts[k] > 0) tiles.push({ tx, ty, off: offs[k], len: cnts[k] });
     }
-    // Merge tiles that sit close together in the file into one request (gap up to 256 KB).
-    tiles.sort((a, b) => a.off - b.off);
+    // Tiles already on disk; the rest are fetched, with neighbours merged into one request (gap up to 256 KB).
+    const hits = await Promise.all(tiles.map(t => cacheGet(this.url, `t${t.off}-${t.len}`)));
+    const todo = [], waits = [];
+    tiles.forEach((t, i) => {
+      if (hits[i]) t.bytes = hits[i];
+      else if (this.pending.has(t.off)) waits.push(this.pending.get(t.off).then(b => { t.bytes = b; }));   // another read is fetching it
+      else todo.push(t);
+    });
+    onTotal?.(todo.reduce((a, t) => a + t.len, 0), tiles.reduce((a, t) => a + t.len, 0));
+    todo.sort((a, b) => a.off - b.off);
     const runs = [];
-    for (const t of tiles) {
+    for (const t of todo) {
       const r = runs[runs.length - 1];
       if (r && t.off - (r.end) <= 262144 && t.off + t.len - r.start <= 16 * 1048576) { r.end = Math.max(r.end, t.off + t.len); r.tiles.push(t); }
       else runs.push({ start: t.off, end: t.off + t.len, tiles: [t] });
     }
-    const le = this.le, bpp = l.bps / 8;
-    await Promise.all(runs.map(async r => {
-      const buf = new Uint8Array(await fetchRange(this.url, r.start, r.end - r.start));
+    for (const r of runs) {
+      r.data = fetchRange(this.url, r.start, r.end - r.start, onBytes).then(b => new Uint8Array(b));
       for (const t of r.tiles) {
-        let px = await decompress(buf.subarray(t.off - r.start, t.off - r.start + t.len), l.comp, l.tw * l.th * bpp);
+        const p = r.data.then(buf => buf.subarray(t.off - r.start, t.off - r.start + t.len));
+        this.pending.set(t.off, p); p.finally(() => this.pending.delete(t.off)).catch(() => {});
+      }
+    }
+    await Promise.all(waits);
+    const le = this.le, bpp = l.bps / 8;
+    const decodeInto = async (t, src) => {
+        let px = await decompress(src, l.comp, l.tw * l.th * bpp);
         if (l.pred === 2) undoHorizontal(px, l.tw, l.th, bpp, le);
         if (l.pred === 3) px = undoFloat(px, l.tw, l.th, bpp, le);
         const dv = new DataView(px.buffer, px.byteOffset, px.byteLength);
@@ -176,8 +216,18 @@ export class Cog {
             out[o + x] = v === this.nodata || v < -1e30 || Number.isNaN(v) ? NaN : v;
           }
         }
-      }
-    }));
+    };
+    await Promise.all([
+      ...tiles.filter(t => t.bytes).map(t => decodeInto(t, t.bytes)),
+      ...runs.map(async r => {
+        const buf = await r.data;
+        for (const t of r.tiles) {
+          const src = buf.subarray(t.off - r.start, t.off - r.start + t.len);
+          cachePut(this.url, `t${t.off}-${t.len}`, src.slice());
+          await decodeInto(t, src);
+        }
+      }),
+    ]);
     return { data: out, w: W, h: H };
   }
 }

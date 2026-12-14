@@ -161,7 +161,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#c8f25a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.3</small>
+    <span>Terraform</span><small>dev · v0.3.1</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -272,23 +272,25 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.3.0';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.3.1';   // bump with each terrain-core change (Pages caches for 10 min)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 // ---------- build worker: coverage, grid and mesh run off the main thread ----------
-const worker = new Worker('./build-worker.js?v=0.3.0', { type: 'module' });
+const worker = new Worker('./build-worker.js?v=0.3.1', { type: 'module' });
 const jobs = new Map(); let jobId = 0;
 worker.onmessage = ({ data }) => {
+  if (data.extrasProgress) { V.status(`Loading lidar surface and 30 m model… ${data.extrasProgress}`); return; }
   const job = jobs.get(data.id); if (!job) return;
   if (data.step) { job.onStep?.(...data.step); return; }
+  if (data.partial) { job.onPartial?.(data.partial); return; }
   jobs.delete(data.id);
   data.ok ? job.resolve(data.result) : job.reject(new Error(data.error));
 };
 worker.onerror = e => { console.error('Worker failed', e); for (const j of jobs.values()) j.reject(new Error('The build worker stopped')); jobs.clear(); };
-const work = (cmd, f, opts, onStep) => new Promise((resolve, reject) => {
-  const id = ++jobId; jobs.set(id, { resolve, reject, onStep });
+const work = (cmd, f, opts, onStep, onPartial) => new Promise((resolve, reject) => {
+  const id = ++jobId; jobs.set(id, { resolve, reject, onStep, onPartial });
   worker.postMessage({ id, cmd, frame: { ...f }, opts });
 });
 
@@ -546,6 +548,10 @@ function stepUI(id, state, detail) {
   const li = document.querySelector(`#steps li[data-id="${id}"]`); if (!li) return;
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
   if (detail != null) li.querySelector('small').textContent = detail;
+  if (document.body.classList.contains('mode3d') && building) {
+    if (id === 'read' && state === 'run') V.status(`Preview shown · reading full lidar detail… ${detail || ''}`);
+    if (id === 'mesh' && state === 'run') V.status('Preview shown · building full-detail model…');
+  }
 }
 // On phones the frame panel folds down to its title, the lidar badge and Build.
 const fold = on => { $('framePnl').classList.toggle('min', on); $('foldBtn').setAttribute('aria-expanded', String(!on)); };
@@ -556,8 +562,8 @@ $('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProp
 
 $('buildBtn').onclick = async () => {
   if (building) return;
-  building = true; $('buildBtn').disabled = true;
   const f = frame;
+  building = f; $('buildBtn').disabled = true;
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden');
   $('buildSub').textContent = `${f.shape === 'circle' ? `Ø ${fmt(f.width)} m` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
@@ -565,10 +571,16 @@ $('buildBtn').onclick = async () => {
   try {
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
     const maxCells = innerWidth <= 760 ? 640 : 1024;
-    const { grid: g, hs, mesh, mesh30, hs30 } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); });
+    let previewShown = false;
+    const { grid: g, hs, mesh } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+      if (building !== f) return;
+      V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
+      $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Reading full lidar detail…`;
+      const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
+      previewShown = true; setMode('3d');
+    });
     window.terraform = { grid: g, hs, mesh, core: TC };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z, $('preview'));
-    const cv30 = mesh30 ? hillshadeCanvas(g, hs30, g.z30) : null;
     const url = cv.toDataURL('image/png'), corners = TC.gridCorners(g);
     if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
     else { map.addSource('preview', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade'); }
@@ -581,7 +593,8 @@ $('buildBtn').onclick = async () => {
     const pj = g.projects || [], newest = pj[0];
     const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? 'HRDEM (project not listed)' : 'none — 30 m only');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
-    V.setModel(g, mesh, cv, mesh30, cv30, newest);
+    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown });
+    V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode('3d');
@@ -693,7 +706,8 @@ const V = (() => {
   };
   const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.channel = channel; return t; };
 
-  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey) {
+  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false } = {}) {
+    const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
     dispose();
     const mesh = new THREE.Mesh(terrainGeo(m), mats.model); mesh.castShadow = mesh.receiveShadow = true;
     const wg = new THREE.BufferGeometry();
@@ -706,10 +720,34 @@ const V = (() => {
     group.add(mesh, walls, bottom, grid);
     let mesh30 = null;
     if (m30) { mesh30 = new THREE.Mesh(terrainGeo(m30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false; group.add(mesh30); }
-    M = { mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null };
+    let extrasDone; const extrasReady = new Promise(r => extrasDone = r);
+    M = { mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone };
     composeTextures();
-    group.scale.y = ex; placeSun(); setView(view); setLook(look); setCompare(compareOn);
+    group.scale.y = ex; placeSun();
+    if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
+    else setView(view);
+    setLook(look); setCompare(compareOn);
+    if (preview) { status('Preview shown · reading full lidar detail…'); return; }
+    status(null);
     loadContext();
+  }
+
+  // Lidar surface model and the 30 m comparison model, which arrive after the ground model.
+  async function setExtras(promise) {
+    const model = M;
+    try {
+      const x = await promise;
+      if (M !== model) return;
+      M.g.dsm = x.dsm; M.g.z30 = x.z30;
+      if (x.mesh30) {
+        const mesh30 = new THREE.Mesh(terrainGeo(x.mesh30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false;
+        if (M.uv1) mesh30.geometry.setAttribute('uv1', new THREE.BufferAttribute(M.uv1, 2));
+        group.add(mesh30); M.mesh30 = mesh30; M.hs30Canvas = x.hs30Canvas;
+        composeTextures(); applyLook();
+      }
+      $('cmpBtn').disabled = !M.mesh30;
+    } catch (err) { console.warn('Extras failed', err); }
+    finally { if (M === model) { M.extrasDone(); if (/surface/.test($('imgNote').textContent)) status(null); } }
   }
 
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
@@ -725,7 +763,8 @@ const V = (() => {
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
-      if (layers.trees) loadTrees();
+      await M.extrasReady;
+      if (M === model && layers.trees) loadTrees();
     } catch (err) { console.error(err); status('Could not load buildings, roads and water', 4000); }
   }
 
@@ -975,6 +1014,7 @@ const V = (() => {
     dirty = true;
   }
   function setCompare(on) {
+    $('cmpBtn').disabled = !M?.mesh30;
     compareOn = on && !!M?.mesh30;
     $('cmpBtn').classList.toggle('on', compareOn); $('cmpBar').classList.toggle('hidden', !compareOn);
     applyClipping();
@@ -1056,7 +1096,7 @@ const V = (() => {
     dirty = true;
   });
 
-  return { setModel, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { setModel, setExtras, status, wake: () => { resize(); dirty = true; }, get model() { return M; } };
 })();
 
 addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
