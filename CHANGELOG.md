@@ -10,3 +10,8 @@
 
 - Confirmed browser access to NRCan STAC, HRDEM 1 m and MRDEM-30 (CORS open, EPSG:3979); see `tests/RESULTS.md`
 - Fixed the MRDEM-30 address (the `datacube-prod-data-public` link returns 403)
+
+## v0.0.3 — 2026-12-14
+
+- GitHub Pages on: https://chromamaps.github.io/terraform/
+- Phase 0 complete: data test passes at Fort McMurray with HRDEM 1 m, 2 m and MRDEM-30; read times in `tests/RESULTS.md`

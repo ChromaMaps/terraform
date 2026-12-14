@@ -16,7 +16,22 @@ HRDEM items also carry ready-made `hillshade-dtm`, `dsm`, `coverage` (GeoPackage
 
 **Conclusion:** no proxy needed. Terraform can read NRCan lidar straight from the browser.
 
-## To do
+## 2026-12-14 — full test page on GitHub Pages
 
-- Run `tests/data-test.html` end to end (elevation and hillshade drawn) once GitHub Pages is on
-- Record read times for 1, 3 and 5 km boxes
+`https://chromamaps.github.io/terraform/tests/data-test.html`, centre 56.7267, -111.3810 (Fort McMurray), 512 × 512 grid, desktop browser.
+
+| Source | Box | Read time | Gaps | Relief |
+| --- | --- | --- | --- | --- |
+| HRDEM 1 m | 2 km | 8.5 s (+3.4 s opening the file) | none | 240.3–321.8 m |
+| HRDEM 2 m | 2 km | 6.3 s | none | 240.3–321.8 m |
+| HRDEM 1 m | 5 km | 9.6 s | none | 240.2–358.3 m |
+| MRDEM 30 m | 5 km | 12.3 s | none | 240.2–358.2 m |
+
+Elevation and hillshade drew correctly; gullies on the valley wall are clear in the 1 m hillshade.
+
+**Notes for Phase 2**
+
+- The 1 m mosaic tile is 500 000 × 500 000 px with 11 overview levels, so geotiff.js picks a coarser level for big boxes automatically.
+- Most time goes to opening the file and fetching tile headers. Cache the opened file per session and read tiles in parallel workers.
+- MRDEM-30 is one national file and slowest to open. Load it only when lidar has gaps, or in the background.
+- The test box is square in EPSG:3979, so it sits about 13° off true north at Fort McMurray. Phase 2 must reproject onto a UTM grid so the model is north-up.

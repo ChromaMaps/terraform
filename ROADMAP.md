@@ -2,17 +2,17 @@
 
 Each phase ends with something usable and a version tag. Phases 0–3 make the first useful tool: frame a site, get a 3D model, read its slopes. Tick boxes as tasks finish so anyone (Claude, Neon, a colleague) can pick up from the repo alone.
 
-## Phase 0 — Data test and repo (v0.0)
+## Phase 0 — Data test and repo (v0.0) — done 2026-12-14
 
 Prove the browser can pull NRCan lidar directly before building anything else.
 
 - [x] Create `ChromaMaps/terraform`, README, roadmap, changelog, data sources
 - [x] Test page `tests/data-test.html`: STAC search, read a COG window, draw elevation and hillshade
-- [ ] Turn on GitHub Pages (main branch, root)
+- [x] Turn on GitHub Pages (main branch, root)
 - [x] Confirm browser access (CORS) to STAC, HRDEM 1 m and MRDEM-30 from a web page
-- [ ] Run the full test page at Fort McMurray with HRDEM 1 m and 2 m
-- [ ] Run the test with MRDEM 30 m at a site with no lidar
-- [x] Record results in `tests/RESULTS.md`: CORS ok, EPSG:3979 (read times still to add)
+- [x] Run the full test page at Fort McMurray with HRDEM 1 m and 2 m
+- [x] Run the test with MRDEM 30 m (Fort McMurray, 5 km)
+- [x] Record results in `tests/RESULTS.md`: CORS ok, EPSG:3979 and read times
 
 **Done when** a heightmap from NRCan lidar shows in the browser on GitHub Pages.
 
