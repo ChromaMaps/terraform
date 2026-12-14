@@ -187,7 +187,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js';
+import * as TC from './terrain-core.js?v=0.1.2';   // bump with each terrain-core change (Pages caches for 10 min)
 
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -353,7 +353,10 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await TC.checkCoverage(f);
+    const c = await TC.checkCoverage(f, { onQuick: q => {
+      if (token !== covToken) return;
+      setBadge('wait', 'Lidar found', 'Checking whether it is 1 m or 2 m…');
+    } });
     if (token !== covToken || !c) return;
     lastCov = { key: frameKey(f), c };
     const pct = Math.round(c.lidarShare * 100);

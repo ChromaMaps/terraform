@@ -11,7 +11,7 @@
 import { fromUrl } from 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.2';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -89,13 +89,38 @@ async function openCog(href) {
   return tiffCache.get(href);
 }
 
-// STAC search: HRDEM DTM COGs overlapping a lon/lat bbox.
+// STAC search: HRDEM DTM COGs overlapping a lon/lat bbox, with each tile's thumbnail and EPSG:3979 bounds.
 export async function findTiles(collection, ll) {
   const url = `${STAC}/search?collections=${collection}&bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=20`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Elevation catalogue answered HTTP ${res.status}`);
   const json = await res.json();
-  return json.features.filter(f => f.assets && f.assets.dtm).map(f => ({ id: f.id, href: f.assets.dtm.href }));
+  return json.features.filter(f => f.assets && f.assets.dtm).map(f => {
+    const t = f.properties['proj:transform'], sh = f.properties['proj:shape'];
+    const bounds = t && sh ? [t[2], t[5] + t[4] * sh[0], t[2] + t[0] * sh[1], t[5]] : null;   // xmin, ymin, xmax, ymax
+    return { id: f.id, href: f.assets.dtm.href, thumb: f.assets.thumbnail?.href, bounds };
+  });
+}
+
+// Each tile ships a 600 px PNG where no-data is transparent (about 0.8 km a pixel on a 500 km tile).
+// Reading it takes one request, against about 15 in a row to open the COG cold.
+const thumbCache = new Map();
+function thumbMask(tile) {
+  if (!tile.thumb || !tile.bounds) return Promise.resolve(null);
+  if (!thumbCache.has(tile.thumb)) thumbCache.set(tile.thumb, (async () => {
+    const bmp = await createImageBitmap(await (await fetch(tile.thumb)).blob());
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data, w = bmp.width, h = bmp.height;
+    const [x0, y0, x1, y1] = tile.bounds;
+    const px = (x, y) => [Math.floor((x - x0) / (x1 - x0) * w), Math.floor((y1 - y) / (y1 - y0) * h)];
+    const on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4 + 3] > 10;
+    return {
+      has: (x, y) => { const [i, j] = px(x, y); return on(i, j); },
+      near: (x, y) => { const [i, j] = px(x, y); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (on(i + a, j + b)) return true; return false; },
+    };
+  })().catch(err => { thumbCache.delete(tile.thumb); throw err; }));
+  return thumbCache.get(tile.thumb);
 }
 
 // Read a window of a COG covering an EPSG:3979 box at about `cell` metres. Returns a sampler.
@@ -126,29 +151,43 @@ async function readWindow(href, box, cell) {
 }
 
 // ---------- coverage ----------
-// Quick look at which data covers the frame: samples a coarse grid of the lidar.
-export async function checkCoverage(f, { signal } = {}) {
+// Which data covers the frame. Answers in two passes:
+//   1. tile thumbnails (fast, ~0.8 km pixels): enough to say "no lidar here" at once;
+//   2. a coarse read of the COGs (exact; slow the first time a 500 km tile is opened, fast after).
+// onQuick(result) is called after pass 1 when lidar looks present.
+export async function checkCoverage(f, { signal, onQuick } = {}) {
   const { ll, lcc } = frameBounds(f);
   const N = 24, pts = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const e = f.xmin + (i + 0.5) / N * f.width, n = f.ymin + (j + 0.5) / N * f.height;
     if (inFrame(f, e, n)) pts.push(proj4(utmDef(f.zone), 'EPSG:3979', [e, n]));
   }
-  const share = async col => {
-    const tiles = await findTiles(col, ll);
-    if (signal?.aborted || !tiles.length) return { share: 0, tiles };
-    const cell = Math.max(f.width, f.height) / N;
+  // The 2 m mosaic holds all lidar (1 m sources resampled), and its files are smaller: ask it first.
+  const tiles2 = await findTiles('hrdem-mosaic-2m', ll);
+  if (!tiles2.length) return { level: '30m', lidarShare: 0, tiles: 0 };
+  const masks = (await Promise.all(tiles2.map(t => thumbMask(t).catch(() => null)))).filter(Boolean);
+  if (masks.length === tiles2.length) {
+    const near = pts.filter(([x, y]) => masks.some(m => m.near(x, y))).length;
+    if (!near) return { level: '30m', lidarShare: 0, tiles: 0, quick: true };
+    const has = pts.filter(([x, y]) => masks.some(m => m.has(x, y))).length;
+    onQuick?.({ level: 'lidar', lidarShare: has / pts.length, quick: true });
+  }
+  if (signal?.aborted) return null;
+
+  const cell = Math.max(f.width, f.height) / N;
+  const share = async tiles => {
+    if (!tiles.length) return 0;
     const samplers = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell).catch(() => null)))).filter(Boolean);
     let hit = 0; for (const [x, y] of pts) if (samplers.some(s => !Number.isNaN(s.sample(x, y)))) hit++;
-    return { share: hit / pts.length, tiles };
+    return hit / pts.length;
   };
-  // The 2 m mosaic holds all lidar (1 m sources resampled), and its files are smaller: ask it first.
-  const two = await share('hrdem-mosaic-2m');
-  if (two.share < 0.02) return { level: '30m', lidarShare: 0, tiles: 0 };
+  const two = await share(tiles2);
+  if (two < 0.02) return { level: '30m', lidarShare: 0, tiles: 0 };
   if (signal?.aborted) return null;
-  const one = await share('hrdem-mosaic-1m');
-  if (one.share >= two.share - 0.02) return { level: '1m', lidarShare: one.share, tiles: one.tiles.length };
-  return { level: '2m', lidarShare: two.share, tiles: two.tiles.length, oneShare: one.share };
+  const tiles1 = await findTiles('hrdem-mosaic-1m', ll);
+  const one = await share(tiles1);
+  if (one >= two - 0.02) return { level: '1m', lidarShare: one, tiles: tiles1.length };
+  return { level: '2m', lidarShare: two, tiles: tiles2.length, oneShare: one };
 }
 
 // ---------- build ----------
