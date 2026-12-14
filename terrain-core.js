@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { fromUrl } from 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm';
+import { Cog } from './cog-lite.js?v=0.2.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -67,26 +67,36 @@ function frameBounds(f, pad = 0) {
 }
 
 // ---------- data access ----------
-const tiffCache = new Map();          // href -> Promise<{ tiff, levels }>
-async function openCog(href) {
-  if (!tiffCache.has(href)) tiffCache.set(href, (async () => {
-    const tiff = await fromUrl(href);
-    const base = await tiff.getImage(0);
-    const [ox, oy] = base.getOrigin();                                // top-left corner, EPSG:3979 metres
-    const baseRes = base.getResolution()[0], baseW = base.getWidth();
-    const count = await tiff.getImageCount();
-    // Overviews halve the resolution at each level. Open a level only when it is needed:
-    // parsing every level of a 500 km tile up front costs tens of seconds on a cold cache.
-    const cache = new Map();
-    const level = i => {
-      if (!cache.has(i)) cache.set(i, (i ? tiff.getImage(i) : Promise.resolve(base)).then(img =>
-        ({ img, res: baseRes * baseW / img.getWidth(), w: img.getWidth(), h: img.getHeight() })));
-      return cache.get(i);
-    };
-    const pick = cell => { let i = 0; while (i + 1 < count && baseRes * 2 ** (i + 1) <= cell * 1.01) i++; return level(i); };
-    return { tiff, pick, ox, oy, nodata: base.getGDALNoData(), epsg: (base.getGeoKeys() || {}).ProjectedCSTypeGeoKey };
-  })().catch(err => { tiffCache.delete(href); throw err; }));
-  return tiffCache.get(href);
+// cog-lite reads only the index entries and tiles a window needs (see cog-lite.js for why).
+// geotiff.js 3 is the fallback for any file cog-lite cannot read.
+const cogCache = new Map();          // href -> Promise<reader>
+function openCog(href) {
+  if (!cogCache.has(href)) cogCache.set(href, Cog.open(href).then(c => ({
+    nodata: c.nodata, read: async (cell, box) => {
+      const l = c.pick(cell);
+      const x0 = Math.floor((box[0] - c.ox) / l.res), x1 = Math.ceil((box[2] - c.ox) / l.res);
+      const y0 = Math.floor((c.oy - box[3]) / l.res), y1 = Math.ceil((c.oy - box[1]) / l.res);
+      const r = await c.read(l, x0, y0, x1, y1);
+      return { data: r.data, w: r.w, h: r.h, res: l.res, wx: c.ox + Math.max(0, x0) * l.res, wy: c.oy - Math.max(0, y0) * l.res };
+    },
+  })).catch(async err => {
+    console.warn('cog-lite could not read', href, err.message, '— using geotiff.js');
+    const { fromUrl } = await import('https://cdn.jsdelivr.net/npm/geotiff@3.0.5/+esm');
+    const tiff = await fromUrl(href), base = await tiff.getImage(0), [ox, oy] = base.getOrigin();
+    const baseRes = base.getResolution()[0], baseW = base.getWidth(), nodata = base.getGDALNoData();
+    return { nodata, read: async (cell, box) => {
+      let i = 0, img = base;
+      for (let k = 1; baseRes * 2 ** k <= cell * 1.01; k++) { try { img = await tiff.getImage(k); i = k; } catch { break; } }
+      const res = baseRes * baseW / img.getWidth();
+      const x0 = Math.max(0, Math.floor((box[0] - ox) / res)), x1 = Math.min(img.getWidth(), Math.ceil((box[2] - ox) / res));
+      const y0 = Math.max(0, Math.floor((oy - box[3]) / res)), y1 = Math.min(img.getHeight(), Math.ceil((oy - box[1]) / res));
+      if (x1 <= x0 || y1 <= y0) return { data: new Float32Array(0), w: 0, h: 0, res, wx: 0, wy: 0 };
+      const [d] = await img.readRasters({ window: [x0, y0, x1, y1] });
+      const data = Float32Array.from(d, v => v === nodata || v < -1e30 ? NaN : v);
+      return { data, w: x1 - x0, h: y1 - y0, res, wx: ox + x0 * res, wy: oy - y0 * res };
+    } };
+  }).catch(err => { cogCache.delete(href); throw err; }));
+  return cogCache.get(href);
 }
 
 // STAC search: HRDEM DTM COGs overlapping a lon/lat bbox, with each tile's thumbnail and EPSG:3979 bounds.
@@ -125,14 +135,9 @@ function thumbMask(tile) {
 
 // Read a window of a COG covering an EPSG:3979 box at about `cell` metres. Returns a sampler.
 async function readWindow(href, box, cell) {
-  const { pick, ox, oy, nodata } = await openCog(href);
-  const lv = await pick(cell);                                       // coarsest level that is still fine enough
-  const x0 = Math.max(0, Math.floor((box[0] - ox) / lv.res)), x1 = Math.min(lv.w, Math.ceil((box[2] - ox) / lv.res));
-  const y0 = Math.max(0, Math.floor((oy - box[3]) / lv.res)), y1 = Math.min(lv.h, Math.ceil((oy - box[1]) / lv.res));
-  if (x1 <= x0 || y1 <= y0) return null;
-  const [data] = await lv.img.readRasters({ window: [x0, y0, x1, y1] });
-  const w = x1 - x0, h = y1 - y0, res = lv.res, wx = ox + x0 * res, wy = oy - y0 * res;
-  const ok = v => v !== nodata && v > -500 && v < 9000 && !Number.isNaN(v);
+  const cog = await openCog(href);
+  const { data, w, h, res, wx, wy } = await cog.read(cell, box);
+  if (!w || !h) return null;
   return {
     res, w, h,
     // Bilinear sample at an EPSG:3979 point; NaN where there is no data.
@@ -140,12 +145,11 @@ async function readWindow(href, box, cell) {
       const fx = (x - wx) / res - 0.5, fy = (wy - y) / res - 0.5;
       const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
       if (i < -1 || j < -1 || i >= w || j >= h) return NaN;
-      const at = (a, b) => { a = Math.min(w - 1, Math.max(0, a)); b = Math.min(h - 1, Math.max(0, b)); const v = data[b * w + a]; return ok(v) ? v : NaN; };
+      const at = (a, b) => { a = Math.min(w - 1, Math.max(0, a)); b = Math.min(h - 1, Math.max(0, b)); return data[b * w + a]; };
       const v00 = at(i, j), v10 = at(i + 1, j), v01 = at(i, j + 1), v11 = at(i + 1, j + 1);
-      if (!Number.isNaN(v00) && !Number.isNaN(v10) && !Number.isNaN(v01) && !Number.isNaN(v11))
+      if (v00 === v00 && v10 === v10 && v01 === v01 && v11 === v11)        // none is NaN
         return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
-      const near = at(Math.round(fx), Math.round(fy));               // edge of the data: nearest valid cell
-      return near;
+      return at(Math.round(fx), Math.round(fy));                         // edge of the data: nearest cell
     },
   };
 }

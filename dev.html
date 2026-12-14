@@ -249,13 +249,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.2.0';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.2.1';   // bump with each terrain-core change (Pages caches for 10 min)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 // ---------- build worker: coverage, grid and mesh run off the main thread ----------
-const worker = new Worker('./build-worker.js?v=0.2.0', { type: 'module' });
+const worker = new Worker('./build-worker.js?v=0.2.1', { type: 'module' });
 const jobs = new Map(); let jobId = 0;
 worker.onmessage = ({ data }) => {
   const job = jobs.get(data.id); if (!job) return;

@@ -1,6 +1,6 @@
 // Terraform build worker: runs coverage checks, grid builds and mesh arrays off the main thread.
 // One worker per page, so opened COGs and thumbnails stay cached between calls.
-import * as TC from './terrain-core.js?v=0.2.0';
+import * as TC from './terrain-core.js?v=0.2.1';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 
