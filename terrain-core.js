@@ -11,7 +11,7 @@
 import { fromUrl } from 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.1.3';
+export const VERSION = '0.2.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -264,4 +264,74 @@ export function hillshade(g, { azimuth = 315, altitude = 45, exaggeration = 1 } 
 export function gridCorners(g) {
   const x1 = g.x0 + g.nx * g.cell, y1 = g.y0 - g.ny * g.cell;
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
+}
+
+// ---------- 3D mesh ----------
+// Vertex arrays for a three.js model of the grid, in metres: x east, y up (height above zmin), z south.
+// Quads with a missing corner are left out (circle edges, gaps). Walls drop from every outer edge to the base.
+export function meshArrays(g, { baseDepth } = {}) {
+  const { z, nx, ny, cell, zmin, zmax } = g;
+  const relief = zmax - zmin, base = -(baseDepth ?? Math.max(8, relief * 0.22));
+  const N = nx * ny, cx = (nx - 1) / 2, cz = (ny - 1) / 2;
+  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
+  const ok = k => !Number.isNaN(z[k]);
+  const h = (i, j) => { const k = j * nx + i; return ok(k) ? z[k] - zmin : NaN; };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, c = h(i, j), y = Number.isNaN(c) ? 0 : c;
+    pos[3 * k] = (i - cx) * cell; pos[3 * k + 1] = y; pos[3 * k + 2] = (j - cz) * cell;
+    uv[2 * k] = nx > 1 ? i / (nx - 1) : 0; uv[2 * k + 1] = ny > 1 ? 1 - j / (ny - 1) : 0;
+    // Central differences, falling back to one side at edges and gaps.
+    let il = i > 0 ? i - 1 : i, ir = i < nx - 1 ? i + 1 : i, ju = j > 0 ? j - 1 : j, jd = j < ny - 1 ? j + 1 : j;
+    let hl = h(il, j), hr = h(ir, j), hu = h(i, ju), hd = h(i, jd);
+    if (Number.isNaN(hl)) { hl = y; il = i; } if (Number.isNaN(hr)) { hr = y; ir = i; }
+    if (Number.isNaN(hu)) { hu = y; ju = j; } if (Number.isNaN(hd)) { hd = y; jd = j; }
+    const dx = ir > il ? (hr - hl) / ((ir - il) * cell) : 0, dz = jd > ju ? (hd - hu) / ((jd - ju) * cell) : 0;
+    const len = Math.hypot(dx, 1, dz);
+    nor[3 * k] = -dx / len; nor[3 * k + 1] = 1 / len; nor[3 * k + 2] = -dz / len;
+  }
+  const quad = (i, j) => i >= 0 && j >= 0 && i < nx - 1 && j < ny - 1 &&
+    ok(j * nx + i) && ok(j * nx + i + 1) && ok((j + 1) * nx + i) && ok((j + 1) * nx + i + 1);
+  let nq = 0; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) if (quad(i, j)) nq++;
+  const index = new Uint32Array(nq * 6); let p = 0;
+  const wp = [], wn = [];
+  const wall = (ka, kb, nxv, nzv) => {                               // two top vertices, outward normal
+    const ax = pos[3 * ka], ay = pos[3 * ka + 1], az = pos[3 * ka + 2], bx = pos[3 * kb], by = pos[3 * kb + 1], bz = pos[3 * kb + 2];
+    wp.push(ax, ay, az, bx, by, bz, bx, base, bz, ax, ay, az, bx, base, bz, ax, base, az);
+    for (let t = 0; t < 6; t++) wn.push(nxv, 0, nzv);
+  };
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (!quad(i, j)) continue;
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    index[p++] = a; index[p++] = c; index[p++] = b; index[p++] = b; index[p++] = c; index[p++] = d;
+    if (!quad(i, j - 1)) wall(b, a, 0, -1);
+    if (!quad(i, j + 1)) wall(c, d, 0, 1);
+    if (!quad(i - 1, j)) wall(a, c, -1, 0);
+    if (!quad(i + 1, j)) wall(d, b, 1, 0);
+  }
+  return { pos, nor, uv, index, wallPos: new Float32Array(wp), wallNor: new Float32Array(wn), base, relief,
+    width: (nx - 1) * cell, depth: (ny - 1) * cell };
+}
+
+// Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
+// Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected
+// exactly and the rest interpolated: the UTM-to-Mercator warp is smooth over a few kilometres.
+export function mercatorUV(g, m) {
+  const C = 32, world = 256 * 2 ** m.z, ctl = new Float64Array((C + 1) * (C + 1) * 2);
+  const gx = (g.nx - 1) * g.cell, gy = (g.ny - 1) * g.cell, e0 = g.x0 + g.cell / 2, n0 = g.y0 - g.cell / 2;
+  for (let b = 0; b <= C; b++) for (let a = 0; a <= C; a++) {
+    const [lon, lat] = fromUTM(g.zone, e0 + a / C * gx, n0 - b / C * gy), s = Math.sin(lat * Math.PI / 180);
+    const px = (lon + 180) / 360 * world - m.x0, py = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - m.y0;
+    const k = (b * (C + 1) + a) * 2; ctl[k] = px / m.width; ctl[k + 1] = 1 - py / m.height;
+  }
+  const out = new Float32Array(g.nx * g.ny * 2);
+  for (let j = 0; j < g.ny; j++) {
+    const fy = g.ny > 1 ? j / (g.ny - 1) * C : 0, b = Math.min(C - 1, Math.floor(fy)), ty = fy - b;
+    for (let i = 0; i < g.nx; i++) {
+      const fx = g.nx > 1 ? i / (g.nx - 1) * C : 0, a = Math.min(C - 1, Math.floor(fx)), tx = fx - a;
+      const k00 = (b * (C + 1) + a) * 2, k10 = k00 + 2, k01 = k00 + (C + 1) * 2, k11 = k01 + 2, o = (j * g.nx + i) * 2;
+      for (let q = 0; q < 2; q++)
+        out[o + q] = (ctl[k00 + q] * (1 - tx) + ctl[k10 + q] * tx) * (1 - ty) + (ctl[k01 + q] * (1 - tx) + ctl[k11 + q] * tx) * ty;
+    }
+  }
+  return out;
 }

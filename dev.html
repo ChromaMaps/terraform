@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Terraform · ChromaMaps</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
 <style>
   /* Glass style shared with Slope Walk (v16 layout): one glass bar on top, glass panels below it. */
   :root { --bg:#0f1418; --ink:#e6ecef; --mute:#8a9aa5; --acc:#c8f25a; --warn:#f2c14e; --line:rgba(255,255,255,.12); }
@@ -100,6 +104,26 @@
   .centre { width:12px; height:12px; border-radius:50%; background:var(--acc); border:2px solid #10160a; box-shadow:0 0 0 4px rgba(200,242,90,.25); cursor:move; }
   #toast { position:fixed; z-index:40; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); padding:8px 14px; border-radius:999px; background:rgba(16,22,27,.92); border:1px solid var(--line); color:var(--ink); }
 
+  /* ---- 3D view ---- */
+  #view3d { position:fixed; inset:0; z-index:10; background:radial-gradient(120% 90% at 50% 35%, #26313a 0%, #141b20 55%, #0b0f12 100%); }
+  #view3d canvas { display:block; outline:none; touch-action:none; }
+  #view3d .labels { position:absolute; inset:0; pointer-events:none; }
+  .lbl { font:500 11px ui-monospace, "JetBrains Mono", monospace; color:#dfe6ea; background:rgba(14,19,23,.62); padding:1px 6px; border-radius:6px; white-space:nowrap; }
+  #bar3d { position:fixed; z-index:25; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:8px; padding:6px;
+           border-radius:999px; background:rgba(14,19,23,.5); backdrop-filter:blur(16px) saturate(1.3); -webkit-backdrop-filter:blur(16px) saturate(1.3);
+           border:1px solid rgba(255,255,255,.14); box-shadow:0 14px 30px -18px #000c; max-width:calc(100vw - 20px); box-sizing:border-box; }
+  #bar3d .vx { display:flex; align-items:center; gap:8px; padding:0 8px 0 10px; color:#dfe6ea; white-space:nowrap; }
+  #bar3d .vx b { min-width:30px; font-variant-numeric:tabular-nums; }
+  #bar3d input[type=range] { width:110px; margin:0; }
+  #info3d { position:fixed; z-index:24; top:calc(78px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); padding:8px 12px; border-radius:14px;
+            background:rgba(16,22,27,.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line); color:var(--mute); font-size:12px; line-height:1.5; }
+  #info3d b { color:#fff; font-weight:600; }
+  #compass { position:fixed; z-index:24; top:calc(80px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); width:52px; height:52px; border-radius:50%;
+             background:rgba(16,22,27,.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--line); display:grid; place-items:center; }
+  #compass svg { width:40px; height:40px; transition:transform .05s linear; }
+  #imgNote { position:fixed; z-index:25; left:50%; transform:translateX(-50%); bottom:calc(72px + env(safe-area-inset-bottom)); padding:6px 12px; border-radius:999px; background:rgba(16,22,27,.86); border:1px solid var(--line); font-size:12px; color:var(--ink); }
+  body.mode3d #framePnl, body.mode3d #buildPnl { display:none !important; }
+
   .maplibregl-ctrl-attrib { background:rgba(14,19,23,.6) !important; color:#aab4ba; font-size:10.5px; }
   .maplibregl-ctrl-attrib a { color:#cfd8dc; }
   .maplibregl-ctrl-group { background:rgba(16,22,27,.86); border:1px solid var(--line); }
@@ -113,6 +137,10 @@
     #framePnl { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); right:10px; width:auto; max-height:46vh; }
     #buildPnl { top:calc(70px + env(safe-area-inset-top)); left:10px; width:auto; max-height:38vh; }
     #foldBtn { display:block; }
+    #bar3d { left:10px; right:10px; transform:none; overflow-x:auto; scrollbar-width:none; }
+    #bar3d::-webkit-scrollbar { display:none; }
+    #bar3d .seg, #bar3d .gb, #bar3d .vx { flex:none; }
+    #info3d { display:none; }
   }
 </style>
 </head>
@@ -122,7 +150,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#c8f25a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.1</small>
+    <span>Terraform</span><small>dev · v0.2</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -130,7 +158,11 @@
     <div id="results" class="pnl hidden" role="listbox"></div>
   </div>
   <div class="sp"></div>
-  <div class="seg" role="group" aria-label="Base map">
+  <div class="seg" id="modeSeg" role="group" aria-label="Map or 3D model">
+    <button type="button" data-mode="map" class="on">Map</button>
+    <button type="button" data-mode="3d" disabled title="Build a model first">3D</button>
+  </div>
+  <div class="seg" id="baseSeg" role="group" aria-label="Base map">
     <button type="button" data-base="imagery" class="on">Imagery</button>
     <button type="button" data-base="dark">Dark</button>
   </div>
@@ -176,7 +208,7 @@
     <li data-id="read"><span class="ic"></span><span class="t">Read elevation<small></small></span></li>
     <li data-id="fill"><span class="ic"></span><span class="t">Fill gaps from 30 m<small></small></span></li>
     <li data-id="grid"><span class="ic"></span><span class="t">Make height grid<small></small></span></li>
-    <li data-id="model" class="later"><span class="ic"></span><span class="t">Build 3D model<small>Coming in Phase 2</small></span></li>
+    <li data-id="mesh"><span class="ic"></span><span class="t">Build 3D model<small></small></span></li>
   </ol>
   <div id="result" class="hidden">
     <h4>Hillshade preview</h4>
@@ -189,11 +221,53 @@
   </div>
 </aside>
 
+<div id="view3d" class="hidden" aria-label="3D terrain model. Drag to orbit, right-drag to pan, scroll to zoom."></div>
+<div id="info3d" class="hidden"></div>
+<div id="compass" class="hidden" title="North">
+  <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#c8f25a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#5d6a72"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#16200a" font-family="system-ui">N</text></svg>
+</div>
+<div id="imgNote" class="hidden" role="status"></div>
+<div id="bar3d" class="hidden">
+  <div class="seg" role="group" aria-label="Look">
+    <button type="button" data-look="model" class="on">Model</button>
+    <button type="button" data-look="imagery">Imagery</button>
+    <button type="button" data-look="hillshade">Hillshade</button>
+  </div>
+  <label class="vx">Vertical × <b id="vxVal">1.5</b><input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration"></label>
+  <div class="seg" role="group" aria-label="View">
+    <button type="button" data-view="persp" class="on" title="Perspective">Persp</button>
+    <button type="button" data-view="axo" title="Axonometric">Axo</button>
+    <button type="button" data-view="plan" title="Plan, north up">Plan</button>
+  </div>
+  <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
+    <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
+  <button type="button" id="resetBtn" class="gb" title="Reset view">
+    <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
+</div>
+
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.1.3';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.2.0';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ---------- build worker: coverage, grid and mesh run off the main thread ----------
+const worker = new Worker('./build-worker.js?v=0.2.0', { type: 'module' });
+const jobs = new Map(); let jobId = 0;
+worker.onmessage = ({ data }) => {
+  const job = jobs.get(data.id); if (!job) return;
+  if (data.step) { job.onStep?.(...data.step); return; }
+  jobs.delete(data.id);
+  data.ok ? job.resolve(data.result) : job.reject(new Error(data.error));
+};
+worker.onerror = e => { console.error('Worker failed', e); for (const j of jobs.values()) j.reject(new Error('The build worker stopped')); jobs.clear(); };
+const work = (cmd, f, opts, onStep) => new Promise((resolve, reject) => {
+  const id = ++jobId; jobs.set(id, { resolve, reject, onStep });
+  worker.postMessage({ id, cmd, frame: { ...f }, opts });
+});
 
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -359,7 +433,7 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await TC.checkCoverage(f);
+    const c = await work('coverage', f);
     if (token !== covToken || !c) return;
     lastCov = { key: frameKey(f), c };
     const pct = Math.round(c.lidarShare * 100);
@@ -448,9 +522,9 @@ $('buildBtn').onclick = async () => {
   let current = 'find';
   try {
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
-    const g = await TC.buildGrid(f, { coverage, onStep: (id, s, d) => { current = id; stepUI(id, s, d); } });
-    window.terraform = { grid: g, core: TC };                          // handy for testing in the console; Phase 2 builds from this
-    const hs = TC.hillshade(g, { exaggeration: 1.5 });
+    const maxCells = innerWidth <= 760 ? 640 : 1024;
+    const { grid: g, hs, mesh } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); });
+    window.terraform = { grid: g, hs, mesh, core: TC };               // handy for testing in the console
     const cv = $('preview'); cv.width = g.nx; cv.height = g.ny;
     const ctx = cv.getContext('2d'), im = ctx.createImageData(g.nx, g.ny);
     for (let k = 0; k < hs.length; k++) {
@@ -470,12 +544,229 @@ $('buildBtn').onclick = async () => {
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
+    V.setModel(g, mesh, cv);
+    $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b><br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
+    const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
+    setMode('3d');
   } catch (err) {
     console.error(err);
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
   } finally { building = false; $('buildBtn').disabled = false; }
 };
+
+
+// ---------- Map / 3D switch ----------
+function setMode(m) {
+  const is3d = m === '3d';
+  document.body.classList.toggle('mode3d', is3d);
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  for (const id of ['view3d', 'bar3d', 'info3d', 'compass']) $(id).classList.toggle('hidden', !is3d);
+  $('baseSeg').classList.toggle('hidden', is3d);
+  if (!is3d) $('imgNote').classList.add('hidden');
+  if (is3d) V.wake(); else map.resize();
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea')) return;
+  if (e.key === 'm' || e.key === 'M') setMode('map');
+  if ((e.key === '3') && !document.querySelector('[data-mode="3d"]').disabled) setMode('3d');
+});
+
+// ---------- 3D viewer (three.js) ----------
+const V = (() => {
+  const el = $('view3d');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  el.appendChild(renderer.domElement);
+  const labelR = new CSS2DRenderer(); labelR.domElement.className = 'labels'; el.appendChild(labelR.domElement);
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8d989f, 1.35));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.5;
+  scene.add(sun, sun.target);
+
+  const persp = new THREE.PerspectiveCamera(35, 1, 1, 400000);
+  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -400000, 400000);
+  const ctlP = new OrbitControls(persp, renderer.domElement), ctlO = new OrbitControls(ortho, renderer.domElement);
+  for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => dirty = true); }
+  ctlO.enabled = false;
+  let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
+
+  const group = new THREE.Group(); scene.add(group);
+  const mats = {
+    model: new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: 0.92, metalness: 0 }),
+    imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
+    hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  };
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
+  let M = null;                                                      // current model: { mesh, walls, bottom, grid, g, m, size }
+
+  function dispose() {
+    if (!M) return;
+    for (const o of [M.mesh, M.walls, M.bottom]) o.geometry.dispose();
+    M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
+    group.clear();
+    for (const k of ['imagery', 'hillshade']) { mats[k].map?.dispose(); mats[k].map = null; mats[k].needsUpdate = true; }
+    M = null;
+  }
+
+  function niceStep(span) { for (const s of [25, 50, 100, 200, 250, 500, 1000, 2000]) if (span / s <= 6) return s; return 5000; }
+  function makeGrid(m) {
+    const gr = new THREE.Group(), W = m.width, D = m.depth, step = niceStep(Math.max(W, D)), pad = step * 0.35;
+    const pts = [], x0 = -W / 2, z1 = D / 2, y = m.base;
+    for (let d = 0; d <= W + 1e-6; d += step) pts.push(x0 + d, y, -D / 2 - pad, x0 + d, y, z1 + pad);
+    for (let d = 0; d <= D + 1e-6; d += step) pts.push(-W / 2 - pad, y, z1 - d, W / 2 + pad, y, z1 - d);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    gr.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9aa8b0, transparent: true, opacity: 0.45 })));
+    const label = (text, px, pz) => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = text; const o = new CSS2DObject(d); o.position.set(px, y, pz); gr.add(o); };
+    const fmtD = d => d === 0 ? '0' : d >= 1000 ? `${fmt(d / 1000, d % 1000 ? 1 : 0)} km` : `${d} m`;
+    for (let d = 0; d <= W + 1e-6; d += step) label(fmtD(d), x0 + d, z1 + pad * 1.6);
+    for (let d = step; d <= D + 1e-6; d += step) label(fmtD(d), -W / 2 - pad * 1.9, z1 - d);
+    return gr;
+  }
+
+  function placeSun() {
+    if (!M) return;
+    const S = Math.max(M.m.width, M.m.depth), alt = 38 * Math.PI / 180, az = 315 * Math.PI / 180;   // from the north-west
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
+    const c = sun.shadow.camera; c.left = c.bottom = -S * 0.8; c.right = c.top = S * 0.8; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
+  }
+
+  function setModel(g, m, hsCanvas) {
+    dispose();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, mats[look === 'imagery' ? 'model' : look]); mesh.castShadow = mesh.receiveShadow = true;
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.BufferAttribute(m.wallPos, 3)); wg.setAttribute('normal', new THREE.BufferAttribute(m.wallNor, 3));
+    const walls = new THREE.Mesh(wg, wallMat); walls.receiveShadow = true;
+    const bg = g.frame.shape === 'circle' ? new THREE.CircleGeometry(m.width / 2, 128) : new THREE.PlaneGeometry(m.width, m.depth);
+    bg.rotateX(Math.PI / 2);
+    const bottom = new THREE.Mesh(bg, wallMat); bottom.position.y = m.base;
+    const grid = makeGrid(m); grid.visible = $('gridBtn').classList.contains('on');
+    group.add(mesh, walls, bottom, grid);
+    M = { mesh, walls, bottom, grid, g, m, imagery: null };
+    const hsTex = new THREE.CanvasTexture(hsCanvas); hsTex.colorSpace = THREE.SRGBColorSpace; hsTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    mats.hillshade.map = hsTex; mats.hillshade.needsUpdate = true;
+    group.scale.y = ex; placeSun(); setView(view); setLook(look);
+  }
+
+  // Imagery: stitch Esri tiles (Web Mercator) over the grid and map them with a second set of texture coordinates.
+  async function loadImagery() {
+    if (!M || M.imagery) return M?.imagery;
+    const g = M.g, note = $('imgNote');
+    const corners = TC.gridCorners(g), lons = corners.map(c => c[0]), lats = corners.map(c => c[1]);
+    const lat = (Math.min(...lats) + Math.max(...lats)) / 2, span = Math.max(M.m.width, M.m.depth);
+    const target = Math.max(g.cell * 0.7, span / 4096);
+    let z = Math.max(10, Math.min(19, Math.floor(Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) / target))));
+    const tx = (lon, z) => (lon + 180) / 360 * 2 ** z;
+    const ty = (la, z) => { const s = Math.sin(la * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };
+    let x0, x1, y0, y1;
+    for (;;) {
+      x0 = Math.floor(tx(Math.min(...lons), z)); x1 = Math.floor(tx(Math.max(...lons), z));
+      y0 = Math.floor(ty(Math.max(...lats), z)); y1 = Math.floor(ty(Math.min(...lats), z));
+      if ((x1 - x0 + 1) * 256 <= 4096 && (y1 - y0 + 1) * 256 <= 4096) break; z--;
+    }
+    const cv = document.createElement('canvas'); cv.width = (x1 - x0 + 1) * 256; cv.height = (y1 - y0 + 1) * 256;
+    const ctx = cv.getContext('2d'); let done = 0; const total = (x1 - x0 + 1) * (y1 - y0 + 1);
+    note.textContent = 'Loading imagery…'; note.classList.remove('hidden');
+    const model = M;
+    M.imagery = (async () => {
+      const jobs = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) jobs.push(new Promise(res => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => { ctx.drawImage(im, (x - x0) * 256, (y - y0) * 256); res(); note.textContent = `Loading imagery… ${++done} of ${total}`; };
+        im.onerror = () => res();
+        im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+      }));
+      await Promise.all(jobs);
+      if (M !== model) return;
+      const uv1 = TC.mercatorUV(g, { z, x0: x0 * 256, y0: y0 * 256, width: cv.width, height: cv.height });
+      M.mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.channel = 1;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      mats.imagery.map = tex; mats.imagery.needsUpdate = true;
+      note.classList.add('hidden');
+      if (look === 'imagery') M.mesh.material = mats.imagery;
+      dirty = true;
+    })();
+    return M.imagery;
+  }
+
+  function setLook(l) {
+    look = l;
+    document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === l));
+    if (!M) return;
+    if (l === 'imagery') { if (mats.imagery.map) M.mesh.material = mats.imagery; else loadImagery(); }
+    else M.mesh.material = mats[l];
+    M.mesh.castShadow = l !== 'hillshade';
+    dirty = true;
+  }
+
+  function aspect() { return el.clientWidth / Math.max(1, el.clientHeight); }
+  function setView(v) {
+    view = v;
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+    if (!M) return;
+    const S = Math.max(M.m.width, M.m.depth), target = new THREE.Vector3(0, M.m.relief * 0.3 * ex, 0);
+    const place = (camera, az, el2, dist) => {
+      const a = az * Math.PI / 180, e = el2 * Math.PI / 180;
+      camera.position.set(target.x + Math.sin(a) * Math.cos(e) * dist, target.y + Math.sin(e) * dist, target.z + Math.cos(a) * Math.cos(e) * dist);
+    };
+    ctl.enabled = false;
+    if (v === 'persp') {
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, -28, 34, S * 1.45);
+      ctlP.enableRotate = true;
+    } else {
+      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.6 : 0.68); ortho.zoom = 1;
+      if (v === 'plan') { ortho.up.set(0, 0, -1); place(ortho, 0, 89.999, S * 3); ctlO.enableRotate = false; }
+      else { ortho.up.set(0, 1, 0); place(ortho, -45, 35.264, S * 3); ctlO.enableRotate = true; }
+    }
+    ctl.enabled = true; ctl.target.copy(target); cam.lookAt(target);
+    resize(); ctl.update(); dirty = true;
+  }
+
+  function resize() {
+    const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+    labelR.setSize(w, h);
+    persp.aspect = w / h; persp.updateProjectionMatrix();
+    ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix();
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(el);
+
+  const compass = $('compass').querySelector('svg');
+  function loop() {
+    requestAnimationFrame(loop);
+    if (el.classList.contains('hidden')) return;
+    const moved = ctl.update();
+    if (!moved && !dirty) return;
+    renderer.render(scene, cam); labelR.render(scene, cam);
+    const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
+    compass.style.transform = `rotate(${az}rad)`;
+    dirty = false;
+  }
+  requestAnimationFrame(loop);
+
+  // Controls in the 3D bar.
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => setLook(b.dataset.look));
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('vx').oninput = () => { ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; dirty = true; };
+  $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
+  $('resetBtn').onclick = () => setView(view);
+
+  return { setModel, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+})();
 
 addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
 </script>
