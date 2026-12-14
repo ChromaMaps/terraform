@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.2.1';
+import { Cog } from './cog-lite.js?v=0.3.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -112,6 +112,19 @@ export async function findTiles(collection, ll) {
   });
 }
 
+// Lidar acquisition projects over a lon/lat bbox, newest first: { id, name, date, year }.
+// The HRDEM Mosaic shows the newest survey for each place; older projects support change detection.
+export async function findProjects(ll) {
+  const res = await fetch(`${STAC}/search?collections=hrdem-lidar&bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=50`);
+  if (!res.ok) return [];
+  const json = await res.json();
+  return json.features.map(f => {
+    const date = f.properties.datetime || f.properties.start_datetime || '';
+    const name = f.id.replace(/_UTM\d+/i, '').replace(/-\d+m$/i, '').replace(/_(\d{4})$/, ' $1').replace(/^([A-Z]{2})-/, '$1 · ').replace(/_/g, ' ');
+    return { id: f.id, name, date: date.slice(0, 10), year: +date.slice(0, 4) || null, dtm: f.assets?.dtm?.href, dsm: f.assets?.dsm?.href };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
 // Each tile ships a 600 px PNG where no-data is transparent (about 0.8 km a pixel on a 500 km tile).
 // Reading it takes one request, against about 15 in a row to open the COG cold.
 const thumbCache = new Map();
@@ -191,7 +204,7 @@ export async function checkCoverage(f, { signal, warm = true } = {}) {
 // Build a north-up UTM height grid for the frame. Lidar first, MRDEM-30 fills any gaps.
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
 // Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage } = {}) {
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, dsm: wantDsm = false, compare = false } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -208,6 +221,8 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
+  const projectsP = findProjects(ll).catch(() => []);
+  const dsmP = wantDsm && tiles.length ? Promise.all(tiles.map(t => readWindow(t.href.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, cell).catch(() => null))) : Promise.resolve([]);
   const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell)))).filter(Boolean);
   step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m` : 'skipped');
 
@@ -227,29 +242,35 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     for (const s of lidar) { const v = s.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { z[k] = v; lidarCells++; break; } }
   }
 
-  let gaps = z.length - lidarCells;
+  let gaps = z.length - lidarCells, z30 = null;
   step('fill', 'run');
-  if (gaps) {
+  if (gaps || compare) {
     const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30);
-    if (mr) for (let k = 0; k < z.length; k++) if (Number.isNaN(z[k])) { const v = mr.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { z[k] = v; gaps--; } }
+    if (mr && compare) { z30 = new Float32Array(z.length); for (let k = 0; k < z.length; k++) z30[k] = mr.sample(xy[2 * k], xy[2 * k + 1]); }
+    if (mr) for (let k = 0; k < z.length; k++) if (Number.isNaN(z[k])) { const v = z30 ? z30[k] : mr.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { z[k] = v; gaps--; } }
   }
+  let dsm = null;
+  const dsmS = (await dsmP).filter(Boolean);
+  if (dsmS.length) { dsm = new Float32Array(z.length).fill(NaN); for (let k = 0; k < z.length; k++) for (const s of dsmS) { const v = s.sample(xy[2 * k], xy[2 * k + 1]); if (!Number.isNaN(v)) { dsm[k] = v; break; } } }
   step('fill', 'done', lidarCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - lidarCells / z.length))}% filled from 30 m`);
 
   step('grid', 'run');
   if (f.shape === 'circle') for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
-    if (!inFrame(f, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell)) z[j * nx + i] = NaN;
+    if (!inFrame(f, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell)) { const k = j * nx + i; z[k] = NaN; if (z30) z30[k] = NaN; if (dsm) dsm[k] = NaN; }
   let zmin = Infinity, zmax = -Infinity;
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
-  return { z, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
+  if (z30) for (let k = 0; k < z.length; k++) if (Number.isNaN(z[k])) z30[k] = NaN;
+  const projects = await projectsP;
+  return { z, z30, dsm, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
     lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', ms: performance.now() - t0 };
 }
 
 // ---------- analysis ----------
 // Horn hillshade, 0..1 (NaN outside data). Azimuth and altitude in degrees.
-export function hillshade(g, { azimuth = 315, altitude = 45, exaggeration = 1 } = {}) {
-  const { z, nx, ny, cell } = g, out = new Float32Array(nx * ny).fill(NaN);
+export function hillshade(g, { azimuth = 315, altitude = 45, exaggeration = 1, z = g.z } = {}) {
+  const { nx, ny, cell } = g, out = new Float32Array(nx * ny).fill(NaN);
   const az = (360 - azimuth + 90) * Math.PI / 180, alt = altitude * Math.PI / 180;
   const at = (i, j) => { i = Math.min(nx - 1, Math.max(0, i)); j = Math.min(ny - 1, Math.max(0, j)); return z[j * nx + i]; };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -273,8 +294,8 @@ export function gridCorners(g) {
 // ---------- 3D mesh ----------
 // Vertex arrays for a three.js model of the grid, in metres: x east, y up (height above zmin), z south.
 // Quads with a missing corner are left out (circle edges, gaps). Walls drop from every outer edge to the base.
-export function meshArrays(g, { baseDepth } = {}) {
-  const { z, nx, ny, cell, zmin, zmax } = g;
+export function meshArrays(g, { baseDepth, z = g.z } = {}) {
+  const { nx, ny, cell, zmin, zmax } = g;
   const relief = zmax - zmin, base = -(baseDepth ?? Math.max(8, relief * 0.22));
   const N = nx * ny, cx = (nx - 1) / 2, cz = (ny - 1) / 2;
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
