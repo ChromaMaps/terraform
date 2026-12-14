@@ -5,17 +5,24 @@
 //   Streams, lakes, wetlands in Alberta: Government of Alberta base hydrography (Open Government Licence – Alberta).
 // Model coordinates: x east, z south, metres from the grid centre (as terrain-core meshArrays).
 
-import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
+import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.3.3';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.4.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
 export const AB_HYDRO = 'https://geospatial.alberta.ca/titan/rest/services/environment/base_water_feature/MapServer';
 
 const ROAD_WIDTH = { motorway: 16, trunk: 14, primary: 12, secondary: 10, tertiary: 8, minor: 7, service: 4.5, track: 3.5, path: 1.8, rail: 3, transit: 3 };
-export const KIND = { road: 1, stream: 2, intermittent: 3, rail: 4, water: 10, wetland: 11 };
+export const AB_CUTLINES = 'https://geospatial.alberta.ca/titan/rest/services/base_access/base_access_cutline_trail/MapServer/0';
+export const KIND = { road: 1, stream: 2, intermittent: 3, rail: 4, cutline: 5, pipeline: 6, water: 10, wetland: 11 };
+// Cleared width assumed for each right-of-way type, metres.
+export const ROW_WIDTH = { cutline: 6, pipeline: 20 };
+
+// Pipelines file from GeoDesk (PMTiles of AER pipelines), loaded from the user's computer.
+let pipelinesTiles = null;
+export function setPipelinesFile(file) { pipelinesTiles = file ? new PMTiles(new FileSource(file)) : null; return !!file; }
 
 let overture = null;
 const tileCache = new Map();
@@ -76,11 +83,45 @@ function gridAt(g, arr, x, z) {
 }
 
 // ---------- buildings ----------
+const polyArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a) / 2; };
+const polyPerim = r => { let p = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) p += Math.hypot(r[i][0] - r[j][0], r[i][1] - r[j][1]); return p; };
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+// Minimum-area oriented rectangle: { cx, cz, ux, uz (long axis), hl, hw }.
+function obb(pts) {
+  const h = hull(pts); let best = null;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const q of h) { const u = q[0] * ux + q[1] * uz, v = -q[0] * uz + q[1] * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const area = (u1 - u0) * (v1 - v0);
+    if (!best || area < best.area) {
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+      best = { area, cx: cu * ux - cv * uz, cz: cu * uz + cv * ux, ux, uz, hl: (u1 - u0) / 2, hw: (v1 - v0) / 2 };
+    }
+  }
+  if (best && best.hw > best.hl) { const t = best.hl; best.hl = best.hw; best.hw = t; const ux = best.ux; best.ux = -best.uz; best.uz = ux; }
+  return best;
+}
+const pct = (arr, q) => { if (!arr.length) return NaN; const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; };
+
+// Kinds of building model: 0 flat footprint, 1 gable roof, 2 tank (cylinder), 3 structure found in lidar (box).
+export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3 };
+
 export async function buildings(g, { dsm } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
   const tiles = await Promise.all(tileRange(g, 14).map(([z, x, y]) => overtureTile(z, x, y).then(vt => ({ vt, z, x, y }))));
   const seen = new Set(), out = [];
-  const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, sources: {} };
+  const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, dropped: 0, tanks: 0, gables: 0, fromLidar: 0, sources: {} };
+  const covered = new Uint8Array(g.nx * g.ny);                        // cells under a footprint (for lidar-found structures)
+  const cellOf = (x, z) => { const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i; };
   for (const { vt, z, x, y } of tiles) {
     const layer = vt?.layers.building; if (!layer) continue;
     for (let k = 0; k < layer.length; k++) {
@@ -90,43 +131,123 @@ export async function buildings(g, { dsm } = {}) {
       const gj = f.toGeoJSON(x, y, z);
       const polys = gj.geometry.type === 'Polygon' ? [gj.geometry.coordinates] : gj.geometry.type === 'MultiPolygon' ? gj.geometry.coordinates : [];
       for (const poly of polys) {
-        const ring = poly[0].map(([lon, lat]) => loc(lon, lat));
-        if (ring.length < 4) continue;
+        let ring = poly[0].map(([lon, lat]) => loc(lon, lat));
+        if (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
+        if (ring.length < 3) continue;
         let cxs = 0, czs = 0; for (const [a, b] of ring) { cxs += a; czs += b; } cxs /= ring.length; czs /= ring.length;
         if (Math.abs(cxs) > W || Math.abs(czs) > D) continue;
-        // ground: lowest terrain under the outline; skip footprints over missing data (circle edge, gaps)
+        // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
+        const area = polyArea(ring), per = polyPerim(ring);
+        if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
         let ground = Infinity, okv = 0;
         for (const [a, b] of ring) { const v = gridAt(g, g.z, a, b); if (v === v) { ground = Math.min(ground, v); okv++; } }
         if (okv < ring.length * 0.6) continue;
-        // height: lidar surface minus ground over interior cells (75th percentile), else the source's height
-        let h = NaN, src = 'default';
-        if (dsm) {
-          let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-          for (const [a, b] of ring) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
-          const step = Math.max(g.cell, Math.min(x1 - x0, z1 - z0) / 6), vals = [];
-          for (let zz = z0 + step / 2; zz < z1; zz += step) for (let xx = x0 + step / 2; xx < x1; xx += step)
-            if (inside(ring, xx, zz)) { const s = gridAt(g, dsm, xx, zz); if (s === s) vals.push(s - ground); }
-          if (!vals.length) { const s = gridAt(g, dsm, cxs, czs); if (s === s) vals.push(s - ground); }
-          if (vals.length) { vals.sort((a, b) => a - b); const v = vals[Math.floor(vals.length * 0.75)]; if (v >= 2.2 && v < 250) { h = v; src = 'lidar'; } }
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (const [a, b] of ring) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
+        // roof samples from lidar, and mark covered cells
+        const step = Math.max(g.cell * 0.75, Math.min(x1 - x0, z1 - z0) / 8), roof = [];
+        for (let zz = z0 + step / 2; zz < z1; zz += step) for (let xx = x0 + step / 2; xx < x1; xx += step) {
+          if (!inside(ring, xx, zz)) continue;
+          const c = cellOf(xx, zz); if (c >= 0) covered[c] = 1;
+          if (dsm) { const s2 = gridAt(g, dsm, xx, zz); if (s2 === s2) roof.push(s2 - ground); }
         }
+        for (const [a, b] of ring) { const c = cellOf(a, b); if (c >= 0) covered[c] = 1; }
+        let h = NaN, src = 'default';
+        const top = pct(roof, 0.75);
+        if (top >= 2.2 && top < 250) { h = top; src = 'lidar'; }
         if (!(h === h) && p.height > 0) { h = p.height; src = 'source'; }
         if (!(h === h) && p.num_floors > 0) { h = p.num_floors * 3.2; src = 'source'; }
         if (!(h === h)) h = 6;
         stats[src === 'lidar' ? 'lidarHeight' : src === 'source' ? 'sourceHeight' : 'defaultHeight']++;
-        const s = p['@geometry_source'] || 'Other'; stats.sources[s] = (stats.sources[s] || 0) + 1; stats.total++;
-        out.push({ ring, base: ground - g.zmin - 0.3, height: h + 0.3 });
+        const sname = p['@geometry_source'] || 'Other'; stats.sources[sname] = (stats.sources[sname] || 0) + 1; stats.total++;
+        const base = ground - g.zmin - 0.3;
+        // tanks: round outlines (isoperimetric quotient near 1)
+        const q = 4 * Math.PI * area / (per * per);
+        if (q > 0.86 && ring.length >= 8) {
+          out.push({ type: BTYPE.tank, ring, base, height: h + 0.3, P: [cxs, czs, Math.sqrt(area / Math.PI), 0, 0, 0, h + 0.3, h + 0.3] }); stats.tanks++; continue;
+        }
+        // gable roofs: near-rectangular outline with a clear spread in roof heights
+        const box = obb(ring);
+        if (src === 'lidar' && box && area / (4 * box.hl * box.hw) > 0.85 && roof.length >= 6) {
+          const eave = pct(roof, 0.15), ridge = pct(roof, 0.95);
+          if (ridge - eave > Math.max(1.0, 0.18 * box.hw) && eave > 1.8) {
+            out.push({ type: BTYPE.gable, ring, base, height: ridge + 0.3, P: [box.cx, box.cz, box.ux, box.uz, box.hl, box.hw, eave + 0.3, ridge + 0.3] }); stats.gables++; continue;
+          }
+        }
+        out.push({ type: BTYPE.flat, ring, base, height: h + 0.3, P: [0, 0, 0, 0, 0, 0, h + 0.3, h + 0.3] });
       }
     }
   }
-  // Pack for transfer: flat rings, ring starts, base and height per building.
+  // Structures the lidar shows but the footprints miss: raised (> 2.5 m), smooth on top (roofs, not tree crowns),
+  // at least 30 m², not under a footprint.
+  if (dsm) {
+    const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
+    for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
+      const k = j * g.nx + i; if (covered[k]) continue;
+      const c = dsm[k] - g.z[k]; if (!(c >= 2.5 && c < 60)) continue;
+      const lap = Math.abs(4 * dsm[k] - dsm[k - 1] - dsm[k + 1] - dsm[k - g.nx] - dsm[k + g.nx]);
+      if (lap < 0.5 + 0.08 * g.cell) cand[k] = 1;
+    }
+    const minCells = Math.ceil(30 / (g.cell * g.cell));
+    for (let k0 = 0; k0 < N; k0++) {
+      if (!cand[k0] || seenC[k0]) continue;
+      const stack = [k0], cells = []; seenC[k0] = 1;
+      while (stack.length) {
+        const k = stack.pop(); cells.push(k);
+        for (const d of [1, -1, g.nx, -g.nx]) { const n = k + d; if (n >= 0 && n < N && cand[n] && !seenC[n]) { seenC[n] = 1; stack.push(n); } }
+      }
+      if (cells.length < minCells || cells.length > 40000) continue;
+      const pts = cells.map(k => [((k % g.nx) - (g.nx - 1) / 2) * g.cell, (((k / g.nx) | 0) - (g.ny - 1) / 2) * g.cell]);
+      const box = obb(pts); if (!box) continue;
+      const fill = cells.length * g.cell * g.cell / (4 * (box.hl + g.cell / 2) * (box.hw + g.cell / 2));
+      if (fill < 0.6 || box.hw < 2) continue;                          // compact blobs only, not hedges or tree rows
+      const hs = cells.map(k => dsm[k] - g.z[k]), h = pct(hs, 0.75);
+      let ground = Infinity; for (const k of cells) ground = Math.min(ground, g.z[k]);
+      const hl = box.hl + g.cell / 2, hw = box.hw + g.cell / 2;
+      const ring = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [box.cx + u * box.ux - v * box.uz, box.cz + u * box.uz + v * box.ux]);
+      out.push({ type: BTYPE.lidar, ring, base: ground - g.zmin - 0.3, height: h + 0.3, P: [box.cx, box.cz, box.ux, box.uz, hl, hw, h + 0.3, h + 0.3] });
+      stats.fromLidar++;
+    }
+  }
+  // Pack for transfer.
   let nPts = 0; for (const b of out) nPts += b.ring.length;
   const pts = new Float32Array(nPts * 2), starts = new Uint32Array(out.length + 1), base = new Float32Array(out.length), height = new Float32Array(out.length);
-  let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; });
+  const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8);
+  let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, stats };
+  return { pts, starts, base, height, type, params, stats };
 }
 
 // ---------- roads and water ----------
+async function abCutlines(g) {
+  const c = gridCorners(g), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+  if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];
+  const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
+  const out = []; let offset = 0;
+  for (let page = 0; page < 10; page++) {                          // the service returns pages of up to 2000
+    const j = await fetch(`${AB_CUTLINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE_DESC&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&f=geojson`)
+      .then(r => r.json()).catch(() => ({}));
+    const f = j.features || []; out.push(...f); offset += f.length;
+    if (!j.exceededTransferLimit && !(j.properties && j.properties.exceededTransferLimit)) break;
+  }
+  return out;
+}
+
+async function pipelineLines(g) {
+  if (!pipelinesTiles) return [];
+  const h = await pipelinesTiles.getHeader(), z = Math.min(14, h.maxZoom);
+  const out = [];
+  for (const [zz, x, y] of tileRange(g, z)) {
+    const r = await pipelinesTiles.getZxy(zz, x, y).catch(() => null); if (!r) continue;
+    const vt = new VectorTile(new Pbf(new Uint8Array(r.data)));
+    for (const layer of Object.values(vt.layers)) for (let k = 0; k < layer.length; k++) {
+      const f = layer.feature(k); if (f.type !== 2) continue;      // lines only
+      out.push(f.toGeoJSON(x, y, zz));
+    }
+  }
+  return out;
+}
+
 async function abHydro(g) {
   const c = gridCorners(g), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
   if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];   // Alberta only
@@ -148,10 +269,12 @@ export async function linesAndWater(g) {
     else if (geom.type === 'Polygon') onPoly(geom.coordinates);
     else if (geom.type === 'MultiPolygon') geom.coordinates.forEach(onPoly);
   };
-  const [tiles, hydro] = await Promise.all([
+  const [tiles, hydro, cuts, pipes] = await Promise.all([
     Promise.all(tileRange(g, 14).map(([z, x, y]) => openFreeMapTile(z, x, y).then(vt => ({ vt, z, x, y })))),
-    abHydro(g),
+    abHydro(g), abCutlines(g).catch(() => []), pipelineLines(g).catch(() => []),
   ]);
+  for (const f of cuts) geomEach(f.geometry, c => addLine(c, KIND.cutline, ROW_WIDTH.cutline), () => {});
+  for (const f of pipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline), () => {});
   let osmRoads = 0, osmWater = 0;
   for (const { vt, z, x, y } of tiles) {
     if (!vt) continue;
@@ -187,5 +310,5 @@ export async function linesAndWater(g) {
     let o = 0, ri = 0; polys.forEach((q, i) => { pk[i] = q.kind; for (const r of q.rings) { rs[ri] = o / 2; rpoly[ri++] = i; for (const [a, b] of r) { pp[o++] = a; pp[o++] = b; } } }); rs[nr] = o / 2;
     return { lp, ls, lk, lw, pp, rs, rpoly, pk };
   };
-  return { ...pack(), stats: { lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length } };
+  return { ...pack(), stats: { lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, cutlines: cuts.length, pipelines: pipes.length } };
 }

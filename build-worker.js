@@ -5,7 +5,7 @@
 //   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
 //   2. the full-detail ground model (the job's result);
 //   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
-import * as TC from './terrain-core.js?v=0.3.3';
+import * as TC from './terrain-core.js?v=0.4.0';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, extrasP = null, CC = null;
@@ -50,15 +50,19 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       }
       send({ id, ok: true, result: { dsm: dsm ? dsm.slice() : null, z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
+    } else if (cmd === 'setPipelines') {
+      CC ??= await import('./context-core.js?v=0.4.0');
+      send({ id, ok: true, result: CC.setPipelinesFile(opts.file || null) });
+
     } else if (cmd === 'context') {
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.3.3');
+      CC ??= await import('./context-core.js?v=0.4.0');
       const [lw, b] = await Promise.all([
         CC.linesAndWater(last).catch(err => ({ error: err.message })),
         (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),
       ]);
       const buffers = [];
-      if (b.pts) buffers.push(b.pts.buffer, b.starts.buffer, b.base.buffer, b.height.buffer);
+      if (b.pts) buffers.push(b.pts.buffer, b.starts.buffer, b.base.buffer, b.height.buffer, b.type.buffer, b.params.buffer);
       if (lw.lp) buffers.push(lw.lp.buffer, lw.ls.buffer, lw.lk.buffer, lw.lw.buffer, lw.pp.buffer, lw.rs.buffer, lw.rpoly.buffer, lw.pk.buffer);
       send({ id, ok: true, result: { buildings: b, lines: lw } }, buffers);
 

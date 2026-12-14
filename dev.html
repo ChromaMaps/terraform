@@ -132,6 +132,9 @@
   #layersPnl label { display:flex; align-items:center; gap:8px; padding:5px 0; cursor:pointer; }
   #layersPnl small { color:var(--mute); margin-left:auto; padding-left:12px; }
   #layersPnl input { accent-color:var(--acc); }
+  #layersPnl .pipeRow { display:flex; align-items:center; gap:8px; padding:8px 0 2px; border-top:1px solid var(--line); margin-top:6px; }
+  #layersPnl .pipeRow button { background:linear-gradient(180deg,#2c363d,#232c32); border:1px solid rgba(255,255,255,.12); color:#e6ecef; border-radius:999px; padding:5px 12px; cursor:pointer; font:inherit; }
+  #layersPnl .pipeRow small { margin-left:0; }
   .lbl.cmp { font-family:system-ui, sans-serif; font-size:12px; background:rgba(14,19,23,.78); color:#fff; }
   #imgNote { bottom:calc(122px + env(safe-area-inset-bottom)); }
 
@@ -161,7 +164,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#c8f25a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.3.3</small>
+    <span>Terraform</span><small>dev · v0.4</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -251,6 +254,9 @@
   <label><input type="checkbox" data-layer="trees" checked> Trees <small>from imagery</small></label>
   <label><input type="checkbox" data-layer="roads" checked> Roads <small>OpenStreetMap</small></label>
   <label><input type="checkbox" data-layer="water" checked> Water and streams <small>Alberta hydrography / OSM</small></label>
+  <label><input type="checkbox" data-layer="rows" checked> Rights-of-way <small>AB cutlines · pipelines</small></label>
+  <div class="pipeRow"><button type="button" id="pipeBtn">Load pipelines file…</button><small id="pipeName">GeoDesk pipelines.pmtiles</small>
+    <input id="pipeFile" type="file" accept=".pmtiles" hidden></div>
 </div>
 <div id="bar3d" class="hidden">
   <div class="seg" role="group" aria-label="Look">
@@ -278,13 +284,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.3.3';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.4.0';   // bump with each terrain-core change (Pages caches for 10 min)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 // ---------- build worker: coverage, grid and mesh run off the main thread ----------
-const worker = new Worker('./build-worker.js?v=0.3.3', { type: 'module' });
+const worker = new Worker('./build-worker.js?v=0.4.0', { type: 'module' });
 const jobs = new Map(); let jobId = 0;
 worker.onmessage = ({ data }) => {
   if (data.extrasProgress) { V.status(`Loading lidar surface and 30 m model… ${data.extrasProgress}`); return; }
@@ -626,6 +632,15 @@ $('buildBtn').onclick = async () => {
 };
 
 
+// ---------- pipelines file (GeoDesk) ----------
+$('pipeBtn').onclick = () => $('pipeFile').click();
+$('pipeFile').onchange = async () => {
+  const file = $('pipeFile').files[0]; if (!file) return;
+  await work('setPipelines', null, { file });
+  $('pipeName').textContent = file.name; toast(`Pipelines loaded from ${file.name}`);
+  V.reloadContext();
+};
+
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m === '3d';
@@ -680,14 +695,14 @@ const V = (() => {
   const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true };
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true };
 
   function dispose() {
     if (!M) return;
     for (const o of [M.mesh, M.walls, M.bottom, M.mesh30]) o?.geometry.dispose();
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
-    M.bld?.geometry.dispose(); M.trees?.geometry.dispose(); M.trees?.dispose?.();
+    M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
     M = null;
@@ -778,8 +793,8 @@ const V = (() => {
       if (M !== model) return;
       M.ctx = ctx; paintOverlay(); composeTextures(); makeBuildings();
       const b = ctx.buildings, w = ctx.lines;
-      const bTxt = b.stats ? `${fmt(b.stats.total)} buildings (${fmt(b.stats.lidarHeight)} with lidar heights)` : 'buildings unavailable';
-      const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}` : 'roads and water unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
+      const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
@@ -788,7 +803,7 @@ const V = (() => {
     } catch (err) { console.error(err); status('Could not load buildings, roads and water', 4000); }
   }
 
-  const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c' };
+  const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c', cutline: '#e6dcc4', pipeRow: '#ead6b0', pipe: '#c9782c' };
   // Overlay size: up to 4 px per grid cell, at most 4096 px a side.
   function paintOverlay() {
     const { g, ctx } = M; if (!ctx?.lines?.lp) return;
@@ -834,6 +849,7 @@ const V = (() => {
       }
       lines([2], OV.stream); lines([3], OV.stream, 0, [6, 5]);
     }
+    if (show.rows) { lines([5], OV.cutline); lines([6], OV.pipeRow); lines([6], OV.pipe, -18.6); }   // corridors, then the pipe centre line (1.4 m)
     if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
   }
 
@@ -844,23 +860,43 @@ const V = (() => {
     return g.z[j * g.nx + i] - g.zmin;
   }
 
+  // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
+  // Each vertex keeps its building's base (scaled with the terrain) and its own height above it (true metres).
   function makeBuildings() {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
     const pos = [], base = [], top = [], idx = [];
+    const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2); };
     for (let b = 0; b < B.base.length; b++) {
-      let s0 = B.starts[b], s1 = B.starts[b + 1];
-      if (B.pts[2 * s0] === B.pts[2 * (s1 - 1)] && B.pts[2 * s0 + 1] === B.pts[2 * (s1 - 1) + 1]) s1--;   // drop the closing point
-      const n = s1 - s0; if (n < 3) continue;
-      const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
-      const bb = B.base[b], h = B.height[b];
-      for (let i = 0; i < n; i++) {                                 // walls
-        const a = contour[i], c = contour[(i + 1) % n], q = pos.length / 3;
-        pos.push(a.x, 0, a.y, c.x, 0, c.y, c.x, 0, c.y, a.x, 0, a.y); base.push(bb, bb, bb, bb); top.push(0, 0, h, h);
-        idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
+      const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
+      if (t === 2) {                                                // tank: cylinder with a shallow cone roof
+        const [cx, cz, r] = P, n = 40;
+        for (let i = 0; i < n; i++) {
+          const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+          const p0 = [cx + r * Math.cos(a0), cz + r * Math.sin(a0)], p1 = [cx + r * Math.cos(a1), cz + r * Math.sin(a1)];
+          quad([...p0, 0], [...p1, 0], [...p1, h], [...p0, h], bb);
+          tri([...p0, h], [...p1, h], [cx, cz, h + Math.min(2.5, r * 0.08)], bb);
+        }
+        continue;
       }
-      const r0 = pos.length / 3;                                    // roof
-      for (const p of contour) { pos.push(p.x, 0, p.y); base.push(bb); top.push(h); }
-      for (const t of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(r0 + t[0], r0 + t[1], r0 + t[2]);
+      if (t === 1) {                                                // gable: ridge along the long axis
+        const [cx, cz, ux, uz, hl, hw, eave, ridge] = P;
+        const at = (u, v, y) => [cx + u * ux - v * uz, cz + u * uz + v * ux, y];
+        const A = at(-hl, -hw, 0), Bv = at(hl, -hw, 0), C = at(hl, hw, 0), Dv = at(-hl, hw, 0);
+        const Ae = at(-hl, -hw, eave), Be = at(hl, -hw, eave), Ce = at(hl, hw, eave), De = at(-hl, hw, eave);
+        const R0 = at(-hl, 0, ridge), R1 = at(hl, 0, ridge);
+        quad(A, Bv, Be, Ae, bb); quad(C, Dv, De, Ce, bb);             // long walls
+        quad(Bv, C, Ce, Be, bb); quad(Dv, A, Ae, De, bb);             // end walls up to the eaves
+        tri(Be, Ce, R1, bb); tri(De, Ae, R0, bb);                     // gable ends
+        quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);           // roof planes
+        continue;
+      }
+      const s0 = B.starts[b], s1 = B.starts[b + 1], n = s1 - s0; if (n < 3) continue;   // flat footprint or lidar box
+      const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
+      for (let i = 0; i < n; i++) { const a2 = contour[i], c2 = contour[(i + 1) % n]; quad([a2.x, a2.y, 0], [c2.x, c2.y, 0], [c2.x, c2.y, h], [a2.x, a2.y, h], bb); }
+      const r0 = pos.length / 3;
+      for (const p2 of contour) { pos.push(p2.x, 0, p2.y); base.push(bb); top.push(h); }
+      for (const tt of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
@@ -869,61 +905,87 @@ const V = (() => {
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
   }
 
-  // ---------- trees from imagery (LANDFORM-style): green, darker-than-grass crowns ----------
+  // ---------- trees: lidar canopy where there is a surface model, imagery otherwise ----------
+  // Lidar: a tree only where the surface stands >= 2.5 m above ground; crowns are local height peaks in a window that
+  // grows with height; crown width follows height. Imagery (when loaded) sets conifer or leafy. Trees stay off roads,
+  // water, buildings and rights-of-way.
   async function loadTrees() {
     if (!M || M.trees || M.treesLoading) return;
     M.treesLoading = true;
-    const model = M;
-    await loadImagery();
-    if (M !== model || !M.imageryData) { if (M) M.treesLoading = false; return; }
-    status('Finding trees in the imagery…');
+    const model = M, g = M.g;
+    await loadImagery().catch(() => {});
+    if (M !== model) return;
+    status('Placing trees…');
     await new Promise(r => setTimeout(r, 30));
-    const { g } = M, { data, width: IW, height: IH } = M.imageryData, uv1 = M.uv1;
-    const N = g.nx * g.ny, score = new Float32Array(N), mask = new Uint8Array(N);
-    // keep trees off roads, water and buildings
+    const N = g.nx * g.ny, img = M.imageryData, uv1 = M.uv1;
+    const rgb = k => {
+      if (!img || !uv1) return null;
+      const px = Math.min(img.width - 1, Math.max(0, Math.floor(uv1[2 * k] * img.width))), py = Math.min(img.height - 1, Math.max(0, Math.floor((1 - uv1[2 * k + 1]) * img.height)));
+      const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
+    };
+    // blocked cells: roads, water, rights-of-way (with a margin) and buildings
     const block = new Uint8Array(N);
     if (M.ctx?.lines?.lp || M.ctx?.buildings?.pts) {
       const t = document.createElement('canvas'); t.width = g.nx; t.height = g.ny; const tc = t.getContext('2d', { willReadFrequently: true });
       tc.setTransform(g.nx / M.m.width, 0, 0, g.ny / M.m.depth, g.nx / 2, g.ny / 2);
-      if (M.ctx.lines?.lp) paintInto(tc, { water: true, roads: true });
+      if (M.ctx.lines?.lp) paintInto(tc, { water: true, roads: true, rows: true });
       const B = M.ctx.buildings;
       if (B?.pts) { tc.fillStyle = '#000'; for (let b = 0; b < B.base.length; b++) { tc.beginPath(); for (let i = B.starts[b]; i < B.starts[b + 1]; i++) i === B.starts[b] ? tc.moveTo(B.pts[2 * i], B.pts[2 * i + 1]) : tc.lineTo(B.pts[2 * i], B.pts[2 * i + 1]); tc.fill(); } }
       const bd = tc.getImageData(0, 0, g.nx, g.ny).data; for (let i = 0; i < N; i++) block[i] = bd[4 * i + 3] > 40 ? 1 : 0;
     }
-    for (let i = 0; i < N; i++) {
-      if (block[i] || Number.isNaN(g.z[i])) continue;
-      const px = Math.min(IW - 1, Math.max(0, Math.floor(uv1[2 * i] * IW))), py = Math.min(IH - 1, Math.max(0, Math.floor((1 - uv1[2 * i + 1]) * IH)));
-      const o = (py * IW + px) * 4, r = data[o], gg = data[o + 1], b = data[o + 2], sum = r + gg + b + 1, bright = sum / 3;
-      const exg = (2 * gg - r - b) / sum;                           // excess green
-      if (exg > 0.035 && bright < 120) { mask[i] = 1; score[i] = exg * (140 - bright); }
-    }
-    // crowns: local maxima of the score, at least ~4 m apart
-    const rad = Math.max(1, Math.round(2.2 / g.cell)), picks = [];
-    for (let j = rad; j < g.ny - rad; j++) for (let i = rad; i < g.nx - rad; i++) {
-      const k = j * g.nx + i; if (!mask[k]) continue; const v = score[k]; let best = true;
-      for (let b = -rad; b <= rad && best; b++) for (let a = -rad; a <= rad; a++) { if (!a && !b) continue; if (score[k + b * g.nx + a] > v) { best = false; break; } }
-      if (best) picks.push(k);
-    }
-    const MAX = 90000; const stride = Math.max(1, Math.ceil(picks.length / MAX));
     const hash = k => { let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
-    const trees = [];
-    let lidarH = 0;
-    for (let q = 0; q < picks.length; q += stride) {
-      const k = picks[q], i = k % g.nx, j = (k / g.nx) | 0, rnd = hash(k);
-      let h = NaN;
-      if (g.dsm) { const d = g.dsm[k] - g.z[k]; if (d > 2 && d < 45) { h = d; lidarH++; } }
-      if (!(h === h)) h = 9 + rnd * 10;
-      const x = (i - (g.nx - 1) / 2) * g.cell + (hash(k + 7) - 0.5) * g.cell, z = (j - (g.ny - 1) / 2) * g.cell + (hash(k + 13) - 0.5) * g.cell;
-      trees.push([x, z, h, Math.min(5.5, Math.max(1.4, h * 0.2 + rnd * 0.8)), rnd]);
+    const trees = []; let source = 'lidar';
+    if (g.dsm) {
+      const chm = new Float32Array(N);
+      for (let k = 0; k < N; k++) { const c = g.dsm[k] - g.z[k]; chm[k] = c === c && !block[k] ? c : 0; }
+      for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
+        const k = j * g.nx + i, h = chm[k]; if (h < 2.5 || h > 50) continue;
+        const r = Math.max(1, Math.min(5, Math.round((0.6 + 0.09 * h) / g.cell)));
+        let peak = true;
+        for (let b = -r; b <= r && peak; b++) { const jj = j + b; if (jj < 0 || jj >= g.ny) continue;
+          for (let a = -r; a <= r; a++) { const ii = i + a; if (ii < 0 || ii >= g.nx || (!a && !b)) continue;
+            const v = chm[jj * g.nx + ii]; if (v > h || (v === h && jj * g.nx + ii < k)) { peak = false; break; } } }
+        if (!peak) continue;
+        const c = rgb(k), rnd = hash(k);
+        // conifer: dark and blue-green in the imagery; leafy: brighter, yellower
+        let conifer = rnd < 0.5;
+        if (c) { const bright = (c[0] + c[1] + c[2]) / 3, exg = (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1); conifer = bright < 78 || (bright < 100 && exg < 0.08); }
+        const crown = Math.min(7, Math.max(1.0, (conifer ? 0.16 : 0.24) * h + 0.4));
+        trees.push({ x: (i - (g.nx - 1) / 2) * g.cell, z: (j - (g.ny - 1) / 2) * g.cell, h, r: crown, conifer, v: rnd });
+      }
+    } else if (img) {
+      source = 'imagery';                                           // no lidar surface: stricter imagery detection
+      const score = new Float32Array(N), mask = new Uint8Array(N);
+      for (let k = 0; k < N; k++) {
+        if (block[k] || Number.isNaN(g.z[k])) continue;
+        const c = rgb(k), sum = c[0] + c[1] + c[2] + 1, bright = sum / 3, exg = (2 * c[1] - c[0] - c[2]) / sum;
+        if (exg > 0.06 && bright < 95) { mask[k] = 1; score[k] = exg * (130 - bright); }
+      }
+      const rad = Math.max(1, Math.round(3 / g.cell));
+      for (let j = rad; j < g.ny - rad; j++) for (let i = rad; i < g.nx - rad; i++) {
+        const k = j * g.nx + i; if (!mask[k]) continue; let best = true;
+        for (let b = -rad; b <= rad && best; b++) for (let a = -rad; a <= rad; a++) { if (!a && !b) continue; if (score[k + b * g.nx + a] > score[k]) { best = false; break; } }
+        if (best) { const rnd = hash(k), h = 9 + rnd * 9; trees.push({ x: (i - (g.nx - 1) / 2) * g.cell, z: (j - (g.ny - 1) / 2) * g.cell, h, r: 0.2 * h, conifer: rnd < 0.5, v: rnd }); }
+      }
     }
-    const geo = new THREE.IcosahedronGeometry(1, 1); geo.translate(0, 1, 0);   // crown sits on the ground point, scaled per tree
-    const inst = new THREE.InstancedMesh(geo, treeMat, trees.length);
-    inst.castShadow = true; inst.receiveShadow = true;
-    const col = new THREE.Color();
-    trees.forEach((t, n) => { col.setHSL(0.27 + t[4] * 0.06, 0.32 + t[4] * 0.12, 0.30 + t[4] * 0.1); inst.setColorAt(n, col); });
-    M.treeData = trees; M.trees = inst; things.add(inst); placeThings(); inst.visible = layers.trees;
+    const MAX = 120000; const keep = trees.length > MAX ? trees.filter((_, i) => i % Math.ceil(trees.length / MAX) === 0) : trees;
+    // two shapes: conifer cone, leafy crown
+    const cone = new THREE.ConeGeometry(1, 1, 7); cone.translate(0, 0.5, 0);
+    const blob = new THREE.IcosahedronGeometry(1, 1); blob.translate(0, 1, 0);
+    const sets = [];
+    for (const conifer of [true, false]) {
+      const list = keep.filter(t => t.conifer === conifer); if (!list.length) continue;
+      const inst = new THREE.InstancedMesh(conifer ? cone : blob, treeMat, list.length);
+      inst.castShadow = inst.receiveShadow = true;
+      const col = new THREE.Color();
+      list.forEach((t, n) => { conifer ? col.setHSL(0.36 + t.v * 0.04, 0.30 + t.v * 0.1, 0.22 + t.v * 0.07) : col.setHSL(0.24 + t.v * 0.05, 0.36 + t.v * 0.1, 0.33 + t.v * 0.08); inst.setColorAt(n, col); });
+      things.add(inst); sets.push({ inst, list, conifer });
+    }
+    M.treeSets = sets; M.trees = sets[0]?.inst || true; placeThings();
+    for (const st of sets) st.inst.visible = layers.trees;
     M.treesLoading = false; status(null);
-    $('info3d').innerHTML += `<br>${fmt(trees.length)} trees from imagery${lidarH ? ` (${fmt(lidarH)} with lidar heights)` : ''}`;
+    const nCon = keep.filter(t => t.conifer).length;
+    $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? 'lidar canopy' : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
     dirty = true;
   }
 
@@ -936,14 +998,14 @@ const V = (() => {
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
     }
-    if (M.trees) {
-      M.treeData.forEach((t, n) => {
-        const gnd = groundAt(t[0], t[1]);
-        tmpP.set(t[0], (gnd === gnd ? gnd : 0) * ex - 0.2 * t[2] * 0.1, t[1]);
-        tmpS.set(t[3], t[2] * 0.5, t[3]);
-        tmpM.compose(tmpP, tmpQ, tmpS); M.trees.setMatrixAt(n, tmpM);
+    for (const st of M.treeSets || []) {
+      st.list.forEach((t, n) => {
+        const gnd = groundAt(t.x, t.z), y0 = (gnd === gnd ? gnd : 0) * ex;
+        if (st.conifer) { tmpP.set(t.x, y0 + t.h * 0.12, t.z); tmpS.set(t.r, t.h * 0.88, t.r); }   // cone from just above the ground to the top
+        else { tmpP.set(t.x, y0 + t.h * 0.35, t.z); tmpS.set(t.r, t.h * 0.325, t.r); }          // crown on an implied trunk
+        tmpM.compose(tmpP, tmpQ, tmpS); st.inst.setMatrixAt(n, tmpM);
       });
-      M.trees.instanceMatrix.needsUpdate = true; M.trees.computeBoundingSphere();
+      st.inst.instanceMatrix.needsUpdate = true; st.inst.computeBoundingSphere();
     }
     dirty = true;
   }
@@ -1019,7 +1081,7 @@ const V = (() => {
     if (M.mesh30) M.mesh30.visible = on;
     if (M.bld) { M.bld.material.clippingPlanes = on ? [planeL] : null; M.bld.castShadow = !on; }
     treeMat.clippingPlanes = on ? [planeL] : null;
-    if (M.trees) M.trees.castShadow = !on;                         // shadow maps ignore the cut: no stray shadows on the 30 m side
+    for (const st of M.treeSets || []) st.inst.castShadow = !on;     // shadow maps ignore the cut: no stray shadows on the 30 m side
     if (on) {
       if (!M.cmpLabels) {
         const mk = () => { const d = document.createElement('div'); d.className = 'lbl cmp'; const o = new CSS2DObject(d); group.add(o); return o; };
@@ -1111,12 +1173,20 @@ const V = (() => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
-    if (cb.dataset.layer === 'trees') { if (M.trees) M.trees.visible = cb.checked; else if (cb.checked) loadTrees(); }
-    if (cb.dataset.layer === 'roads' || cb.dataset.layer === 'water') composeTextures();
+    if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
+    if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
   });
 
-  return { setModel, setExtras, status, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  function reloadContext() {
+    if (!M || M.preview) return;
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null;
+    for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
+    M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from/.test(l)).join('<br>');
+    loadContext();
+  }
+  return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
 })();
 
 addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
