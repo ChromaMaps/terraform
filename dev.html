@@ -580,12 +580,13 @@ const V = (() => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
   el.appendChild(renderer.domElement);
   const labelR = new CSS2DRenderer(); labelR.domElement.className = 'labels'; el.appendChild(labelR.domElement);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8d989f, 1.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  scene.add(new THREE.HemisphereLight(0xeef3f6, 0x5f6b72, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff6ea, 2.6);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.5;
   scene.add(sun, sun.target);
 
@@ -598,9 +599,9 @@ const V = (() => {
 
   const group = new THREE.Group(); scene.add(group);
   const mats = {
-    model: new THREE.MeshStandardMaterial({ color: 0xf1f3f4, roughness: 0.92, metalness: 0 }),
+    model: new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.9, metalness: 0 }),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
-    hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
   };
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
   let M = null;                                                      // current model: { mesh, walls, bottom, grid, g, m, size }
@@ -724,10 +725,10 @@ const V = (() => {
     };
     ctl.enabled = false;
     if (v === 'persp') {
-      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, -28, 34, S * 1.45);
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, -28, 34, S * 1.95 * Math.max(1, 1.2 / aspect()));
       ctlP.enableRotate = true;
     } else {
-      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.6 : 0.68); ortho.zoom = 1;
+      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.62 : 0.72) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
       if (v === 'plan') { ortho.up.set(0, 0, -1); place(ortho, 0, 89.999, S * 3); ctlO.enableRotate = false; }
       else { ortho.up.set(0, 1, 0); place(ortho, -45, 35.264, S * 3); ctlO.enableRotate = true; }
     }
