@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terraform · ChromaMaps</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  /* Glass style shared with Slope Walk (v16 layout): one glass bar on top, glass panels below it. */
+  :root { --bg:#0f1418; --ink:#e6ecef; --mute:#8a9aa5; --acc:#c8f25a; --warn:#f2c14e; --line:rgba(255,255,255,.12); }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
+  #map { position:fixed; inset:0; }
+  button, input, select { font:inherit; color:inherit; }
+  .hidden { display:none !important; }
+
+  #top { position:fixed; z-index:25; top:calc(10px + env(safe-area-inset-top)); left:calc(10px + env(safe-area-inset-left)); right:calc(10px + env(safe-area-inset-right));
+         height:56px; display:flex; align-items:center; gap:8px; padding:0 8px 0 16px; border-radius:999px;
+         background:rgba(14,19,23,.42); backdrop-filter:blur(16px) saturate(1.3); -webkit-backdrop-filter:blur(16px) saturate(1.3);
+         border:1px solid rgba(255,255,255,.14); box-shadow:0 14px 30px -18px #000c; }
+  #top .brand { font-weight:500; letter-spacing:-.01em; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px; margin-right:6px; white-space:nowrap; }
+  #top .brand small { font-size:11px; color:var(--mute); font-weight:500; padding:2px 7px; border:1px solid var(--line); border-radius:999px; }
+  #top .sp { flex:1; }
+
+  .gb { --gl:#3a464e; position:relative; isolation:isolate; overflow:hidden; height:40px; padding:0 15px; border-radius:999px; border:0; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+        font:500 13.5px/1 system-ui, "Segoe UI", Roboto, sans-serif; color:#f3f6f8; text-shadow:0 1px 1px rgba(10,14,18,.5); white-space:nowrap; cursor:pointer;
+        background:radial-gradient(90% 60% at 50% 118%, rgba(211,221,227,.26), transparent 70%), linear-gradient(180deg, color-mix(in oklab, var(--gl) 78%, #0d1114) 0%, var(--gl) 46%, color-mix(in oklab, var(--gl) 86%, #c9d3d9) 100%);
+        box-shadow:0 0 0 1px rgba(10,14,18,.45), inset 0 10px 14px -12px rgba(10,14,18,.8), 0 12px 20px -16px #000; }
+  .gb::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4), inset 0 -1.5px 0 rgba(255,255,255,.2); }
+  .gb::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:linear-gradient(100deg, transparent 32%, rgba(255,255,255,.22) 50%, transparent 68%) no-repeat; background-size:260% 100%; background-position:130% 0; transition:background-position 1s cubic-bezier(.22,1,.36,1); }
+  @media (hover:hover) { .gb:hover::after { background-position:-30% 0; } }
+  .gb.on { --gl:#1f292f; color:#fff; }
+  .gb:disabled { opacity:.45; cursor:default; }
+  .gb svg { width:16px; height:16px; flex:none; }
+  .gb.go { --gl:#c8f25a; color:#16200a; text-shadow:none; font-weight:600; }
+  .gb:focus-visible, .seg button:focus-visible, .search input:focus-visible { outline:2px solid rgba(255,255,255,.55); outline-offset:2px; }
+
+  .seg { display:inline-flex; gap:3px; padding:3px; border-radius:999px; background:rgba(0,0,0,.28); box-shadow:inset 0 1px 3px #0008; }
+  .seg button { height:34px; padding:0 13px; border-radius:999px; border:0; background:transparent; color:#dfe6ea; font:500 13px system-ui, "Segoe UI", Roboto, sans-serif; cursor:pointer; }
+  .seg button:hover { color:#fff; background:rgba(255,255,255,.06); }
+  .seg button.on { color:#fff; background:linear-gradient(180deg, #3a464e, #28323a 50%, #4a565e); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4), 0 0 0 1px rgba(10,14,18,.5); }
+  .seg.full { display:flex; } .seg.full button { flex:1; }
+
+  .search { position:relative; flex:0 1 340px; min-width:120px; }
+  .search input { width:100%; box-sizing:border-box; height:40px; padding:0 14px 0 36px; border-radius:999px; border:0; background:rgba(0,0,0,.28); box-shadow:inset 0 1px 3px #0008; color:#fff; }
+  .search input::placeholder { color:#9aa8b0; }
+  .search svg { position:absolute; left:12px; top:12px; width:16px; height:16px; color:#9aa8b0; pointer-events:none; }
+  #results { position:absolute; top:48px; left:0; right:0; padding:6px; }
+  #results button { display:block; width:100%; text-align:left; background:transparent; border:0; border-radius:12px; padding:8px 10px; cursor:pointer; color:var(--ink); }
+  #results button:hover, #results button:focus { background:rgba(255,255,255,.07); outline:none; }
+  #results small { display:block; color:var(--mute); font-size:11.5px; }
+
+  .pnl { position:fixed; z-index:26; top:calc(78px + env(safe-area-inset-top)); width:min(320px, calc(100vw - 20px)); max-height:calc(100vh - 100px); overflow:auto; box-sizing:border-box;
+         padding:14px 16px; border-radius:20px; background:rgba(16,22,27,.86); backdrop-filter:blur(16px) saturate(1.3); -webkit-backdrop-filter:blur(16px) saturate(1.3);
+         border:1px solid var(--line); box-shadow:0 24px 50px -24px #000; }
+  #framePnl { left:calc(10px + env(safe-area-inset-left)); }
+  #buildPnl { right:calc(10px + env(safe-area-inset-right)); width:min(340px, calc(100vw - 20px)); }
+  .pnl h2 { margin:2px 0 2px; font-size:20px; font-weight:600; letter-spacing:-.02em; color:#fff; }
+  .pnl h4 { margin:14px 0 8px; font:600 11px system-ui, "Segoe UI", sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+  .pnl p.lead { margin:0 0 12px; color:var(--mute); }
+  .pnl hr { border:0; border-top:1px solid rgba(255,255,255,.08); margin:12px 0; }
+  .row { display:flex; align-items:center; gap:10px; padding:4px 0; }
+  .row .k { flex:1; color:var(--mute); }
+  .row b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .num { width:74px; box-sizing:border-box; background:#1d262c; border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:5px 8px; text-align:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:2px 0 6px; }
+  .mono { font-family:ui-monospace, "JetBrains Mono", monospace; font-size:12px; }
+
+  .badge { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); }
+  .badge i { width:10px; height:10px; border-radius:50%; margin-top:4px; flex:none; background:#5d6a72; }
+  .badge.l1 i { background:var(--acc); box-shadow:0 0 10px var(--acc); }
+  .badge.l2 i { background:#8fd3ff; }
+  .badge.part i { background:var(--warn); }
+  .badge.wait i { background:#9aa8b0; animation:pulse 1s ease-in-out infinite; }
+  .badge b { display:block; color:#fff; font-weight:600; }
+  .badge span { color:var(--mute); font-size:12px; }
+  @keyframes pulse { 50% { opacity:.25; } }
+
+  .build { width:100%; margin-top:12px; height:44px; font-size:14px; }
+  .hint { color:var(--mute); font-size:12px; margin:10px 0 0; }
+
+  #steps { list-style:none; padding:0; margin:0; }
+  #steps li { display:flex; gap:10px; align-items:flex-start; padding:6px 0; }
+  #steps li .ic { width:16px; height:16px; border-radius:50%; border:1.5px solid #46525a; flex:none; margin-top:1px; box-sizing:border-box; }
+  #steps li.run .ic { border-color:var(--acc); border-right-color:transparent; animation:spin .8s linear infinite; }
+  #steps li.done .ic { border-color:var(--acc); background:var(--acc); }
+  #steps li.later .ic { border-style:dashed; }
+  #steps li.err .ic { border-color:#ff8a80; background:#ff8a80; }
+  #steps li .t { flex:1; } #steps li small { display:block; color:var(--mute); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #preview { width:100%; border-radius:12px; background:#0b0f12; display:block; margin-top:6px; image-rendering:auto; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--mute); margin-top:8px; cursor:pointer; }
+  .xbtn { position:absolute; top:10px; right:10px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(255,255,255,.07); color:#cfd8dc; cursor:pointer; }
+
+  .sizeTag { font:600 11.5px ui-monospace, "JetBrains Mono", monospace; color:#16200a; background:var(--acc); padding:3px 8px; border-radius:999px; white-space:nowrap; transform:translateY(-14px); pointer-events:none; }
+  .handle { width:16px; height:16px; border-radius:50%; background:#fff; border:3px solid var(--acc); box-shadow:0 2px 8px #0008; cursor:nwse-resize; }
+  .centre { width:12px; height:12px; border-radius:50%; background:var(--acc); border:2px solid #10160a; box-shadow:0 0 0 4px rgba(200,242,90,.25); cursor:move; }
+  #toast { position:fixed; z-index:40; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); padding:8px 14px; border-radius:999px; background:rgba(16,22,27,.92); border:1px solid var(--line); color:var(--ink); }
+
+  .maplibregl-ctrl-attrib { background:rgba(14,19,23,.6) !important; color:#aab4ba; font-size:10.5px; }
+  .maplibregl-ctrl-attrib a { color:#cfd8dc; }
+  .maplibregl-ctrl-group { background:rgba(16,22,27,.86); border:1px solid var(--line); }
+  .maplibregl-ctrl-group button + button { border-top:1px solid var(--line); }
+  .maplibregl-ctrl button .maplibregl-ctrl-icon { filter:invert(1) brightness(1.4); }
+  .maplibregl-ctrl-scale { background:rgba(14,19,23,.6); color:#dfe6ea; border-color:#dfe6ea; }
+
+  @media (max-width:760px) {
+    #top { height:50px; gap:6px; padding:0 6px 0 12px; }
+    #top .brand span, #top .brand small, .gb .t { display:none; }
+    #framePnl { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); right:10px; width:auto; max-height:46vh; }
+    #buildPnl { top:calc(70px + env(safe-area-inset-top)); left:10px; width:auto; max-height:40vh; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map: frame your site"></div>
+
+<header id="top">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#c8f25a" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <span>Terraform</span><small>dev · v0.1</small>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <input id="q" type="search" placeholder="Place, lat/long or UTM (e.g. 12U 476000 6285000)" aria-label="Search for a place in Canada, or enter coordinates" autocomplete="off">
+    <div id="results" class="pnl hidden" role="listbox"></div>
+  </div>
+  <div class="sp"></div>
+  <div class="seg" role="group" aria-label="Base map">
+    <button type="button" data-base="imagery" class="on">Imagery</button>
+    <button type="button" data-base="dark">Dark</button>
+  </div>
+</header>
+
+<aside id="framePnl" class="pnl" aria-label="Frame your site">
+  <h2>Frame your site</h2>
+  <p class="lead">Drag the frame to move it, or the white handle to resize. Double-click the map to jump the frame there.</p>
+
+  <div class="seg full" role="group" aria-label="Frame shape">
+    <button type="button" data-shape="rect" class="on">Rectangle</button>
+    <button type="button" data-shape="circle">Circle</button>
+  </div>
+
+  <h4 id="sizeHead">Size</h4>
+  <div class="row"><span class="k" id="wLabel">Width (m)</span><input id="wNum" class="num" type="number" min="500" max="5000" step="50"></div>
+  <input id="wRange" type="range" min="500" max="5000" step="50" aria-label="Width in metres">
+  <div id="hBox">
+    <div class="row"><span class="k">Height (m)</span><input id="hNum" class="num" type="number" min="500" max="5000" step="50"></div>
+    <input id="hRange" type="range" min="500" max="5000" step="50" aria-label="Height in metres">
+  </div>
+
+  <div class="row"><span class="k">Area</span><b id="area">–</b></div>
+  <div class="row"><span class="k">Centre</span><b id="ctr" class="mono">–</b></div>
+  <div class="row"><span class="k">UTM</span><b id="utm" class="mono">–</b></div>
+
+  <h4>Elevation data</h4>
+  <div id="cov" class="badge wait" aria-live="polite"><i></i><div><b>Checking…</b><span>Looking for lidar in this frame</span></div></div>
+
+  <button id="buildBtn" class="gb go build" type="button">
+    <svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Build model</span>
+  </button>
+  <p class="hint">Sites from 0.5 to 5 km. Lidar from NRCan HRDEM (1–2 m); 30 m MRDEM fills any gaps.</p>
+</aside>
+
+<aside id="buildPnl" class="pnl hidden" aria-label="Build progress">
+  <button class="xbtn" id="buildClose" type="button" aria-label="Close">✕</button>
+  <h2>Building model</h2>
+  <p class="lead" id="buildSub">–</p>
+  <ol id="steps">
+    <li data-id="find"><span class="ic"></span><span class="t">Find lidar tiles<small></small></span></li>
+    <li data-id="read"><span class="ic"></span><span class="t">Read elevation<small></small></span></li>
+    <li data-id="fill"><span class="ic"></span><span class="t">Fill gaps from 30 m<small></small></span></li>
+    <li data-id="grid"><span class="ic"></span><span class="t">Make height grid<small></small></span></li>
+    <li data-id="model" class="later"><span class="ic"></span><span class="t">Build 3D model<small>Coming in Phase 2</small></span></li>
+  </ol>
+  <div id="result" class="hidden">
+    <h4>Hillshade preview</h4>
+    <canvas id="preview"></canvas>
+    <label class="check"><input id="showOnMap" type="checkbox" checked> Show on map</label>
+    <div class="row"><span class="k">Source</span><b id="rSrc">–</b></div>
+    <div class="row"><span class="k">Grid</span><b id="rGrid">–</b></div>
+    <div class="row"><span class="k">Elevation</span><b id="rElev">–</b></div>
+    <div class="row"><span class="k">Time</span><b id="rTime">–</b></div>
+  </div>
+</aside>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script type="module">
+import * as TC from './terrain-core.js';
+
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
+const toast = (msg, ms = 3200) => { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms); };
+
+// ---------- state (kept in the URL hash so a site can be shared) ----------
+const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
+function readHash() {
+  const p = location.hash.slice(1).split(',');
+  if (p.length < 5) return { ...DEFAULT };
+  const [lat, lon, w, h, shape] = p;
+  if (!isFinite(+lat) || !isFinite(+lon)) return { ...DEFAULT };
+  return { lat: +lat, lon: +lon, width: +w || 2000, height: +h || 2000, shape: shape === 'circle' ? 'circle' : 'rect' };
+}
+let frame = TC.makeFrame(readHash());
+const writeHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
+
+// ---------- map ----------
+const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
+const map = new maplibregl.Map({
+  container: 'map',
+  center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
+  attributionControl: false,
+  style: {
+    version: 8,
+    sources: {
+      imagery: { ...esri('World_Imagery'), maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+      labels: { ...esri('Reference/World_Boundaries_and_Places'), maxzoom: 19 },
+      dark: { ...esri('Canvas/World_Dark_Gray_Base'), maxzoom: 16, attribution: 'Base map © Esri' },
+      darkref: { ...esri('Canvas/World_Dark_Gray_Reference'), maxzoom: 16 },
+    },
+    layers: [
+      { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
+      { id: 'dark', type: 'raster', source: 'dark', layout: { visibility: 'none' } },
+      { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
+      { id: 'darkref', type: 'raster', source: 'darkref', layout: { visibility: 'none' } },
+    ],
+  },
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada) · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => {
+  const dark = b.dataset.base === 'dark';
+  document.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b));
+  map.setLayoutProperty('imagery', 'visibility', dark ? 'none' : 'visible');
+  map.setLayoutProperty('labels', 'visibility', dark ? 'none' : 'visible');
+  map.setLayoutProperty('dark', 'visibility', dark ? 'visible' : 'none');
+  map.setLayoutProperty('darkref', 'visibility', dark ? 'visible' : 'none');
+});
+
+// ---------- frame on the map ----------
+const sizeEl = Object.assign(document.createElement('div'), { className: 'sizeTag' });
+const sizeTag = new maplibregl.Marker({ element: sizeEl, anchor: 'bottom' });
+const handle = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'handle', title: 'Drag to resize' }), draggable: true });
+const centre = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'centre', title: 'Drag to move' }), draggable: true });
+
+function frameGeo() {
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [TC.frameRing(frame)] } }] };
+}
+function drawFrame() {
+  const src = map.getSource('frame');
+  if (src) src.setData(frameGeo());
+  const top = TC.fromUTM(frame.zone, frame.e, frame.ymax);
+  sizeEl.textContent = frame.shape === 'circle' ? `Ø ${fmt(frame.width)} m` : `${fmt(frame.width)} × ${fmt(frame.height)} m`;
+  sizeTag.setLngLat(top);
+  handle.setLngLat(frame.shape === 'circle' ? TC.fromUTM(frame.zone, frame.xmax, frame.n) : TC.fromUTM(frame.zone, frame.xmax, frame.ymax));
+  centre.setLngLat([frame.lon, frame.lat]);
+}
+function updatePanel() {
+  for (const [r, n, v] of [['wRange', 'wNum', frame.width], ['hRange', 'hNum', frame.height]]) { $(r).value = v; $(n).value = v; }
+  $('hBox').classList.toggle('hidden', frame.shape === 'circle');
+  $('wLabel').textContent = frame.shape === 'circle' ? 'Diameter (m)' : 'Width (m)';
+  document.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === frame.shape));
+  const a = TC.frameArea(frame);
+  $('area').textContent = a >= 1e6 ? `${fmt(a / 1e6, 2)} km²` : `${fmt(a / 1e4, 1)} ha`;
+  $('ctr').textContent = `${frame.lat.toFixed(5)}, ${frame.lon.toFixed(5)}`;
+  $('utm').textContent = `${frame.zone}N ${fmt(frame.e)} E ${fmt(frame.n)} N`;
+}
+function setFrame(next, { quiet = false } = {}) {
+  frame = TC.makeFrame({ ...frame, ...next });
+  drawFrame(); updatePanel(); writeHash();
+  if (!quiet) scheduleCoverage();
+}
+
+map.on('load', () => {
+  map.addSource('frame', { type: 'geojson', data: frameGeo() });
+  map.addLayer({ id: 'frame-shade', type: 'fill', source: 'frame', paint: { 'fill-color': '#c8f25a', 'fill-opacity': 0.08 } });
+  map.addLayer({ id: 'frame-halo', type: 'line', source: 'frame', paint: { 'line-color': '#0b0f12', 'line-width': 5, 'line-opacity': 0.45 } });
+  map.addLayer({ id: 'frame-line', type: 'line', source: 'frame', paint: { 'line-color': '#c8f25a', 'line-width': 2 } });
+  sizeTag.setLngLat([frame.lon, frame.lat]).addTo(map);
+  handle.setLngLat([frame.lon, frame.lat]).addTo(map);
+  centre.setLngLat([frame.lon, frame.lat]).addTo(map);
+  drawFrame(); updatePanel(); writeHash();
+  fitFrame(false);
+  scheduleCoverage(0);
+});
+
+function fitFrame(animate = true) {
+  const ring = TC.frameRing(frame, 2);
+  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+  const wide = innerWidth > 760;
+  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+    { padding: wide ? { top: 110, bottom: 60, left: 360, right: 60 } : { top: 80, bottom: innerHeight * 0.48, left: 30, right: 30 }, animate, duration: 900 });
+}
+
+// Move: drag the centre dot, or press inside the frame and drag.
+centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
+centre.on('dragend', () => scheduleCoverage());
+let drag = null;
+const startDrag = e => {
+  if (e.originalEvent.touches && e.originalEvent.touches.length > 1) return;
+  e.preventDefault();
+  const [pe, pn] = TC.toUTM(frame.zone, e.lngLat.lng, e.lngLat.lat);
+  drag = { zone: frame.zone, pe, pn, e0: frame.e, n0: frame.n };
+  map.getCanvas().style.cursor = 'grabbing';
+};
+const moveDrag = e => {
+  if (!drag) return;
+  const [pe, pn] = TC.toUTM(drag.zone, e.lngLat.lng, e.lngLat.lat);
+  const [lon, lat] = TC.fromUTM(drag.zone, drag.e0 + pe - drag.pe, drag.n0 + pn - drag.pn);
+  setFrame({ lat, lon }, { quiet: true });
+};
+const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); };
+map.on('mousedown', 'frame-shade', startDrag);
+map.on('touchstart', 'frame-shade', startDrag);
+map.on('mousemove', moveDrag); map.on('touchmove', moveDrag);
+map.on('mouseup', endDrag); map.on('touchend', endDrag);
+map.on('mouseenter', 'frame-shade', () => { if (!drag) map.getCanvas().style.cursor = 'move'; });
+map.on('mouseleave', 'frame-shade', () => { if (!drag) map.getCanvas().style.cursor = ''; });
+map.on('dblclick', e => setFrame({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
+
+// Resize: drag the white handle.
+handle.on('drag', () => {
+  const { lng, lat } = handle.getLngLat();
+  const [he, hn] = TC.toUTM(frame.zone, lng, lat);
+  const dx = Math.abs(he - frame.e), dy = Math.abs(hn - frame.n);
+  const snap = v => Math.round(v / 50) * 50;
+  if (frame.shape === 'circle') setFrame({ width: snap(2 * Math.hypot(dx, dy)) }, { quiet: true });
+  else setFrame({ width: snap(2 * dx), height: snap(2 * dy) }, { quiet: true });
+});
+handle.on('dragend', () => { drawFrame(); scheduleCoverage(); });
+
+// Panel controls.
+const bindSize = (range, num, key) => {
+  $(range).oninput = () => setFrame({ [key]: +$(range).value }, { quiet: true });
+  $(range).onchange = () => scheduleCoverage();
+  $(num).onchange = () => setFrame({ [key]: +$(num).value });
+};
+bindSize('wRange', 'wNum', 'width'); bindSize('hRange', 'hNum', 'height');
+document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
+
+// ---------- coverage badge ----------
+let covTimer = 0, covToken = 0;
+function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
+function scheduleCoverage(delay = 700) {
+  clearTimeout(covTimer);
+  setBadge('wait', 'Checking…', 'Looking for lidar in this frame');
+  covTimer = setTimeout(runCoverage, delay);
+}
+async function runCoverage() {
+  const token = ++covToken, f = frame;
+  try {
+    const c = await TC.checkCoverage(f);
+    if (token !== covToken) return;
+    const pct = Math.round(c.lidarShare * 100);
+    if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use MRDEM-30.');
+    else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}`, 'Full coverage from NRCan HRDEM');
+    else setBadge('part', `Lidar ${c.level.replace('m', ' m')} · ${pct}% of site`, `The other ${100 - pct}% will use 30 m MRDEM.`);
+  } catch (err) {
+    if (token !== covToken) return;
+    console.error(err);
+    setBadge('', 'Could not check coverage', 'The elevation catalogue did not answer. You can still build.');
+  }
+}
+
+// ---------- search: places in Canada, lat/long, UTM ----------
+function parseCoords(s) {
+  const t = s.trim();
+  let m = t.match(/^(\d{1,2})\s*[C-HJ-NP-Xc-hj-np-x]?\s+(\d{5,7}(?:\.\d+)?)\s*[Ee]?\s*[,\s]\s*(\d{6,8}(?:\.\d+)?)\s*[Nn]?$/);
+  if (m) {
+    const zone = +m[1]; if (zone < 7 || zone > 22) return null;          // UTM zones that cross Canada
+    const [lon, lat] = TC.fromUTM(zone, +m[2], +m[3]);
+    return { lat, lon, label: `UTM ${zone}N ${m[2]} E ${m[3]} N` };
+  }
+  m = t.match(/^(-?\d{1,3}(?:\.\d+)?)\s*°?\s*[NnSs]?\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*[EeWw]?$/);
+  if (m) {
+    let lat = +m[1], lon = +m[2];
+    if (Math.abs(lat) > 90) [lat, lon] = [lon, lat];
+    if (lon > 0 && lon >= 52 && lon <= 141 && !/[Ee]\s*$/.test(t)) lon = -lon;   // Canada is west: 111.38 means -111.38
+    if (lat < 41 || lat > 84 || lon < -142 || lon > -52) return null;
+    return { lat, lon, label: `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
+  }
+  return null;
+}
+function goTo(lat, lon) {
+  $('results').classList.add('hidden');
+  setFrame({ lat, lon });
+  fitFrame();
+}
+$('q').addEventListener('keydown', async e => {
+  if (e.key === 'Escape') { $('results').classList.add('hidden'); return; }
+  if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
+  if (e.key !== 'Enter') return;
+  const q = $('q').value.trim(); if (!q) return;
+  const c = parseCoords(q);
+  if (c) { goTo(c.lat, c.lon); toast(`Frame moved to ${c.label}`); return; }
+  const box = $('results');
+  box.innerHTML = '<small style="padding:8px 10px;display:block;color:#8a9aa5">Searching…</small>'; box.classList.remove('hidden');
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=ca&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
+    const list = await res.json();
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<small style="padding:8px 10px;display:block;color:#8a9aa5">No places found in Canada. Try lat/long or UTM.</small>'; return; }
+    for (const r of list) {
+      const [name, ...rest] = r.display_name.split(', ');
+      const b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = `${name}<small>${rest.slice(0, 3).join(', ')}</small>`;
+      b.onclick = () => { $('q').value = name; goTo(+r.lat, +r.lon); };
+      b.onkeydown = ev => { if (ev.key === 'ArrowDown') { b.nextElementSibling?.focus(); ev.preventDefault(); } if (ev.key === 'ArrowUp') { (b.previousElementSibling || $('q')).focus(); ev.preventDefault(); } };
+      box.appendChild(b);
+    }
+  } catch (err) { box.innerHTML = '<small style="padding:8px 10px;display:block;color:#ff8a80">Search is not answering. Try lat/long or UTM.</small>'; }
+});
+addEventListener('pointerdown', e => { if (!e.target.closest('.search')) $('results').classList.add('hidden'); });
+
+// ---------- build ----------
+let building = false;
+function stepUI(id, state, detail) {
+  const li = document.querySelector(`#steps li[data-id="${id}"]`); if (!li) return;
+  li.classList.remove('run', 'done', 'err'); li.classList.add(state);
+  if (detail != null) li.querySelector('small').textContent = detail;
+}
+$('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
+$('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none'); };
+
+$('buildBtn').onclick = async () => {
+  if (building) return;
+  building = true; $('buildBtn').disabled = true;
+  const f = frame;
+  $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden');
+  $('buildSub').textContent = `${f.shape === 'circle' ? `Ø ${fmt(f.width)} m` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
+  document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
+  let current = 'find';
+  try {
+    const g = await TC.buildGrid(f, { onStep: (id, s, d) => { current = id; stepUI(id, s, d); } });
+    window.terraform = { grid: g, core: TC };                          // handy for testing in the console; Phase 2 builds from this
+    const hs = TC.hillshade(g, { exaggeration: 1.5 });
+    const cv = $('preview'); cv.width = g.nx; cv.height = g.ny;
+    const ctx = cv.getContext('2d'), im = ctx.createImageData(g.nx, g.ny);
+    for (let k = 0; k < hs.length; k++) {
+      const v = hs[k];
+      if (Number.isNaN(v)) { im.data[4 * k + 3] = 0; continue; }
+      const t = (g.z[k] - g.zmin) / (g.zmax - g.zmin || 1);           // gentle tint: low ground cooler, high ground warmer
+      const s = 40 + 215 * v;
+      im.data[4 * k] = s * (0.86 + 0.14 * t); im.data[4 * k + 1] = s * (0.92 + 0.06 * t); im.data[4 * k + 2] = s * (1 - 0.12 * t); im.data[4 * k + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+    const url = cv.toDataURL('image/png'), corners = TC.gridCorners(g);
+    if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
+    else { map.addSource('preview', { type: 'image', url, coordinates: corners }); map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade'); }
+    map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
+    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + MRDEM-30` : 'MRDEM-30';
+    $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
+    $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
+    $('rTime').textContent = `${fmt(g.ms / 1000, 1)} s`;
+    $('result').classList.remove('hidden');
+  } catch (err) {
+    console.error(err);
+    stepUI(current, 'err', err.message || 'Something went wrong');
+    toast('Build failed. Check your connection and try again.');
+  } finally { building = false; $('buildBtn').disabled = false; }
+};
+
+addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
+</script>
+</body>
+</html>
