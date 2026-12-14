@@ -184,7 +184,7 @@ export async function buildings(g, { dsm } = {}) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
       const k = j * g.nx + i; if (covered[k]) continue;
-      const c = dsm[k] - g.z[k]; if (!(c >= 2.5 && c < 60)) continue;
+      const c = dsm[k] - g.z[k]; if (!(c >= 3 && c < 60)) continue;
       const lap = Math.abs(4 * dsm[k] - dsm[k - 1] - dsm[k + 1] - dsm[k - g.nx] - dsm[k + g.nx]);
       if (lap < 0.5 + 0.08 * g.cell) cand[k] = 1;
     }
@@ -200,8 +200,16 @@ export async function buildings(g, { dsm } = {}) {
       const pts = cells.map(k => [((k % g.nx) - (g.nx - 1) / 2) * g.cell, (((k / g.nx) | 0) - (g.ny - 1) / 2) * g.cell]);
       const box = obb(pts); if (!box) continue;
       const fill = cells.length * g.cell * g.cell / (4 * (box.hl + g.cell / 2) * (box.hw + g.cell / 2));
-      if (fill < 0.6 || box.hw < 2) continue;                          // compact blobs only, not hedges or tree rows
+      if (fill < 0.7 || box.hw < 2.5) continue;                        // compact blobs only, not hedges or tree rows
       const hs = cells.map(k => dsm[k] - g.z[k]), h = pct(hs, 0.75);
+      if (pct(hs, 0.1) < 2.5 || cells.length * g.cell * g.cell < 40) continue;
+      // roofs are planes (or two for a gable); tree canopy is not: fit z = a·x + b·y + c and check the scatter
+      let sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0; const n = cells.length;
+      for (let q = 0; q < n; q++) { const [px, py] = pts[q], pz = dsm[cells[q]]; sx += px; sy += py; sz += pz; sxx += px * px; syy += py * py; sxy += px * py; sxz += px * pz; syz += py * pz; }
+      const mx = sx / n, my = sy / n, mz = sz / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my, cxz = sxz / n - mx * mz, cyz = syz / n - my * mz;
+      const det = cxx * cyy - cxy * cxy, pa = det ? (cxz * cyy - cyz * cxy) / det : 0, pb = det ? (cyz * cxx - cxz * cxy) / det : 0;
+      let rss = 0; for (let q = 0; q < n; q++) { const [px, py] = pts[q], r = dsm[cells[q]] - (mz + pa * (px - mx) + pb * (py - my)); rss += r * r; }
+      if (Math.sqrt(rss / n) > 0.45 + 0.02 * Math.min(box.hw, 20)) continue;
       let ground = Infinity; for (const k of cells) ground = Math.min(ground, g.z[k]);
       const hl = box.hl + g.cell / 2, hw = box.hw + g.cell / 2;
       const ring = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [box.cx + u * box.ux - v * box.uz, box.cz + u * box.uz + v * box.ux]);
