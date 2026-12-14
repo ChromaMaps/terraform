@@ -342,7 +342,8 @@ bindSize('wRange', 'wNum', 'width'); bindSize('hRange', 'hNum', 'height');
 document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
 
 // ---------- coverage badge ----------
-let covTimer = 0, covToken = 0;
+let covTimer = 0, covToken = 0, lastCov = null;
+const frameKey = f => `${f.lat.toFixed(6)},${f.lon.toFixed(6)},${f.width},${f.height},${f.shape}`;
 function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
 function scheduleCoverage(delay = 700) {
   clearTimeout(covTimer);
@@ -353,7 +354,8 @@ async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
     const c = await TC.checkCoverage(f);
-    if (token !== covToken) return;
+    if (token !== covToken || !c) return;
+    lastCov = { key: frameKey(f), c };
     const pct = Math.round(c.lidarShare * 100);
     if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use MRDEM-30.');
     else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}`, 'Full coverage from NRCan HRDEM');
@@ -434,7 +436,8 @@ $('buildBtn').onclick = async () => {
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
   let current = 'find';
   try {
-    const g = await TC.buildGrid(f, { onStep: (id, s, d) => { current = id; stepUI(id, s, d); } });
+    const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
+    const g = await TC.buildGrid(f, { coverage, onStep: (id, s, d) => { current = id; stepUI(id, s, d); } });
     window.terraform = { grid: g, core: TC };                          // handy for testing in the console; Phase 2 builds from this
     const hs = TC.hillshade(g, { exaggeration: 1.5 });
     const cv = $('preview'); cv.width = g.nx; cv.height = g.ny;

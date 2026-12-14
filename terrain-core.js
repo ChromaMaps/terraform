@@ -75,13 +75,16 @@ async function openCog(href) {
     const [ox, oy] = base.getOrigin();                                // top-left corner, EPSG:3979 metres
     const baseRes = base.getResolution()[0], baseW = base.getWidth();
     const count = await tiff.getImageCount();
-    const levels = [];
-    for (let i = 0; i < count; i++) {
-      const img = i ? await tiff.getImage(i) : base;
-      const res = baseRes * baseW / img.getWidth();
-      levels.push({ img, res, w: img.getWidth(), h: img.getHeight() });
-    }
-    return { tiff, levels, ox, oy, nodata: base.getGDALNoData(), epsg: (base.getGeoKeys() || {}).ProjectedCSTypeGeoKey };
+    // Overviews halve the resolution at each level. Open a level only when it is needed:
+    // parsing every level of a 500 km tile up front costs tens of seconds on a cold cache.
+    const cache = new Map();
+    const level = i => {
+      if (!cache.has(i)) cache.set(i, (i ? tiff.getImage(i) : Promise.resolve(base)).then(img =>
+        ({ img, res: baseRes * baseW / img.getWidth(), w: img.getWidth(), h: img.getHeight() })));
+      return cache.get(i);
+    };
+    const pick = cell => { let i = 0; while (i + 1 < count && baseRes * 2 ** (i + 1) <= cell * 1.01) i++; return level(i); };
+    return { tiff, pick, ox, oy, nodata: base.getGDALNoData(), epsg: (base.getGeoKeys() || {}).ProjectedCSTypeGeoKey };
   })().catch(err => { tiffCache.delete(href); throw err; }));
   return tiffCache.get(href);
 }
@@ -97,9 +100,8 @@ export async function findTiles(collection, ll) {
 
 // Read a window of a COG covering an EPSG:3979 box at about `cell` metres. Returns a sampler.
 async function readWindow(href, box, cell) {
-  const { levels, ox, oy, nodata } = await openCog(href);
-  let lv = levels[0];
-  for (const l of levels) if (l.res <= cell * 1.01) lv = l;        // coarsest level that is still fine enough
+  const { pick, ox, oy, nodata } = await openCog(href);
+  const lv = await pick(cell);                                       // coarsest level that is still fine enough
   const x0 = Math.max(0, Math.floor((box[0] - ox) / lv.res)), x1 = Math.min(lv.w, Math.ceil((box[2] - ox) / lv.res));
   const y0 = Math.max(0, Math.floor((oy - box[3]) / lv.res)), y1 = Math.min(lv.h, Math.ceil((oy - box[1]) / lv.res));
   if (x1 <= x0 || y1 <= y0) return null;
@@ -140,25 +142,28 @@ export async function checkCoverage(f, { signal } = {}) {
     let hit = 0; for (const [x, y] of pts) if (samplers.some(s => !Number.isNaN(s.sample(x, y)))) hit++;
     return { share: hit / pts.length, tiles };
   };
-  const one = await share('hrdem-mosaic-1m');
-  if (one.share >= 0.98) return { level: '1m', lidarShare: one.share, tiles: one.tiles.length };
+  // The 2 m mosaic holds all lidar (1 m sources resampled), and its files are smaller: ask it first.
   const two = await share('hrdem-mosaic-2m');
-  const best = Math.max(one.share, two.share);
-  if (best < 0.02) return { level: '30m', lidarShare: 0, tiles: 0 };
-  return { level: one.share >= two.share ? '1m' : '2m', lidarShare: best, tiles: Math.max(one.tiles.length, two.tiles.length) };
+  if (two.share < 0.02) return { level: '30m', lidarShare: 0, tiles: 0 };
+  if (signal?.aborted) return null;
+  const one = await share('hrdem-mosaic-1m');
+  if (one.share >= two.share - 0.02) return { level: '1m', lidarShare: one.share, tiles: one.tiles.length };
+  return { level: '2m', lidarShare: two.share, tiles: two.tiles.length, oneShare: one.share };
 }
 
 // ---------- build ----------
 // Build a north-up UTM height grid for the frame. Lidar first, MRDEM-30 fills any gaps.
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal } = {}) {
+// Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
 
   step('find', 'run');
-  let collection = 'hrdem-mosaic-1m', tiles = await findTiles(collection, ll);
-  if (!tiles.length) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
+  let collection = coverage?.level === '2m' ? 'hrdem-mosaic-2m' : 'hrdem-mosaic-1m';
+  let tiles = coverage?.level === '30m' ? [] : await findTiles(collection, ll);
+  if (!tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : 30;
   const cell = Math.max(native, Math.ceil(Math.max(f.width, f.height) / maxCells * 4) / 4);   // 0.25 m steps
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
