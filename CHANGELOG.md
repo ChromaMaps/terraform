@@ -100,3 +100,14 @@ Compared with LANDFORM at Enbridge Cheecham.
 
 - Split `dev.html` (1,224 lines) into `dev.html` (page and build wiring, 506), `viewer3d.js` (three.js viewer, 563), `styles.css` (146) and `app-shared.js` (helpers and worker client, 24). No change in behaviour; smoke-tested in headless Chrome.
 - Roadmap: Phase 2 refinement track (2D look, 2E pipelines in 3D, 2F elevation quality) before slope analysis
+
+## v0.5.4 — 2026-12-14 · speed audit
+
+- Cell projection (UTM to the NRCan grid) through a 33 × 33 control grid instead of every cell: 1024² 0.46 s → 0.02 s, 2048² 1.8 s → 0.08 s, error under 0.1 mm. Same for Mapterhorn reads. The lidar surface model reuses the projected cells instead of projecting again.
+- Catalogue (STAC) answers kept for the page's life: coverage, preview and build no longer repeat the same search.
+- Buildings, roads, water, hydrography and cutlines start downloading when Build is pressed, beside the lidar, instead of after the full model and the surface model.
+- Imagery starts loading with the full model instead of waiting for trees.
+- Shadow map re-rendered only when the scene changes, not on every orbit frame. Phones render at 1.5× pixel ratio at most.
+- Coverage warm-up prefetches tiles only at the level Build will read, and only for windows of about 24 MB or less (it used to download whole windows while the frame was being dragged).
+- Page start no longer waits more than 2.5 s for the OpenFreeMap style; the map overlay PNG is encoded asynchronously.
+- cog-lite: float32 tiles read in place (no per-pixel DataView). Verified byte-exact on LZW, LZW + predictor 3, Deflate + predictor 3, uncompressed, big-endian.

@@ -8,7 +8,7 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.5.3';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.5.4';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -36,8 +36,14 @@ function localizer(g) {
   };
 }
 
+// Area to fetch for: the frame itself when known, so a prefetch at Build start (frame only) asks for exactly
+// the tiles and queries the context step asks for later.
+const area = g => g.frame ? { x0: g.frame.xmin, y0: g.frame.ymax, nx: g.frame.width, ny: g.frame.height, cell: 1, zone: g.frame.zone } : g;
+const memo = new Map();
+const once = (key, make) => { if (!memo.has(key)) memo.set(key, make().catch(err => { memo.delete(key); throw err; })); return memo.get(key); };
+
 function tileRange(g, z) {
-  const c = gridCorners(g), lons = c.map(p => p[0]), lats = c.map(p => p[1]), n = 2 ** z;
+  const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]), n = 2 ** z;
   const tx = lon => Math.floor((lon + 180) / 360 * n);
   const ty = lat => { const s = Math.sin(lat * Math.PI / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n); };
   const out = [];
@@ -227,10 +233,11 @@ export async function buildings(g, { dsm } = {}) {
 }
 
 // ---------- roads and water ----------
-async function abCutlines(g) {
-  const c = gridCorners(g), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+function abCutlines(g) {
+  const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
   if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
+  return once(`cut/${env}`, async () => {
   const out = []; let offset = 0;
   for (let page = 0; page < 10; page++) {                          // the service returns pages of up to 2000
     const j = await fetch(`${AB_CUTLINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE_DESC&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&f=geojson`)
@@ -239,6 +246,7 @@ async function abCutlines(g) {
     if (!j.exceededTransferLimit && !(j.properties && j.properties.exceededTransferLimit)) break;
   }
   return out;
+  });
 }
 
 async function pipelineLines(g) {
@@ -256,13 +264,21 @@ async function pipelineLines(g) {
   return out;
 }
 
-async function abHydro(g) {
-  const c = gridCorners(g), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+function abHydro(g) {
+  const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
   if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];   // Alberta only
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
   const q = id => fetch(`${AB_HYDRO}/${id}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE,NAME&returnGeometry=true&geometryPrecision=6&f=geojson`)
     .then(r => r.json()).then(j => (j.features || []).map(f => ({ ...f, layer: id }))).catch(() => []);
-  return (await Promise.all([72, 77, 107, 108].map(q))).flat();
+  return once(`hydro/${env}`, async () => (await Promise.all([72, 77, 107, 108].map(q))).flat());
+}
+
+// Start every context download for a frame (at Build start), so the context step finds them done.
+// Buildings wait for the lidar surface model; their tiles need not.
+export function prefetch(frame) {
+  const g = { frame };
+  for (const [z, x, y] of tileRange(g, 14)) { overtureTile(z, x, y); openFreeMapTile(z, x, y); }
+  abHydro(g).catch(() => {}); abCutlines(g).catch(() => {});
 }
 
 export async function linesAndWater(g) {

@@ -5,7 +5,7 @@
 //   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
 //   2. the full-detail ground model (the job's result);
 //   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
-import * as TC from './terrain-core.js?v=0.5.3';
+import * as TC from './terrain-core.js?v=0.5.4';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, extrasP = null, CC = null;
@@ -18,21 +18,24 @@ function meshPack(g) {
 onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
   try {
     if (cmd === 'coverage') {
-      send({ id, ok: true, result: await TC.checkCoverage(frame, opts) });
+      send({ id, ok: true, result: await TC.checkCoverage(frame, opts) });   // opts.maxCells: the page's detail
 
     } else if (cmd === 'build') {
       extrasP = null; last = null;
+      // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
+      import('./context-core.js?v=0.5.4').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
       const onStep = (step, state, detail) => send({ id, step: [step, state, detail] });
       const full = TC.buildGrid(frame, { ...opts, onStep });
       // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
       const span = Math.max(frame.width, frame.height);
       const preview = opts.preview === false ? null : TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) })
-        .then(g => { const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
+        .then(g => { delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
         .catch(() => {});
       const g = await full;
       await preview;                                                // keep the order: preview, then full
       send({ id, step: ['mesh', 'run'] });
-      last = { ...g, z: g.z.slice() };
+      const xy = g.xy; delete g.xy;                                // projected cells stay here, for the extras
+      last = { ...g, z: g.z.slice(), xy };
       const ponds = TC.findPonds(g);
       const p = meshPack(g);
       send({ id, step: ['mesh', 'done', `${(p.m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
@@ -52,12 +55,12 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       send({ id, ok: true, result: { dsm: dsm ? dsm.slice() : null, z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.5.3');
+      CC ??= await import('./context-core.js?v=0.5.4');
       send({ id, ok: true, result: CC.setPipelinesFile(opts.file || null) });
 
     } else if (cmd === 'context') {
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.5.3');
+      CC ??= await import('./context-core.js?v=0.5.4');
       const [lw, b] = await Promise.all([
         CC.linesAndWater(last).catch(err => ({ error: err.message })),
         (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),

@@ -78,3 +78,17 @@ Bandwidth to the NRCan bucket was 40–70 Mbps, so the time went to request roun
 | Medicine Hat 3 × 3 km at 4 m (Standard), cold | 3.3 s | 3.5 s | 10.7 s | 13.1 s |
 
 Downloads: tiles barely compress (LZW float32, about 84 % of raw), so time follows megabytes. Splitting into more parallel requests did not raise throughput (1 × 16 MB: 78 Mbps; 4 × 4 MB: 83; 8 × 2 MB: 55; 16 × 1 MB: 43). Decoding is about 11 ms a tile.
+
+## v0.5.4 speed audit (2026-12-14, workspace node 22, no network to NRCan)
+
+| Step | Before | After |
+|---|---|---|
+| Project 1024² cells to EPSG:3979 | 457 ms | 21 ms |
+| Project 2048² cells | 1,806 ms | 84 ms |
+| Max position error (5 km frame) | — | 0.058 mm |
+| hillshade 1024² | 135 ms | unchanged |
+| meshArrays 1024² | 136 ms | unchanged |
+| findPonds 1024² | 15 ms | unchanged |
+
+cog-lite decode check against tifffile output (1100 × 1300 float32, 256 px tiles, nodata block): 0 mismatches for LZW, LZW + pred 3, Deflate + pred 3, raw LE, raw BE.
+Live timings still to measure in a browser at Cheecham and Peace River.

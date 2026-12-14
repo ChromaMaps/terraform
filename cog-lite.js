@@ -10,6 +10,7 @@
 // compression none, LZW, Deflate; predictor 1, 2 and 3. Anything else throws, and the caller can fall back.
 
 const BLOCK = 65536;
+const HOST_LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 const T = { ImageWidth: 256, ImageLength: 257, BitsPerSample: 258, Compression: 259, Predictor: 317, TileWidth: 322, TileLength: 323,
   TileOffsets: 324, TileByteCounts: 325, SampleFormat: 339, NewSubfileType: 254, SamplesPerPixel: 277, PlanarConfiguration: 284,
   ModelPixelScale: 33550, ModelTiepoint: 33922, GdalNoData: 42113 };
@@ -217,10 +218,18 @@ export class Cog {
         let px = await decompress(src, l.comp, l.tw * l.th * bpp);
         if (l.pred === 2) undoHorizontal(px, l.tw, l.th, bpp, le);
         if (l.pred === 3) px = undoFloat(px, l.tw, l.th, bpp, le);
+        const ax = t.tx * l.tw, ay = t.ty * l.th, nd = this.nodata;
+        const sx0 = Math.max(x0, ax), sx1 = Math.min(x1, ax + l.tw), sy0 = Math.max(y0, ay), sy1 = Math.min(y1, ay + l.th);
+        if (l.sf === 3 && l.bps === 32 && le === HOST_LE && px.byteOffset % 4 === 0) {   // float32 in host order: read in place
+          const f32 = new Float32Array(px.buffer, px.byteOffset, l.tw * l.th);
+          for (let y = sy0; y < sy1; y++) {
+            const row = (y - ay) * l.tw - ax, o = (y - y0) * W - x0;
+            for (let x = sx0; x < sx1; x++) { const v = f32[row + x]; out[o + x] = v === nd || v < -1e30 || v !== v ? NaN : v; }
+          }
+          return;
+        }
         const dv = new DataView(px.buffer, px.byteOffset, px.byteLength);
         const get = sampler(dv, l.bps, l.sf, le);
-        const ax = t.tx * l.tw, ay = t.ty * l.th;
-        const sx0 = Math.max(x0, ax), sx1 = Math.min(x1, ax + l.tw), sy0 = Math.max(y0, ay), sy1 = Math.min(y1, ay + l.th);
         for (let y = sy0; y < sy1; y++) {
           const row = (y - ay) * l.tw, o = (y - y0) * W - x0;
           for (let x = sx0; x < sx1; x++) {

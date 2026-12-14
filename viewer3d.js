@@ -4,15 +4,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.3';
-import { $, fmt, work } from './app-shared.js?v=0.5.3';
+import * as TC from './terrain-core.js?v=0.5.4';
+import { $, fmt, work } from './app-shared.js?v=0.5.4';
 
 export function createViewer() {
   return (() => {
   const el = $('view3d');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth <= 760 ? 1.5 : 2));   // phones: 1.5 keeps orbiting smooth
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // The sun is fixed to the model, so shadows change only when the scene does, not when the camera moves:
+  // the shadow pass (every triangle again, into a 4096² map) runs only on frames marked dirty.
+  renderer.shadowMap.autoUpdate = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.localClippingEnabled = true;
@@ -114,6 +117,7 @@ export function createViewer() {
     if (preview) { status('Preview shown · reading full lidar detail…'); return; }
     status(null);
     loadContext();
+    loadImagery().catch(() => {});                                // imagery beside context: trees need it, and it no longer waits for them
   }
 
   // Lidar surface model and the 30 m comparison model, which arrive after the ground model.
@@ -513,6 +517,7 @@ export function createViewer() {
     if (el.classList.contains('hidden')) return;
     const moved = ctl.update();
     if (!moved && !dirty) return;
+    renderer.shadowMap.needsUpdate = dirty;
     renderer.render(scene, cam); labelR.render(scene, cam);
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;

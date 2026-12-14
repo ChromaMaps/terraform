@@ -9,7 +9,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.3">
+<link rel="stylesheet" href="./styles.css?v=0.5.4">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -137,9 +137,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.3';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.3';
-import { createViewer } from './viewer3d.js?v=0.5.3';
+import * as TC from './terrain-core.js?v=0.5.4';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.4';
+import { createViewer } from './viewer3d.js?v=0.5.4';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -156,7 +156,8 @@ const writeHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)}
 // ---------- map ----------
 // Imagery: Esri World Imagery. Map: OpenStreetMap vector tiles from OpenFreeMap (dark style), loaded once at start.
 const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
-const ofm = await fetch('https://tiles.openfreemap.org/styles/dark').then(r => r.json()).catch(() => null);
+// At most 2.5 s: a slow style server must not hold up the page (the Map style is then left out).
+const ofm = await Promise.race([fetch('https://tiles.openfreemap.org/styles/dark').then(r => r.json()), new Promise(r => setTimeout(r, 2500, null))]).catch(() => null);
 const OFM_IDS = [];
 const style = {
   version: 8,
@@ -307,7 +308,7 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await work('coverage', f);
+    const c = await work('coverage', f, { maxCells: maxCellsFor() });
     if (token !== covToken || !c) return;
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
@@ -400,7 +401,7 @@ function hillshadeCanvas(g, hs, z, cv = document.createElement('canvas')) {
 }
 
 // ---------- build ----------
-let building = false;
+let building = false, previewURL = null;
 function stepUI(id, state, detail) {
   const li = document.querySelector(`#steps li[data-id="${id}"]`); if (!li) return;
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
@@ -438,7 +439,8 @@ $('buildBtn').onclick = async () => {
     });
     window.terraform = { grid: g, hs, mesh, core: TC };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z, $('preview'));
-    const url = cv.toDataURL('image/png'), corners = TC.gridCorners(g);
+    const corners = TC.gridCorners(g);
+    let url = null;
     const showPreview = () => {                                     // the map style may still be loading: never fail the build over it
       try {
         if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
@@ -446,7 +448,8 @@ $('buildBtn').onclick = async () => {
         map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
       } catch (err) { map.once('idle', showPreview); }
     };
-    showPreview();
+    // PNG for the map overlay, encoded off the main path (toDataURL on a 2000² canvas blocks for a few hundred ms).
+    cv.toBlob(b => { if (!b) return; const old = previewURL; url = previewURL = URL.createObjectURL(b); showPreview(); if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); });
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + MRDEM-30` : 'MRDEM-30';
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
