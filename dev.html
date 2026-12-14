@@ -89,6 +89,10 @@
   @keyframes spin { to { transform:rotate(360deg); } }
   #preview { width:100%; border-radius:12px; background:#0b0f12; display:block; margin-top:6px; image-rendering:auto; }
   .check { display:flex; gap:8px; align-items:center; color:var(--mute); margin-top:8px; cursor:pointer; }
+  #foldBtn { display:none; }
+  #framePnl.min > :not(.keep) { display:none; }
+  #framePnl.min h2 { margin-bottom:10px; }
+  #framePnl.min #foldBtn { transform:rotate(180deg); }
   .xbtn { position:absolute; top:10px; right:10px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(255,255,255,.07); color:#cfd8dc; cursor:pointer; }
 
   .sizeTag { font:600 11.5px ui-monospace, "JetBrains Mono", monospace; color:#16200a; background:var(--acc); padding:3px 8px; border-radius:999px; white-space:nowrap; transform:translateY(-14px); pointer-events:none; }
@@ -107,7 +111,8 @@
     #top { height:50px; gap:6px; padding:0 6px 0 12px; }
     #top .brand span, #top .brand small, .gb .t { display:none; }
     #framePnl { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); right:10px; width:auto; max-height:46vh; }
-    #buildPnl { top:calc(70px + env(safe-area-inset-top)); left:10px; width:auto; max-height:40vh; }
+    #buildPnl { top:calc(70px + env(safe-area-inset-top)); left:10px; width:auto; max-height:38vh; }
+    #foldBtn { display:block; }
   }
 </style>
 </head>
@@ -132,7 +137,8 @@
 </header>
 
 <aside id="framePnl" class="pnl" aria-label="Frame your site">
-  <h2>Frame your site</h2>
+  <button class="xbtn keep" id="foldBtn" type="button" aria-label="Show or hide frame settings" aria-expanded="true">▾</button>
+  <h2 class="keep">Frame your site</h2>
   <p class="lead">Drag the frame to move it, or the white handle to resize. Double-click the map to jump the frame there.</p>
 
   <div class="seg full" role="group" aria-label="Frame shape">
@@ -153,9 +159,9 @@
   <div class="row"><span class="k">UTM</span><b id="utm" class="mono">–</b></div>
 
   <h4>Elevation data</h4>
-  <div id="cov" class="badge wait" aria-live="polite"><i></i><div><b>Checking…</b><span>Looking for lidar in this frame</span></div></div>
+  <div id="cov" class="badge wait keep" aria-live="polite"><i></i><div><b>Checking…</b><span>Looking for lidar in this frame</span></div></div>
 
-  <button id="buildBtn" class="gb go build" type="button">
+  <button id="buildBtn" class="gb go build keep" type="button">
     <svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Build model</span>
   </button>
   <p class="hint">Sites from 0.5 to 5 km. Lidar from NRCan HRDEM (1–2 m); 30 m MRDEM fills any gaps.</p>
@@ -425,6 +431,10 @@ function stepUI(id, state, detail) {
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
   if (detail != null) li.querySelector('small').textContent = detail;
 }
+// On phones the frame panel folds down to its title, the lidar badge and Build.
+const fold = on => { $('framePnl').classList.toggle('min', on); $('foldBtn').setAttribute('aria-expanded', String(!on)); };
+$('foldBtn').onclick = () => fold(!$('framePnl').classList.contains('min'));
+if (innerWidth <= 760) fold(true);
 $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
 $('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none'); };
 
