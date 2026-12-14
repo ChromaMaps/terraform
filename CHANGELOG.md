@@ -74,3 +74,14 @@ Faster first view.
 - Grid cells snap to the files' own levels (1, 2, 4 m …): a 3 km site reads the 4 m level, about a quarter of the data. New Detail choice: Standard (up to ~1000 cells across) or High (~2000)
 - Requests capped at 4 MB, so one slow request holds up less
 - Fixed: the first cache used #fragment keys, which the Cache API ignores, so a second build could read corrupt headers and freeze. Keys are now paths, cached sizes are checked, and the old cache is deleted
+
+## v0.4.0 — 2026-12-14
+
+Phase 2C, first pass: a right-of-way ready model.
+
+- Trees from lidar canopy: only where the surface stands at least 2.5 m above ground; crowns at height peaks (window grows with height), width from height; conifer cones or leafy crowns, chosen from the imagery colour; heights are the lidar heights. Where there is no lidar surface, stricter imagery detection.
+- Trees stay off roads, water, buildings and rights-of-way. Lawns, berms and cleared lines no longer fill with trees.
+- Rights-of-way: Government of Alberta cutlines and trails (seismic lines) loaded live as 6 m corridors; pipelines from a GeoDesk `pipelines.pmtiles` file (Layers → Load pipelines file) as 20 m corridors with the pipe centre line. New Rights-of-way layer.
+- Buildings: slivers dropped; round footprints become tanks (cylinder and cone roof); gable roofs from the lidar ridge on near-rectangular footprints; structures missing from the footprints found in lidar (raised, plane-flat roof, at least 40 m²)
+- Fixed: a build could fail with "Style is not done loading" when the map style was still loading
+- Results: boreal site north of Fort McMurray 19,188 trees and 47 cutlines (lidar-found structures 8, down from 192 before the roof-plane test); Edmonton river valley 5,777 trees, 156 gable roofs, 14 slivers dropped

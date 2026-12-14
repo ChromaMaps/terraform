@@ -54,7 +54,23 @@ Added after reviewing LANDFORM, before Phase 3.
 - [x] Detail choice: Standard or High
 - [ ] Phone check of the 3D view and layers
 
-## Phase 3 — Slope, hillshade and curvature (v0.4)
+## Phase 2C — Right-of-way ready model (v0.4)
+
+Planned 2026-12-14 after review: trees covered grass, berms and cleared RoWs; some buildings stood as thin walls.
+
+- [x] Trees from lidar canopy (surface ≥ 2.5 m above ground), crowns at height peaks, conifer or leafy from imagery; stricter imagery-only fallback where there is no lidar surface
+- [x] Trees kept off roads, water, buildings and rights-of-way
+- [x] Seismic lines and trails: Government of Alberta cutlines layer (live), drawn as 6 m cleared corridors
+- [x] Pipelines: load GeoDesk `pipelines.pmtiles` from your computer (Layers menu), drawn as 20 m corridors with the pipe centre line
+- [x] Buildings: slivers and broken footprints dropped (under 18 m², or thinner than about 2.5 m)
+- [x] Tanks: round footprints as cylinders with a shallow cone roof
+- [x] Roofs: gable roofs where the lidar shows a ridge on a near-rectangular footprint, else flat at the 75th percentile height
+- [x] Structures the footprints miss, found in lidar: raised over 3 m, roof-flat (plane fit), at least 40 m², compact
+- [ ] Linear clearings detected from the lidar canopy as their own layer (RoW candidates)
+- [ ] Berms, cobble swales and bank armouring: detection from lidar plus rock and cobble textures in 3D (waiting on example screenshots)
+- [ ] Check tanks and roofs against a known terminal with lidar
+
+## Phase 3 — Slope, hillshade and curvature (v0.5)
 
 First geohazard release. Top priority.
 
@@ -67,33 +83,33 @@ First geohazard release. Top priority.
 
 **Done when** scarps, gullies and steep slopes on a real site are faster to pick out than in Global Mapper.
 
-## Phase 4 — Sections and measuring (v0.5)
+## Phase 4 — Sections and measuring (v0.6)
 
 - [ ] Draw a section line; profile chart with slope angles
 - [ ] Several sections per site, labelled A–A′, B–B′
 - [ ] Measure distance, height difference and area
 - [ ] Export a section as PNG or CSV
 
-## Phase 5 — Context overlays (v0.6)
+## Phase 5 — Context overlays (v0.7)
 
 - [ ] AER pipelines (reuse GeoDesk layer)
 - [ ] AGS landslide susceptibility v2 and Canadian Landslide Database points
 - [x] OpenStreetMap roads, rivers and lakes (done in Phase 2B)
 - [ ] Import KML, KMZ, CSV or GeoJSON (sites, instruments, pins)
 
-## Phase 6 — Exports for reports (v0.7)
+## Phase 6 — Exports for reports (v0.8)
 
 - [ ] Report figure PNG: scale bar, north arrow, legend, title block, data credits
 - [ ] GeoTIFF of the DEM and each analysis layer
 - [ ] KMZ; OBJ, GLB or STL
 - [ ] Save and reopen a site as a project file
 
-## Phase 7 — Change detection (v0.8)
+## Phase 7 — Change detection (v0.9)
 
 - [ ] Compare two surveys: two HRDEM projects (listed per site since Phase 2B) or two GeoTIFFs
 - [ ] Elevation difference map with threshold; gain and loss volumes
 
-## Phase 8 — Drainage and water (v0.9)
+## Phase 8 — Drainage and water (v0.10)
 
 - [ ] Flow direction, flow accumulation, drainage lines, closed depressions, checked against Alberta base hydrography
 - [ ] Rain runoff animation (reuse Slope Walk water work)

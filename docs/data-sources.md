@@ -40,6 +40,15 @@ References:
 | HRDEM surface model (DSM) | Building and tree heights (surface minus ground) | Same COGs as the DTM, `-dsm.tif` | Open Government Licence – Canada |
 | Esri World Imagery | Tree detection and imagery drape | Tile service | Esri terms, attribution required |
 
+## Rights-of-way (Phase 2C)
+
+| Source | Use | Endpoint | Licence |
+| --- | --- | --- | --- |
+| Alberta cutlines and trails | Seismic lines and trails, 6 m corridors | `https://geospatial.alberta.ca/titan/rest/services/base_access/base_access_cutline_trail/MapServer/0` (GeoJSON query, paged) | Open Government Licence – Alberta |
+| GeoDesk `pipelines.pmtiles` | Pipelines, 20 m corridors (loaded from the user's computer) | Local file | AER data terms |
+| AER pipelines service | Not usable from the browser (no CORS) | `gisservices.aer.ca` | — |
+| ABMI Human Footprint Inventory | Candidate for pipelines and seismic polygons (download only) | `ftp.public.abmi.ca/GISData/HumanFootprint/` | ABMI terms |
+
 ## Checked for later phases
 
 | Source | Use | Endpoint |
