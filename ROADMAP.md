@@ -9,9 +9,10 @@ Prove the browser can pull NRCan lidar directly before building anything else.
 - [x] Create `ChromaMaps/terraform`, README, roadmap, changelog, data sources
 - [x] Test page `tests/data-test.html`: STAC search, read a COG window, draw elevation and hillshade
 - [ ] Turn on GitHub Pages (main branch, root)
-- [ ] Run the test at Fort McMurray with HRDEM 1 m and 2 m
+- [x] Confirm browser access (CORS) to STAC, HRDEM 1 m and MRDEM-30 from a web page
+- [ ] Run the full test page at Fort McMurray with HRDEM 1 m and 2 m
 - [ ] Run the test with MRDEM 30 m at a site with no lidar
-- [ ] Record results in `tests/RESULTS.md`: CORS ok, EPSG code, read times
+- [x] Record results in `tests/RESULTS.md`: CORS ok, EPSG:3979 (read times still to add)
 
 **Done when** a heightmap from NRCan lidar shows in the browser on GitHub Pages.
 

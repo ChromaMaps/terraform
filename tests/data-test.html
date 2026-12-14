@@ -60,7 +60,7 @@ import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 proj4.defs('EPSG:3979', '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
 
 const STAC = 'https://datacube.services.geo.ca/stac/api';
-const MRDEM_DTM = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/elevation/mrdem/mrdem-30/mrdem-30-dtm.tif';
+const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 
 const $ = id => document.getElementById(id);
 const logEl = $('log');

@@ -7,14 +7,14 @@ All terrain comes from Natural Resources Canada's CanElevation Series. Files are
 | Source | Use | Resolution | Endpoint | Licence |
 | --- | --- | --- | --- | --- |
 | HRDEM Mosaic (DTM, DSM) | Main terrain | 1 m, 2 m | STAC: `https://datacube.services.geo.ca/stac/api/search?collections=hrdem-mosaic-1m,hrdem-mosaic-2m`; bucket `s3://canelevation-dem/hrdem-mosaic-1m/` and `hrdem-mosaic-2m/` (ca-central-1) | Open Government Licence – Canada |
-| MRDEM-30 (DTM) | Fallback, gap fill, context | 30 m, all Canada | `https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/elevation/mrdem/mrdem-30/mrdem-30-dtm.tif` | Open Government Licence – Canada; part Copernicus DEM |
+| MRDEM-30 (DTM) | Fallback, gap fill, context | 30 m, all Canada | `https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif` | Open Government Licence – Canada; part Copernicus DEM |
 | HRDEM by project | Change detection (Phase 7) | 1–2 m | Same bucket, per acquisition project | Open Government Licence – Canada |
 | User GeoTIFF | Client lidar | Any | Local file, never uploaded | User's own |
 
 Notes:
 
 - HRDEM Mosaic uses the newest survey for each area.
-- Heights are in CGVD2013. Horizontal projection is expected to be EPSG:3979 (Canada Atlas Lambert); Phase 0 confirms it.
+- Heights are in CGVD2013. Horizontal projection is EPSG:3979 (Canada Atlas Lambert), confirmed in Phase 0.
 - NRCan plans to phase out the WCS service. Terraform reads COGs directly.
 
 References:
