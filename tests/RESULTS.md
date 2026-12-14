@@ -47,3 +47,12 @@ Elevation and hillshade drew correctly; gullies on the valley wall are clear in 
 | Build, Regina 2.5 × 2 km, warmed by coverage check | 2.6 s, 1000 × 800 at 2.5 m |
 
 Opening a 500 km COG cold makes about 15 requests in a row at about 0.35 s each. Tile thumbnails (600 px, transparent where no lidar) answer coverage in one request.
+
+## 2026-12-14 — Phase 2 timings (dev.html v0.2, desktop)
+
+| Case | Result |
+| --- | --- |
+| Fort McMurray valley wall, 3 × 3 km, HRDEM 1 m, cold | 10.5–18.9 s to the 3D model; 1000 × 1000 at 3 m; 2.00 M triangles |
+| Fort McMurray, 2.5 km circle, warm | 5.3 s; 1.57 M triangles |
+| Imagery drape, 3 km site | 25 tiles in about 0.5 s |
+| Orbit, 1.57 M triangles with shadows | median 6.9 ms a frame (about 145 fps), 95th percentile 7.3 ms |

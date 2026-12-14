@@ -29,15 +29,15 @@ Prove the browser can pull NRCan lidar directly before building anything else.
 
 Extras done early: site kept in the URL (shareable link), Build reads a north-up UTM height grid and shows a hillshade preview on the map (`terrain-core.js` `buildGrid`), so Phase 2 starts from a working grid.
 
-## Phase 2 — Build the 3D terrain (v0.2)
+## Phase 2 — Build the 3D terrain (v0.2) — done 2026-12-14
 
 - [x] `terrain-core.js`: find tiles, read windows, reproject to UTM, mosaic, fill gaps from MRDEM (done in Phase 1)
-- [ ] Do the heavy work in a Web Worker
-- [ ] three.js model with a solid base block; perspective, axonometric and plan views
-- [ ] Vertical exaggeration slider, grid with distance labels, north arrow
-- [ ] Imagery drape or plain white model look
+- [x] Do the heavy work in a Web Worker (`build-worker.js`: coverage, grid, hillshade, mesh)
+- [x] three.js model with a solid base block (rectangle or circle); perspective, axonometric and plan views
+- [x] Vertical exaggeration slider (1–5×), grid with distance labels, north arrow
+- [x] Looks: plain model, Esri imagery drape, hillshade
 
-**Done when** a 3 km Athabasca site builds in under 30 seconds and is smooth to orbit.
+**Done when** a 3 km Athabasca site builds in under 30 seconds and is smooth to orbit. Result: 10.5–18.9 s cold, 2 M triangles, orbit at about 145 fps on a desktop GPU.
 
 ## Phase 3 — Slope, hillshade and curvature (v0.3)
 

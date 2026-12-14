@@ -29,3 +29,16 @@ Phase 1: frame your site. Try it at https://chromamaps.github.io/terraform/dev.h
 - New shared module `terrain-core.js` (`makeFrame`, `checkCoverage`, `buildGrid`, `hillshade`, `gridCorners`)
 - Speed: opens only the overview level it needs; checking coverage warms the file so Build runs in ~3 s (Regina, 2.5 × 2 km)
 - Phone layout: frame panel folds to title, lidar badge and Build
+
+## v0.2.0 — 2026-12-14
+
+Phase 2: the 3D model. Build now opens the model; switch with Map / 3D in the top bar (keys M and 3).
+
+- three.js terrain mesh from the UTM grid (up to 1024 × 1024 cells on desktop, 640 on phones), solid base with walls and bottom, rectangle or circle
+- Views: perspective, axonometric and plan (north up); orbit, pan and zoom; Reset
+- Looks: plain model (soft sun from the north-west with shadows), Esri imagery drape, hillshade
+- Vertical exaggeration 1–5× (default 1.5×)
+- Grid on the base with distance labels from the south-west corner; north arrow that turns with the view; info chip with source, grid and elevation range
+- Coverage, grid build, hillshade and mesh arrays run in a Web Worker (`build-worker.js`), so the page stays responsive
+- Imagery: Esri tiles stitched in Web Mercator and mapped to the mesh with a second UV set (`terrain-core.js` `mercatorUV`), up to 4096 px
+- `terrain-core.js` 0.2.0 adds `meshArrays` and `mercatorUV`

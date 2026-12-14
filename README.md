@@ -6,7 +6,7 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**Status:** Phase 1 done (frame your site). Next: Phase 2, the 3D model. See [ROADMAP.md](ROADMAP.md).
+**Status:** Phase 2 done (3D model). Next: Phase 3, slope, hillshade and curvature. See [ROADMAP.md](ROADMAP.md).
 
 ## Try it
 
@@ -27,6 +27,7 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 | `index.html` | Stable app (placeholder until Phase 1) |
 | `dev.html` | Working build |
 | `terrain-core.js` | Shared terrain engine |
+| `build-worker.js` | Web Worker that runs `terrain-core.js` off the main thread |
 | `tests/` | Data and performance tests |
 | `data/` | Small hosted overlays |
 | `docs/data-sources.md` | Data sources, endpoints, licences and credit text |
