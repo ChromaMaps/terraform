@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.3.2';
+import { Cog } from './cog-lite.js?v=0.3.3';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -241,7 +241,10 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let tiles = coverage?.level === '30m' ? [] : await findTiles(collection, ll);
   if (!tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : 30;
-  const cell = forceCell ?? Math.max(native, Math.ceil(Math.max(f.width, f.height) / maxCells * 4) / 4);   // 0.25 m steps
+  // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
+  // without resampling, and a big site reads a coarser level instead of 4× the data.
+  let cell = forceCell;
+  if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
   step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');

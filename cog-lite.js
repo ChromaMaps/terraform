@@ -187,7 +187,8 @@ export class Cog {
       const k = (ty - ty0) * l.across + (tx - tx0);
       if (cnts[k] > 0 && cnts[k] < 64 * 1048576) tiles.push({ tx, ty, off: offs[k], len: cnts[k] });
     }
-    // Tiles already on disk; the rest are fetched, with neighbours merged into one request (gap up to 256 KB).
+    // Tiles already on disk; the rest are fetched, with neighbours merged into requests of up to 4 MB
+    // (gap up to 256 KB): several mid-size requests ride out a slow one better than one big one.
     const hits = await Promise.all(tiles.map(t => cacheGet(this.url, `t${t.off}-${t.len}`, t.len)));
     const todo = [], waits = [];
     tiles.forEach((t, i) => {
@@ -200,7 +201,7 @@ export class Cog {
     const runs = [];
     for (const t of todo) {
       const r = runs[runs.length - 1];
-      if (r && t.off - (r.end) <= 262144 && t.off + t.len - r.start <= 16 * 1048576) { r.end = Math.max(r.end, t.off + t.len); r.tiles.push(t); }
+      if (r && t.off - (r.end) <= 262144 && t.off + t.len - r.start <= 4 * 1048576) { r.end = Math.max(r.end, t.off + t.len); r.tiles.push(t); }
       else runs.push({ start: t.off, end: t.off + t.len, tiles: [t] });
     }
     for (const r of runs) {

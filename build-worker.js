@@ -5,7 +5,7 @@
 //   1. a quick preview (about 8 m cells) as a `partial` message, so the 3D view opens at once;
 //   2. the full-detail ground model (the job's result);
 //   3. extras (lidar surface model and the 30 m comparison grid), fetched with cmd 'extras'.
-import * as TC from './terrain-core.js?v=0.3.2';
+import * as TC from './terrain-core.js?v=0.3.3';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, extrasP = null, CC = null;
@@ -52,7 +52,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
 
     } else if (cmd === 'context') {
       if (!last) throw new Error('Build a model first');
-      CC ??= await import('./context-core.js?v=0.3.2');
+      CC ??= await import('./context-core.js?v=0.3.3');
       const [lw, b] = await Promise.all([
         CC.linesAndWater(last).catch(err => ({ error: err.message })),
         (extrasP || Promise.resolve({})).then(() => CC.buildings(last, { dsm: last.dsm })).catch(err => ({ error: err.message })),
