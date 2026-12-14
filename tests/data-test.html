@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform · Phase 0 data test</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #0e1113; color: #e6e9eb; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: #9aa3a8; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9aa3a8; }
+  input, select { background: #1a1f22; color: #e6e9eb; border: 1px solid #2c3438; border-radius: 8px; padding: 8px 10px; font: inherit; width: 130px; }
+  button { background: #c8f25a; color: #111; border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  figure { margin: 0; background: #14181a; border: 1px solid #23292c; border-radius: 12px; padding: 12px; }
+  figcaption { font-size: 12px; color: #9aa3a8; margin-bottom: 8px; }
+  canvas { width: 100%; image-rendering: pixelated; border-radius: 6px; background: #000; }
+  pre { background: #14181a; border: 1px solid #23292c; border-radius: 12px; padding: 12px; white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; max-height: 340px; overflow: auto; }
+  .ok { color: #8fe388; } .bad { color: #ff8a80; } .warn { color: #ffd27a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Terraform · Phase 0 data test</h1>
+  <p class="sub">Checks that the browser can read NRCan lidar (HRDEM Mosaic) and the 30 m national DEM (MRDEM-30) directly, with no server.</p>
+
+  <form id="f">
+    <label>Latitude <input id="lat" value="56.7267"></label>
+    <label>Longitude <input id="lon" value="-111.3810"></label>
+    <label>Box size (m) <input id="size" value="2000"></label>
+    <label>Grid (px) <input id="px" value="512"></label>
+    <label>Source
+      <select id="src">
+        <option value="hrdem-mosaic-1m">HRDEM 1 m</option>
+        <option value="hrdem-mosaic-2m">HRDEM 2 m</option>
+        <option value="mrdem-30">MRDEM 30 m</option>
+      </select>
+    </label>
+    <button id="go">Run test</button>
+  </form>
+
+  <div class="grid">
+    <figure><figcaption>Elevation (grey ramp)</figcaption><canvas id="elev"></canvas></figure>
+    <figure><figcaption>Hillshade (sun from NW, 45°)</figcaption><canvas id="hs"></canvas></figure>
+  </div>
+  <h2 style="font-size:15px;margin:20px 0 8px">Log</h2>
+  <pre id="log"></pre>
+</main>
+
+<script type="module">
+import { fromUrl } from 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm';
+import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
+
+// NRCan CanElevation products are published in Canada Atlas Lambert (EPSG:3979).
+// The test confirms this against each file's own GeoKeys.
+proj4.defs('EPSG:3979', '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+
+const STAC = 'https://datacube.services.geo.ca/stac/api';
+const MRDEM_DTM = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/elevation/mrdem/mrdem-30/mrdem-30-dtm.tif';
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const log = (msg, cls) => {
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = `[${(performance.now() / 1000).toFixed(2)}s] ${msg}`;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+};
+
+// Square box around a lat/long, returned in EPSG:3979 metres and in lon/lat.
+function boxAround(lat, lon, size) {
+  const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+  const h = size / 2;
+  const b3979 = [x - h, y - h, x + h, y + h];
+  const corners = [[b3979[0], b3979[1]], [b3979[2], b3979[1]], [b3979[2], b3979[3]], [b3979[0], b3979[3]]]
+    .map(c => proj4('EPSG:3979', 'EPSG:4326', c));
+  const lons = corners.map(c => c[0]), lats = corners.map(c => c[1]);
+  return { b3979, bll: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)] };
+}
+
+async function findCogs(collection, bll) {
+  if (collection === 'mrdem-30') return [{ id: 'mrdem-30', href: MRDEM_DTM }];
+  const url = `${STAC}/search?collections=${collection}&bbox=${bll.map(v => v.toFixed(6)).join(',')}&limit=20`;
+  log(`STAC search: ${url}`);
+  const t0 = performance.now();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`STAC search failed: HTTP ${res.status}`);
+  const json = await res.json();
+  log(`STAC answered in ${((performance.now() - t0) / 1000).toFixed(2)} s with ${json.features.length} item(s)`, 'ok');
+  return json.features.map(f => {
+    const keys = Object.keys(f.assets);
+    const key = keys.find(k => /dtm/i.test(k) && !/hillshade|vrt/i.test(k)) || keys[0];
+    log(`  item ${f.id}: assets [${keys.join(', ')}], using "${key}"`);
+    return { id: f.id, href: f.assets[key].href };
+  });
+}
+
+// Reads the box from each COG onto one grid; later tiles fill the earlier tiles' gaps.
+async function readGrid(cogs, b3979, n) {
+  const grid = new Float32Array(n * n).fill(NaN);
+  for (const cog of cogs) {
+    const t0 = performance.now();
+    const tiff = await fromUrl(cog.href);
+    const img = await tiff.getImage();
+    const geo = img.getGeoKeys() || {};
+    const epsg = geo.ProjectedCSTypeGeoKey || geo.GeographicTypeGeoKey;
+    const [ib0, ib1, ib2, ib3] = img.getBoundingBox();
+    log(`  ${cog.id}: ${img.getWidth()} × ${img.getHeight()} px, ${img.getResolution()[0].toFixed(2)} m, EPSG:${epsg}, ${await tiff.getImageCount()} levels`, epsg === 3979 ? 'ok' : 'warn');
+    const inter = [Math.max(ib0, b3979[0]), Math.max(ib1, b3979[1]), Math.min(ib2, b3979[2]), Math.min(ib3, b3979[3])];
+    if (inter[0] >= inter[2] || inter[1] >= inter[3]) { log(`  ${cog.id}: does not overlap the box, skipped`); continue; }
+    const nodata = img.getGDALNoData();
+    const data = await tiff.readRasters({ bbox: b3979, width: n, height: n, interleave: true, fillValue: nodata ?? -32767 });
+    let filled = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
+      if (Number.isNaN(grid[i]) && v !== nodata && v > -1000 && v < 9000) { grid[i] = v; filled++; }
+    }
+    log(`  ${cog.id}: read in ${((performance.now() - t0) / 1000).toFixed(2)} s, filled ${filled} cells`, 'ok');
+  }
+  return grid;
+}
+
+function draw(grid, n, cellSize) {
+  let lo = Infinity, hi = -Infinity, missing = 0;
+  for (const v of grid) { if (Number.isNaN(v)) { missing++; continue; } if (v < lo) lo = v; if (v > hi) hi = v; }
+  log(`Elevation ${lo.toFixed(1)}–${hi.toFixed(1)} m (relief ${(hi - lo).toFixed(1)} m), ${missing} empty cells of ${n * n}`, missing ? 'warn' : 'ok');
+
+  const paint = (canvas, fn) => {
+    canvas.width = canvas.height = n;
+    const ctx = canvas.getContext('2d');
+    const im = ctx.createImageData(n, n);
+    for (let i = 0; i < n * n; i++) {
+      const g = fn(i);
+      im.data[i * 4] = g < 0 ? 120 : g; im.data[i * 4 + 1] = g < 0 ? 0 : g; im.data[i * 4 + 2] = g < 0 ? 0 : g; im.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  };
+  paint($('elev'), i => Number.isNaN(grid[i]) ? -1 : Math.round(255 * (grid[i] - lo) / (hi - lo || 1)));
+
+  // Horn hillshade, azimuth 315°, altitude 45°.
+  const az = (360 - 315 + 90) * Math.PI / 180, alt = 45 * Math.PI / 180;
+  const at = (x, y) => grid[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))];
+  paint($('hs'), i => {
+    const x = i % n, y = Math.floor(i / n);
+    if (Number.isNaN(grid[i])) return -1;
+    const a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x + 1, y - 1), d = at(x - 1, y), f = at(x + 1, y), g = at(x - 1, y + 1), h = at(x, y + 1), k = at(x + 1, y + 1);
+    const dzdx = ((c + 2 * f + k) - (a + 2 * d + g)) / (8 * cellSize);
+    const dzdy = ((g + 2 * h + k) - (a + 2 * b + c)) / (8 * cellSize);
+    const slope = Math.atan(Math.hypot(dzdx, dzdy));
+    const aspect = Math.atan2(dzdy, -dzdx);
+    const v = Math.sin(alt) * Math.cos(slope) + Math.cos(alt) * Math.sin(slope) * Math.cos(az - aspect);
+    return Number.isFinite(v) ? Math.max(0, Math.round(255 * v)) : -1;
+  });
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('go'); btn.disabled = true; logEl.textContent = '';
+  try {
+    const lat = +$('lat').value, lon = +$('lon').value, size = +$('size').value, n = +$('px').value, src = $('src').value;
+    const { b3979, bll } = boxAround(lat, lon, size);
+    log(`Box ${size} m around ${lat}, ${lon} → grid ${n} × ${n} (${(size / n).toFixed(2)} m cells)`);
+    const cogs = await findCogs(src, bll);
+    if (!cogs.length) { log('No HRDEM tiles here. Try MRDEM 30 m for this site.', 'warn'); return; }
+    const grid = await readGrid(cogs, b3979, n);
+    draw(grid, n, size / n);
+    log('Test passed: the browser read NRCan elevation directly.', 'ok');
+  } catch (err) {
+    log(`Failed: ${err.message}`, 'bad');
+    if (/fetch|network|cors/i.test(err.message)) log('This usually means the server blocks browser reads (CORS). Plan B: a small proxy.', 'warn');
+    console.error(err);
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
