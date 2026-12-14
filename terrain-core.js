@@ -223,7 +223,7 @@ async function mapterhornTile(z, x, y, prog) {
 }
 // Zoom whose pixels are at least as fine as `cell` metres at this latitude (512 px tiles).
 const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
-function mapterhornZoom(lat, cell) { let z = 10; while (z < 17 && mercRes(lat, z) > cell * 1.05) z++; return z; }
+function mapterhornZoom(lat, cell) { let z = 10; while (z < 15 && mercRes(lat, z) > cell * 1.05) z++; return z; }   // z15 is the finest in Canada
 
 // Read Mapterhorn onto the grid cells (lon/lat per cell). Returns the number of cells filled, or -1 when the
 // lidar zoom is not available here (then the caller uses NRCan's files).
@@ -240,7 +240,8 @@ async function readMapterhorn(f, nx, ny, cell, z, prog) {
     x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
   }
   const tx0 = Math.floor((x0 - 1) / 512), tx1 = Math.floor((x1 + 1) / 512), ty0 = Math.floor((y0 - 1) / 512), ty1 = Math.floor((y1 + 1) / 512);
-  prog?.onTotal?.(0);
+  // one tile first: if this zoom has no lidar tiles here, stop before fetching the rest
+  if (!(await mapterhornTile(zoom, Math.floor((x0 + x1) / 1024), Math.floor((y0 + y1) / 1024), prog))) return { zoom, filled: -1 };
   const tiles = new Map(), jobs = [];
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push(mapterhornTile(zoom, tx, ty, prog).then(t => tiles.set(`${tx}/${ty}`, t)));
   await Promise.all(jobs);
@@ -259,7 +260,7 @@ async function readMapterhorn(f, nx, ny, cell, z, prog) {
 function progress(report) {
   let total = 0, got = 0, last = 0;
   const say = () => { const now = performance.now(); if (now - last < 150 && got < total) return; last = now;
-    report(total ? `${(got / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB` : 'from cache'); };
+    report(total ? `${(got / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB` : got ? `${(got / 1048576).toFixed(1)} MB` : 'from cache'); };
   return { onTotal: (todo) => { total += todo; say(); }, onBytes: n => { got += n; say(); } };
 }
 
@@ -310,7 +311,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   const z = new Float32Array(nx * ny).fill(NaN);
   let lidarCells = 0, via = 'NRCan COG', mt = null;
   // Mapterhorn first when there is lidar (small WebP tiles of the same HRDEM); NRCan's COGs if it lacks the zoom.
-  if (tiles.length && source !== 'nrcan') {
+  if (tiles.length && source !== 'nrcan' && cell >= 2) {             // Mapterhorn's Canada tiles come from the 2 m HRDEM
     mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
     if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
   }
