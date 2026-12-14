@@ -187,7 +187,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.1.2';   // bump with each terrain-core change (Pages caches for 10 min)
+import * as TC from './terrain-core.js?v=0.1.3';   // bump with each terrain-core change (Pages caches for 10 min)
 
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -353,16 +353,14 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await TC.checkCoverage(f, { onQuick: q => {
-      if (token !== covToken) return;
-      setBadge('wait', 'Lidar found', 'Checking whether it is 1 m or 2 m…');
-    } });
+    const c = await TC.checkCoverage(f);
     if (token !== covToken || !c) return;
     lastCov = { key: frameKey(f), c };
     const pct = Math.round(c.lidarShare * 100);
     if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use MRDEM-30.');
     else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}`, 'Full coverage from NRCan HRDEM');
-    else setBadge('part', `Lidar ${c.level.replace('m', ' m')} · ${pct}% of site`, `The other ${100 - pct}% will use 30 m MRDEM.`);
+    else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site`, `The rest will use 30 m MRDEM. Exact share shows after Build.`);
+    else setBadge('part', `Lidar ${c.level.replace('m', ' m')} at the edge`, 'Most of this frame will use 30 m MRDEM.');
   } catch (err) {
     if (token !== covToken) return;
     console.error(err);

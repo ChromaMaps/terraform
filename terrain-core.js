@@ -11,7 +11,7 @@
 import { fromUrl } from 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.1.2';
+export const VERSION = '0.1.3';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -151,43 +151,36 @@ async function readWindow(href, box, cell) {
 }
 
 // ---------- coverage ----------
-// Which data covers the frame. Answers in two passes:
-//   1. tile thumbnails (fast, ~0.8 km pixels): enough to say "no lidar here" at once;
-//   2. a coarse read of the COGs (exact; slow the first time a 500 km tile is opened, fast after).
-// onQuick(result) is called after pass 1 when lidar looks present.
-export async function checkCoverage(f, { signal, onQuick } = {}) {
+// Which data covers the frame, from the tiles' thumbnails (about 0.8 km pixels): a few requests,
+// about 1–3 s even where the big COGs have never been opened. Shares are approximate at frame edges;
+// buildGrid reads the real lidar. Also opens the chosen COG in the background so Build starts warm.
+export async function checkCoverage(f, { signal, warm = true } = {}) {
   const { ll, lcc } = frameBounds(f);
   const N = 24, pts = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const e = f.xmin + (i + 0.5) / N * f.width, n = f.ymin + (j + 0.5) / N * f.height;
     if (inFrame(f, e, n)) pts.push(proj4(utmDef(f.zone), 'EPSG:3979', [e, n]));
   }
-  // The 2 m mosaic holds all lidar (1 m sources resampled), and its files are smaller: ask it first.
-  const tiles2 = await findTiles('hrdem-mosaic-2m', ll);
-  if (!tiles2.length) return { level: '30m', lidarShare: 0, tiles: 0 };
-  const masks = (await Promise.all(tiles2.map(t => thumbMask(t).catch(() => null)))).filter(Boolean);
-  if (masks.length === tiles2.length) {
-    const near = pts.filter(([x, y]) => masks.some(m => m.near(x, y))).length;
-    if (!near) return { level: '30m', lidarShare: 0, tiles: 0, quick: true };
-    const has = pts.filter(([x, y]) => masks.some(m => m.has(x, y))).length;
-    onQuick?.({ level: 'lidar', lidarShare: has / pts.length, quick: true });
-  }
-  if (signal?.aborted) return null;
-
-  const cell = Math.max(f.width, f.height) / N;
-  const share = async tiles => {
-    if (!tiles.length) return 0;
-    const samplers = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell).catch(() => null)))).filter(Boolean);
-    let hit = 0; for (const [x, y] of pts) if (samplers.some(s => !Number.isNaN(s.sample(x, y)))) hit++;
-    return hit / pts.length;
+  const look = async collection => {
+    const tiles = await findTiles(collection, ll);
+    const masks = (await Promise.all(tiles.map(t => thumbMask(t).catch(() => null)))).filter(Boolean);
+    if (!masks.length) return { tiles, has: 0, near: 0 };
+    let has = 0, near = 0;
+    for (const [x, y] of pts) { if (masks.some(m => m.has(x, y))) has++; if (masks.some(m => m.near(x, y))) near++; }
+    return { tiles, has: has / pts.length, near: near / pts.length };
   };
-  const two = await share(tiles2);
-  if (two < 0.02) return { level: '30m', lidarShare: 0, tiles: 0 };
+  // The 2 m mosaic holds all lidar (1 m sources resampled); the 1 m mosaic only the 1 m surveys.
+  const [two, one] = await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]);
   if (signal?.aborted) return null;
-  const tiles1 = await findTiles('hrdem-mosaic-1m', ll);
-  const one = await share(tiles1);
-  if (one >= two - 0.02) return { level: '1m', lidarShare: one, tiles: tiles1.length };
-  return { level: '2m', lidarShare: two, tiles: tiles2.length, oneShare: one };
+  if (!two.near && !one.near) return { level: '30m', lidarShare: 0, tiles: 0 };
+  const use1 = one.has >= two.has - 0.02 && one.near > 0;
+  const pick = use1 ? one : two;
+  const result = { level: use1 ? '1m' : '2m', lidarShare: Math.max(pick.has, pick.near * 0.5), tiles: pick.tiles.length, approx: true };
+  if (warm) {                                                        // open the COG now, so Build does not pay for it
+    const cell = Math.max(use1 ? 1 : 2, Math.max(f.width, f.height) / 1024);
+    for (const t of pick.tiles) readWindow(t.href, lcc, cell).catch(() => {});
+  }
+  return result;
 }
 
 // ---------- build ----------
