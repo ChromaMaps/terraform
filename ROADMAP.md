@@ -43,7 +43,7 @@ Extras done early: site kept in the URL (shareable link), Build reads a north-up
 
 Added after reviewing LANDFORM, before Phase 3.
 
-- [x] Fix slow builds: `cog-lite.js` reads only the tiles a site needs (3 km cold: ~56 s to ~6–9 s)
+- [x] Fix slow builds: `cog-lite.js` reads only the tiles a site needs; quick preview, background extras, tile cache, cells snapped to file levels (3 km cold: ~56 s to 3.5 s)
 - [x] Map: Esri imagery plus OpenStreetMap vector map (OpenFreeMap), on MapLibre
 - [x] Lidar survey name and date for each site (NRCan `hrdem-lidar` projects), older surveys listed
 - [x] Before / after: slider cutting between the 30 m national model (MRDEM-30) and lidar
@@ -51,6 +51,7 @@ Added after reviewing LANDFORM, before Phase 3.
 - [x] Roads (OpenStreetMap) and water painted on the terrain; Alberta base hydrography (lakes, rivers, streams, wetlands) in Alberta
 - [x] Trees detected from imagery (LANDFORM-style), heights from lidar where it has a surface model
 - [x] Layers menu: buildings, trees, roads, water
+- [x] Detail choice: Standard or High
 - [ ] Phone check of the 3D view and layers
 
 ## Phase 3 — Slope, hillshade and curvature (v0.4)

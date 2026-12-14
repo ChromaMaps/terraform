@@ -61,3 +61,16 @@ Phase 2B: a better model, after reviewing LANDFORM.
 - Trees found in the imagery (green, darker than grass, local maxima, kept off roads, water and buildings), heights from lidar where it has a surface model; up to 90,000 instanced crowns
 - Layers menu (buildings, trees, roads, water); new `context-core.js`; `buildGrid` also reads the lidar surface model and the 30 m grid
 - Fort McMurray 2 × 2 km: model in 9 s, then 1,392 buildings, 472 roads and streams and 76,713 trees in 5 s more; orbit about 140 fps
+
+## v0.3.3 — 2026-12-14
+
+Faster first view.
+
+- 3D opens on a quick preview (about 6–14 m cells, read from the files' overviews), then sharpens to full lidar detail
+- The lidar surface model and the 30 m comparison grid load in the background after the model is on screen (new `buildExtras`); buildings and trees wait for them, Compare turns on when ready
+- Tiles are kept in the browser between visits (Cache API, newest 800 tiles): a site seen before builds in about 1 s
+- Read progress in megabytes, in the build panel and over the 3D view
+- Reads share in-flight tiles, so the coverage check's pre-load and the build never download the same tile twice
+- Grid cells snap to the files' own levels (1, 2, 4 m …): a 3 km site reads the 4 m level, about a quarter of the data. New Detail choice: Standard (up to ~1000 cells across) or High (~2000)
+- Requests capped at 4 MB, so one slow request holds up less
+- Fixed: the first cache used #fragment keys, which the Cache API ignores, so a second build could read corrupt headers and freeze. Keys are now paths, cached sizes are checked, and the old cache is deleted

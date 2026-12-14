@@ -67,3 +67,14 @@ Opening a 500 km COG cold makes about 15 requests in a row at about 0.35 s each.
 | Full build, 3 × 3 km, 2 M triangles | 40–56 s | — | 6.4 s |
 
 Bandwidth to the NRCan bucket was 40–70 Mbps, so the time went to request round trips, not data. cog-lite and geotiff.js 3.0.5 return identical values (377,000 cells compared).
+
+## 2026-12-14 — v0.3.3 timings (desktop, Edmonton, about 80 Mbps)
+
+| Site | 3D on screen | Full detail | Comparison ready | Trees |
+| --- | --- | --- | --- | --- |
+| Peace River 1.05 × 0.95 km, 1.25 m, cold | 1.3 s | 1.6 s | 4.1 s | 4.8 s |
+| Same site after reload (tile cache) | 0.8 s | 1.1 s | 1.8 s | 2.7 s |
+| Edmonton 3 × 3 km at 3 m (before cells snapped to levels), cold | 3.9 s | 12.8 s | 18.3 s | 21.9 s |
+| Medicine Hat 3 × 3 km at 4 m (Standard), cold | 3.3 s | 3.5 s | 10.7 s | 13.1 s |
+
+Downloads: tiles barely compress (LZW float32, about 84 % of raw), so time follows megabytes. Splitting into more parallel requests did not raise throughput (1 × 16 MB: 78 Mbps; 4 × 4 MB: 83; 8 × 2 MB: 55; 16 × 1 MB: 43). Decoding is about 11 ms a tile.
