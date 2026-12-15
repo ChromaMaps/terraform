@@ -137,3 +137,4 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Trees stand on the ground: trunks (one instanced mesh), crowns lowered (conifers from 6% of height, leafy from 12% under 6 m and 25% above), ground height interpolated as the terrain mesh is.
 - Ponds: water must be flat to 1 cm between cells and 5 cm across the patch (was 3 cm per cell, which also caught ground sloping under 3%).
 - `window.terraform.viewer` for testing in the console.
+- Saved sites rebuild their buildings, roads and water when the way they are made changes (`CTX_VERSION`), so sites saved before this version get lidar-fitted tanks.

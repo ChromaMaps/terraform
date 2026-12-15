@@ -14,6 +14,8 @@ import { cacheStats, clearCache } from './cog-lite.js?v=0.5.7';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
+// Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
+const CTX_VERSION = 2;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
@@ -98,7 +100,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       const cell = dsm ? Math.max(g.cell, want) : 0;
       const sc = g.saved?.ctx;
       let result;
-      if (sc && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
+      if (sc && sc.v === CTX_VERSION && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
         CC ??= await import('./context-core.js?v=0.5.7');
         const [lines, buildings] = await Promise.all([
@@ -108,8 +110,8 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         result = { buildings, lines };
         if (lines.lp && buildings.pts) {
           const data = structuredClone(result);
-          SS.patch(g.key, { ctx: { cell, pipes: pipesLoaded, data } });
-          if (g.saved) g.saved.ctx = { cell, pipes: pipesLoaded, data };
+          SS.patch(g.key, { ctx: { v: CTX_VERSION, cell, pipes: pipesLoaded, data } });
+          if (g.saved) g.saved.ctx = { v: CTX_VERSION, cell, pipes: pipesLoaded, data };
         }
       }
       const b = result.buildings, lw = result.lines, buffers = [];
