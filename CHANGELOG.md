@@ -191,3 +191,9 @@ Compared with LANDFORM at Enbridge Cheecham.
 - **High detail from the 3D view:** shown when the model was built coarser than its lidar allows; rebuilds at High detail keeping the camera.
 - Fixes: rebuilding a site with pipelines failed (crossing markers disposed wrongly); berm and swale outlines dropped down the model's sides at its edge; pipeline card moved to the right; 3D bar icons only below 1180 px.
 - Live tests at Cheecham (1.5 km): 95 pipelines, 16 road and 66 stream crossings; Enbridge 54419-1 (crude, 914 mm) profile over 1.25 km with 15 pipeline crossings; 2013 survey read in 1.6 s (3.1 MB); High detail 2 m to 1 m in 7.5 s.
+
+## v0.6.8 – v0.6.10 — 2026-12-14 · lidar-fitted outlines, land use
+
+- **Lidar-fitted building outlines** (switch in Layers, on by default): each Overture footprint may slide up to 3 m onto the building the lidar surface shows. Score: share of points inside the outline raised 2 m or more, minus the share 2 m outside its walls. A shift is used only if it beats the original place by 0.2, reaches 0.5, is not at the edge of the search, and no other shift 2 m or more away scores within 0.03. Unit tests: offset houses found (3 m east, 2 m south-west); a correct outline, an ambiguous row of houses and a building missing from the lidar left alone. Live: downtown Fort McMurray 23 of 126 moved (2.0 m on average), Timberlea 7 of 134 (2.3 m). A first version (4 m, no edge rule) moved 50 and 25 (3.5 m on average in Timberlea), likely onto neighbours.
+- Building heights were already right on slopes (base at the lowest outline point, roof top straight from the lidar surface): unchanged.
+- **Land use** (OpenStreetMap landuse, landcover and parks via OpenFreeMap) as muted tints in the Model look: residential, commercial, industrial, institutional, parks, grass, farmland, wood, bare ground. Layer: Land use.
