@@ -8,8 +8,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.20';
-import { $, fmt, work } from './app-shared.js?v=0.6.20';
+import * as TC from './terrain-core.js?v=0.6.21';
+import { $, fmt, work } from './app-shared.js?v=0.6.21';
 
 export function createViewer() {
   return (() => {
@@ -687,13 +687,13 @@ export function createViewer() {
     } else if (img) {
       source = 'imagery';                                           // no lidar surface: stricter imagery detection
       const score = new Float32Array(N), mask = new Uint8Array(N);
-      // leaf colour: plainly green (green over red and well over blue), neither dark shade nor bright; shadows in
+      // leaf colour: greener than red and blue together, well over blue, neither dark shade nor bright (dull leaf-off canopy still counts); shadows in
       // city imagery are dark teal and pass a plain greenness test, so they are cut by the brightness floor and the patch test
       const leaf = new Uint8Array(N);
       for (let k = 0; k < N; k++) {
         if (block[k] || Number.isNaN(g.z[k])) continue;
         const c = rgb(k), bright = (c[0] + c[1] + c[2]) / 3;
-        if (bright >= 32 && bright < 130 && c[1] - c[2] >= 10 && c[1] - c[0] >= 6) leaf[k] = 1;
+        if (bright >= 32 && bright < 130 && c[1] - c[2] >= 8 && (2 * c[1] - c[0] - c[2]) / (3 * bright + 1) > 0.05) leaf[k] = 1;
       }
       // a crown is a patch: most cells within about 2 m are leaf too (roof edges and speckle are not)
       const pr = Math.max(1, Math.round(2 / g.cell));
