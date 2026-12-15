@@ -166,3 +166,15 @@ Compared with LANDFORM at Enbridge Cheecham.
 ## v0.6.0 — 2026-12-14 · pipelines built in
 
 - AER pipelines built in: GeoDesk's `pipelines.pmtiles` (146 MB) split into two parts under GitHub's 100 MB limit (`data/pipelines.pmtiles.part0`, `.part1`, listed in `data/pipelines.json`) and read as one archive by `chunked-source.js` with range requests. Shown on the 2D map from zoom 9 and in 3D on every look. Tested: header and zoom 13 tiles at Cheecham (322 segments) and Horse River, and a read across the two parts.
+
+## v0.6.1 — 2026-12-14 · G2 United States
+
+- USGS 3DEP 1 m lidar for sites in the conterminous US: tiles found through The National Map product search (TNM Access API, which allows requests from web pages), read from the USGS bucket (prd-tnm) with cog-lite. The files are 10 km tiled COGs (LZW, predictor 3, float32, 6 overviews) in NAD83 / UTM; cog-lite now reads the EPSG code from the GeoKeys and each file is sampled in its own projection (`readProjected`). Newest project first where projects overlap; survey names and years from the tile titles.
+- Gaps filled from USGS 1/3 arc-second (about 10 m); 30 m comparison from USGS 1 arc-second. Both bare ground.
+- Coverage badge "Lidar 1 m · USGS 3DEP · newest: <project>".
+- Live test (built-in browser, chromamaps.github.io): Denver 1.5 km built from CO DRCOG 2020 1 m in 1.0 s (coverage 0.35 s), 30 m comparison within 0.4 m at the centre; Mount Rainier (no USGS 1 m tiles there) built from Mapterhorn lidar.
+
+## v0.6.2 — 2026-12-14 · RoW features on real data
+
+- At Cheecham the first version flagged 270 features, mostly road ditches and the edges of crowded corridors. Now roads and rail corridors are left out; berms and swales need 0.4 m and 8 m; berms along the RoW 15 m; trench lows 0.3 m and within 4 m of a pipeline's centre line; at most 80 kept, labels on the 12 largest. Cheecham: 80 (15 cross berms, 32 berms along, 25 cross swales, 8 trench lows).
+- Pipelines in 3D are clipped to the model (they ran past its edges).
