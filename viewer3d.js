@@ -8,8 +8,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.18';
-import { $, fmt, work } from './app-shared.js?v=0.6.18';
+import * as TC from './terrain-core.js?v=0.6.19';
+import { $, fmt, work } from './app-shared.js?v=0.6.19';
 
 export function createViewer() {
   return (() => {
@@ -652,9 +652,10 @@ export function createViewer() {
         // canopy, not a pole, stack or tank rim: most neighbours are canopy too, and the imagery is green
         let near = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (chm[k + b * g.nx + a] >= 2) near++;
         if (near < 5) continue;
-        // imagery must look like canopy: green, or dark like conifer crowns; never bright (roofs, gravel, snow, sand)
+        // imagery must look like canopy: green, or dark like conifer crowns; never bright (roofs, gravel, snow, sand), and
+        // never a building's shadow: shade on pavement is dark but grey or blue (blue at or above green), crowns stay green
         const c0 = rgb(k);
-        if (c0) { const br = (c0[0] + c0[1] + c0[2]) / 3, e = exg(c0); if (br > 165 || !(e > 0.01 || (br < 75 && e > -0.06))) continue; }
+        if (c0 && !canopyColour(c0)) continue;
         if (near < 7 && h < 3.5) continue;                          // short and alone: brush pile, post, shrub on a berm
         const r = Math.max(1, Math.min(5, Math.round((0.6 + 0.09 * h) / g.cell)));
         let peak = true;
@@ -680,7 +681,7 @@ export function createViewer() {
       for (let k = 0; k < N; k++) {
         if (block[k] || Number.isNaN(g.z[k])) continue;
         const c = rgb(k), sum = c[0] + c[1] + c[2] + 1, bright = sum / 3, exg = (2 * c[1] - c[0] - c[2]) / sum;
-        if (exg > 0.06 && bright < 95) { mask[k] = 1; score[k] = exg * (130 - bright); }
+        if (exg > 0.06 && bright < 95 && !shade(c)) { mask[k] = 1; score[k] = exg * (130 - bright); }
       }
       const rad = Math.max(1, Math.round(3 / g.cell));
       for (let j = rad; j < g.ny - rad; j++) for (let i = rad; i < g.nx - rad; i++) {
@@ -958,6 +959,10 @@ export function createViewer() {
     const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
   }
   const exg = c => (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1);
+  // Shade: dark with no green lead over blue (building shadow on roads, lots and roofs). Canopy: green, or dark and still
+  // green-leaning (conifer crowns); never bright, never shade.
+  const shade = c => (c[0] + c[1] + c[2]) / 3 < 95 && c[1] - c[2] < 4;
+  const canopyColour = c => { const br = (c[0] + c[1] + c[2]) / 3, e = exg(c); return br <= 165 && !shade(c) && (e > 0.01 || (br < 75 && e > -0.03)); };
   // Structures found only in the lidar (no footprint) that sit on green in the imagery are tree clumps: hide them.
   function hideGreenStructures() {
     const B = M?.ctx?.buildings; if (!B?.pts || !M.imageryData || M.greenChecked) return;
