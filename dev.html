@@ -55,13 +55,14 @@
     <button type="button" data-detail="standard" class="on" title="Up to about 1000 cells across">Standard</button>
     <button type="button" data-detail="high" title="Up to about 2000 cells across: four times the data">High</button>
   </div>
-  <div class="row"><span class="k">Grid</span><b id="gridEst">–</b></div>
   <label class="check" title="Grids of 2 m cells and coarser: try Mapterhorn web tiles first (same NRCan lidar, about 10× smaller download, within about 0.1 m). Off: NRCan files only."><input id="fastSrc" type="checkbox"> Fastest source for 2 m+ grids</label>
-  <div class="row"><span class="k">Area</span><b id="area">–</b></div>
-  <div class="row"><span class="k">Centre</span><b id="ctr" class="mono">–</b></div>
-  <div class="row"><span class="k">UTM</span><b id="utm" class="mono">–</b></div>
+  <dl class="stats">
+    <div><dt>Grid</dt><dd id="gridEst">–</dd></div>
+    <div><dt>Area</dt><dd id="area">–</dd></div>
+    <div><dt>Centre</dt><dd id="ctr" class="mono">–</dd></div>
+    <div><dt>UTM</dt><dd id="utm" class="mono">–</dd></div>
+  </dl>
 
-  <h4>Elevation data</h4>
   <div id="cov" class="badge wait keep" aria-live="polite"><i></i><div><b>Checking…</b><span>Looking for lidar in this frame</span></div></div>
 
   <button id="buildBtn" class="gb go build keep" type="button">
@@ -259,7 +260,7 @@ function fitFrame(animate = true) {
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   const wide = innerWidth > 760;
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: wide ? { top: 110, bottom: 60, left: 360, right: 60 } : { top: 80, bottom: innerHeight * 0.48, left: 30, right: 30 }, animate, duration: 900 });
+    { padding: wide ? { top: 110, bottom: 60, left: 60, right: 360 } : { top: 80, bottom: innerHeight * 0.48, left: 30, right: 30 }, animate, duration: 900 });
 }
 
 // Move and resize, straight on the map: press inside the frame to move it; press on an edge or corner of the

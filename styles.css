@@ -9,7 +9,7 @@
   :focus-visible { outline:2px solid rgba(120,135,143,.6); outline-offset:2px; }
 
   /* top bar: dark glass over the imagery, as Slope Walk's */
-  #top { position:fixed; z-index:25; top:calc(12px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left)); right:calc(12px + env(safe-area-inset-right));
+  #top { position:fixed; z-index:30; top:calc(12px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left)); right:calc(12px + env(safe-area-inset-right));
          height:56px; display:flex; align-items:center; gap:8px; padding:0 8px 0 16px; border-radius:999px;
          background:rgba(10,14,20,.28); backdrop-filter:blur(14px) saturate(1.3); -webkit-backdrop-filter:blur(14px) saturate(1.3); border:1px solid rgba(255,255,255,.18); }
   #top .brand { font-weight:500; letter-spacing:-.02em; font-size:15.5px; color:#fff; display:flex; align-items:center; gap:9px; margin-right:6px; white-space:nowrap; }
@@ -53,8 +53,19 @@
   .pnl { position:fixed; z-index:26; top:calc(80px + env(safe-area-inset-top)); width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 104px); overflow:auto; box-sizing:border-box;
          padding:14px 16px; border-radius:22px; background:var(--card); backdrop-filter:blur(14px) saturate(1.2); -webkit-backdrop-filter:blur(14px) saturate(1.2);
          border:1px solid #fff; box-shadow:0 18px 40px -22px rgba(29,42,49,.45); color:var(--ink); }
-  #framePnl { left:calc(12px + env(safe-area-inset-left)); }
-  #buildPnl { right:calc(12px + env(safe-area-inset-right)); width:min(340px, calc(100vw - 24px)); }
+  #framePnl { right:calc(12px + env(safe-area-inset-right)); width:min(300px, calc(100vw - 24px)); padding:12px 14px; }
+  #buildPnl { left:calc(12px + env(safe-area-inset-left)); width:min(340px, calc(100vw - 24px)); }
+  #framePnl h2 { font-size:17px; }
+  #framePnl h4 { margin:10px 0 6px; }
+  #framePnl .row { padding:2px 0; }
+  #framePnl #cov { margin-top:12px; }
+  #framePnl .build { margin-top:10px; }
+  .stats { margin:10px 0 0; padding:4px 10px; background:#fff; border:1px solid var(--line); border-radius:12px; }
+  .stats div { display:flex; align-items:baseline; gap:10px; padding:3px 0; }
+  .stats div + div { border-top:1px solid #eef1f1; }
+  .stats dt { width:54px; flex:none; font:500 10px/1.4 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--haze); }
+  .stats dd { margin:0 0 0 auto; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .stats dd.mono { font-size:11px; }
   .pnl h2 { margin:2px 40px 4px 0; font-size:19px; font-weight:500; letter-spacing:-.03em; color:var(--ink); }
   .pnl h4 { margin:14px 0 8px; font:500 10.5px/1.4 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--haze); }
   .pnl p.lead { margin:0 0 10px; color:var(--haze); }
