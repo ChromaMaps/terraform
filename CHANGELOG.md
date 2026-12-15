@@ -155,7 +155,7 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Frame: press inside to move; press any edge or corner of the rectangle, or anywhere on the circle's rim, to resize (16 px grab zone, 26 px on touch). The opposite side stays put; Shift resizes about the centre. Sizes snap to 10 m. The cursor shows what a press will do. The resize handle is gone.
 - Frame and panel no longer wait for the first imagery tiles (MapLibre's `load`); they appear as soon as the map style is ready.
 - Pipelines: the Load pipelines file option is gone; pipelines come from `data/pipelines.pmtiles` on the site, on the 2D map (zoom 9 and up) and in 3D as 3 px lines draped on the ground in every look, imagery included.
-- **G1 — anywhere on Earth** (latitudes 80° S to 84° N):
+- **G1 — anywhere on Earth** (latitude 80 S to 84 N):
   - Zone codes carry hemisphere and datum: NAD83 in North America (NRCan's), WGS84 elsewhere, southern zones with `+south`. `TC.zoneCode`, `TC.zoneLabel`.
   - Elevation: NRCan lidar in Canada as before; elsewhere (or where NRCan has none) Mapterhorn's national lidar at the finest zoom it has at the site (probed from z17 down); else 30 m — MRDEM in Canada, Copernicus GLO-30 (Mapterhorn z12) elsewhere. The 30 m comparison works everywhere the same way.
   - NRCan's catalogue and MRDEM are only asked about sites near Canada.
