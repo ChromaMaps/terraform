@@ -204,3 +204,18 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Offset: median of (newer − older) on stable ground — road cells (shoulders and ditches left out) when there are 300 or more, else roads plus open flat ground (slope under 5 %, no canopy or roof in the lidar surface, no ponds). Removed before colouring when the switch is on.
 - Noise: 1.4826 × median absolute deviation of those differences within 0.75 m of the offset; the automatic threshold is 2.5 × noise, 0.15–1 m. Colour starts at the threshold and is full 1.5 m beyond it.
 - Live, Cheecham 2022 against 2013: offset −0.06 m from 2,034 road cells, noise ±0.03 m, threshold 0.15 m (auto). The first version, from all open flat ground, gave noise ±0.24 m: pads built since 2013 counted as stable.
+
+## v0.6.13 — 2026-12-14
+
+Landmarks and structures.
+
+- Mapped building parts (Overture `building_part`) drawn with their own heights and roof shapes: pyramid, cone, dome, onion and gabled; raised parts get undersides
+- Structures from Overture base infrastructure plus OpenStreetMap (Overpass, with a mirror): lattice towers, masts, chimneys, water towers, wind turbines, towers and observation wheels, each with a simple model
+- Structure height: mapped height, else lidar peak within 4 m, else a typical height; the info panel lists them ("Structures: 1 observation wheel (London Eye)")
+
+## v0.6.14 — 2026-12-14
+
+- Fix: roads, streams and water failed outside Alberta (the Alberta-only fetchers now return empty promises), which also made imagery trees grow on roads in cities
+- Fix: structures failed to place (localizer)
+- Survey labels no longer say HRDEM outside Canada
+- Tested: Westminster 900 m builds with 40 bridges, 1,246 building parts, London Eye 137 m and 3,287 trees (was 15,330); Edmonton downtown 1.5 km unchanged
