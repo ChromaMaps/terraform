@@ -148,3 +148,17 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Trees: imagery must look like canopy (green, or dark like conifers; never bright); short lone "trees" under 3.5 m dropped.
 - Pipelines built in: `data/pipelines.pmtiles` on this site is read by range requests when present; a file loaded in Layers replaces it.
 - Saved context version 4 (rebuilt once for sites saved before).
+
+## v0.5.9 — 2026-12-14 · Slope Walk look, free frame editing, pipelines built in, G1 global
+
+- Look: Slope Walk's theme — light cards, slate glass pill buttons, amber accent, Inter Tight with JetBrains Mono labels, light 3D background, dark glass bars over imagery. No more lime green. No Ø or ° in the interface (circles read "1,900 m across").
+- Frame: press inside to move; press any edge or corner of the rectangle, or anywhere on the circle's rim, to resize (16 px grab zone, 26 px on touch). The opposite side stays put; Shift resizes about the centre. Sizes snap to 10 m. The cursor shows what a press will do. The resize handle is gone.
+- Frame and panel no longer wait for the first imagery tiles (MapLibre's `load`); they appear as soon as the map style is ready.
+- Pipelines: the Load pipelines file option is gone; pipelines come from `data/pipelines.pmtiles` on the site, on the 2D map (zoom 9 and up) and in 3D as 3 px lines draped on the ground in every look, imagery included.
+- **G1 — anywhere on Earth** (latitudes 80° S to 84° N):
+  - Zone codes carry hemisphere and datum: NAD83 in North America (NRCan's), WGS84 elsewhere, southern zones with `+south`. `TC.zoneCode`, `TC.zoneLabel`.
+  - Elevation: NRCan lidar in Canada as before; elsewhere (or where NRCan has none) Mapterhorn's national lidar at the finest zoom it has at the site (probed from z17 down); else 30 m — MRDEM in Canada, Copernicus GLO-30 (Mapterhorn z12) elsewhere. The 30 m comparison works everywhere the same way.
+  - NRCan's catalogue and MRDEM are only asked about sites near Canada.
+  - Coverage badge: "Lidar about 1.6 m · National lidar through Mapterhorn" outside Canada; 30 m otherwise.
+  - Search is worldwide; coordinates take N/S/E/W letters and signs (no more guessing that a positive longitude means west); UTM takes any zone 1–60 with a latitude band (C–M south).
+  - Tested with mocked servers: a Swiss site builds from Mapterhorn z15 (2 m cells, no NRCan requests); a Wellington site from Copernicus 30 m.

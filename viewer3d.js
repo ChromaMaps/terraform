@@ -4,8 +4,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.8';
-import { $, fmt, work } from './app-shared.js?v=0.5.8';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import * as TC from './terrain-core.js?v=0.5.9';
+import { $, fmt, work } from './app-shared.js?v=0.5.9';
 
 export function createViewer() {
   return (() => {
@@ -56,7 +59,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
-    disposeRowf();
+    disposeRowf(); disposePipes();
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
     M = null;
@@ -69,7 +72,7 @@ export function createViewer() {
     for (let d = 0; d <= W + 1e-6; d += step) pts.push(x0 + d, y, -D / 2 - pad, x0 + d, y, z1 + pad);
     for (let d = 0; d <= D + 1e-6; d += step) pts.push(-W / 2 - pad, y, z1 - d, W / 2 + pad, y, z1 - d);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    gr.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9aa8b0, transparent: true, opacity: 0.45 })));
+    gr.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x7d8a91, transparent: true, opacity: 0.5 })));
     const label = (text, px, pz) => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = text; const o = new CSS2DObject(d); o.position.set(px, y, pz); gr.add(o); };
     const fmtD = d => d === 0 ? '0' : d >= 1000 ? `${fmt(d / 1000, d % 1000 ? 1 : 0)} km` : `${d} m`;
     for (let d = 0; d <= W + 1e-6; d += step) label(fmtD(d), x0 + d, z1 + pad * 1.6);
@@ -149,7 +152,7 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
@@ -407,6 +410,26 @@ export function createViewer() {
     dirty = true;
   }
 
+  // ---------- pipelines: centre lines draped on the ground, 3 px wide, in every look (imagery too) ----------
+  const pipeMat = new LineMaterial({ color: 0xd9622b, linewidth: 3, worldUnits: false, depthTest: true });
+  function disposePipes() { if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose(); M.pipes = null; }
+  function makePipes() {
+    disposePipes();
+    const L = M.ctx?.lines; if (!L?.lk) return;
+    const xz = [];
+    for (let i = 0; i < L.lk.length; i++) {
+      if (L.lk[i] !== 6) continue;
+      for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {             // segments in about 2 m steps, so they follow the ground
+        const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let k = 0; k < n; k++) xz.push(ax + (bx - ax) * k / n, az + (bz - az) * k / n, ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n);
+      }
+    }
+    if (!xz.length) return;
+    const line = new LineSegments2(new LineSegmentsGeometry(), pipeMat); line.renderOrder = 3;
+    M.pipes = { line, xz: new Float32Array(xz) }; things.add(line);
+    line.visible = layers.rows; placeThings();
+  }
+
   // ---------- rights-of-way features: outlines draped on the ground, with labels ----------
   const RF_COL = { 1: 0xff9f43, 2: 0xf6c177, 3: 0x4fc3f7, 4: 0xff5c5c }, RF_NAME = { 1: 'Cross berm', 2: 'Berm', 3: 'Cross swale', 4: 'Trench low' };
   function disposeRowf() { if (!M?.rowf) return; M.rowf.lines.geometry.dispose(); M.rowf.labels.forEach(l => l.element.remove()); things.remove(M.rowf.group); M.rowf = null; }
@@ -473,6 +496,11 @@ export function createViewer() {
       const p = M.bld.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
+    }
+    if (M.pipes) {                                                  // pipeline lines 0.4 m above the exaggerated ground
+      const xz = M.pipes.xz, pts = new Float32Array(xz.length / 2 * 3);
+      for (let i = 0; i < xz.length / 2; i++) { const gnd = groundAt(xz[2 * i], xz[2 * i + 1]); pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.4; pts[3 * i + 2] = xz[2 * i + 1]; }
+      M.pipes.line.geometry.setPositions(pts);
     }
     if (M.rowf) {                                                   // outlines 0.25 m above the exaggerated ground
       const p = M.rowf.lines.geometry.attributes.position, xz = M.rowf.xz;
@@ -577,8 +605,8 @@ export function createViewer() {
         M.cmpLabels = [mk(), mk()];
       }
       const [a, b] = M.cmpLabels, y = M.m.relief * 1.05 + 10, D = M.m.depth;
-      a.element.textContent = 'MRDEM 30 m (national)';
-      b.element.textContent = `Lidar ${M.g.source.replace('HRDEM ', '')}${M.survey ? ` · ${M.survey.name}` : ''}`;
+      a.element.textContent = TC.nearCanada(M.g.frame) ? 'MRDEM 30 m (national)' : 'Copernicus 30 m (global)';
+      b.element.textContent = `${M.g.source.startsWith('HRDEM') ? `Lidar ${M.g.source.replace('HRDEM ', '')}` : M.g.source}${M.survey ? ` · ${M.survey.name}` : ''}`;
       a.position.set((-W / 2 + sx) / 2, y, -D / 2); b.position.set((sx + W / 2) / 2, y, -D / 2);
       a.visible = split > 0.12; b.visible = split < 0.88;
     } else if (M.cmpLabels) M.cmpLabels.forEach(o => o.visible = false);
@@ -618,7 +646,7 @@ export function createViewer() {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
     labelR.setSize(w, h);
-    persp.aspect = w / h; persp.updateProjectionMatrix();
+    persp.aspect = w / h; persp.updateProjectionMatrix(); pipeMat.resolution.set(w, h);
     ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix();
     dirty = true;
   }
@@ -665,6 +693,7 @@ export function createViewer() {
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
+    if (cb.dataset.layer === 'rows' && M.pipes) M.pipes.line.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
@@ -680,7 +709,7 @@ export function createViewer() {
 
   function reloadContext() {
     if (!M || M.preview) return;
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf();
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes();
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales/.test(l)).join('<br>');

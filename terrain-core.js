@@ -8,19 +8,26 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.5.8';
+import { Cog } from './cog-lite.js?v=0.5.9';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.5.8';
+export const VERSION = '0.5.9';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
-export const MIN_SIZE = 500, MAX_SIZE = 5000;
+export const MIN_SIZE = 500, MAX_SIZE = 5000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
 
 // Canada Atlas Lambert: the projection of every CanElevation COG (confirmed in Phase 0).
 proj4.defs('EPSG:3979', '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
 
 export const utmZone = lon => Math.min(60, Math.max(1, Math.floor((lon + 180) / 6) + 1));
-const utmDef = zone => `+proj=utm +zone=${zone} +datum=NAD83 +units=m +no_defs`;
+// A zone code carries the hemisphere and datum as well as the UTM zone number, so it stays one plain number:
+//   1–60     northern zone, NAD83 (North America: matches NRCan's data);
+//   101–160  northern zone, WGS84 (elsewhere);
+//   −1…−60   southern zone, WGS84.
+export const zoneCode = (lon, lat) => { const z = utmZone(lon); return lat < 0 ? -z : inNorthAmerica(lon, lat) ? z : z + 100; };
+const inNorthAmerica = (lon, lat) => lat > 14 && lon < -50 && lon > -172;
+export const zoneLabel = code => `${Math.abs(code) % 100}${code < 0 ? 'S' : 'N'}`;
+const utmDef = code => `+proj=utm +zone=${Math.abs(code) % 100}${code < 0 ? ' +south' : ''} +datum=${code > 0 && code < 100 ? 'NAD83' : 'WGS84'} +units=m +no_defs`;
 export const toUTM = (zone, lon, lat) => proj4('EPSG:4326', utmDef(zone), [lon, lat]);
 export const fromUTM = (zone, e, n) => proj4(utmDef(zone), 'EPSG:4326', [e, n]);
 
@@ -29,7 +36,8 @@ export const fromUTM = (zone, e, n) => proj4(utmDef(zone), 'EPSG:4326', [e, n]);
 export function makeFrame({ lat, lon, width, height, shape = 'rect' }) {
   const clamp = v => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(v)));
   width = clamp(width); height = shape === 'circle' ? width : clamp(height ?? width);
-  const zone = utmZone(lon);
+  lat = Math.min(MAX_LAT, Math.max(MIN_LAT, lat));
+  const zone = zoneCode(lon, lat);
   const [e, n] = toUTM(zone, lon, lat);
   return { lat, lon, width, height, shape, zone, e, n,
     xmin: e - width / 2, xmax: e + width / 2, ymin: n - height / 2, ymax: n + height / 2 };
@@ -51,6 +59,8 @@ export function frameRing(f, steps = 16) {
   return pts.map(([e, n]) => fromUTM(f.zone, e, n));
 }
 
+// Inside the box that holds Canada (NRCan's catalogue and MRDEM are only asked about sites in it).
+export const nearCanada = f => f.lat > 41 && f.lat < 84 && f.lon > -142 && f.lon < -52;
 export const frameArea = f => f.shape === 'circle' ? Math.PI * (f.width / 2) ** 2 : f.width * f.height;
 export const inFrame = (f, e, n) => f.shape !== 'circle' || (e - f.e) ** 2 + (n - f.n) ** 2 <= (f.width / 2) ** 2;
 
@@ -151,6 +161,7 @@ function thumbMask(tile) {
 
 // Read a window of a COG covering an EPSG:3979 box at about `cell` metres. Returns a sampler.
 async function readWindow(href, box, cell, prog) {
+  if (!box.every(Number.isFinite)) return null;                     // far from Canada the Canada Atlas projection breaks down
   const cog = await openCog(href);
   const { data, w, h, res, wx, wy } = await cog.read(cell, box, prog);
   if (!w || !h) return null;
@@ -190,9 +201,13 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
     return { tiles, has: has / pts.length, near: near / pts.length };
   };
   // The 2 m mosaic holds all lidar (1 m sources resampled); the 1 m mosaic only the 1 m surveys.
-  const [two, one] = await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]);
+  const none = { tiles: [], has: 0, near: 0 };
+  const [two, one] = nearCanada(f) ? await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]) : [none, none];
   if (signal?.aborted) return null;
-  if (!two.near && !one.near) return { level: '30m', lidarShare: 0, tiles: 0 };
+  if (!two.near && !one.near) {                                     // no NRCan lidar: does Mapterhorn have national lidar here?
+    const mz = await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
+    return mz >= 13 ? { level: 'mt', res: mercRes(f.lat, mz), lidarShare: 1, tiles: 0, approx: true } : { level: '30m', lidarShare: 0, tiles: 0 };
+  }
   const use1 = one.has >= two.has - 0.02 && one.near > 0;
   const pick = use1 ? one : two;
   const result = { level: use1 ? '1m' : '2m', lidarShare: Math.max(pick.has, pick.near * 0.5), tiles: pick.tiles.length, approx: true };
@@ -227,15 +242,30 @@ async function mapterhornTile(z, x, y, prog) {
   })().catch(() => null));
   return mtCache.get(key);
 }
-// Zoom whose pixels are at least as fine as `cell` metres at this latitude (512 px tiles).
-const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
-function mapterhornZoom(lat, cell) { let z = 10; while (z < 15 && mercRes(lat, z) > cell * 1.05) z++; return z; }   // z15 is the finest in Canada
+// Zoom whose pixels are at least as fine as `cell` metres at this latitude (512 px tiles), up to maxZ.
+export const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
+function mapterhornZoom(lat, cell, maxZ = 15) { let z = 10; while (z < maxZ && mercRes(lat, z) > cell * 1.05) z++; return z; }   // z15 is the finest in Canada
+// Finest Mapterhorn zoom with a tile at this point: 12 (Copernicus 30 m, everywhere) up to 17 (national lidar, e.g. Switzerland).
+const mtMax = new Map();
+export function mapterhornMaxZoom(lon, lat) {
+  const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
+  if (!mtMax.has(key)) mtMax.set(key, (async () => {
+    const s = Math.sin(lat * Math.PI / 180);
+    for (let z = 17; z >= 12; z--) {
+      const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+      if (await mapterhornTile(z, x, y)) return z;
+    }
+    return 0;
+  })());
+  return mtMax.get(key);
+}
 
 // Read Mapterhorn onto the grid cells (lon/lat per cell). Returns the number of cells filled, or -1 when the
 // lidar zoom is not available here (then the caller uses NRCan's files).
-async function readMapterhorn(f, nx, ny, cell, z, prog) {
-  const zoom = mapterhornZoom(f.lat, cell);
-  if (zoom < 13) return { zoom, filled: -1 };
+// opts.maxZ: finest zoom to use (15 in Canada; mapterhornMaxZoom elsewhere); opts.zoom forces one (12: Copernicus 30 m).
+async function readMapterhorn(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: forceZoom } = {}) {
+  const zoom = forceZoom ?? mapterhornZoom(f.lat, cell, maxZ);
+  if (zoom < 13 && forceZoom == null) return { zoom, filled: -1 };
   const W = 2 ** zoom * 512;
   const lonlat = warpGrid(f, nx, ny, cell, (e, n) => {             // Web Mercator pixels of each cell centre
     const [lon, lat] = fromUTM(f.zone, e, n), s = Math.sin(lat * Math.PI / 180);
@@ -318,23 +348,28 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 
   step('find', 'run');
   let collection = coverage?.level === '2m' ? 'hrdem-mosaic-2m' : 'hrdem-mosaic-1m';
-  let tiles = coverage?.level === '30m' ? [] : await findTiles(collection, ll);
-  if (!tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
-  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : 30;
+  const ca = nearCanada(f);
+  let tiles = !ca || coverage?.level === '30m' || coverage?.level === 'mt' ? [] : await findTiles(collection, ll);
+  if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
+  // No NRCan lidar (outside Canada, or no survey here): Mapterhorn's national lidar where it has some (zoom 13 and up),
+  // else 30 m: MRDEM in Canada, Copernicus GLO-30 (Mapterhorn zoom 12) elsewhere.
+  const mtZ = tiles.length ? 0 : await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
+  const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
+  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : 'No lidar here, using 30 m');
+  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
   const prog = progress(d => step('read', 'run', d));
-  const projectsP = findProjects(ll).catch(() => []);
+  const projectsP = ca ? findProjects(ll).catch(() => []) : Promise.resolve([]);
   const z = new Float32Array(nx * ny).fill(NaN);
-  let lidarCells = 0, via = 'NRCan COG', mt = null;
+  let lidarCells = 0, via = tiles.length ? 'NRCan COG' : '', mt = null;
   // NRCan's COGs by default (1 m, our own tile cache). Mapterhorn (the same HRDEM, resampled to 2 m-class web tiles;
   // RMS 0.10 m against NRCan at Cheecham) on request, or as a backup when the COGs fail.
   const xy = cellCentres(f, nx, ny, cell);
@@ -366,13 +401,23 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
       if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom} (NRCan files failed)`; } else throw err;
     }
   }
-  step('read', 'done', tiles.length ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
-  step('fill', 'run');
-  if (lidarCells < z.length) {
-    const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30);
-    if (mr) sampleInto(z, xy, [mr], true);
+  if (!tiles.length && mtRes) {
+    mt = await readMapterhorn(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
+    if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; }
   }
-  step('fill', 'done', lidarCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - lidarCells / z.length))}% filled from 30 m`);
+  step('read', 'done', tiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
+  step('fill', 'run');
+  let fill30 = null;
+  if (lidarCells < z.length) {
+    const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
+    if (mr && sampleInto(z, xy, [mr], true)) fill30 = 'MRDEM-30';
+    if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
+      const zc = new Float32Array(z.length).fill(NaN);
+      const r = await readMapterhorn(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
+      if (r.filled > 0) { for (let k = 0; k < z.length; k++) if (z[k] !== z[k]) z[k] = zc[k]; fill30 = fill30 ? `${fill30} + Copernicus 30 m` : 'Copernicus 30 m'; }
+    }
+  }
+  step('fill', 'done', lidarCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - lidarCells / z.length))}% filled from ${fill30 || '30 m'}`);
 
   step('grid', 'run');
   if (f.shape === 'circle') for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
@@ -383,7 +428,8 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 
   const projects = await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
-    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, source: tiles.length ? `HRDEM ${native} m` : 'MRDEM-30', via, ms: performance.now() - t0 };
+    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
+    source: tiles.length ? `HRDEM ${native} m` : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen.
@@ -403,9 +449,15 @@ export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () 
 }
 export async function buildZ30(g) {
   const f = g.frame, xy = g.xy || (g.xy = cellCentres(f, g.nx, g.ny, g.cell));
-  const mr = await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null);
-  if (!mr) return null;
-  const z30 = new Float32Array(g.z.length).fill(NaN); sampleInto(z30, xy, [mr]);
+  const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
+  const z30 = new Float32Array(g.z.length).fill(NaN);
+  if (mr) sampleInto(z30, xy, [mr]);
+  if (!mr || z30.some(v => v !== v)) {                              // outside Canada: Copernicus GLO-30 via Mapterhorn zoom 12
+    const zc = new Float32Array(g.z.length).fill(NaN);
+    const r = await readMapterhorn(f, g.nx, g.ny, g.cell, zc, null, { zoom: 12 }).catch(() => ({ filled: 0 }));
+    if (!(r.filled > 0)) return mr ? z30 : null;
+    for (let k = 0; k < z30.length; k++) if (z30[k] !== z30[k]) z30[k] = zc[k];
+  }
   for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) z30[k] = NaN;
   return z30;
 }

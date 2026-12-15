@@ -75,3 +75,12 @@ References:
 ## Credit text for figures and the app
 
 > Elevation: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA.
+
+
+## Outside Canada (G1, v0.5.9)
+
+| Data | Source | Notes |
+|---|---|---|
+| Lidar terrain | Mapterhorn (tiles.mapterhorn.com, Terrarium WebP, 512 px) | National lidar where Mapterhorn has it (mostly Europe; NRCan HRDEM in Canada), finest zoom probed per site, up to z17 |
+| 30 m terrain | Copernicus GLO-30 via Mapterhorn zoom 12 | Global; a surface model (includes trees and buildings), so 30 m comparisons outside Canada are not bare ground |
+| Pipelines | AER pipelines (GeoDesk PMTiles), `data/pipelines.pmtiles` | Alberta only; federally regulated lines not included |
