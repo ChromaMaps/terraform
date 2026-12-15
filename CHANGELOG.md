@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.20–v0.6.21 — 2026-12-15
+- Trees from imagery alone (no lidar surface, e.g. USGS 3DEP sites) rebuilt for cities. Midtown Manhattan, 1 km frame: 2,876 trees, mostly on streets in building shadow, down to 246, with streets clear.
+  - Leaf colour: brightness 32–130, green at least 8 over blue, excess green above 0.05. Dark teal shadow fails; dull leaf-off canopy passes.
+  - A crown must be a leaf patch: 60 % of cells within about 2 m are leaf too. Roof edges and speckle fail.
+  - Kept clear of buildings over 15 m by half their height (up to 50 m): tall buildings lean off their footprints in the imagery and throw long shade.
+  - Forest check, leaf-off imagery near Asheville NC: 4,806 trees.
+- Shadow test (lidar canopy path) tightened: dark below 30, or below 95 with green less than 6 over blue.
+- Railway track line reads "all in tunnels" when a frame has only tunnel track.
+
 ## v0.6.19 — 2026-12-14
 - Building shadows no longer pass as tree crowns. Shade is imagery that is dark with no green lead over blue (shadow on roads, parking lots and roofs); conifer crowns stay green-leaning. Applies to lidar canopy trees, imagery-only trees, and the check that hides lidar-only "buildings" sitting on canopy.
 
