@@ -8,8 +8,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.17';
-import { $, fmt, work } from './app-shared.js?v=0.6.17';
+import * as TC from './terrain-core.js?v=0.6.18';
+import { $, fmt, work } from './app-shared.js?v=0.6.18';
 
 export function createViewer() {
   return (() => {
@@ -60,7 +60,7 @@ export function createViewer() {
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true, landuse: true, power: true };
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
@@ -71,7 +71,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
-    disposeRowf(); disposePipes();
+    disposePipes();
     for (const b of M.bridges || []) b.geometry.dispose();
     for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
     group.clear(); things.clear();
@@ -165,15 +165,11 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges(); makeStructures(); makePower(); makeRails();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makePipes(); makeBridges(); makeStructures(); makePower(); makeRails();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
-      const rf = ctx.rowf, RN = { 1: 'cross berm', 2: 'berm along', 3: 'cross swale', 4: 'trench low' };
-      const rTxt = !rf ? '' : rf.skipped ? `<br>Berms and swales: ${rf.skipped}` : rf.list.length
-        ? `<br>On rights-of-way: ${[1, 2, 3, 4].map(t => [t, rf.list.filter(f => f.t === t).length]).filter(([, n]) => n).map(([t, n]) => `${n} ${RN[t]}${n > 1 ? 's' : ''}`).join(', ')}`
-        : '<br>On rights-of-way: no berms or swales found';
-      M.ctxSummary = `${bTxt}<br>${wTxt}${rTxt}`;
+      M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
       if (M === model && layers.trees) loadTrees();
@@ -419,54 +415,86 @@ export function createViewer() {
   }
   function disposePower() { const W = M?.power; if (!W) return; for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
 
-  // ---------- railway tracks: ballast bed, sleepers and two rails on mapped rail lines (not bridges or tunnels) ----------
+  // ---------- railway tracks: ballast bed, sleepers and two rails on mapped rail lines ----------
+  // On the ground the ballast slopes down to it; on bridges the track sits on the deck; in tunnels it runs below ground on a
+  // straight grade between the portals and is drawn see-through, so it shows under the hill or street.
   const ballastMat = new THREE.MeshStandardMaterial({ color: 0x9b958c, roughness: 1 }), sleeperMat = new THREE.MeshStandardMaterial({ color: 0x6d5d4f, roughness: 0.9 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x8d969c, roughness: 0.35, metalness: 0.6 });
+  const tunnelMat = new THREE.MeshBasicMaterial({ color: 0x3d4f5c, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const tunnelRailMat = new THREE.LineBasicMaterial({ color: 0x1d2a31, transparent: true, opacity: 0.7, depthTest: false, depthWrite: false });
+  const resample = (pts, step) => {
+    const P = [];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step));
+      for (let q = 0; q < n; q++) P.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]);
+    }
+    P.push(pts[pts.length - 1]); return P;
+  };
+  const linePts = (L, i) => { const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]); return pts; };
   function makeRails() {
     const L = M.ctx?.lines; if (!L?.lk) return;
-    const bed = { pos: [], idx: [] }, rails = { pos: [], idx: [] }, sl = []; let km = 0;
+    const bed = { pos: [], idx: [] }, rails = { pos: [], idx: [] }, tun = { pos: [], idx: [] }, tunRails = [], sl = []; let km = 0, kmBridge = 0, kmTunnel = 0;
     const quad = (o, a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
     const G = 0.7175, BED = 0.3;                                      // half the standard gauge; ballast depth
-    for (let i = 0; i < L.lk.length; i++) {
-      if (L.lk[i] !== 4 || L.lb[i]) continue;
-      const P = [];
-      for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {
-        const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
-        for (let k = 0; k < n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
-      }
-      P.push([L.lp[2 * (L.ls[i + 1] - 1)], L.lp[2 * (L.ls[i + 1] - 1) + 1]]);
-      let run = 0;
+    // one run of track: P points, Y base heights (ground or deck top), slopes = ballast shoulders down to the ground
+    const track = (P, Y, slopes) => {
+      let run = 0, len0 = 0;
       for (let k = 0; k < P.length - 1; k++) {
-        const [x0, z0] = P[k], [x1, z1] = P[k + 1], g0 = groundAt(x0, z0), g1 = groundAt(x1, z1); if (!(g0 === g0 && g1 === g1)) continue;
-        const len = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / len, nz = (x1 - x0) / len; km += len / 1000;
+        const [x0, z0] = P[k], [x1, z1] = P[k + 1], g0 = Y[k], g1 = Y[k + 1]; if (!(g0 === g0 && g1 === g1)) continue;
+        const len = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / len, nz = (x1 - x0) / len; len0 += len;
         const at = (x, z, gv, off, y) => [x + nx * off, gv + y, z + nz * off];
-        // ballast: flat top 3 m wide, sloping to the ground at 2 m each side
-        quad(bed, at(x0, z0, g0, -1.5, BED), at(x1, z1, g1, -1.5, BED), at(x1, z1, g1, 1.5, BED), at(x0, z0, g0, 1.5, BED));
-        quad(bed, at(x0, z0, g0, 2.2, 0), at(x0, z0, g0, 1.5, BED), at(x1, z1, g1, 1.5, BED), at(x1, z1, g1, 2.2, 0));
-        quad(bed, at(x1, z1, g1, -2.2, 0), at(x1, z1, g1, -1.5, BED), at(x0, z0, g0, -1.5, BED), at(x0, z0, g0, -2.2, 0));
+        quad(bed, at(x0, z0, g0, -1.5, BED), at(x1, z1, g1, -1.5, BED), at(x1, z1, g1, 1.5, BED), at(x0, z0, g0, 1.5, BED));   // ballast top, 3 m wide
+        const lo = slopes ? 0 : 0.05, out = slopes ? 2.2 : 1.5;        // shoulders to the ground at 2.2 m; on a deck, a low kerb
+        quad(bed, at(x0, z0, g0, out, lo), at(x0, z0, g0, 1.5, BED), at(x1, z1, g1, 1.5, BED), at(x1, z1, g1, out, lo));
+        quad(bed, at(x1, z1, g1, -out, lo), at(x1, z1, g1, -1.5, BED), at(x0, z0, g0, -1.5, BED), at(x0, z0, g0, -out, lo));
         for (const sx of [-G, G]) {                                   // rail: 7 cm head, 15 cm up from the sleepers
           const y0 = BED + 0.15, y1 = BED + 0.3;
           quad(rails, at(x0, z0, g0, sx - 0.035, y1), at(x1, z1, g1, sx - 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x0, z0, g0, sx + 0.035, y1));
           quad(rails, at(x0, z0, g0, sx + 0.035, y0), at(x0, z0, g0, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y0));
           quad(rails, at(x1, z1, g1, sx - 0.035, y0), at(x1, z1, g1, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y0));
         }
-        for (run += len; run >= 0.65 && sl.length < 40000; run -= 0.65) {   // sleepers every 65 cm
-          const t = 1 - run / len, x = x0 + (x1 - x0) * Math.max(0, t), z = z0 + (z1 - z0) * Math.max(0, t);
-          sl.push(x, g0 + (g1 - g0) * Math.max(0, t) + BED + 0.075, z, Math.atan2(-(z1 - z0), x1 - x0));
+        for (run += len; run >= 0.65 && sl.length < 160000; run -= 0.65) {   // sleepers every 65 cm (40,000 at most)
+          const t = Math.max(0, 1 - run / len), x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+          sl.push(x, g0 + (g1 - g0) * t + BED + 0.075, z, Math.atan2(-(z1 - z0), x1 - x0));
         }
       }
+      return len0 / 1000;
+    };
+    for (let i = 0; i < L.lk.length; i++) {
+      if (L.lk[i] !== 4) continue;
+      const P = resample(linePts(L, i), 2);
+      if (!L.lb[i]) km += track(P, P.map(([x, z]) => groundAt(x, z)), true);
+      else if (L.lb[i] === 2) {                                       // tunnel: straight grade between its ends, kept 1 m or more below ground
+        const on = P.filter(([x, z]) => groundAt(x, z) === groundAt(x, z)); if (on.length < 2) continue;
+        const gnd = on.map(([x, z]) => groundAt(x, z)), d = [0]; for (let k = 1; k < on.length; k++) d.push(d[k - 1] + Math.hypot(on[k][0] - on[k - 1][0], on[k][1] - on[k - 1][1]));
+        const D = d[d.length - 1] || 1, y = gnd.map((v, k) => Math.min(gnd[0] + (gnd[gnd.length - 1] - gnd[0]) * d[k] / D, k && k < on.length - 1 ? v - 1 : v));
+        for (let k = 0; k < on.length - 1; k++) {
+          const [x0, z0] = on[k], [x1, z1] = on[k + 1], len = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / len * 2.4, nz = (x1 - x0) / len * 2.4;
+          quad(tun, [x0 - nx, y[k], z0 - nz], [x1 - nx, y[k + 1], z1 - nz], [x1 + nx, y[k + 1], z1 + nz], [x0 + nx, y[k], z0 + nz]);   // tunnel floor, 4.8 m
+          for (const f of [-G / 2.4, G / 2.4]) tunRails.push(x0 + nx * f, y[k] + 0.4, z0 + nz * f, x1 + nx * f, y[k + 1] + 0.4, z1 + nz * f);
+        }
+        kmTunnel += D / 1000;
+      }
     }
-    if (!bed.pos.length) return;
+    for (const dk of M.railDecks || []) kmBridge += track(dk.pts, dk.h, false);   // on rail bridge decks
+    if (!bed.pos.length && !tun.pos.length) return;
     const mk = (o, mat) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = mat === railMat; m.visible = layers.roads; group.add(m); return m; };
-    const parts = [mk(bed, ballastMat), mk(rails, railMat)];
+    const parts = [];
+    if (bed.pos.length) parts.push(mk(bed, ballastMat), mk(rails, railMat));
+    if (tun.pos.length) {
+      const t = mk(tun, tunnelMat); t.receiveShadow = false; t.renderOrder = 3; parts.push(t);
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(tunRails, 3));
+      const ln = new THREE.LineSegments(lg, tunnelRailMat); ln.renderOrder = 4; ln.visible = layers.roads; group.add(ln); parts.push(ln);
+    }
     if (sl.length) {
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.15, 2.6), sleeperMat, sl.length / 4);
       for (let n = 0; n < sl.length / 4; n++) { tmpP.set(sl[4 * n], sl[4 * n + 1], sl[4 * n + 2]); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, sl[4 * n + 3]); tmpS.set(1, 1, 1); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); }
       tmpQ.identity(); im.receiveShadow = true; im.visible = layers.roads; group.add(im); parts.push(im);
     }
     M.rails = parts;
-    $('info3d').innerHTML += `<br>Railway track: ${fmt(km, 1)} km (OpenStreetMap)`;
+    const more = [kmBridge >= 0.05 && `${fmt(kmBridge, 1)} km on bridges`, kmTunnel >= 0.05 && `${fmt(kmTunnel, 1)} km in tunnels, shown see-through`].filter(Boolean);
+    $('info3d').innerHTML += `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)`;
     dirty = true;
   }
   function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
@@ -696,7 +724,7 @@ export function createViewer() {
   function makeBridges() {
     const L = M.ctx?.lines; if (!L?.lb) return;
     const g = M.g, segs = [];
-    for (let i = 0; i < L.lk.length; i++) if (L.lb[i]) {
+    for (let i = 0; i < L.lk.length; i++) if (L.lb[i] === 1) {
       const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]);
       segs.push({ pts, w: L.lw[i], rail: L.lk[i] === 4 });
     }
@@ -713,6 +741,7 @@ export function createViewer() {
     }
     const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };
     const out = { road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
+    M.railDecks = [];                                               // deck profiles, for the track on rail bridges
     for (const sg of segs) {
       // resample every 2 m, on the model only
       const P = [];
@@ -730,6 +759,7 @@ export function createViewer() {
       h = gnd.map((_, k) => { let a = anchors[0], b = anchors[anchors.length - 1]; for (const an of anchors) { if (an[0] <= k) a = an; if (an[0] >= k) { b = an; break; } } return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); });
       h = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4); return w.reduce((s, v) => s + v, 0) / w.length; });
       h = h.map((v, k) => Math.max(v, gnd[k] + 1));
+      if (sg.rail) M.railDecks.push({ pts: on, h: h.slice() });
       // deck: a ribbon with sides, 1 m deep; piers every 30 m where the deck is 4 m or more up
       const o = sg.rail ? out.rail : out.road, hw = Math.max(2, sg.w / 2 + (sg.rail ? 0.5 : 1)), T = 1;
       const quad = (a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
@@ -918,33 +948,6 @@ export function createViewer() {
     if (hit && hit.faceIndex != null) selectPipe(M.pipes.segKey[hit.faceIndex]); else if (M.sel) disposeSel();
   });
 
-  // ---------- rights-of-way features: outlines draped on the ground, with labels ----------
-  const RF_COL = { 1: 0xff9f43, 2: 0xf6c177, 3: 0x4fc3f7, 4: 0xff5c5c }, RF_NAME = { 1: 'Cross berm', 2: 'Berm', 3: 'Cross swale', 4: 'Trench low' };
-  function disposeRowf() { if (!M?.rowf) return; M.rowf.lines.geometry.dispose(); M.rowf.labels.forEach(l => l.element.remove()); things.remove(M.rowf.group); M.rowf = null; }
-  function makeRowf() {
-    disposeRowf();
-    const list = M.ctx?.rowf?.list; if (!list?.length) return;
-    const pos = [], col = [], xz = [], group = new THREE.Group(), labels = [], c = new THREE.Color();
-    for (const f of list) {
-      c.setHex(RF_COL[f.t]);
-      const hw = Math.max(f.hw, 1.2), corner = [[-f.hl, -hw], [f.hl, -hw], [f.hl, hw], [-f.hl, hw]].map(([u, v]) => [f.cx + u * f.ux - v * f.uz, f.cz + u * f.uz + v * f.ux]);
-      for (let e = 0; e < 4; e++) {                                 // each edge in about 1.5 m steps, so it follows the ground
-        const [a, b] = [corner[e], corner[(e + 1) % 4]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
-        for (let q = 0; q < n; q++) for (const t of [q / n, (q + 1) / n]) { xz.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); pos.push(0, 0, 0); col.push(c.r, c.g, c.b); }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: true }));
-    lines.renderOrder = 2; group.add(lines);
-    for (const f of list.slice(0, 12)) {                            // labels for the 12 largest; the rest are outlines
-      const d = document.createElement('div'); d.className = 'lbl rowf'; d.textContent = `${RF_NAME[f.t]} ${f.relief > 0 ? '+' : ''}${f.relief.toFixed(1)} m`;
-      d.style.borderColor = '#' + RF_COL[f.t].toString(16).padStart(6, '0');
-      const o = new CSS2DObject(d); o.userData = { x: f.cx, z: f.cz }; group.add(o); labels.push(o);
-    }
-    things.add(group); M.rowf = { group, lines, labels, xz: new Float32Array(xz) };
-    group.visible = layers.rowf; placeThings();
-  }
 
   // Imagery colour at a model point (nearest grid vertex), or null before the imagery is in.
   function imgAt(x, z) {
@@ -999,13 +1002,6 @@ export function createViewer() {
       for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])) + 0.1; pts[3 * i + 2] = xz[2 * i + 1]; }
       M.sel.line.geometry.setPositions(pts);
       for (const o of M.sel.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 4, o.userData.z); }
-    }
-    if (M.rowf) {                                                   // outlines 0.25 m above the exaggerated ground
-      const p = M.rowf.lines.geometry.attributes.position, xz = M.rowf.xz;
-      const W2 = M.m.width / 2, D2 = M.m.depth / 2, cl = (v, h) => Math.max(-h, Math.min(h, v));   // outline points just off the model: ground at its edge
-      for (let i = 0; i < p.count; i++) { const gnd = groundAt(cl(xz[2 * i], W2), cl(xz[2 * i + 1], D2)); p.array[3 * i] = xz[2 * i]; p.array[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.25; p.array[3 * i + 2] = xz[2 * i + 1]; }
-      p.needsUpdate = true; M.rowf.lines.geometry.computeBoundingSphere();
-      for (const o of M.rowf.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 3, o.userData.z); }
     }
     for (const st of M.treeSets || []) {
       st.list.forEach((t, n) => {
@@ -1279,7 +1275,6 @@ export function createViewer() {
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
-    if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
     if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
     if (cb.dataset.layer === 'roads') for (const b of [...(M.bridges || []), ...(M.rails || [])]) b.visible = cb.checked;
     if (cb.dataset.layer === 'power' && M.power) { for (const im of M.power.inst) im.visible = cb.checked; M.power.wires.visible = cb.checked; }
@@ -1306,11 +1301,11 @@ export function createViewer() {
 
   function reloadContext() {
     if (!M || M.preview) return;
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes(); disposeStructures(); disposePower(); disposeRails();
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails();
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales|bridge|Structures:|pipelines \(/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };

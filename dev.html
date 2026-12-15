@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.17">
+<link rel="stylesheet" href="./styles.css?v=0.6.18">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -93,7 +93,7 @@
 </aside>
 
 <div id="view3d" class="hidden" aria-label="3D terrain model. Drag to orbit, right-drag to pan, scroll to zoom."></div>
-<div id="info3d" class="hidden"></div>
+<div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><div id="info3d" class="hidden"></div></div>
 <div id="compass" class="hidden" title="North">
   <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
 </div>
@@ -133,13 +133,7 @@
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
-  <div class="lg">
-    <div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Pipelines and rights-of-way</label><button class="exp" type="button" aria-expanded="false" aria-label="Right-of-way options"></button></div>
-    <div class="lsub">
-      <label class="chk"><input type="checkbox" data-layer="rowf" checked> Berms and swales</label>
-      <p class="hint">Ridges and trenches found in the lidar along rights-of-way. Needs a 2 m model or finer.</p>
-    </div>
-  </div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Pipelines and rights-of-way</label></div></div>
 </div>
 <div id="bar3d" class="hidden">
   <div class="seg" role="group" aria-label="Look">
@@ -180,14 +174,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.17';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.17';
-import { createViewer } from './viewer3d.js?v=0.6.17';
+import * as TC from './terrain-core.js?v=0.6.18';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.18';
+import { createViewer } from './viewer3d.js?v=0.6.18';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.17';
+import { ChunkedSource } from './chunked-source.js?v=0.6.18';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
-const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
+const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
 function readHash() {
   const p = location.hash.slice(1).split(',');
   if (p.length < 5) return { ...DEFAULT };
@@ -490,6 +484,7 @@ function stepUI(id, state, detail) {
 const fold = on => { $('framePnl').classList.toggle('min', on); $('foldBtn').setAttribute('aria-expanded', String(!on)); };
 $('foldBtn').onclick = () => fold(!$('framePnl').classList.contains('min'));
 if (innerWidth <= 760) fold(true);
+$('infoBtn').onclick = () => { const open = $('info3d').classList.toggle('hidden') === false; $('infoBtn').setAttribute('aria-expanded', String(open)); };
 $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
 const foldBuild = on => { $('buildPnl').classList.toggle('min', on); $('buildFold').setAttribute('aria-expanded', String(!on)); };
 $('buildFold').onclick = () => foldBuild(!$('buildPnl').classList.contains('min'));
@@ -525,7 +520,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
-    $('buildTitle').textContent = 'Model built'; foldBuild(true);           // keep the map clear: details on the ▾
+    $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
     const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
@@ -586,7 +581,7 @@ function setMode(m) {
   const is3d = m === '3d';
   document.body.classList.toggle('mode3d', is3d);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
-  for (const id of ['view3d', 'bar3d', 'info3d', 'compass']) $(id).classList.toggle('hidden', !is3d);
+  for (const id of ['view3d', 'bar3d', 'infoBox', 'compass']) $(id).classList.toggle('hidden', !is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) V.wake(); else map.resize();
 }
