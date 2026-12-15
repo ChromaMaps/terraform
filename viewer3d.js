@@ -972,7 +972,7 @@ export function createViewer() {
       const P = B.params.subarray(b * 8, b * 8 + 8), [cx, cz, ux, uz, hl, hw] = P; let green = 0, n = 0;
       for (const [u, v] of [[0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) {
         const c = imgAt(cx + u * hl * ux - v * hw * uz, cz + u * hl * uz + v * hw * ux); if (!c) continue; n++;
-        if (exg(c) > 0.03 || (c[0] + c[1] + c[2]) / 3 < 55) green++;   // green, or dark like conifer crowns
+        if (exg(c) > 0.03 || ((c[0] + c[1] + c[2]) / 3 < 55 && !shade(c))) green++;   // green, or dark like conifer crowns (not shadow)
       }
       if (n && green / n >= 0.6) hide.add(b);
     }

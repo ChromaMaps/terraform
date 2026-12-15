@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.6.19 — 2026-12-14
+- Building shadows no longer pass as tree crowns. Shade is imagery that is dark with no green lead over blue (shadow on roads, parking lots and roofs); conifer crowns stay green-leaning. Applies to lidar canopy trees, imagery-only trees, and the check that hides lidar-only "buildings" sitting on canopy.
+
 ## v0.6.18 — 2026-12-14
 - Model details (source, survey, grid, elevation range, counts) now sit behind a small "Model details" button in the 3D view, folded by default.
 - The build panel closes when the model is done; it only stays open if the build fails.
