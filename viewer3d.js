@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.12';
-import { $, fmt, work } from './app-shared.js?v=0.6.12';
+import * as TC from './terrain-core.js?v=0.6.13';
+import { $, fmt, work } from './app-shared.js?v=0.6.13';
 
 export function createViewer() {
   return (() => {
@@ -65,6 +65,7 @@ export function createViewer() {
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
     disposeRowf(); disposePipes();
     for (const b of M.bridges || []) b.geometry.dispose();
+    for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
     M = null;
@@ -156,9 +157,9 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges(); makeStructures();
       const b = ctx.buildings, w = ctx.lines;
-      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''})` : 'buildings unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
       const rf = ctx.rowf, RN = { 1: 'cross berm', 2: 'berm along', 3: 'cross swale', 4: 'trench low' };
       const rTxt = !rf ? '' : rf.skipped ? `<br>Berms and swales: ${rf.skipped}` : rf.list.length
@@ -253,6 +254,111 @@ export function createViewer() {
 
   // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
   // Each vertex keeps its building's base (scaled with the terrain) and its own height above it (true metres).
+  // A building part: walls from its base height (minH) to the eaves, then its roof (flat, pyramid, cone or spire, dome,
+  // onion, gabled). Heights are offsets above the building's ground, so they follow the vertical exaggeration like the rest.
+  function partMesh(B, b, bb, quad, tri, pos, base, top, idx) {
+    const P = B.params.subarray(b * 8, b * 8 + 8), [cx, cz, minH, roofH, shape, , , topH] = P, s0 = B.starts[b], s1 = B.starts[b + 1], n = s1 - s0; if (n < 3) return;
+    const eave = topH - roofH, ring = []; for (let i = s0; i < s1; i++) ring.push([B.pts[2 * i], B.pts[2 * i + 1]]);
+    let A2 = 0; for (let i = 0; i < n; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % n]; A2 += x0 * z1 - x1 * z0; }
+    if (A2 < 0) ring.reverse();                                       // one winding for all
+    const cap = (pts, y, down) => { const r0 = pos.length / 3, c2 = pts.map(([x, z]) => new THREE.Vector2(x, z));
+      for (const [x, z] of pts) { pos.push(x, 0, z); base.push(bb); top.push(y); }
+      for (const tt of THREE.ShapeUtils.triangulateShape(c2, [])) down ? idx.push(r0 + tt[0], r0 + tt[2], r0 + tt[1]) : idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]); };
+    const P2 = B.params2?.subarray(b * 4, b * 4 + 4);
+    if (shape === 5 && P2 && roofH > 0) {                             // gabled part: ridge along the long axis of its outline
+      const [ux, uz, hl, hw] = P2, at = (u, v, y) => [cx + u * ux - v * uz, cz + u * uz + v * ux, y];
+      const A = at(-hl, -hw, minH), Bv = at(hl, -hw, minH), C = at(hl, hw, minH), Dv = at(-hl, hw, minH);
+      const Ae = at(-hl, -hw, eave), Be = at(hl, -hw, eave), Ce = at(hl, hw, eave), De = at(-hl, hw, eave), R0 = at(-hl, 0, topH), R1 = at(hl, 0, topH);
+      quad(A, Bv, Be, Ae, bb); quad(C, Dv, De, Ce, bb); quad(Bv, C, Ce, Be, bb); quad(Dv, A, Ae, De, bb);
+      tri(Be, Ce, R1, bb); tri(De, Ae, R0, bb); quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);
+      if (minH > 0.5) cap([[A[0], A[1]], [Bv[0], Bv[1]], [C[0], C[1]], [Dv[0], Dv[1]]], minH, true);
+      return;
+    }
+    const wallTop = shape === 0 || shape === 6 || !(roofH > 0) ? topH : eave;
+    for (let i = 0; i < n; i++) { const a = ring[i], c = ring[(i + 1) % n]; quad([a[0], a[1], minH], [c[0], c[1], minH], [c[0], c[1], wallTop], [a[0], a[1], wallTop], bb); }
+    if (minH > 0.5) cap(ring, minH, true);                           // underside of a raised part
+    if (wallTop === topH) { cap(ring, topH); return; }
+    if (shape === 1 || shape === 4 || shape === 5) {                  // pyramid, cone, spire (and gabled parts that are not boxes)
+      for (let i = 0; i < n; i++) tri([...ring[i], wallTop], [...ring[(i + 1) % n], wallTop], [cx, cz, topH], bb);
+      return;
+    }
+    // dome and onion: rings drawn in toward the centre as they rise
+    const prof = shape === 3 ? [[1, 0], [1.12, 0.18], [1.18, 0.35], [1.05, 0.55], [0.72, 0.74], [0.35, 0.9], [0.12, 0.97]]
+      : [0.2, 0.4, 0.6, 0.75, 0.88, 0.96].map((f, i) => [Math.cos(f * Math.PI / 2), Math.sin(f * Math.PI / 2)]);
+    let prev = ring.map(([x, z]) => [x, z, wallTop]);
+    for (const [sc, fy] of prof.slice(shape === 3 ? 1 : 0)) {
+      const cur = ring.map(([x, z]) => [cx + (x - cx) * sc, cz + (z - cz) * sc, wallTop + roofH * fy]);
+      for (let i = 0; i < n; i++) quad(prev[i], prev[(i + 1) % n], cur[(i + 1) % n], cur[i], bb);
+      prev = cur;
+    }
+    for (let i = 0; i < n; i++) tri(prev[i], prev[(i + 1) % n], [cx, cz, topH], bb);
+  }
+
+  // ---------- structures: towers, masts, chimneys, wind turbines, water towers, observation wheels ----------
+  // Generic models built from the kind and size (mapped height or diameter, else the lidar, else typical), not copies of
+  // particular landmarks. Each is a group placed on the exaggerated ground at its true height.
+  const structMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.7 }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a9, roughness: 0.5, metalness: 0.4 });
+  const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.4, metalness: 0.2 });
+  function bar(a, b, r, mat) {                                       // a thin cylinder from point a to point b
+    const d = new THREE.Vector3().subVectors(b, a), L = d.length(), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), mat);
+    m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; return m;
+  }
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  function structModel(st) {
+    const g = new THREE.Group(), h = st.h, add = m => { m.castShadow = true; g.add(m); return m; };
+    if (st.kind === 'lattice' || st.kind === 'tower' && h > 40) {    // lattice tower: four legs, tapering, braced
+      const w0 = Math.max(3, h * 0.07), w1 = Math.max(0.8, h * 0.012), lv = Math.max(4, Math.round(h / 12));
+      const corner = (k, y) => { const w = w0 + (w1 - w0) * (y / h), s2 = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k]; return V3(s2[0] * w / 2, y, s2[1] * w / 2); };
+      for (let k = 0; k < 4; k++) g.add(bar(corner(k, 0), corner(k, h), 0.25, steelMat));
+      for (let l = 0; l < lv; l++) { const y0 = l * h / lv, y1 = (l + 1) * h / lv; for (let k = 0; k < 4; k++) g.add(bar(corner(k, y0), corner((k + 1) % 4, y1), 0.12, steelMat)); }
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, h * 0.12, 6), steelMat)).position.y = h * 1.06;
+    } else if (st.kind === 'mast') {                                  // guyed mast: slim pole with stays
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, h, 8), steelMat)).position.y = h / 2;
+      for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, r = h * 0.45; g.add(bar(V3(Math.cos(a) * r, 0, Math.sin(a) * r), V3(0, h * 0.8, 0), 0.05, steelMat)); }
+    } else if (st.kind === 'chimney') {
+      const r = Math.max(1.5, (st.d || h * 0.07) / 2);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.65, r, h, 20), structMat)).position.y = h / 2;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.7, h * 0.03, 20), steelMat)).position.y = h * 0.985;
+    } else if (st.kind === 'watertower') {                           // tank on legs
+      const r = Math.max(4, h * 0.2), leg = h * 0.7;
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; g.add(bar(V3(Math.cos(a) * r * 0.9, 0, Math.sin(a) * r * 0.9), V3(Math.cos(a) * r * 0.55, leg, Math.sin(a) * r * 0.55), 0.35, steelMat)); }
+      g.add(bar(V3(0, 0, 0), V3(0, leg, 0), 0.8, steelMat));
+      const tank = add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), structMat)); tank.position.y = leg + r * 0.62; tank.scale.y = -1;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.15, r * 0.8, h - leg - r * 0.6, 24), structMat)).position.y = leg + r * 0.62 + (h - leg - r * 0.6) / 2;
+    } else if (st.kind === 'wind') {                                  // tower, nacelle, hub, three blades
+      const hub = st.hub || h * 0.62, R = (st.d || h * 0.7) / 2, yaw = ((st.x * 7 + st.z * 13) % 360) * Math.PI / 180;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, hub, 16), structMat)).position.y = hub / 2;
+      const head = new THREE.Group(); head.position.y = hub; head.rotation.y = yaw; g.add(head);
+      const nac = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 10), structMat); nac.position.z = -2; nac.castShadow = true; head.add(nac);
+      const rot = new THREE.Group(); rot.position.z = 3.5; head.add(rot);
+      rot.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), structMat));
+      for (let k = 0; k < 3; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(1.6, R, 0.4), structMat); bl.geometry.translate(0, R / 2, 0); bl.rotation.z = k / 3 * Math.PI * 2 + 0.3; bl.castShadow = true; rot.add(bl); }
+    } else if (st.kind === 'wheel') {                                 // observation wheel: rim, spokes, cabins, A-frame legs
+      const R = Math.max(8, (st.d || h * 0.9) / 2), cy = Math.max(R + 3, h - R), w = new THREE.Group(); w.position.y = cy; g.add(w);
+      if (st.axis) w.rotation.y = -Math.atan2(st.axis[1], st.axis[0]);
+      for (const zo of [-1.2, 1.2]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.45, 8, 64), steelMat); rim.position.z = zo; rim.castShadow = true; w.add(rim); }
+      const ns = 24; for (let k = 0; k < ns; k++) { const a = k / ns * Math.PI * 2; for (const zo of [-1.2, 1.2]) w.add(bar(V3(0, 0, 0), V3(Math.cos(a) * R, Math.sin(a) * R, zo), 0.08, steelMat)); }
+      const nc = Math.max(8, Math.round(R / 2)); for (let k = 0; k < nc; k++) { const a = k / nc * Math.PI * 2, c = new THREE.Mesh(new THREE.CapsuleGeometry(Math.max(0.9, R * 0.05), Math.max(1.5, R * 0.08), 4, 8), cabinMat); c.rotation.z = Math.PI / 2; c.position.set(Math.cos(a) * (R + 1.2), Math.sin(a) * (R + 1.2), 0); c.castShadow = true; w.add(c); }
+      w.add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 4, 12), steelMat)).rotation.x = Math.PI / 2;
+      for (const s2 of [-1, 1]) for (const zo of [-1, 1]) g.add(bar(V3(s2 * R * 0.45, 0, zo * R * 0.2), V3(0, cy, zo * 1.5), 0.7, steelMat));
+      if (st.axis) { const legs = new THREE.Group(); for (const m of g.children.slice(1)) legs.add(m); legs.rotation.y = w.rotation.y; g.add(legs); }   // legs follow the wheel's plane
+    } else {                                                          // other towers: tapered shaft with a cap
+      const w = Math.max(3, h * 0.08);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(w * 0.35, w * 0.5, h * 0.9, 4), structMat)).position.y = h * 0.45;
+      add(new THREE.Mesh(new THREE.ConeGeometry(w * 0.45, h * 0.1, 4), structMat)).position.y = h * 0.95;
+    }
+    return g;
+  }
+  const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
+  function makeStructures() {
+    const list = M.ctx?.structs?.list; if (!list?.length) return;
+    M.structs = list.map(st => { const o = structModel(st); o.userData = { x: st.x, z: st.z }; o.visible = layers.buildings; things.add(o); return o; });
+    const counts = {}; for (const st of list) counts[st.kind] = (counts[st.kind] || 0) + 1;
+    $('info3d').innerHTML += `<br>Structures: ${Object.entries(counts).map(([k, v]) => `${v} ${KIND_NAME[k]}${v > 1 ? 's' : ''}`).join(', ')}${list.some(s2 => s2.name) ? ` (${list.filter(s2 => s2.name).slice(0, 3).map(s2 => s2.name).join(', ')})` : ''}`;
+    placeThings();
+  }
+  function disposeStructures() { for (const o of M?.structs || []) { things.remove(o); o.traverse(m => m.geometry?.dispose()); } if (M) M.structs = null; }
+
   function makeBuildings() {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
     const pos = [], base = [], top = [], idx = [];
@@ -283,6 +389,7 @@ export function createViewer() {
         quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);           // roof planes
         continue;
       }
+      if (t === 4) { partMesh(B, b, bb, quad, tri, pos, base, top, idx); continue; }   // building part with its own roof
       const s0 = B.starts[b], s1 = B.starts[b + 1], n = s1 - s0; if (n < 3) continue;   // flat footprint or lidar box
       const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
       for (let i = 0; i < n; i++) { const a2 = contour[i], c2 = contour[(i + 1) % n]; quad([a2.x, a2.y, 0], [c2.x, c2.y, 0], [c2.x, c2.y, h], [a2.x, a2.y, h], bb); }
@@ -722,6 +829,7 @@ export function createViewer() {
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
     }
+    for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
     if (M.pipes) {                                                  // pipelines 0.4 m above the ground, or at depth of cover in x-ray
       const xz = M.pipes.xz, pts = new Float32Array(xz.length / 2 * 3);
       for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])); pts[3 * i + 2] = xz[2 * i + 1]; }
@@ -1013,6 +1121,7 @@ export function createViewer() {
     if (!M) return;
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
+    if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
     if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
     if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
     if (cb.dataset.layer === 'roads') for (const b of M.bridges || []) b.visible = cb.checked;
@@ -1036,11 +1145,11 @@ export function createViewer() {
 
   function reloadContext() {
     if (!M || M.preview) return;
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes();
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes(); disposeStructures();
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales|bridge/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales|bridge|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };

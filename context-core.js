@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.12';
-import { ChunkedSource } from './chunked-source.js?v=0.6.12';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.13';
+import { ChunkedSource } from './chunked-source.js?v=0.6.13';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -130,6 +130,105 @@ function obb(pts) {
 }
 const pct = (arr, q) => { if (!arr.length) return NaN; const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; };
 
+// A building part: P = [cx, cz, minH, roofH, shape, 0, 0, topH], P2 = [ux, uz, hl, hw] (long axis, for gabled roofs).
+// Roof height when not mapped: domes and onions half the part's width, cones and spires the height above the walls
+// or twice the width, pyramids and gables 40% of the short half-width × 2.
+function partEntry(ring, base, minH, topH, shape, roofH) {
+  const code = ROOF[shape] ?? 0, box = obb(ring) || { cx: ring[0][0], cz: ring[0][1], ux: 1, uz: 0, hl: 1, hw: 1 }, area = polyArea(ring);
+  let cx = 0, cz = 0; for (const [a, b] of ring) { cx += a; cz += b; } cx /= ring.length; cz /= ring.length;
+  const span = topH - minH, rEq = Math.sqrt(area / Math.PI);
+  let rh = roofH > 0 ? roofH : code === 2 ? rEq : code === 3 ? rEq * 1.5 : code === 4 ? Math.min(span * 0.6, rEq * 4) : code === 1 || code === 5 ? box.hw * 0.8 : 0;
+  rh = Math.min(rh, span * (code === 4 ? 0.95 : 0.8));
+  return { type: BTYPE.part, ring, base, height: topH + 0.3, P: [cx, cz, minH, rh, code, 0, 0, topH], P2: [box.ux, box.uz, box.hl, box.hw] };
+}
+
+// ---------- structures: towers, masts, chimneys, wind turbines, water towers, observation wheels ----------
+// From Overture's base layer (infrastructure, with the OpenStreetMap tags it came from) and, best effort, from OpenStreetMap
+// through Overpass (observation wheels, chimneys and turbines are not all in Overture). Height: the mapped height, else
+// the lidar surface (highest point within 4 m), else a typical height for the kind.
+export const OVERTURE_BASE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/base.pmtiles';
+let basePm = null;
+const baseTile = (z, x, y) => once(`base/${z}/${x}/${y}`, async () => {
+  basePm ??= new PMTiles(OVERTURE_BASE);
+  const t = await basePm.getZxy(z, x, y); return t ? new VectorTile(new Pbf(new Uint8Array(t.data))) : null;
+});
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+function classify(t) {
+  if (t.attraction === 'big_wheel') return 'wheel';
+  if (t['generator:source'] === 'wind' || t['power'] === 'generator' && /wind/.test(t['generator:method'] || '')) return 'wind';
+  if (t.man_made === 'chimney') return 'chimney';
+  if (t.man_made === 'water_tower') return 'watertower';
+  if (t.man_made === 'mast') return 'mast';
+  if (t.man_made === 'tower' && /communication|transmission|radio|tv/.test(t['tower:type'] || '')) return 'lattice';
+  if (t.man_made === 'tower' && /observation|lookout|cooling|watchtower|monitoring/.test(t['tower:type'] || '')) return 'tower';
+  return null;
+}
+export async function structures(g, { dsm } = {}) {
+  const { loc, W, D } = localizer(g), found = [];
+  const add = (kind, tags, lon, lat, axis, src) => {
+    const [x, z] = loc(lon, lat); if (Math.abs(x) > W || Math.abs(z) > D) return;
+    if (found.some(f => Math.hypot(f.x - x, f.z - z) < 8 && (f.kind === kind || kind === 'wheel'))) return;
+    found.push({ kind, x, z, tags, axis, src });
+  };
+  const [ovp] = await Promise.all([
+    (async () => {                                                   // Overpass, best effort, 9 s
+      const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+      const bb = `${Math.min(...lats)},${Math.min(...lons)},${Math.max(...lats)},${Math.max(...lons)}`;
+      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 200;`;
+      for (const ep of OVERPASS) {
+        try {
+          const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+          const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal }); clearTimeout(t);
+          if (!r.ok) continue; const j = await r.json(); return j.elements || [];
+        } catch {}
+      }
+      return null;
+    })(),
+    (async () => {                                                   // Overture base: infrastructure
+      for (const [z, x, y] of tileRange(g, 13)) {
+        const vt = await baseTile(z, x, y).catch(() => null), L = vt?.layers.infrastructure; if (!L) continue;
+        for (let k = 0; k < L.length; k++) {
+          const f = L.feature(k), p = f.properties; if (!/tower|mast|chimney|generator|water/.test(`${p.class}`)) continue;
+          let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
+          const kind = classify(tags) || (p.class === 'communication_tower' ? 'lattice' : null); if (!kind) continue;
+          const gj = f.toGeoJSON(x, y, z).geometry, pt = gj.type === 'Point' ? gj.coordinates : centroidLL(gj);
+          if (pt) add(kind, tags, pt[0], pt[1], null, 'Overture');
+        }
+      }
+    })(),
+  ]);
+  for (const e of ovp || []) {
+    const t = e.tags || {}, kind = classify(t); if (!kind) continue;
+    let lon, lat, axis = null;
+    if (e.type === 'node') { lon = e.lon; lat = e.lat; }
+    else if (e.geometry?.length) {
+      lon = e.geometry.reduce((s2, p) => s2 + p.lon, 0) / e.geometry.length; lat = e.geometry.reduce((s2, p) => s2 + p.lat, 0) / e.geometry.length;
+      if (kind === 'wheel') {                                        // a wheel's outline runs along its plane
+        const pts = e.geometry.map(p => loc(p.lon, p.lat)), b = obb(pts); if (b) axis = [b.ux, b.uz];
+      }
+    } else continue;
+    const [x, z] = loc(lon, lat);
+    const i = found.findIndex(f => Math.hypot(f.x - x, f.z - z) < 8); if (i >= 0) found.splice(i, 1);   // Overpass has the fuller tags
+    add(kind, t, lon, lat, axis, 'OpenStreetMap');
+  }
+  const DEF = { lattice: 60, mast: 50, chimney: 40, watertower: 35, wind: 90, tower: 30, wheel: 60 };
+  return { list: found.map(f => {
+    const t = f.tags, tagH = num(t.height), hub = num(t['height:hub']) || num(t.hub_height);
+    let h = tagH > 0 ? tagH : NaN, from = 'mapped';
+    if (!(h === h) && dsm) {                                         // highest lidar surface within 4 m
+      let top = -Infinity; const gnd = gridAt(g, g.z, f.x, f.z);
+      for (let dz = -4; dz <= 4; dz += g.cell) for (let dx = -4; dx <= 4; dx += g.cell) { const v = gridAt(g, dsm, f.x + dx, f.z + dz); if (v > top) top = v; }
+      if (top - gnd > 5) { h = top - gnd; from = 'lidar'; }
+    }
+    if (!(h === h)) { h = DEF[f.kind]; from = 'typical'; }
+    const rotor = num(t['rotor:diameter']) || num(t['generator:rotor:diameter']);
+    return { kind: f.kind, x: f.x, z: f.z, h, from, hub: f.kind === 'wind' ? (hub || (from === 'mapped' && rotor ? h - rotor / 2 : h * 0.62)) : 0,
+      d: num(t.diameter) || (f.kind === 'wind' ? rotor || h * 0.7 : f.kind === 'wheel' ? h * 0.9 : 0), axis: f.axis, name: t.name || t['name:en'] || '', src: f.src };
+  }), overpass: ovp != null };
+}
+const centroidLL = gj => { const r = gj.type === 'Polygon' ? gj.coordinates[0] : gj.type === 'MultiPolygon' ? gj.coordinates[0][0] : gj.type === 'LineString' ? gj.coordinates : null; if (!r?.length) return null;
+  return [r.reduce((s2, p) => s2 + p[0], 0) / r.length, r.reduce((s2, p) => s2 + p[1], 0) / r.length]; };
+
 // Tank as the lidar sees it: cells raised at least half the tank's height, connected to the cell nearest the
 // footprint's centre, within 1.8 radii. Centre and equal-area radius, or null if the lidar disagrees too much.
 function fitTank(g, dsm, cx, cz, r, h) {
@@ -158,7 +257,12 @@ function fitTank(g, dsm, cx, cz, r, h) {
 }
 
 // Kinds of building model: 0 flat footprint, 1 gable roof, 2 tank (cylinder), 3 structure found in lidar (box).
-export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3 };
+export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3, part: 4 };
+// Roof shapes for building parts (OpenStreetMap roof:shape via Overture): 0 flat, 1 pyramid (pyramidal, hipped, …), 2 dome,
+// 3 onion, 4 cone or spire, 5 gabled, 6 skillion (drawn flat).
+export const ROOF = { flat: 0, skillion: 6, gabled: 5, pyramidal: 1, hipped: 1, half_hipped: 1, mansard: 1, gambrel: 5, saltbox: 5, side_hipped: 1,
+  dome: 2, round: 2, onion: 3, cone: 4, spire: 4 };
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return n === n ? n : NaN; };
 
 // Slide a footprint to where the lidar shows the building: try shifts up to 3 m (a best shift at the 3 m edge is refused); score = share of points inside the
 // outline that stand 2 m or more above ground, minus the share just outside it (2 m out from each wall). The shift is
@@ -195,6 +299,17 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
   const tiles = await Promise.all(tileRange(g, 14).map(([z, x, y]) => overtureTile(z, x, y).then(vt => ({ vt, z, x, y }))));
   const seen = new Set(), out = [];
+  // building parts (towers, spires, domes, wings with their own heights and roofs), by building
+  const partsOf = new Map(), seenPart = new Set();
+  for (const { vt, z, x, y } of tiles) {
+    const L = vt?.layers.building_part; if (!L) continue;
+    for (let k = 0; k < L.length; k++) {
+      const f = L.feature(k), p = f.properties; if (p.is_underground || !p.building_id) continue;
+      if (p.id && seenPart.has(p.id)) continue; if (p.id) seenPart.add(p.id);
+      const gj = f.toGeoJSON(x, y, z), polys = gj.geometry.type === 'Polygon' ? [gj.geometry.coordinates] : gj.geometry.type === 'MultiPolygon' ? gj.geometry.coordinates : [];
+      for (const poly of polys) { if (!partsOf.has(p.building_id)) partsOf.set(p.building_id, []); partsOf.get(p.building_id).push({ p, ring: poly[0] }); }
+    }
+  }
   const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, dropped: 0, tanks: 0, gables: 0, fromLidar: 0, shifted: 0, sources: {} };
   const covered = new Uint8Array(g.nx * g.ny);                        // cells under a footprint (for lidar-found structures)
   const cellOf = (x, z) => { const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i; };
@@ -215,8 +330,9 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
         const area = polyArea(ring), per = polyPerim(ring);
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
+        let sh = null;
         if (dsm && fit) {                                            // footprint onto the building the lidar shows
-          const sh = alignFootprint(g, dsm, ring);
+          sh = alignFootprint(g, dsm, ring);
           if (sh) { ring = ring.map(([a, b]) => [a + sh[0], b + sh[1]]); cxs += sh[0]; czs += sh[1]; stats.shifted++; stats.shiftSum = (stats.shiftSum || 0) + Math.hypot(sh[0], sh[1]); }
         }
         let ground = Infinity, okv = 0;
@@ -241,6 +357,24 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         stats[src === 'lidar' ? 'lidarHeight' : src === 'source' ? 'sourceHeight' : 'defaultHeight']++;
         const sname = p['@geometry_source'] || 'Other'; stats.sources[sname] = (stats.sources[sname] || 0) + 1; stats.total++;
         const base = ground - g.zmin - 0.3;
+        // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.
+        const parts = p.has_parts && p.id ? partsOf.get(p.id) : null;
+        if (parts?.length) {
+          for (const { p: q, ring: pr } of parts) {
+            let r2 = pr.map(([lon, lat]) => loc(lon, lat)); if (sh) r2 = r2.map(([a, b]) => [a + sh[0], b + sh[1]]);
+            if (r2.length > 1 && r2[0][0] === r2[r2.length - 1][0] && r2[0][1] === r2[r2.length - 1][1]) r2 = r2.slice(0, -1);
+            if (r2.length < 3 || polyArea(r2) < 1) continue;
+            const minH = num(q.min_height) > 0 ? num(q.min_height) : num(q.min_floor) > 0 ? num(q.min_floor) * 3.2 : 0;
+            let topH = num(q.height) > 0 ? num(q.height) : num(q.num_floors) > 0 ? num(q.num_floors) * 3.2 : h;
+            if (topH <= minH) topH = minH + 3;
+            stats.parts = (stats.parts || 0) + 1;
+            out.push(partEntry(r2, base, minH, topH, q.roof_shape, num(q.roof_height)));
+          }
+          continue;
+        }
+        // Whole buildings with a mapped roof shape other than flat (gabled roofs keep the lidar test below).
+        const rs = ROOF[p.roof_shape];
+        if (rs && rs !== ROOF.gabled && rs !== ROOF.skillion) { stats.shaped = (stats.shaped || 0) + 1; out.push(partEntry(ring, base, 0, src === 'source' ? h : Math.max(h, num(p.height) || 0), p.roof_shape, num(p.roof_height))); continue; }
         // tanks: round outlines (isoperimetric quotient near 1)
         const q = 4 * Math.PI * area / (per * per);
         if (q > 0.86 && ring.length >= 8) {
@@ -264,7 +398,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.12 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.13 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -311,13 +445,13 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
       stats.fromLidar++;
     }
   }
-  // Pack for transfer.
+  // Pack for transfer. params2 (4 per building): for parts, the outline's long axis and half sizes (gabled roofs).
   let nPts = 0; for (const b of out) nPts += b.ring.length;
   const pts = new Float32Array(nPts * 2), starts = new Uint32Array(out.length + 1), base = new Float32Array(out.length), height = new Float32Array(out.length);
-  const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8);
-  let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); });
+  const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
+  let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, stats };
+  return { pts, starts, base, height, type, params, params2, stats };
 }
 
 // ---------- roads and water ----------
