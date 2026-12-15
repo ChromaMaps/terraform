@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.11';
-import { $, fmt, work } from './app-shared.js?v=0.6.11';
+import * as TC from './terrain-core.js?v=0.6.12';
+import { $, fmt, work } from './app-shared.js?v=0.6.12';
 
 export function createViewer() {
   return (() => {
@@ -841,7 +841,7 @@ export function createViewer() {
         }
       }
     }
-    const hist = new Uint32Array(601); let n = 0, nRoad = 0;          // differences −3…+3 m in 1 cm bins
+    const hist = new Uint32Array(601), histR = new Uint32Array(601); let n = 0, nRoad = 0;   // differences −3…+3 m in 1 cm bins
     for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
       const k = j * nx + i, d = g.z[k] - z2[k]; if (!(d === d) || Math.abs(d) > 3 || g.ponds?.mask?.[k]) continue;
       let ok = road[k];
@@ -850,14 +850,16 @@ export function createViewer() {
         ok = Math.hypot(sx, sz) < 0.05 && (!g.dsm || g.dsm[k] - g.z[k] < 0.5);
       }
       if (!ok) continue;
-      hist[Math.round((d + 3) * 100)]++; n++; if (road[k]) nRoad++;
+      const b = Math.round((d + 3) * 100); hist[b]++; n++; if (road[k]) { histR[b]++; nRoad++; }
     }
     const medOf = (h, total, lo) => { let c = 0; for (let b = 0; b < h.length; b++) { c += h[b]; if (c >= total / 2) return lo + b / 100; } return 0; };
-    let st = { n, nRoad, med: 0, noise: 0 };
+    // Roads change least (open flat ground includes pads built or levelled between surveys): use them when there are
+    // 300 or more road cells. Noise from differences within 0.75 m of the offset, so real change does not count as noise.
+    let st = { n, nRoad, med: 0, noise: 0, from: 'none' };
     if (n >= 500) {
-      const med = medOf(hist, n, -3), mh = new Uint32Array(601);
-      for (let b = 0; b < 601; b++) if (hist[b]) mh[Math.min(600, Math.round(Math.abs(-3 + b / 100 - med) * 100))] += hist[b];
-      st = { n, nRoad, med, noise: 1.4826 * medOf(mh, n, 0) };
+      const useR = nRoad >= 300, h = useR ? histR : hist, m = useR ? nRoad : n, med = medOf(h, m, -3), mh = new Uint32Array(601); let mm = 0;
+      for (let b = 0; b < 601; b++) { if (!h[b]) continue; const dev = Math.abs(-3 + b / 100 - med); if (dev <= 0.75) { mh[Math.round(dev * 100)] += h[b]; mm += h[b]; } }
+      st = { n, nRoad, med, noise: 1.4826 * medOf(mh, mm, 0), from: useR ? 'roads' : 'roads and open flat ground' };
     }
     return M.chgStats[M.cmpKey] = st;
   }
@@ -876,7 +878,7 @@ export function createViewer() {
     // the panel: threshold, offset, noise
     $('chgThr').value = thr; $('chgThrV').textContent = `${thr.toFixed(2)} m${chg.thr == null ? ' (auto)' : ''}`; $('chgFix').checked = chg.fix;
     $('chgNote').innerHTML = st.n < 500 ? `Not enough stable ground (roads, open flat ground) to check the offset between the surveys.`
-      : `${chg.fix ? `Offset corrected: ${off >= 0 ? '+' : ''}${off.toFixed(2)} m` : `Offset not corrected (measured ${st.med >= 0 ? '+' : ''}${st.med.toFixed(2)} m)`}, from ${fmt(st.n)} stable cells (${fmt(st.nRoad)} on roads). Noise about ±${st.noise.toFixed(2)} m.`
+      : `${chg.fix ? `Offset corrected: ${off >= 0 ? '+' : ''}${off.toFixed(2)} m` : `Offset not corrected (measured ${st.med >= 0 ? '+' : ''}${st.med.toFixed(2)} m)`}, from ${st.from === 'roads' ? `${fmt(st.nRoad)} cells on roads` : `${fmt(st.n)} cells on roads and open flat ground`}. Noise about ±${st.noise.toFixed(2)} m.`
         + ` <span class="leg"><i style="background:#3b7fc4"></i>higher now <i style="background:#c2493d"></i>lower now</span>`;
     return cv;
   }
