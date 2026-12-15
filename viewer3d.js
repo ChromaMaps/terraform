@@ -8,8 +8,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.19';
-import { $, fmt, work } from './app-shared.js?v=0.6.19';
+import * as TC from './terrain-core.js?v=0.6.20';
+import { $, fmt, work } from './app-shared.js?v=0.6.20';
 
 export function createViewer() {
   return (() => {
@@ -494,7 +494,7 @@ export function createViewer() {
     }
     M.rails = parts;
     const more = [kmBridge >= 0.05 && `${fmt(kmBridge, 1)} km on bridges`, kmTunnel >= 0.05 && `${fmt(kmTunnel, 1)} km in tunnels, shown see-through`].filter(Boolean);
-    $('info3d').innerHTML += `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)`;
+    $('info3d').innerHTML += km + kmBridge >= 0.05 ? `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)` : `<br>Railway track: ${fmt(kmTunnel, 1)} km, all in tunnels, shown see-through (OpenStreetMap)`;
     dirty = true;
   }
   function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
@@ -622,6 +622,15 @@ export function createViewer() {
           else for (let i = B.starts[b]; i < B.starts[b + 1]; i++) i === B.starts[b] ? tc.moveTo(B.pts[2 * i], B.pts[2 * i + 1]) : tc.lineTo(B.pts[2 * i], B.pts[2 * i + 1]);
           tc.closePath(); tc.fill(); tc.stroke();
         }
+        // No lidar surface: trees come from the imagery alone, where tall buildings lean off their footprints and throw
+        // long shade. Keep imagery trees clear of buildings over 15 m by half their height (up to 50 m).
+        if (!g.dsm) for (let b = 0; b < B.base.length; b++) {
+          const h = B.height[b]; if (!(h > 15) || M.hideB?.has(b)) continue;
+          tc.lineWidth = 2 * Math.min(0.5 * h, 50); tc.beginPath();
+          if (B.type?.[b] === 2) { const P = B.params.subarray(b * 8, b * 8 + 3); tc.arc(P[0], P[1], P[2], 0, Math.PI * 2); }
+          else for (let i = B.starts[b]; i < B.starts[b + 1]; i++) i === B.starts[b] ? tc.moveTo(B.pts[2 * i], B.pts[2 * i + 1]) : tc.lineTo(B.pts[2 * i], B.pts[2 * i + 1]);
+          tc.closePath(); tc.stroke();
+        }
       }
       const bd = tc.getImageData(0, 0, g.nx, g.ny).data; for (let i = 0; i < N; i++) block[i] = bd[4 * i + 3] > 40 ? 1 : 0;
     }
@@ -678,10 +687,22 @@ export function createViewer() {
     } else if (img) {
       source = 'imagery';                                           // no lidar surface: stricter imagery detection
       const score = new Float32Array(N), mask = new Uint8Array(N);
+      // leaf colour: plainly green (green over red and well over blue), neither dark shade nor bright; shadows in
+      // city imagery are dark teal and pass a plain greenness test, so they are cut by the brightness floor and the patch test
+      const leaf = new Uint8Array(N);
       for (let k = 0; k < N; k++) {
         if (block[k] || Number.isNaN(g.z[k])) continue;
+        const c = rgb(k), bright = (c[0] + c[1] + c[2]) / 3;
+        if (bright >= 32 && bright < 130 && c[1] - c[2] >= 10 && c[1] - c[0] >= 6) leaf[k] = 1;
+      }
+      // a crown is a patch: most cells within about 2 m are leaf too (roof edges and speckle are not)
+      const pr = Math.max(1, Math.round(2 / g.cell));
+      for (let j = pr; j < g.ny - pr; j++) for (let i = pr; i < g.nx - pr; i++) {
+        const k = j * g.nx + i; if (!leaf[k]) continue;
+        let n = 0, t = 0; for (let b = -pr; b <= pr; b++) for (let a = -pr; a <= pr; a++) { t++; n += leaf[k + b * g.nx + a]; }
+        if (n < 0.6 * t) continue;
         const c = rgb(k), sum = c[0] + c[1] + c[2] + 1, bright = sum / 3, exg = (2 * c[1] - c[0] - c[2]) / sum;
-        if (exg > 0.06 && bright < 95 && !shade(c)) { mask[k] = 1; score[k] = exg * (130 - bright); }
+        mask[k] = 1; score[k] = (n / t) * exg * (150 - bright);
       }
       const rad = Math.max(1, Math.round(3 / g.cell));
       for (let j = rad; j < g.ny - rad; j++) for (let i = rad; i < g.nx - rad; i++) {
@@ -961,7 +982,7 @@ export function createViewer() {
   const exg = c => (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1);
   // Shade: dark with no green lead over blue (building shadow on roads, lots and roofs). Canopy: green, or dark and still
   // green-leaning (conifer crowns); never bright, never shade.
-  const shade = c => (c[0] + c[1] + c[2]) / 3 < 95 && c[1] - c[2] < 4;
+  const shade = c => { const br = (c[0] + c[1] + c[2]) / 3; return br < 30 || (br < 95 && c[1] - c[2] < 6); };
   const canopyColour = c => { const br = (c[0] + c[1] + c[2]) / 3, e = exg(c); return br <= 165 && !shade(c) && (e > 0.01 || (br < 75 && e > -0.03)); };
   // Structures found only in the lidar (no footprint) that sit on green in the imagery are tree clumps: hide them.
   function hideGreenStructures() {
