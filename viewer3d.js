@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.5';
-import { $, fmt, work } from './app-shared.js?v=0.5.5';
+import * as TC from './terrain-core.js?v=0.5.6';
+import { $, fmt, work } from './app-shared.js?v=0.5.6';
 
 export function createViewer() {
   return (() => {

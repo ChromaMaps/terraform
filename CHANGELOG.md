@@ -122,3 +122,9 @@ Compared with LANDFORM at Enbridge Cheecham.
 - The 30 m comparison grid is read on its own (`buildZ30`); `buildSurface(g, { cell })` replaces the surface half of `buildExtras`, which stays for older callers.
 - Map overlay waits for the map's own layers before adding the hillshade preview.
 - Tested: tile cache LRU and site store in node (fake IndexedDB, in-memory Cache API); saved site open, Save for field and storage panel in headless Chrome with no network.
+
+## v0.5.6 — 2026-12-14 · faster source for coarse grids, decode threads
+
+- Grids of 2 m cells and coarser (and every preview) read Mapterhorn first: the same NRCan HRDEM lidar as web tiles, about 10× smaller to download, within about 0.1 m of the COGs. If Mapterhorn has not finished in 1.5 s, or comes back incomplete, NRCan's files start too and the first full grid wins. Cells under 2 m always read NRCan's files. The build shows which source won (`via`). **Fastest source for 2 m+ grids** in the frame panel turns this off (NRCan files only); remembered.
+- Tile decoding on a pool of helper threads (up to 4, one fewer than the cores) for windows of 6 tiles or more; tiles of one request decode in parallel. Falls back to the build worker's own thread where helper threads are not available.
+- Tested in headless Chrome with mocked servers: Mapterhorn quick → Mapterhorn wins (0.5 s); Mapterhorn 4 s late → NRCan wins at 2.0 s; NRCan-only and 1 m grids read NRCan. 3072² LZW + predictor 3 window: 1,370 ms on one thread, 629 ms on the pool, values exact.

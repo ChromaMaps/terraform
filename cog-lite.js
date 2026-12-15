@@ -262,10 +262,11 @@ export class Cog {
     }
     await Promise.all(waits);
     const le = this.le, bpp = l.bps / 8;
+    // Big windows decode on a pool of helper threads; small ones here (a message costs more than a tile or two).
+    const usePool = tiles.length >= 6;
     const decodeInto = async (t, src) => {
-        let px = await decompress(src, l.comp, l.tw * l.th * bpp);
-        if (l.pred === 2) undoHorizontal(px, l.tw, l.th, bpp, le);
-        if (l.pred === 3) px = undoFloat(px, l.tw, l.th, bpp, le);
+        const job = { src, comp: l.comp, size: l.tw * l.th * bpp, pred: l.pred, tw: l.tw, th: l.th, bpp, le };
+        const px = usePool ? await decodePooled(job) : await decodeTile(job);
         const ax = t.tx * l.tw, ay = t.ty * l.th, nd = this.nodata;
         const sx0 = Math.max(x0, ax), sx1 = Math.min(x1, ax + l.tw), sy0 = Math.max(y0, ay), sy1 = Math.min(y1, ay + l.th);
         if (l.sf === 3 && l.bps === 32 && le === HOST_LE && px.byteOffset % 4 === 0) {   // float32 in host order: read in place
@@ -290,11 +291,11 @@ export class Cog {
       ...tiles.filter(t => t.bytes).map(t => decodeInto(t, t.bytes)),
       ...runs.map(async r => {
         const buf = await r.data;
-        for (const t of r.tiles) {
+        await Promise.all(r.tiles.map(t => {
           const src = buf.subarray(t.off - r.start, t.off - r.start + t.len);
           cachePut(this.url, `t${t.off}-${t.len}`, src.slice());
-          await decodeInto(t, src);
-        }
+          return decodeInto(t, src);
+        }));
       }),
     ]);
     return { data: out, w: W, h: H };
@@ -308,6 +309,45 @@ function sampler(dv, bps, sf, le) {
   if (bps === 32) return sf === 2 ? o => dv.getInt32(o, le) : o => dv.getUint32(o, le);
   if (bps === 8) return sf === 2 ? o => dv.getInt8(o) : o => dv.getUint8(o);
   throw new Error(`${bps}-bit samples not supported`);
+}
+
+// One tile: decompress and undo the predictor. Bytes in the file's order. Used here and by decode-worker.js.
+export async function decodeTile({ src, comp, size, pred, tw, th, bpp, le }) {
+  let px = await decompress(src, comp, size);
+  if (pred === 2) undoHorizontal(px, tw, th, bpp, le);
+  if (pred === 3) px = undoFloat(px, tw, th, bpp, le);
+  return px;
+}
+
+// Pool of decode threads (decode-worker.js): up to 4, one fewer than the device's cores. Where a thread
+// cannot be made (no nested workers, one core) or fails, tiles decode on this thread.
+let pool = null;
+function getPool() {
+  if (pool !== null) return pool;
+  try {
+    const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
+    if (typeof Worker === 'undefined' || n < 2) return pool = false;
+    const url = new URL('./decode-worker.js?v=0.5.6', import.meta.url);
+    pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(url, { type: 'module' });
+      w.onmessage = ({ data }) => { const j = pool.jobs.get(data.id); if (!j) return; pool.jobs.delete(data.id); data.ok ? j.resolve(data.px) : j.reject(new Error(data.error)); };
+      w.onerror = e => { e.preventDefault?.(); const jobs = pool.jobs; pool.ws.forEach(x => x.terminate()); pool = false; for (const j of jobs.values()) j.reject(new Error('Decode thread failed')); };
+      pool.ws.push(w);
+    }
+  } catch { pool = false; }
+  return pool;
+}
+async function decodePooled(job) {
+  const P = getPool();
+  if (!P) return decodeTile(job);
+  try {
+    const src = job.src.slice();                                    // own copy, transferred to the thread
+    return await new Promise((resolve, reject) => {
+      const id = ++P.id; P.jobs.set(id, { resolve, reject });
+      P.ws[P.next++ % P.ws.length].postMessage({ id, job: { ...job, src } }, [src.buffer]);
+    });
+  } catch { return decodeTile(job); }
 }
 
 async function decompress(src, comp, size) {

@@ -9,7 +9,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.5">
+<link rel="stylesheet" href="./styles.css?v=0.5.6">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -59,6 +59,7 @@
     <button type="button" data-detail="high" title="Up to about 2000 cells across: four times the data">High</button>
   </div>
   <div class="row"><span class="k">Grid</span><b id="gridEst">–</b></div>
+  <label class="check" title="Grids of 2 m cells and coarser: try Mapterhorn web tiles first (same NRCan lidar, about 10× smaller download, within about 0.1 m). Off: NRCan files only."><input id="fastSrc" type="checkbox"> Fastest source for 2 m+ grids</label>
   <div class="row"><span class="k">Area</span><b id="area">–</b></div>
   <div class="row"><span class="k">Centre</span><b id="ctr" class="mono">–</b></div>
   <div class="row"><span class="k">UTM</span><b id="utm" class="mono">–</b></div>
@@ -147,9 +148,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.5';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.5';
-import { createViewer } from './viewer3d.js?v=0.5.5';
+import * as TC from './terrain-core.js?v=0.5.6';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.6';
+import { createViewer } from './viewer3d.js?v=0.5.6';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -429,6 +430,8 @@ $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
 $('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none'); };
 
 $('buildBtn').onclick = () => build();
+try { $('fastSrc').checked = localStorage.getItem('terraform.fastSource') !== '0'; } catch { $('fastSrc').checked = true; }
+$('fastSrc').onchange = () => { try { localStorage.setItem('terraform.fastSource', $('fastSrc').checked ? '1' : '0'); } catch {} };
 async function build({ maxCells: forceCells } = {}) {
   if (building) return;
   const f = frame;
@@ -441,7 +444,7 @@ async function build({ maxCells: forceCells } = {}) {
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
     const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
-    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
       $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Reading full lidar detail…`;

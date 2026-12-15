@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.5.5';
+import { Cog } from './cog-lite.js?v=0.5.6';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.5.5';
+export const VERSION = '0.5.6';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -306,7 +306,12 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // onStep(id, state, detail) reports progress: ids 'find', 'read', 'fill', 'grid'.
 // Pass `coverage` (from checkCoverage) to skip lidar where there is none, or to use the 2 m mosaic.
 // Pass `cell` to force a coarser grid (the quick preview).
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'nrcan' } = {}) {
+// source: 'nrcan' (NRCan COGs only), 'mapterhorn' (Mapterhorn tiles, cells of 2 m and up), or 'fast' (default):
+// for cells of 2 m and up, Mapterhorn first (about 10× smaller download, same HRDEM lidar, RMS 0.10 m against
+// the COGs at Cheecham); NRCan's files start too if Mapterhorn has not finished within HEDGE_MS, and the first
+// complete answer wins. Cells under 2 m always read NRCan's files.
+const HEDGE_MS = 1500;
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast' } = {}) {
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -332,11 +337,26 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let lidarCells = 0, via = 'NRCan COG', mt = null;
   // NRCan's COGs by default (1 m, our own tile cache). Mapterhorn (the same HRDEM, resampled to 2 m-class web tiles;
   // RMS 0.10 m against NRCan at Cheecham) on request, or as a backup when the COGs fail.
+  const xy = cellCentres(f, nx, ny, cell);
   if (tiles.length && source === 'mapterhorn' && cell >= 2) {
     mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
     if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
+  } else if (tiles.length && source === 'fast' && cell >= 2) {
+    // Hedged read: Mapterhorn now, NRCan after HEDGE_MS (or at once if Mapterhorn fails); first full grid wins.
+    const zm = new Float32Array(nx * ny).fill(NaN), zn = new Float32Array(nx * ny).fill(NaN);
+    let startNr, nrP = null;
+    const nrGo = new Promise(r => startNr = r);
+    const mtP = readMapterhorn(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
+      .then(r => { if (r.filled > nx * ny * 0.9) return { z: zm, filled: r.filled, via: `Mapterhorn z${r.zoom}` }; startNr(); throw new Error('Mapterhorn incomplete'); });
+    const timer = setTimeout(startNr, HEDGE_MS);
+    nrP = nrGo.then(async () => {
+      const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
+      return { z: zn, filled: sampleInto(zn, xy, lidar), via: 'NRCan COG' };
+    });
+    const win = await Promise.any([mtP, nrP]).catch(() => null);
+    clearTimeout(timer);
+    if (win) { z.set(win.z); lidarCells = win.filled; via = win.via; }
   }
-  const xy = cellCentres(f, nx, ny, cell);
   if (!lidarCells && tiles.length) {
     try {
       const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
