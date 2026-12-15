@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.13';
-import { ChunkedSource } from './chunked-source.js?v=0.6.13';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.14';
+import { ChunkedSource } from './chunked-source.js?v=0.6.14';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -164,7 +164,7 @@ function classify(t) {
   return null;
 }
 export async function structures(g, { dsm } = {}) {
-  const { loc, W, D } = localizer(g), found = [];
+  const loc = localizer(g), W = (g.nx - 1) * g.cell / 2 + 10, D = (g.ny - 1) * g.cell / 2 + 10, found = [];
   const add = (kind, tags, lon, lat, axis, src) => {
     const [x, z] = loc(lon, lat); if (Math.abs(x) > W || Math.abs(z) > D) return;
     if (found.some(f => Math.hypot(f.x - x, f.z - z) < 8 && (f.kind === kind || kind === 'wheel'))) return;
@@ -398,7 +398,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.13 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.14 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -457,7 +457,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
 // ---------- roads and water ----------
 function abCutlines(g) {
   const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
-  if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];
+  if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return Promise.resolve([]);
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
   return once(`cut/${env}`, async () => {
   const out = []; let offset = 0;
@@ -488,7 +488,7 @@ async function pipelineLines(g) {
 
 function abHydro(g) {
   const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
-  if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return [];   // Alberta only
+  if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return Promise.resolve([]);   // Alberta only
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
   const q = id => fetch(`${AB_HYDRO}/${id}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE,NAME&returnGeometry=true&geometryPrecision=6&f=geojson`)
     .then(r => r.json()).then(j => (j.features || []).map(f => ({ ...f, layer: id }))).catch(() => []);
