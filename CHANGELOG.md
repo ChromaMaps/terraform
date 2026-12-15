@@ -178,3 +178,8 @@ Compared with LANDFORM at Enbridge Cheecham.
 
 - At Cheecham the first version flagged 270 features, mostly road ditches and the edges of crowded corridors. Now roads and rail corridors are left out; berms and swales need 0.4 m and 8 m; berms along the RoW 15 m; trench lows 0.3 m and within 4 m of a pipeline's centre line; at most 80 kept, labels on the 12 largest. Cheecham: 80 (15 cross berms, 32 berms along, 25 cross swales, 8 trench lows).
 - Pipelines in 3D are clipped to the model (they ran past its edges).
+
+## v0.6.3 — 2026-12-14 · 3D bridges
+
+- Road and rail bridges from OpenStreetMap (OpenFreeMap `brunnel=bridge`) built as decks with piers: lidar ground models remove bridges, so roads used to dip into rivers. Pieces cut at tile edges are joined; deck height follows the lidar surface where it shows the deck (raised 1.5–60 m, median-filtered, smoothed), else runs bank to bank; at least 1 m above the ground; piers every 30 m where the deck is 4 m up. Bridges are no longer painted onto the ground. Layer: Roads.
+- Live test: Grant MacEwan Bridge, Fort McMurray (800 m frame): both spans over the Athabasca, decks from the 2018 lidar surface.
