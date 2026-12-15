@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.7';
-import { ChunkedSource } from './chunked-source.js?v=0.6.7';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.8';
+import { ChunkedSource } from './chunked-source.js?v=0.6.8';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -17,7 +17,12 @@ export const AB_HYDRO = 'https://geospatial.alberta.ca/titan/rest/services/envir
 
 const ROAD_WIDTH = { motorway: 16, trunk: 14, primary: 12, secondary: 10, tertiary: 8, minor: 7, service: 4.5, track: 3.5, path: 1.8, rail: 3, transit: 3 };
 export const AB_CUTLINES = 'https://geospatial.alberta.ca/titan/rest/services/base_access/base_access_cutline_trail/MapServer/0';
-export const KIND = { road: 1, stream: 2, intermittent: 3, rail: 4, cutline: 5, pipeline: 6, water: 10, wetland: 11 };
+export const KIND = { road: 1, stream: 2, intermittent: 3, rail: 4, cutline: 5, pipeline: 6, water: 10, wetland: 11,
+  // land use and land cover (OpenStreetMap via OpenFreeMap), painted as muted tints in the Model look
+  residential: 20, commercial: 21, industrial: 22, institutional: 23, park: 24, grass: 25, farmland: 26, wood: 27, bare: 28 };
+const LANDUSE = { residential: 20, suburb: 20, neighbourhood: 20, quarter: 20, commercial: 21, retail: 21, industrial: 22, garages: 22, railway: 22, military: 22,
+  school: 23, university: 23, college: 23, kindergarten: 23, hospital: 23, library: 23, cemetery: 24, stadium: 24, pitch: 24, playground: 24, track: 24, theme_park: 24, zoo: 24 };
+const LANDCOVER = { grass: 25, farmland: 26, wood: 27, sand: 28, rock: 28 };
 // Cleared width assumed for each right-of-way type, metres.
 export const ROW_WIDTH = { cutline: 6, pipeline: 20 };
 
@@ -155,11 +160,42 @@ function fitTank(g, dsm, cx, cz, r, h) {
 // Kinds of building model: 0 flat footprint, 1 gable roof, 2 tank (cylinder), 3 structure found in lidar (box).
 export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3 };
 
-export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
+// Slide a footprint to where the lidar shows the building: try shifts up to 4 m; score = share of points inside the
+// outline that stand 2 m or more above ground, minus the share just outside it (2 m out from each wall). The shift is
+// used only if it beats the footprint's own place by 0.2 or more, reaches 0.5, and no other shift 2 m or more away
+// scores within 0.03 of it (dense blocks and overhanging trees give no clear answer). Returns [dx, dz] or null.
+function alignFootprint(g, dsm, ring, { maxShift = 4 } = {}) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [a, b] of ring) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
+  const step = Math.max(g.cell, Math.min(x1 - x0, z1 - z0) / 6), ins = [], out = [];
+  for (let zz = z0 + step / 2; zz < z1; zz += step) for (let xx = x0 + step / 2; xx < x1; xx += step) if (inside(ring, xx, zz)) ins.push([xx, zz]);
+  let A = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) A += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
+  const sgn = A > 0 ? 1 : -1;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, bz - az); if (L < 1) continue;
+    const nx = (bz - az) / L * sgn * 2, nz = -(bx - ax) / L * sgn * 2;
+    for (const t of [0.25, 0.5, 0.75]) out.push([ax + (bx - ax) * t + nx, az + (bz - az) * t + nz]);
+  }
+  if (ins.length < 4 || out.length < 4) return null;
+  const raised = (x, z) => { const d = gridAt(g, dsm, x, z) - gridAt(g, g.z, x, z); return d === d ? (d >= 2 ? 1 : 0) : -1; };
+  const frac = (pts, dx, dz) => { let n = 0, r = 0; for (const [x, z] of pts) { const v = raised(x + dx, z + dz); if (v >= 0) { n++; r += v; } } return n ? r / n : 0; };
+  const score = (dx, dz) => frac(ins, dx, dz) - frac(out, dx, dz);
+  const base = score(0, 0); if (base >= 0.85) return null;
+  const st = Math.max(1, g.cell), res = [];
+  for (let dz = -maxShift; dz <= maxShift + 1e-6; dz += st) for (let dx = -maxShift; dx <= maxShift + 1e-6; dx += st) res.push([dx, dz, score(dx, dz)]);
+  res.sort((a, b) => b[2] - a[2]);
+  const [bx, bz, best] = res[0];
+  if (best < 0.5 || best - base < 0.2 || (bx === 0 && bz === 0)) return null;
+  if (res.some(([x, z, sc]) => Math.hypot(x - bx, z - bz) >= 2 && sc >= best - 0.03)) return null;   // ambiguous
+  return [bx, bz];
+}
+
+export { alignFootprint as _alignFootprint };
+export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
   const tiles = await Promise.all(tileRange(g, 14).map(([z, x, y]) => overtureTile(z, x, y).then(vt => ({ vt, z, x, y }))));
   const seen = new Set(), out = [];
-  const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, dropped: 0, tanks: 0, gables: 0, fromLidar: 0, sources: {} };
+  const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, dropped: 0, tanks: 0, gables: 0, fromLidar: 0, shifted: 0, sources: {} };
   const covered = new Uint8Array(g.nx * g.ny);                        // cells under a footprint (for lidar-found structures)
   const cellOf = (x, z) => { const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i; };
   for (const { vt, z, x, y } of tiles) {
@@ -179,6 +215,10 @@ export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
         // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
         const area = polyArea(ring), per = polyPerim(ring);
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
+        if (dsm && fit) {                                            // footprint onto the building the lidar shows
+          const sh = alignFootprint(g, dsm, ring);
+          if (sh) { ring = ring.map(([a, b]) => [a + sh[0], b + sh[1]]); cxs += sh[0]; czs += sh[1]; stats.shifted++; }
+        }
         let ground = Infinity, okv = 0;
         for (const [a, b] of ring) { const v = gridAt(g, g.z, a, b); if (v === v) { ground = Math.min(ground, v); okv++; } }
         if (okv < ring.length * 0.6) continue;
@@ -224,7 +264,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.7 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.8 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -357,6 +397,13 @@ export async function linesAndWater(g) {
       const w = ROAD_WIDTH[cls]; if (!w) continue;
       const br = f.properties.brunnel === 'bridge' ? 1 : 0;           // bridges: built as decks in 3D, not painted on the ground
       geomEach(f.toGeoJSON(x, y, z).geometry, c => { addLine(c, cls === 'rail' || cls === 'transit' ? KIND.rail : KIND.road, w, br); osmRoads++; }, () => {});
+    }
+    for (const [name, table] of [['landcover', LANDCOVER], ['landuse', LANDUSE], ['park', null]]) {   // land use tints
+      const lay = vt.layers[name]; if (!lay) continue;
+      for (let k = 0; k < lay.length; k++) {
+        const f = lay.feature(k), kind = table ? table[f.properties.class] : KIND.park; if (!kind) continue;
+        geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => addPoly(r, kind));
+      }
     }
     const wa = vt.layers.water;
     if (wa && !hydro.length) for (let k = 0; k < wa.length; k++) {

@@ -8,14 +8,14 @@
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=0.6.7';
-import * as SS from './site-store.js?v=0.6.7';
-import { cacheStats, clearCache } from './cog-lite.js?v=0.6.7';
+import * as TC from './terrain-core.js?v=0.6.8';
+import * as SS from './site-store.js?v=0.6.8';
+import { cacheStats, clearCache } from './cog-lite.js?v=0.6.8';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 // Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
-const CTX_VERSION = 7;
+const CTX_VERSION = 8;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
@@ -54,7 +54,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=0.6.7').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=0.6.8').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         const full = TC.buildGrid(frame, { ...opts, onStep });
         // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
         const span = Math.max(frame.width, frame.height);
@@ -97,32 +97,32 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         [mesh.pos.buffer, mesh.nor.buffer, mesh.uv.buffer, mesh.index.buffer, mesh.wallPos.buffer, mesh.wallNor.buffer, hs.buffer]);
 
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.6.7');
+      CC ??= await import('./context-core.js?v=0.6.8');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
     } else if (cmd === 'context') {
       // opts.surface: 0 (no lidar surface: buildings get source or default heights), 2 (2 m) or 1 (the grid's own cell).
       if (!last) throw new Error('Build a model first');
-      const g = last, want = opts.surface ? (opts.surface === 1 ? g.cell : 2) : 0;
+      const g = last, want = opts.surface ? (opts.surface === 1 ? g.cell : 2) : 0, fit = opts.fit !== false;
       const dsm = want ? await surface(want).catch(() => null) : null;
       const cell = dsm ? Math.max(g.cell, want) : 0;
       const sc = g.saved?.ctx;
       let result;
-      if (sc && sc.v === CTX_VERSION && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
+      if (sc && sc.v === CTX_VERSION && sc.cell === cell && sc.fit === fit && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=0.6.7');
+        CC ??= await import('./context-core.js?v=0.6.8');
         const [lines, buildings] = await Promise.all([
           CC.linesAndWater(g).catch(err => ({ error: err.message })),
-          CC.buildings(g, { dsm, surfaceCell: cell }).catch(err => ({ error: err.message })),
+          CC.buildings(g, { dsm, surfaceCell: cell, fit }).catch(err => ({ error: err.message })),
         ]);
         let rowf = null;
         try { rowf = lines.lp ? CC.rowFeatures(g, lines) : null; } catch (err) { rowf = { list: [], skipped: err.message }; }
         result = { buildings, lines, rowf };
         if (lines.lp && buildings.pts) {
           const data = structuredClone(result);
-          SS.patch(g.key, { ctx: { v: CTX_VERSION, cell, pipes: pipesLoaded, data } });
-          if (g.saved) g.saved.ctx = { v: CTX_VERSION, cell, pipes: pipesLoaded, data };
+          SS.patch(g.key, { ctx: { v: CTX_VERSION, cell, fit, pipes: pipesLoaded, data } });
+          if (g.saved) g.saved.ctx = { v: CTX_VERSION, cell, fit, pipes: pipesLoaded, data };
         }
       }
       const b = result.buildings, lw = result.lines, buffers = [];

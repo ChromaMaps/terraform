@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.7';
-import { $, fmt, work } from './app-shared.js?v=0.6.7';
+import * as TC from './terrain-core.js?v=0.6.8';
+import { $, fmt, work } from './app-shared.js?v=0.6.8';
 
 export function createViewer() {
   return (() => {
@@ -52,7 +52,7 @@ export function createViewer() {
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true };
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true, landuse: true };
 
   function dispose() {
     if (!M) return;
@@ -153,12 +153,12 @@ export function createViewer() {
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
     const surface = layers.buildings || layers.trees ? (fineSurface() ? 1 : 2) : 0;
     try {
-      const ctx = await work('context', model.g.frame, { surface });
+      const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges();
       const b = ctx.buildings, w = ctx.lines;
-      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
       const rf = ctx.rowf, RN = { 1: 'cross berm', 2: 'berm along', 3: 'cross swale', 4: 'trench low' };
       const rTxt = !rf ? '' : rf.skipped ? `<br>Berms and swales: ${rf.skipped}` : rf.list.length
@@ -188,7 +188,7 @@ export function createViewer() {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
       if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#ebeef0'; c.fillRect(0, 0, W, H); }
       if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
-      if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, layers); c.restore(); }
+      if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
       const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
     };
     draw(null, mats.model); draw(M.hsCanvas, mats.hillshade);
@@ -217,6 +217,16 @@ export function createViewer() {
       }
       t.setLineDash([]);
     };
+    if (show.landuse && show.landuse !== 'off') {                   // muted land use tints, under everything else
+      const LU = { 26: '#efe9d4', 25: '#e1ead9', 27: '#d9e3d2', 28: '#ece6da', 24: '#dbe7d3', 20: '#e9e4de', 21: '#ebe2dc', 22: '#e3e1e8', 23: '#ece5d6' };
+      for (const kind of [26, 25, 27, 28, 24, 20, 21, 22, 23]) {
+        t.fillStyle = LU[kind];
+        for (let p = 0; p < L.pk.length; p++) {
+          if (L.pk[p] !== kind) continue;
+          t.beginPath(); for (let r = 0; r < L.rpoly.length; r++) if (L.rpoly[r] === p) ring(L.rs[r], L.rs[r + 1] - L.rs[r]); t.fill('evenodd');
+        }
+      }
+    }
     if (show.water) {
       for (const kind of [11, 10]) {                                // wetlands first, open water on top
         t.fillStyle = kind === 10 ? OV.water : OV.wetland;
@@ -955,9 +965,14 @@ export function createViewer() {
     if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
     if (cb.dataset.layer === 'roads') for (const b of M.bridges || []) b.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
-    if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
+    if (['roads', 'water', 'rows', 'landuse'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
   });
+
+  // Lidar-fitted outlines: footprints slid (up to 4 m) onto the building the lidar shows; off to compare.
+  const fitBuildings = () => { try { return localStorage.getItem('terraform.fitBuildings') !== '0'; } catch { return true; } };
+  $('fitBld').checked = fitBuildings();
+  $('fitBld').onchange = () => { try { localStorage.setItem('terraform.fitBuildings', $('fitBld').checked ? '1' : '0'); } catch {} if (M && !M.preview) reloadContext(); };
 
   // Surface model at 1 m (the grid's own cell) instead of 2 m: finer crowns and roofs, about 4× the download.
   const fineSurface = () => { try { return localStorage.getItem('terraform.surface1m') === '1'; } catch { return false; } };
