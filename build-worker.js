@@ -8,14 +8,14 @@
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=0.6.2';
-import * as SS from './site-store.js?v=0.6.2';
-import { cacheStats, clearCache } from './cog-lite.js?v=0.6.2';
+import * as TC from './terrain-core.js?v=0.6.3';
+import * as SS from './site-store.js?v=0.6.3';
+import { cacheStats, clearCache } from './cog-lite.js?v=0.6.3';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 // Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
-const CTX_VERSION = 5;
+const CTX_VERSION = 6;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
@@ -54,7 +54,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=0.6.2').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=0.6.3').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         const full = TC.buildGrid(frame, { ...opts, onStep });
         // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
         const span = Math.max(frame.width, frame.height);
@@ -88,7 +88,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       send({ id, ok: true, result: { z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.6.2');
+      CC ??= await import('./context-core.js?v=0.6.3');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
@@ -102,7 +102,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let result;
       if (sc && sc.v === CTX_VERSION && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=0.6.2');
+        CC ??= await import('./context-core.js?v=0.6.3');
         const [lines, buildings] = await Promise.all([
           CC.linesAndWater(g).catch(err => ({ error: err.message })),
           CC.buildings(g, { dsm, surfaceCell: cell }).catch(err => ({ error: err.message })),
@@ -118,7 +118,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       }
       const b = result.buildings, lw = result.lines, buffers = [];
       if (b.pts) buffers.push(b.pts.buffer, b.starts.buffer, b.base.buffer, b.height.buffer, b.type.buffer, b.params.buffer);
-      if (lw.lp) buffers.push(lw.lp.buffer, lw.ls.buffer, lw.lk.buffer, lw.lw.buffer, lw.pp.buffer, lw.rs.buffer, lw.rpoly.buffer, lw.pk.buffer);
+      if (lw.lp) buffers.push(lw.lp.buffer, lw.ls.buffer, lw.lk.buffer, lw.lw.buffer, ...(lw.lb ? [lw.lb.buffer] : []), lw.pp.buffer, lw.rs.buffer, lw.rpoly.buffer, lw.pk.buffer);
       if (result.rowf?.mask) buffers.push(result.rowf.mask.buffer);
       const d = dsm ? dsm.slice() : null; if (d) buffers.push(d.buffer);
       send({ id, ok: true, result: { ...result, dsm: d, surfaceCell: cell } }, buffers);

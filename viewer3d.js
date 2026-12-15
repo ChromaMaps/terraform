@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.2';
-import { $, fmt, work } from './app-shared.js?v=0.6.2';
+import * as TC from './terrain-core.js?v=0.6.3';
+import { $, fmt, work } from './app-shared.js?v=0.6.3';
 
 export function createViewer() {
   return (() => {
@@ -60,6 +60,7 @@ export function createViewer() {
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
     disposeRowf(); disposePipes();
+    for (const b of M.bridges || []) b.geometry.dispose();
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
     M = null;
@@ -152,7 +153,7 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
@@ -206,7 +207,7 @@ export function createViewer() {
     const lines = (kinds, color, extra = 0, dash = null) => {
       t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
       for (let i = 0; i < L.lk.length; i++) {
-        if (!kinds.includes(L.lk[i])) continue;
+        if (!kinds.includes(L.lk[i]) || L.lb?.[i]) continue;         // bridges are 3D decks, not paint
         t.lineWidth = L.lw[i] + extra; t.beginPath();
         for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);
         t.stroke();
@@ -407,6 +408,72 @@ export function createViewer() {
     M.treesLoading = false; status(null);
     const nCon = keep.filter(t => t.conifer).length;
     $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? `lidar canopy (${M.surfaceCell} m surface)` : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
+    dirty = true;
+  }
+
+  // ---------- bridges: decks and piers for OpenStreetMap road and rail bridges ----------
+  // Lidar ground models remove bridges, so roads would dip into the river. Pieces cut at tile edges are joined first.
+  // Deck height: the lidar surface where it shows the deck (raised 1.5–60 m, median-filtered and smoothed), otherwise
+  // a straight line between the ground at the two ends; never less than 1 m above the ground under it.
+  // Built inside the terrain group, so it follows the vertical exaggeration.
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.8 }), railBridgeMat = new THREE.MeshStandardMaterial({ color: 0x8c949a, roughness: 0.7, metalness: 0.2 });
+  function makeBridges() {
+    const L = M.ctx?.lines; if (!L?.lb) return;
+    const g = M.g, segs = [];
+    for (let i = 0; i < L.lk.length; i++) if (L.lb[i]) {
+      const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]);
+      segs.push({ pts, w: L.lw[i], rail: L.lk[i] === 4 });
+    }
+    // join pieces that meet end to end (tile edges)
+    const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let a = 0; a < segs.length && !merged; a++) for (let b = 0; b < segs.length && !merged; b++) {
+        if (a === b || segs[a].rail !== segs[b].rail) continue;
+        const A = segs[a].pts, B = segs[b].pts;
+        if (close(A[A.length - 1], B[0])) { segs[a].pts = A.concat(B.slice(1)); segs.splice(b, 1); merged = true; }
+        else if (close(A[A.length - 1], B[B.length - 1])) { segs[a].pts = A.concat(B.slice(0, -1).reverse()); segs.splice(b, 1); merged = true; }
+      }
+    }
+    const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };
+    const out = { road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
+    for (const sg of segs) {
+      // resample every 2 m, on the model only
+      const P = [];
+      for (let k = 0; k < sg.pts.length - 1; k++) {
+        const [ax, az] = sg.pts[k], [bx, bz] = sg.pts[k + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let q = 0; q < n; q++) P.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]);
+      }
+      P.push(sg.pts[sg.pts.length - 1]);
+      const on = P.filter(([x, z]) => groundAt(x, z) === groundAt(x, z)); if (on.length < 4) continue;
+      const gnd = on.map(([x, z]) => groundAt(x, z)), n = on.length;
+      // deck from the lidar surface where it is raised, else from the ends
+      let h = on.map(([x, z], k) => { const d = dsmAt(x, z) - gnd[k]; return d > 1.5 && d < 60 ? dsmAt(x, z) : NaN; });
+      const med = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4).filter(v => v === v).sort((a, b) => a - b); return w.length >= 3 ? w[w.length >> 1] : NaN; });
+      const anchors = [[0, gnd[0] + 0.3], ...med.map((v, k) => [k, v]).filter(([, v]) => v === v), [n - 1, gnd[n - 1] + 0.3]];
+      h = gnd.map((_, k) => { let a = anchors[0], b = anchors[anchors.length - 1]; for (const an of anchors) { if (an[0] <= k) a = an; if (an[0] >= k) { b = an; break; } } return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); });
+      h = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4); return w.reduce((s, v) => s + v, 0) / w.length; });
+      h = h.map((v, k) => Math.max(v, gnd[k] + 1));
+      // deck: a ribbon with sides, 1 m deep; piers every 30 m where the deck is 4 m or more up
+      const o = sg.rail ? out.rail : out.road, hw = Math.max(2, sg.w / 2 + (sg.rail ? 0.5 : 1)), T = 1;
+      const quad = (a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+      const box = (x, z, y0, y1, r) => { const c = [[-r, -r], [r, -r], [r, r], [-r, r]]; for (let e = 0; e < 4; e++) { const [a1, b1] = c[e], [a2, b2] = c[(e + 1) % 4]; quad([x + a1, y0, z + b1], [x + a2, y0, z + b2], [x + a2, y1, z + b2], [x + a1, y1, z + b1]); } };
+      let run = 0;
+      for (let k = 0; k < n - 1; k++) {
+        const [x0, z0] = on[k], [x1, z1] = on[k + 1], L2 = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / L2 * hw, pz = (x1 - x0) / L2 * hw;
+        const a = [x0 + px, h[k], z0 + pz], b = [x1 + px, h[k + 1], z1 + pz], c = [x1 - px, h[k + 1], z1 - pz], d = [x0 - px, h[k], z0 - pz];
+        quad(d, c, b, a);                                             // deck top
+        quad([a[0], a[1] - T, a[2]], [b[0], b[1] - T, b[2]], [c[0], c[1] - T, c[2]], [d[0], d[1] - T, d[2]]);   // underside
+        quad([a[0], a[1] - T, a[2]], a, b, [b[0], b[1] - T, b[2]]); quad(c, d, [d[0], d[1] - T, d[2]], [c[0], c[1] - T, c[2]]);   // sides
+        run += L2;
+        if (run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
+      }
+      count++;
+    }
+    const mk = (o, mat) => { if (!o.pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.visible = layers.roads; group.add(m); return m; };
+    M.bridges = [mk(out.road, bridgeMat), mk(out.rail, railBridgeMat)].filter(Boolean);
+    if (count) $('info3d').innerHTML += `<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`;
     dirty = true;
   }
 
@@ -698,6 +765,7 @@ export function createViewer() {
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
     if (cb.dataset.layer === 'rows' && M.pipes) M.pipes.line.visible = cb.checked;
+    if (cb.dataset.layer === 'roads') for (const b of M.bridges || []) b.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
@@ -714,9 +782,10 @@ export function createViewer() {
   function reloadContext() {
     if (!M || M.preview) return;
     M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes();
+    for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales|bridge/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
