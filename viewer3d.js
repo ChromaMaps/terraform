@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.8';
-import { $, fmt, work } from './app-shared.js?v=0.6.8';
+import * as TC from './terrain-core.js?v=0.6.9';
+import { $, fmt, work } from './app-shared.js?v=0.6.9';
 
 export function createViewer() {
   return (() => {
@@ -158,7 +158,7 @@ export function createViewer() {
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges();
       const b = ctx.buildings, w = ctx.lines;
-      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar` : ''})` : 'buildings unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
       const rf = ctx.rowf, RN = { 1: 'cross berm', 2: 'berm along', 3: 'cross swale', 4: 'trench low' };
       const rTxt = !rf ? '' : rf.skipped ? `<br>Berms and swales: ${rf.skipped}` : rf.list.length

@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.8';
-import { ChunkedSource } from './chunked-source.js?v=0.6.8';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.9';
+import { ChunkedSource } from './chunked-source.js?v=0.6.9';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -190,7 +190,6 @@ function alignFootprint(g, dsm, ring, { maxShift = 4 } = {}) {
   return [bx, bz];
 }
 
-export { alignFootprint as _alignFootprint };
 export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
   const tiles = await Promise.all(tileRange(g, 14).map(([z, x, y]) => overtureTile(z, x, y).then(vt => ({ vt, z, x, y }))));
@@ -217,7 +216,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
         if (dsm && fit) {                                            // footprint onto the building the lidar shows
           const sh = alignFootprint(g, dsm, ring);
-          if (sh) { ring = ring.map(([a, b]) => [a + sh[0], b + sh[1]]); cxs += sh[0]; czs += sh[1]; stats.shifted++; }
+          if (sh) { ring = ring.map(([a, b]) => [a + sh[0], b + sh[1]]); cxs += sh[0]; czs += sh[1]; stats.shifted++; stats.shiftSum = (stats.shiftSum || 0) + Math.hypot(sh[0], sh[1]); }
         }
         let ground = Infinity, okv = 0;
         for (const [a, b] of ring) { const v = gridAt(g, g.z, a, b); if (v === v) { ground = Math.min(ground, v); okv++; } }
@@ -264,7 +263,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.8 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.9 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
