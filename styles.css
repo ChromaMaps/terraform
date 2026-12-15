@@ -79,12 +79,12 @@
   #steps li.err .ic { border-color:#ff8a80; background:#ff8a80; }
   #steps li .t { flex:1; } #steps li small { display:block; color:var(--mute); }
   @keyframes spin { to { transform:rotate(360deg); } }
-  #preview { width:100%; border-radius:12px; background:#0b0f12; display:block; margin-top:6px; image-rendering:auto; }
   .check { display:flex; gap:8px; align-items:center; color:var(--mute); margin-top:8px; cursor:pointer; }
-  #foldBtn { display:none; }
-  #framePnl.min > :not(.keep) { display:none; }
+  #framePnl.min > :not(.keep), #buildPnl.min > :not(.keep) { display:none; }
   #framePnl.min h2 { margin-bottom:10px; }
-  #framePnl.min #foldBtn { transform:rotate(180deg); }
+  #framePnl.min #foldBtn, #buildPnl.min #buildFold { transform:rotate(180deg); }
+  #buildFold { right:44px; }
+  #buildPnl.min h2 { margin-bottom:4px; }
   .xbtn { position:absolute; top:10px; right:10px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(255,255,255,.07); color:#cfd8dc; cursor:pointer; }
 
   .sizeTag { font:600 11.5px ui-monospace, "JetBrains Mono", monospace; color:#16200a; background:var(--acc); padding:3px 8px; border-radius:999px; white-space:nowrap; transform:translateY(-14px); pointer-events:none; }
@@ -138,7 +138,6 @@
     #top .brand span, #top .brand small, .gb .t { display:none; }
     #framePnl { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); right:10px; width:auto; max-height:46vh; }
     #buildPnl { top:calc(70px + env(safe-area-inset-top)); left:10px; width:auto; max-height:38vh; }
-    #foldBtn { display:block; }
     #bar3d { left:10px; right:10px; transform:none; overflow-x:auto; scrollbar-width:none; }
     #bar3d::-webkit-scrollbar { display:none; }
     #bar3d .seg, #bar3d .gb, #bar3d .vx { flex:none; }
@@ -156,3 +155,4 @@
 .sdel:hover { color: #ff8a80; border-color: #ff8a80; }
 .gb.small { font-size: 12px; padding: 6px 10px; margin-top: 6px; }
 #layersPnl label.sub { padding-left: 22px; font-size: 12px; }
+.lbl.rowf { border:1.5px solid; background:rgba(11,15,18,.78); color:#fff; font-size:10.5px; padding:1px 6px; border-radius:6px; white-space:nowrap; }

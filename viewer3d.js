@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.7';
-import { $, fmt, work } from './app-shared.js?v=0.5.7';
+import * as TC from './terrain-core.js?v=0.5.8';
+import { $, fmt, work } from './app-shared.js?v=0.5.8';
 
 export function createViewer() {
   return (() => {
@@ -48,7 +48,7 @@ export function createViewer() {
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true };
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true };
 
   function dispose() {
     if (!M) return;
@@ -56,6 +56,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
+    disposeRowf();
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
     M = null;
@@ -148,11 +149,15 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; paintOverlay(); composeTextures(); makeBuildings();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped)` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
-      M.ctxSummary = `${bTxt}<br>${wTxt}`;
+      const rf = ctx.rowf, RN = { 1: 'cross berm', 2: 'berm along', 3: 'cross swale', 4: 'trench low' };
+      const rTxt = !rf ? '' : rf.skipped ? `<br>Berms and swales: ${rf.skipped}` : rf.list.length
+        ? `<br>On rights-of-way: ${[1, 2, 3, 4].map(t => [t, rf.list.filter(f => f.t === t).length]).filter(([, n]) => n).map(([t, n]) => `${n} ${RN[t]}${n > 1 ? 's' : ''}`).join(', ')}`
+        : '<br>On rights-of-way: no berms or swales found';
+      M.ctxSummary = `${bTxt}<br>${wTxt}${rTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
       if (M === model && layers.trees) loadTrees();
@@ -219,7 +224,6 @@ export function createViewer() {
     if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
   }
 
-  // Ground height (model units, before exaggeration) at a model point.
   // Ground height at a model point, interpolated between grid points as the terrain mesh is.
   function groundAt(x, z) {
     const { g } = M, fx = x / g.cell + (g.nx - 1) / 2, fz = z / g.cell + (g.ny - 1) / 2;
@@ -238,6 +242,7 @@ export function createViewer() {
     const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
     const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2); };
     for (let b = 0; b < B.base.length; b++) {
+      if (M.hideB?.has(b)) continue;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
       if (t === 2) {                                                // tank: cylinder with a shallow cone roof
         const [cx, cz, r] = P, n = 40;
@@ -303,6 +308,7 @@ export function createViewer() {
       if (B?.pts) {                                                 // buildings and tanks with a 3 m margin
         tc.fillStyle = '#000'; tc.strokeStyle = '#000'; tc.lineWidth = 6; tc.lineJoin = 'round';
         for (let b = 0; b < B.base.length; b++) {
+          if (M.hideB?.has(b)) continue;
           tc.beginPath();
           if (B.type?.[b] === 2) { const P = B.params.subarray(b * 8, b * 8 + 3); tc.arc(P[0], P[1], P[2], 0, Math.PI * 2); }
           else for (let i = B.starts[b]; i < B.starts[b + 1]; i++) i === B.starts[b] ? tc.moveTo(B.pts[2 * i], B.pts[2 * i + 1]) : tc.lineTo(B.pts[2 * i], B.pts[2 * i + 1]);
@@ -338,7 +344,10 @@ export function createViewer() {
         // canopy, not a pole, stack or tank rim: most neighbours are canopy too, and the imagery is green
         let near = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (chm[k + b * g.nx + a] >= 2) near++;
         if (near < 5) continue;
-        const c0 = rgb(k); if (c0 && (2 * c0[1] - c0[0] - c0[2]) / (c0[0] + c0[1] + c0[2] + 1) < -0.02) continue;
+        // imagery must look like canopy: green, or dark like conifer crowns; never bright (roofs, gravel, snow, sand)
+        const c0 = rgb(k);
+        if (c0) { const br = (c0[0] + c0[1] + c0[2]) / 3, e = exg(c0); if (br > 165 || !(e > 0.01 || (br < 75 && e > -0.06))) continue; }
+        if (near < 7 && h < 3.5) continue;                          // short and alone: brush pile, post, shrub on a berm
         const r = Math.max(1, Math.min(5, Math.round((0.6 + 0.09 * h) / g.cell)));
         let peak = true;
         for (let b = -r; b <= r && peak; b++) { const jj = j + b; if (jj < 0 || jj >= g.ny) continue;
@@ -398,6 +407,62 @@ export function createViewer() {
     dirty = true;
   }
 
+  // ---------- rights-of-way features: outlines draped on the ground, with labels ----------
+  const RF_COL = { 1: 0xff9f43, 2: 0xf6c177, 3: 0x4fc3f7, 4: 0xff5c5c }, RF_NAME = { 1: 'Cross berm', 2: 'Berm', 3: 'Cross swale', 4: 'Trench low' };
+  function disposeRowf() { if (!M?.rowf) return; M.rowf.lines.geometry.dispose(); M.rowf.labels.forEach(l => l.element.remove()); things.remove(M.rowf.group); M.rowf = null; }
+  function makeRowf() {
+    disposeRowf();
+    const list = M.ctx?.rowf?.list; if (!list?.length) return;
+    const pos = [], col = [], xz = [], group = new THREE.Group(), labels = [], c = new THREE.Color();
+    for (const f of list) {
+      c.setHex(RF_COL[f.t]);
+      const hw = Math.max(f.hw, 1.2), corner = [[-f.hl, -hw], [f.hl, -hw], [f.hl, hw], [-f.hl, hw]].map(([u, v]) => [f.cx + u * f.ux - v * f.uz, f.cz + u * f.uz + v * f.ux]);
+      for (let e = 0; e < 4; e++) {                                 // each edge in about 1.5 m steps, so it follows the ground
+        const [a, b] = [corner[e], corner[(e + 1) % 4]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+        for (let q = 0; q < n; q++) for (const t of [q / n, (q + 1) / n]) { xz.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); pos.push(0, 0, 0); col.push(c.r, c.g, c.b); }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: true }));
+    lines.renderOrder = 2; group.add(lines);
+    for (const f of list.slice(0, 60)) {                            // labels for the largest
+      const d = document.createElement('div'); d.className = 'lbl rowf'; d.textContent = `${RF_NAME[f.t]} ${f.relief > 0 ? '+' : ''}${f.relief.toFixed(1)} m`;
+      d.style.borderColor = '#' + RF_COL[f.t].toString(16).padStart(6, '0');
+      const o = new CSS2DObject(d); o.userData = { x: f.cx, z: f.cz }; group.add(o); labels.push(o);
+    }
+    things.add(group); M.rowf = { group, lines, labels, xz: new Float32Array(xz) };
+    group.visible = layers.rowf; placeThings();
+  }
+
+  // Imagery colour at a model point (nearest grid vertex), or null before the imagery is in.
+  function imgAt(x, z) {
+    const g = M.g, img = M.imageryData, uv1 = M.uv1; if (!img || !uv1) return null;
+    const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2);
+    if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return null;
+    const k = j * g.nx + i, px = Math.min(img.width - 1, Math.max(0, Math.floor(uv1[2 * k] * img.width))), py = Math.min(img.height - 1, Math.max(0, Math.floor((1 - uv1[2 * k + 1]) * img.height)));
+    const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
+  }
+  const exg = c => (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1);
+  // Structures found only in the lidar (no footprint) that sit on green in the imagery are tree clumps: hide them.
+  function hideGreenStructures() {
+    const B = M?.ctx?.buildings; if (!B?.pts || !M.imageryData || M.greenChecked) return;
+    M.greenChecked = true; const hide = new Set();
+    for (let b = 0; b < B.base.length; b++) {
+      if (B.type[b] !== 3) continue;
+      const P = B.params.subarray(b * 8, b * 8 + 8), [cx, cz, ux, uz, hl, hw] = P; let green = 0, n = 0;
+      for (const [u, v] of [[0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) {
+        const c = imgAt(cx + u * hl * ux - v * hw * uz, cz + u * hl * uz + v * hw * ux); if (!c) continue; n++;
+        if (exg(c) > 0.03 || (c[0] + c[1] + c[2]) / 3 < 55) green++;   // green, or dark like conifer crowns
+      }
+      if (n && green / n >= 0.6) hide.add(b);
+    }
+    if (!hide.size) return;
+    M.hideB = hide;
+    if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld = null; makeBuildings(); }
+    $('info3d').innerHTML = $('info3d').innerHTML.replace(/(\d[\d,]*) found in lidar/, m => `${m}, ${fmt(hide.size)} on canopy hidden`);
+  }
+
   // Put buildings and trees on the exaggerated ground; their own heights stay true.
   // Height of a crown's lowest point: conifers branch almost to the ground; leafy trees and shrubs a little higher.
   const crownBase = t => t.conifer ? t.h * 0.06 : t.h < 6 ? t.h * 0.12 : t.h * 0.25;
@@ -408,6 +473,12 @@ export function createViewer() {
       const p = M.bld.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
+    }
+    if (M.rowf) {                                                   // outlines 0.25 m above the exaggerated ground
+      const p = M.rowf.lines.geometry.attributes.position, xz = M.rowf.xz;
+      for (let i = 0; i < p.count; i++) { const gnd = groundAt(xz[2 * i], xz[2 * i + 1]); p.array[3 * i] = xz[2 * i]; p.array[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.25; p.array[3 * i + 2] = xz[2 * i + 1]; }
+      p.needsUpdate = true; M.rowf.lines.geometry.computeBoundingSphere();
+      for (const o of M.rowf.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 3, o.userData.z); }
     }
     for (const st of M.treeSets || []) {
       st.list.forEach((t, n) => {
@@ -466,6 +537,7 @@ export function createViewer() {
       mats.imagery.map = tex; mats.imagery.needsUpdate = true; mats30.imagery.map = tex; mats30.imagery.needsUpdate = true;
       status(null);
       applyLook(); dirty = true;
+      hideGreenStructures();
     })();
     return M.imagery;
   }
@@ -592,6 +664,7 @@ export function createViewer() {
     if (!M) return;
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
+    if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
@@ -605,22 +678,14 @@ export function createViewer() {
     if (M && !M.preview && M.g.cell < 2) reloadContext();
   };
 
-  // What "Save for field" keeps besides the grids: the imagery mosaic as JPEG, with its placement.
-  async function fieldPack() {
-    if (!M || M.preview) throw new Error('Build a model first');
-    await loadImagery().catch(() => {});
-    const blob = M.imgCanvas && M.imageryData ? await new Promise(r => M.imgCanvas.toBlob(r, 'image/jpeg', 0.86)) : null;
-    return { imagery: blob, imgMeta: blob ? M.imgMeta : null, contextReady: !!M.ctx };
-  }
-
   function reloadContext() {
     if (!M || M.preview) return;
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null;
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf();
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales/.test(l)).join('<br>');
     loadContext();
   }
-  return { setModel, setExtras, status, reloadContext, fieldPack, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

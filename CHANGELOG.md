@@ -138,3 +138,13 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Ponds: water must be flat to 1 cm between cells and 5 cm across the patch (was 3 cm per cell, which also caught ground sloping under 3%).
 - `window.terraform.viewer` for testing in the console.
 - Saved sites rebuild their buildings, roads and water when the way they are made changes (`CTX_VERSION`), so sites saved before this version get lidar-fitted tanks.
+
+## v0.5.8 — 2026-12-14 · simpler, RoW berms and swales, fewer false buildings and trees
+
+- Simpler page: no base-map switch (imagery only, so no OpenFreeMap style at start), no hillshade preview on the map or in the build panel, no Saved for field or storage section, no help text in the frame panel. Recent sites are still kept on the device out of sight, and the tile cache still limits itself.
+- Frame panel folds on every screen (▾). The build panel folds itself when the model is built ("Model built"; details on ▾).
+- **Berms and swales on rights-of-way** (`rowFeatures`): inside cutline and pipeline corridors (cleared width plus 4 m), ground 0.25 m or more above or below its surroundings (mean over about 16 m) in elongated patches 6 m or longer, as cross berms, berms along, cross swales and trench lows. Outlines on the ground in 3D with labels (relief in metres); layer **Berms and swales**; counts in the model info. Needs a 2 m grid or finer; the info says so otherwise. Tested on a synthetic corridor with 6 cm noise: cross berm (+0.59 m), cross swale (−0.49 m) and a 60 m trench low (−0.35 m) found, a hill outside the corridor ignored.
+- Structures found only in the lidar: only from a surface of 2 m or finer (at 4 m, canopy reads as smooth as a roof: Horse River gave 80 boxes in forest); flatter roofs required; walls required (the surface drops by 60% of the height within 3 cells all round); hidden when the imagery under them is green or conifer-dark. Tested: 3 of 3 buildings found, none in a dense synthetic forest.
+- Trees: imagery must look like canopy (green, or dark like conifers; never bright); short lone "trees" under 3.5 m dropped.
+- Pipelines built in: `data/pipelines.pmtiles` on this site is read by range requests when present; a file loaded in Layers replaces it.
+- Saved context version 4 (rebuilt once for sites saved before).

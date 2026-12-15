@@ -9,7 +9,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.7">
+<link rel="stylesheet" href="./styles.css?v=0.5.8">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -29,16 +29,11 @@
     <button type="button" data-mode="map" class="on">Map</button>
     <button type="button" data-mode="3d" disabled title="Build a model first">3D</button>
   </div>
-  <div class="seg" id="baseSeg" role="group" aria-label="Base map">
-    <button type="button" data-base="imagery" class="on">Imagery</button>
-    <button type="button" data-base="dark" title="OpenStreetMap">Map</button>
-  </div>
 </header>
 
 <aside id="framePnl" class="pnl" aria-label="Frame your site">
   <button class="xbtn keep" id="foldBtn" type="button" aria-label="Show or hide frame settings" aria-expanded="true">▾</button>
   <h2 class="keep">Frame your site</h2>
-  <p class="lead">Drag the frame to move it, or the white handle to resize. Double-click the map to jump the frame there.</p>
 
   <div class="seg full" role="group" aria-label="Frame shape">
     <button type="button" data-shape="rect" class="on">Rectangle</button>
@@ -70,20 +65,14 @@
   <button id="buildBtn" class="gb go build keep" type="button">
     <svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Build model</span>
   </button>
-  <p class="hint">Sites from 0.5 to 5 km. Lidar from NRCan HRDEM (1–2 m); 30 m MRDEM fills any gaps.</p>
 
-  <h4>Saved for field</h4>
-  <div id="savedList" class="saved"><small class="muted">None yet. Build a site, then use Save for field in 3D.</small></div>
-  <h4>Storage on this device</h4>
-  <div class="row"><span class="k">Lidar tiles</span><b id="stTiles">–</b></div>
-  <div class="row"><span class="k">Sites</span><b id="stSites">–</b></div>
-  <button id="clearTiles" class="gb small" type="button" title="Delete downloaded lidar tiles. Saved sites stay.">Clear lidar tiles</button>
 </aside>
 
 <aside id="buildPnl" class="pnl hidden" aria-label="Build progress">
   <button class="xbtn" id="buildClose" type="button" aria-label="Close">✕</button>
-  <h2>Building model</h2>
-  <p class="lead" id="buildSub">–</p>
+  <button class="xbtn fold keep" id="buildFold" type="button" aria-label="Show or hide build details" aria-expanded="true">▾</button>
+  <h2 class="keep" id="buildTitle">Building model</h2>
+  <p class="lead keep" id="buildSub">–</p>
   <ol id="steps">
     <li data-id="find"><span class="ic"></span><span class="t">Find lidar tiles<small></small></span></li>
     <li data-id="read"><span class="ic"></span><span class="t">Read elevation<small></small></span></li>
@@ -92,9 +81,6 @@
     <li data-id="mesh"><span class="ic"></span><span class="t">Build 3D model<small></small></span></li>
   </ol>
   <div id="result" class="hidden">
-    <h4>Hillshade preview</h4>
-    <canvas id="preview"></canvas>
-    <label class="check"><input id="showOnMap" type="checkbox" checked> Show on map</label>
     <div class="row"><span class="k">Source</span><b id="rSrc">–</b></div>
     <div class="row"><span class="k">Lidar survey</span><b id="rSurvey">–</b></div>
     <div class="row"><span class="k">Grid</span><b id="rGrid">–</b></div>
@@ -117,6 +103,7 @@
   <label><input type="checkbox" data-layer="roads" checked> Roads <small>OpenStreetMap</small></label>
   <label><input type="checkbox" data-layer="water" checked> Water and streams <small>Alberta hydrography / OSM</small></label>
   <label><input type="checkbox" data-layer="rows" checked> Rights-of-way <small>AB cutlines · pipelines</small></label>
+  <label class="sub"><input type="checkbox" data-layer="rowf" checked> Berms and swales <small>found in the lidar on rights-of-way (2 m grid or finer)</small></label>
   <div class="pipeRow"><button type="button" id="pipeBtn">Load pipelines file…</button><small id="pipeName">GeoDesk pipelines.pmtiles</small>
     <input id="pipeFile" type="file" accept=".pmtiles" hidden></div>
 </div>
@@ -138,8 +125,6 @@
     <svg viewBox="0 0 20 20"><path d="M10 2v16 M3 5h5v10H3z M12 5h5v10h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Compare</span></button>
   <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
     <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
-  <button type="button" id="fieldBtn" class="gb" title="Keep this site on this device, with imagery, buildings and water, to open without downloading">
-    <svg viewBox="0 0 20 20"><path d="M5 2h10v16l-5-4-5 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span class="t">Save for field</span></button>
   <button type="button" id="resetBtn" class="gb" title="Reset view">
     <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
 </div>
@@ -148,9 +133,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.7';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.7';
-import { createViewer } from './viewer3d.js?v=0.5.7';
+import * as TC from './terrain-core.js?v=0.5.8';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.8';
+import { createViewer } from './viewer3d.js?v=0.5.8';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -165,11 +150,8 @@ let frame = TC.makeFrame(readHash());
 const writeHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
 
 // ---------- map ----------
-// Imagery: Esri World Imagery. Map: OpenStreetMap vector tiles from OpenFreeMap (dark style), loaded once at start.
+// Base map: Esri World Imagery with place labels.
 const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
-// At most 2.5 s: a slow style server must not hold up the page (the Map style is then left out).
-const ofm = await Promise.race([fetch('https://tiles.openfreemap.org/styles/dark').then(r => r.json()), new Promise(r => setTimeout(r, 2500, null))]).catch(() => null);
-const OFM_IDS = [];
 const style = {
   version: 8,
   sources: {
@@ -181,29 +163,15 @@ const style = {
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
-if (ofm) {
-  style.glyphs = ofm.glyphs; style.sprite = ofm.sprite;
-  for (const [k, v] of Object.entries(ofm.sources)) style.sources[`ofm-${k}`] = v;
-  const ofmLayers = ofm.layers.map(l => { const id = `ofm-${l.id}`; OFM_IDS.push(id);
-    return { ...l, id, ...(l.source ? { source: `ofm-${l.source}` } : {}), layout: { ...(l.layout || {}), visibility: 'none' } }; });
-  style.layers.splice(1, 0, ...ofmLayers);                          // under the Esri labels; hidden until Map is chosen
-}
 const map = new maplibregl.Map({
   container: 'map',
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada) · Map © OpenMapTiles © OpenStreetMap contributors (OpenFreeMap) · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada) · Buildings © Overture Maps · Roads © OpenStreetMap · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
-document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => {
-  const dark = b.dataset.base === 'dark';
-  document.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b));
-  map.setLayoutProperty('imagery', 'visibility', dark ? 'none' : 'visible');
-  map.setLayoutProperty('labels', 'visibility', dark ? 'none' : 'visible');
-  for (const id of OFM_IDS) map.setLayoutProperty(id, 'visibility', dark ? 'visible' : 'none');
-});
 
 // ---------- frame on the map ----------
 const sizeEl = Object.assign(document.createElement('div'), { className: 'sizeTag' });
@@ -412,7 +380,7 @@ function hillshadeCanvas(g, hs, z, cv = document.createElement('canvas')) {
 }
 
 // ---------- build ----------
-let building = false, previewURL = null;
+let building = false;
 function stepUI(id, state, detail) {
   const li = document.querySelector(`#steps li[data-id="${id}"]`); if (!li) return;
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
@@ -427,7 +395,8 @@ const fold = on => { $('framePnl').classList.toggle('min', on); $('foldBtn').set
 $('foldBtn').onclick = () => fold(!$('framePnl').classList.contains('min'));
 if (innerWidth <= 760) fold(true);
 $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
-$('showOnMap').onchange = () => { if (map.getLayer('preview')) map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none'); };
+const foldBuild = on => { $('buildPnl').classList.toggle('min', on); $('buildFold').setAttribute('aria-expanded', String(!on)); };
+$('buildFold').onclick = () => foldBuild(!$('buildPnl').classList.contains('min'));
 
 $('buildBtn').onclick = () => build();
 try { $('fastSrc').checked = localStorage.getItem('terraform.fastSource') !== '0'; } catch { $('fastSrc').checked = true; }
@@ -436,7 +405,7 @@ async function build({ maxCells: forceCells } = {}) {
   if (building) return;
   const f = frame;
   building = f; $('buildBtn').disabled = true;
-  $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden');
+  $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `Ø ${fmt(f.width)} m` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
   let current = 'find';
@@ -452,25 +421,13 @@ async function build({ maxCells: forceCells } = {}) {
       previewShown = true; setMode('3d');
     });
     window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
-    const cv = hillshadeCanvas(g, hs, g.z, $('preview'));
-    const corners = TC.gridCorners(g);
-    let url = null;
-    const showPreview = () => {                                     // the map style may still be loading: never fail the build over it
-      try {
-        if (!map.getLayer('frame-shade')) { map.once('idle', showPreview); return; }   // map layers not ready yet
-        if (map.getSource('preview')) map.getSource('preview').updateImage({ url, coordinates: corners });
-        else map.addSource('preview', { type: 'image', url, coordinates: corners });
-        if (!map.getLayer('preview')) map.addLayer({ id: 'preview', type: 'raster', source: 'preview', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'frame-shade');
-        map.setLayoutProperty('preview', 'visibility', $('showOnMap').checked ? 'visible' : 'none');
-      } catch (err) { map.once('idle', showPreview); }
-    };
-    // PNG for the map overlay, encoded off the main path (toDataURL on a 2000² canvas blocks for a few hundred ms).
-    cv.toBlob(b => { if (!b) return; const old = previewURL; url = previewURL = URL.createObjectURL(b); showPreview(); if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); });
+    const cv = hillshadeCanvas(g, hs, g.z);
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + MRDEM-30` : 'MRDEM-30';
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
+    $('buildTitle').textContent = 'Model built'; foldBuild(true);           // keep the map clear: details on the ▾
     const pj = g.projects || [], newest = pj[0];
     const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? 'HRDEM (project not listed)' : 'none — 30 m only');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
@@ -484,7 +441,7 @@ async function build({ maxCells: forceCells } = {}) {
     console.error(err);
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
-  } finally { building = false; $('buildBtn').disabled = false; refreshStorage(); }
+  } finally { building = false; $('buildBtn').disabled = false; }
 }
 
 
@@ -501,58 +458,12 @@ $('pipeFile').onchange = async () => {
 const V = createViewer();
 hooks.extrasProgress = d => V.status(d);
 
-// ---------- saved sites and storage ----------
-const mb = b => b >= 1073741824 ? `${fmt(b / 1073741824, 1)} GB` : `${fmt(b / 1048576, b < 10485760 ? 1 : 0)} MB`;
-async function refreshStorage() {
-  try {
-    const st = await work('storage', null, {});
-    $('stTiles').textContent = `${mb(st.tiles.bytes)} of ${mb(st.tiles.budget)}`;
-    $('stSites').textContent = `${st.sites.sites} (${st.sites.pinned} for field) · ${mb(st.sites.bytes)}`;
-    const pins = st.list.filter(r => r.pinned), box = $('savedList');
-    if (!pins.length) { box.innerHTML = '<small class="muted">None yet. Build a site, then use Save for field in 3D.</small>'; return; }
-    box.innerHTML = '';
-    for (const r of pins) {
-      const row = document.createElement('div'); row.className = 'srow';
-      const open = document.createElement('button'); open.type = 'button'; open.className = 'sopen';
-      open.innerHTML = `${r.name || `${r.frame.lat.toFixed(4)}, ${r.frame.lon.toFixed(4)}`}<small>${fmt(r.frame.width)} × ${fmt(r.frame.height)} m · ${mb(r.bytes)} · ${new Date(r.savedAt).toLocaleDateString('en-CA')}</small>`;
-      open.onclick = () => { setFrame(r.frame); fitFrame(); build({ maxCells: r.maxCells }); };
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = '✕'; del.title = 'Delete this saved site';
-      del.onclick = async () => {
-        if (!confirm(`Delete "${r.name || 'this site'}" from this device? It can be built again with a connection.`)) return;
-        await work('removeSite', null, { key: r.key }); refreshStorage();
-      };
-      row.append(open, del); box.appendChild(row);
-    }
-  } catch (err) { console.warn('Storage', err); }
-}
-$('clearTiles').onclick = async () => {
-  if (!confirm('Delete downloaded lidar tiles from this device? Saved sites stay; other sites download again.')) return;
-  await work('clearTiles', null, {}); toast('Lidar tiles cleared'); refreshStorage();
-};
-$('fieldBtn').onclick = async () => {
-  const btn = $('fieldBtn'); if (btn.disabled) return;
-  const name = prompt('Name for this site', $('q').value.trim() || `${frame.lat.toFixed(4)}, ${frame.lon.toFixed(4)}`);
-  if (name === null) return;
-  btn.disabled = true; V.status('Saving for field…');
-  try {
-    try { await navigator.storage?.persist?.(); } catch {}         // ask the browser not to clear this site's storage
-    const pack = await V.fieldPack();
-    const meta = await work('pin', null, { name, imagery: pack.imagery, imgMeta: pack.imgMeta });
-    V.status(null);
-    toast(`Saved for field: ${name} (${mb(meta?.bytes || 0)})${pack.contextReady ? '' : ' · buildings and water not loaded yet'}`, 4500);
-    refreshStorage();
-  } catch (err) { console.error(err); V.status(null); toast('Could not save this site'); }
-  finally { btn.disabled = false; }
-};
-refreshStorage();
-
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m === '3d';
   document.body.classList.toggle('mode3d', is3d);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   for (const id of ['view3d', 'bar3d', 'info3d', 'compass']) $(id).classList.toggle('hidden', !is3d);
-  $('baseSeg').classList.toggle('hidden', is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) V.wake(); else map.resize();
 }
