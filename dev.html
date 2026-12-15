@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.15">
+<link rel="stylesheet" href="./styles.css?v=0.6.16">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -100,15 +100,39 @@
 <div id="imgNote" class="hidden" role="status"></div>
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
-  <label><input type="checkbox" data-layer="buildings" checked> Buildings <small>Overture · lidar heights</small></label>
-  <label class="sub"><input type="checkbox" id="fitBld" checked> Lidar-fitted outlines <small>slid up to 3 m onto the building in the lidar</small></label>
-  <label><input type="checkbox" data-layer="trees" checked> Trees <small>lidar canopy · imagery</small></label>
-  <label class="sub"><input type="checkbox" id="surface1m"> Surface at 1 m <small>finer tree crowns and roofs · about 4× the download (default 2 m)</small></label>
-  <label><input type="checkbox" data-layer="roads" checked> Roads <small>OpenStreetMap</small></label>
-  <label><input type="checkbox" data-layer="landuse" checked> Land use <small>OpenStreetMap · Model look</small></label>
-  <label><input type="checkbox" data-layer="water" checked> Water and streams <small>Alberta hydrography / OSM</small></label>
-  <label><input type="checkbox" data-layer="rows" checked> Rights-of-way <small>AB cutlines · pipelines</small></label>
-  <label class="sub"><input type="checkbox" data-layer="rowf" checked> Berms and swales <small>found in the lidar on rights-of-way (2 m grid or finer)</small></label>
+  <h4 class="lh">Layers</h4>
+  <div class="lg">
+    <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
+    <div class="lsub">
+      <p class="src">Outlines from Overture Maps, heights from the lidar. Also towers, masts and other structures.</p>
+      <div class="opt"><span class="ot">Outline position</span>
+        <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
+      </div>
+      <p class="hint">Mapped outlines are sometimes a few metres off the real roof. <b>Match lidar</b> moves each one (up to 3 m) onto the building the lidar sees. Switch to <b>As mapped</b> if a building looks misplaced.</p>
+      <input type="checkbox" id="fitBld" hidden checked>
+    </div>
+  </div>
+  <div class="lg">
+    <div class="lrow"><label><input type="checkbox" data-layer="trees" checked> Trees</label><button class="exp" type="button" aria-expanded="false" aria-label="Tree options"></button></div>
+    <div class="lsub">
+      <p class="src">Found in the lidar canopy; where there is no lidar, from the imagery.</p>
+      <div class="opt"><span class="ot">Tree and roof detail</span>
+        <div class="seg mini" data-for="surface1m" role="group" aria-label="Tree and roof detail"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
+      </div>
+      <p class="hint"><b>Sharp</b> reads the lidar at 1 m instead of 2 m: crisper tree crowns and roof edges, but about 4× the download. Only changes models built at <b>High</b> detail.</p>
+      <input type="checkbox" id="surface1m" hidden>
+    </div>
+  </div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads and bridges</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
+  <div class="lg">
+    <div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Pipelines and rights-of-way</label><button class="exp" type="button" aria-expanded="false" aria-label="Right-of-way options"></button></div>
+    <div class="lsub">
+      <label class="chk"><input type="checkbox" data-layer="rowf" checked> Berms and swales</label>
+      <p class="hint">Ridges and trenches found in the lidar along rights-of-way. Needs a 2 m model or finer.</p>
+    </div>
+  </div>
 </div>
 <div id="bar3d" class="hidden">
   <div class="seg" role="group" aria-label="Look">
@@ -149,11 +173,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.15';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.15';
-import { createViewer } from './viewer3d.js?v=0.6.15';
+import * as TC from './terrain-core.js?v=0.6.16';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.16';
+import { createViewer } from './viewer3d.js?v=0.6.16';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.15';
+import { ChunkedSource } from './chunked-source.js?v=0.6.16';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -569,4 +593,18 @@ addEventListener('keydown', e => {
 // ---------- 3D viewer (three.js) ----------
 
 addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
+
+// Layers card: option toggles mirror hidden checkboxes; branches fold
+(() => {
+  const P = document.getElementById('layersPnl');
+  const sync = () => P.querySelectorAll('.seg.mini').forEach(sg => { const v = document.getElementById(sg.dataset.for).checked ? '1' : '0'; sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); });
+  P.querySelectorAll('.seg.mini button').forEach(b => b.onclick = () => {
+    const cb = document.getElementById(b.parentElement.dataset.for), on = b.dataset.v === '1';
+    if (cb.checked !== on) { cb.checked = on; cb.dispatchEvent(new Event('change')); }
+    sync();
+  });
+  P.querySelectorAll('.exp').forEach(x => x.onclick = () => { const o = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(o)); x.closest('.lg').classList.toggle('open', o); });
+  document.getElementById('layersBtn')?.addEventListener('click', sync);
+  setTimeout(sync, 0);
+})();
 </script>

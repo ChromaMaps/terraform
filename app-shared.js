@@ -1,11 +1,11 @@
 // Terraform shared helpers for the page modules: DOM shortcuts, number format, toast, and the build-worker client.
-export const VERSION = '0.6.15';
+export const VERSION = '0.6.16';
 export const $ = id => document.getElementById(id);
 export const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
 export const toast = (msg, ms = 3200) => { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms); };
 
 // ---------- build worker: coverage, grid, mesh and context run off the main thread ----------
-const worker = new Worker('./build-worker.js?v=0.6.15', { type: 'module' });
+const worker = new Worker('./build-worker.js?v=0.6.16', { type: 'module' });
 const jobs = new Map(); let jobId = 0;
 export const hooks = { extrasProgress: null };                      // set by the page: progress of the background extras
 worker.onmessage = ({ data }) => {
