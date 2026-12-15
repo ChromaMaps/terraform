@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.9';
-import { ChunkedSource } from './chunked-source.js?v=0.6.9';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.10';
+import { ChunkedSource } from './chunked-source.js?v=0.6.10';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -160,11 +160,11 @@ function fitTank(g, dsm, cx, cz, r, h) {
 // Kinds of building model: 0 flat footprint, 1 gable roof, 2 tank (cylinder), 3 structure found in lidar (box).
 export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3 };
 
-// Slide a footprint to where the lidar shows the building: try shifts up to 4 m; score = share of points inside the
+// Slide a footprint to where the lidar shows the building: try shifts up to 3 m (a best shift at the 3 m edge is refused); score = share of points inside the
 // outline that stand 2 m or more above ground, minus the share just outside it (2 m out from each wall). The shift is
 // used only if it beats the footprint's own place by 0.2 or more, reaches 0.5, and no other shift 2 m or more away
 // scores within 0.03 of it (dense blocks and overhanging trees give no clear answer). Returns [dx, dz] or null.
-function alignFootprint(g, dsm, ring, { maxShift = 4 } = {}) {
+function alignFootprint(g, dsm, ring, { maxShift = 3 } = {}) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [a, b] of ring) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
   const step = Math.max(g.cell, Math.min(x1 - x0, z1 - z0) / 6), ins = [], out = [];
@@ -186,6 +186,7 @@ function alignFootprint(g, dsm, ring, { maxShift = 4 } = {}) {
   res.sort((a, b) => b[2] - a[2]);
   const [bx, bz, best] = res[0];
   if (best < 0.5 || best - base < 0.2 || (bx === 0 && bz === 0)) return null;
+  if (Math.abs(bx) >= maxShift - 1e-6 || Math.abs(bz) >= maxShift - 1e-6) return null;   // best at the edge of the search: likely another building
   if (res.some(([x, z, sc]) => Math.hypot(x - bx, z - bz) >= 2 && sc >= best - 0.03)) return null;   // ambiguous
   return [bx, bz];
 }
@@ -263,7 +264,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.9 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.10 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {

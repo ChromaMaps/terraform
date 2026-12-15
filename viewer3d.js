@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.9';
-import { $, fmt, work } from './app-shared.js?v=0.6.9';
+import * as TC from './terrain-core.js?v=0.6.10';
+import { $, fmt, work } from './app-shared.js?v=0.6.10';
 
 export function createViewer() {
   return (() => {

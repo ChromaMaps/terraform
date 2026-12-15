@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.9">
+<link rel="stylesheet" href="./styles.css?v=0.6.10">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -100,7 +100,7 @@
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
   <label><input type="checkbox" data-layer="buildings" checked> Buildings <small>Overture · lidar heights</small></label>
-  <label class="sub"><input type="checkbox" id="fitBld" checked> Lidar-fitted outlines <small>slid up to 4 m onto the building in the lidar</small></label>
+  <label class="sub"><input type="checkbox" id="fitBld" checked> Lidar-fitted outlines <small>slid up to 3 m onto the building in the lidar</small></label>
   <label><input type="checkbox" data-layer="trees" checked> Trees <small>lidar canopy · imagery</small></label>
   <label class="sub"><input type="checkbox" id="surface1m"> Surface at 1 m <small>finer tree crowns and roofs · about 4× the download (default 2 m)</small></label>
   <label><input type="checkbox" data-layer="roads" checked> Roads <small>OpenStreetMap</small></label>
@@ -141,11 +141,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.9';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.9';
-import { createViewer } from './viewer3d.js?v=0.6.9';
+import * as TC from './terrain-core.js?v=0.6.10';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.10';
+import { createViewer } from './viewer3d.js?v=0.6.10';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.9';
+import { ChunkedSource } from './chunked-source.js?v=0.6.10';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
