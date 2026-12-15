@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import * as TC from './terrain-core.js?v=0.5.6';
-import { $, fmt, work } from './app-shared.js?v=0.5.6';
+import * as TC from './terrain-core.js?v=0.5.7';
+import { $, fmt, work } from './app-shared.js?v=0.5.7';
 
 export function createViewer() {
   return (() => {
@@ -46,6 +46,7 @@ export function createViewer() {
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
   const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
   const layers = { buildings: true, trees: true, roads: true, water: true, rows: true };
 
@@ -219,10 +220,14 @@ export function createViewer() {
   }
 
   // Ground height (model units, before exaggeration) at a model point.
+  // Ground height at a model point, interpolated between grid points as the terrain mesh is.
   function groundAt(x, z) {
-    const { g } = M, i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2);
-    if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return NaN;
-    return g.z[j * g.nx + i] - g.zmin;
+    const { g } = M, fx = x / g.cell + (g.nx - 1) / 2, fz = z / g.cell + (g.ny - 1) / 2;
+    if (fx < 0 || fz < 0 || fx > g.nx - 1 || fz > g.ny - 1) return NaN;
+    const i = Math.min(g.nx - 2, Math.floor(fx)), j = Math.min(g.ny - 2, Math.floor(fz)), a = fx - i, b = fz - j, k = j * g.nx + i;
+    const v00 = g.z[k], v10 = g.z[k + 1], v01 = g.z[k + g.nx], v11 = g.z[k + g.nx + 1];
+    const v = (v00 * (1 - a) + v10 * a) * (1 - b) + (v01 * (1 - a) + v11 * a) * b;
+    return (v === v ? v : g.z[Math.round(fz) * g.nx + Math.round(fx)]) - g.zmin;
   }
 
   // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
@@ -310,6 +315,22 @@ export function createViewer() {
     const hash = k => { let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
     const trees = []; let source = 'lidar';
     if (g.dsm) {
+      // Structures in the lidar itself (tanks, roofs, stacks): raised and smooth, unlike canopy. Footprints from
+      // Overture can sit metres off the real structure, so these are blocked as well, with a 3 m margin.
+      const rough = 0.35 + 0.06 * g.cell, struct = new Uint8Array(N), seenS = new Uint8Array(N);
+      for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
+        const k = j * g.nx + i, d = g.dsm, c = d[k] - g.z[k]; if (!(c >= 2)) continue;
+        if (Math.abs(4 * d[k] - d[k - 1] - d[k + 1] - d[k - g.nx] - d[k + g.nx]) < rough) struct[k] = 1;
+      }
+      const minS = Math.max(3, Math.ceil(25 / (g.cell * g.cell))), pad = Math.max(1, Math.round(3 / g.cell));
+      for (let k0 = 0; k0 < N; k0++) {                              // keep smooth patches of 25 m² or more, then pad them
+        if (!struct[k0] || seenS[k0]) continue;
+        const stack = [k0], cells = []; seenS[k0] = 1;
+        while (stack.length) { const k = stack.pop(); cells.push(k); for (const dd of [1, -1, g.nx, -g.nx]) { const n = k + dd; if (n >= 0 && n < N && struct[n] && !seenS[n]) { seenS[n] = 1; stack.push(n); } } }
+        if (cells.length < minS) continue;
+        for (const k of cells) { const ci = k % g.nx, cj = (k / g.nx) | 0;
+          for (let b = -pad; b <= pad; b++) for (let a = -pad; a <= pad; a++) { const ii = ci + a, jj = cj + b; if (ii >= 0 && jj >= 0 && ii < g.nx && jj < g.ny) block[jj * g.nx + ii] = 1; } }
+      }
       const chm = new Float32Array(N);
       for (let k = 0; k < N; k++) { const c = g.dsm[k] - g.z[k]; chm[k] = c === c && !block[k] ? c : 0; }
       for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -324,6 +345,11 @@ export function createViewer() {
           for (let a = -r; a <= r; a++) { const ii = i + a; if (ii < 0 || ii >= g.nx || (!a && !b)) continue;
             const v = chm[jj * g.nx + ii]; if (v > h || (v === h && jj * g.nx + ii < k)) { peak = false; break; } } }
         if (!peak) continue;
+        // a crown rises above its surroundings; a flat roof or plateau does not
+        let ring = 0, nr = 0;
+        for (let a = -r; a <= r; a++) for (const [ii, jj] of [[i + a, j - r], [i + a, j + r], [i - r, j + a], [i + r, j + a]]) {
+          if (ii >= 0 && jj >= 0 && ii < g.nx && jj < g.ny) { ring += chm[jj * g.nx + ii]; nr++; } }
+        if (nr && h - ring / nr < 0.3) continue;
         const c = rgb(k), rnd = hash(k);
         // conifer: dark and blue-green in the imagery; leafy: brighter, yellower
         let conifer = rnd < 0.5;
@@ -359,6 +385,11 @@ export function createViewer() {
       list.forEach((t, n) => { conifer ? col.setHSL(0.36 + t.v * 0.04, 0.30 + t.v * 0.1, 0.22 + t.v * 0.07) : col.setHSL(0.24 + t.v * 0.05, 0.36 + t.v * 0.1, 0.33 + t.v * 0.08); inst.setColorAt(n, col); });
       things.add(inst); sets.push({ inst, list, conifer });
     }
+    if (keep.length) {                                              // trunks: crowns sit on the ground, not above it
+      const cyl = new THREE.CylinderGeometry(0.7, 1, 1, 5); cyl.translate(0, 0.5, 0);
+      const inst = new THREE.InstancedMesh(cyl, trunkMat, keep.length); inst.castShadow = true; inst.receiveShadow = false;
+      things.add(inst); sets.push({ inst, list: keep, trunk: true });
+    }
     M.treeSets = sets; M.trees = sets[0]?.inst || true; placeThings();
     for (const st of sets) st.inst.visible = layers.trees;
     M.treesLoading = false; status(null);
@@ -368,6 +399,8 @@ export function createViewer() {
   }
 
   // Put buildings and trees on the exaggerated ground; their own heights stay true.
+  // Height of a crown's lowest point: conifers branch almost to the ground; leafy trees and shrubs a little higher.
+  const crownBase = t => t.conifer ? t.h * 0.06 : t.h < 6 ? t.h * 0.12 : t.h * 0.25;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
   function placeThings() {
     if (!M) return;
@@ -379,8 +412,10 @@ export function createViewer() {
     for (const st of M.treeSets || []) {
       st.list.forEach((t, n) => {
         const gnd = groundAt(t.x, t.z), y0 = (gnd === gnd ? gnd : 0) * ex;
-        if (st.conifer) { tmpP.set(t.x, y0 + t.h * 0.12, t.z); tmpS.set(t.r, t.h * 0.88, t.r); }   // cone from just above the ground to the top
-        else { tmpP.set(t.x, y0 + t.h * 0.35, t.z); tmpS.set(t.r, t.h * 0.325, t.r); }          // crown on an implied trunk
+        const cb = crownBase(t);
+        if (st.trunk) { const w = Math.max(0.12, 0.022 * t.h); tmpP.set(t.x, y0 - 0.6, t.z); tmpS.set(w, cb + 0.9, w); }   // from below the ground into the crown
+        else if (st.conifer) { tmpP.set(t.x, y0 + cb, t.z); tmpS.set(t.r, t.h - cb, t.r); }                              // cone from near the ground to the top
+        else { tmpP.set(t.x, y0 + cb, t.z); tmpS.set(t.r, (t.h - cb) / 2, t.r); }                                       // crown from its base to the top
         tmpM.compose(tmpP, tmpQ, tmpS); st.inst.setMatrixAt(n, tmpM);
       });
       st.inst.instanceMatrix.needsUpdate = true; st.inst.computeBoundingSphere();
@@ -462,7 +497,7 @@ export function createViewer() {
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
     if (M.bld) { M.bld.material.clippingPlanes = on ? [planeL] : null; M.bld.castShadow = !on; }
-    treeMat.clippingPlanes = on ? [planeL] : null;
+    treeMat.clippingPlanes = trunkMat.clippingPlanes = on ? [planeL] : null;
     for (const st of M.treeSets || []) st.inst.castShadow = !on;     // shadow maps ignore the cut: no stray shadows on the 30 m side
     if (on) {
       if (!M.cmpLabels) {

@@ -128,3 +128,12 @@ Compared with LANDFORM at Enbridge Cheecham.
 - Grids of 2 m cells and coarser (and every preview) read Mapterhorn first: the same NRCan HRDEM lidar as web tiles, about 10× smaller to download, within about 0.1 m of the COGs. If Mapterhorn has not finished in 1.5 s, or comes back incomplete, NRCan's files start too and the first full grid wins. Cells under 2 m always read NRCan's files. The build shows which source won (`via`). **Fastest source for 2 m+ grids** in the frame panel turns this off (NRCan files only); remembered.
 - Tile decoding on a pool of helper threads (up to 4, one fewer than the cores) for windows of 6 tiles or more; tiles of one request decode in parallel. Falls back to the build worker's own thread where helper threads are not available.
 - Tested in headless Chrome with mocked servers: Mapterhorn quick → Mapterhorn wins (0.5 s); Mapterhorn 4 s late → NRCan wins at 2.0 s; NRCan-only and 1 m grids read NRCan. 3072² LZW + predictor 3 window: 1,370 ms on one thread, 629 ms on the pool, values exact.
+
+## v0.5.7 — 2026-12-14 · trees off tanks, trees on the ground
+
+- Trees are kept off structures found in the lidar itself (raised, smooth surfaces of 25 m² or more, plus 3 m), not only off Overture footprints, which can sit metres off the real tank or roof.
+- A tree top must stand at least 0.3 m above the ring of cells around it: flat roofs and plateaus no longer yield one "tree" each.
+- Tanks take their centre and radius from the lidar where it shows them (`fitTank`): cells raised half the tank's height, joined to the footprint's centre, within 1.8 radii. Tested: footprint 7 m off and 2 m small → fitted to the lidar tank within 0.1 m.
+- Trees stand on the ground: trunks (one instanced mesh), crowns lowered (conifers from 6% of height, leafy from 12% under 6 m and 25% above), ground height interpolated as the terrain mesh is.
+- Ponds: water must be flat to 1 cm between cells and 5 cm across the patch (was 3 cm per cell, which also caught ground sloping under 3%).
+- `window.terraform.viewer` for testing in the console.

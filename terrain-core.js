@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.5.6';
+import { Cog } from './cog-lite.js?v=0.5.7';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.5.6';
+export const VERSION = '0.5.7';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000;
@@ -512,7 +512,9 @@ export function mercatorUV(g, m) {
 // ---------- ponds ----------
 // Lidar ground models flatten water to one level (hydro-flattening), so ponds, dugouts and lakes show as patches
 // that are exactly flat and lower than their banks. Mask of those cells (1), with the count found.
-export function findPonds(g, { minArea = 120, flatTol = 0.03, rim = 0.15 } = {}) {
+// flatTol: largest step between neighbouring water cells. Hydro-flattened water is one value, so 1 cm is ample;
+// 3 cm (v0.5.6 and before) also caught ground sloping under 3%. A patch must also span 5 cm or less in all.
+export function findPonds(g, { minArea = 120, flatTol = 0.01, rim = 0.15, span = 0.05 } = {}) {
   const { z, nx, ny, cell } = g, N = nx * ny, flat = new Uint8Array(N), mask = new Uint8Array(N), seen = new Uint8Array(N);
   for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const k = j * nx + i, v = z[k]; if (v !== v) continue;
@@ -523,8 +525,10 @@ export function findPonds(g, { minArea = 120, flatTol = 0.03, rim = 0.15 } = {})
     if (!flat[k0] || seen[k0]) continue;
     const stack = [k0], cells = []; seen[k0] = 1;
     while (stack.length) { const k = stack.pop(); cells.push(k);
-      for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && flat[n] && !seen[n] && Math.abs(z[n] - z[k0]) <= 0.1) { seen[n] = 1; stack.push(n); } } }
+      for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && flat[n] && !seen[n] && Math.abs(z[n] - z[k0]) <= span) { seen[n] = 1; stack.push(n); } } }
     if (cells.length < minCells) continue;
+    let lo = Infinity, hi = -Infinity; for (const k of cells) { if (z[k] < lo) lo = z[k]; if (z[k] > hi) hi = z[k]; }
+    if (hi - lo > span) continue;
     // banks: cells just outside the patch should stand higher (water sits low)
     let level = 0; for (const k of cells) level += z[k]; level /= cells.length;
     let higher = 0, edge = 0;

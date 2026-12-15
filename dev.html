@@ -9,7 +9,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.6">
+<link rel="stylesheet" href="./styles.css?v=0.5.7">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -148,9 +148,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.6';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.6';
-import { createViewer } from './viewer3d.js?v=0.5.6';
+import * as TC from './terrain-core.js?v=0.5.7';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.7';
+import { createViewer } from './viewer3d.js?v=0.5.7';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -451,7 +451,7 @@ async function build({ maxCells: forceCells } = {}) {
       const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
       previewShown = true; setMode('3d');
     });
-    window.terraform = { grid: g, hs, mesh, core: TC };               // handy for testing in the console
+    window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z, $('preview'));
     const corners = TC.gridCorners(g);
     let url = null;

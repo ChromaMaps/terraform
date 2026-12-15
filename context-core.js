@@ -8,7 +8,7 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.5.6';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.5.7';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -118,6 +118,33 @@ function obb(pts) {
 }
 const pct = (arr, q) => { if (!arr.length) return NaN; const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; };
 
+// Tank as the lidar sees it: cells raised at least half the tank's height, connected to the cell nearest the
+// footprint's centre, within 1.8 radii. Centre and equal-area radius, or null if the lidar disagrees too much.
+function fitTank(g, dsm, cx, cz, r, h) {
+  const at = (x, z) => { const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i; };
+  const thr = Math.max(2, 0.5 * h), lim = 1.8 * r, up = k => dsm[k] - g.z[k] >= thr;
+  let start = at(cx, cz);
+  if (start < 0 || !up(start)) {                                    // centre misses: nearest raised cell within one radius
+    start = -1; let best = Infinity;
+    for (let dz = -r; dz <= r; dz += g.cell) for (let dx = -r; dx <= r; dx += g.cell) { const k = at(cx + dx, cz + dz), d = dx * dx + dz * dz; if (k >= 0 && d < best && up(k)) { best = d; start = k; } }
+    if (start < 0) return null;
+  }
+  const seen = new Set([start]), stack = [start], cells = [];
+  while (stack.length && cells.length < 200000) {
+    const k = stack.pop(); cells.push(k);
+    for (const d of [1, -1, g.nx, -g.nx]) {
+      const n = k + d; if (n < 0 || n >= dsm.length || seen.has(n) || !up(n)) continue;
+      const x = ((n % g.nx) - (g.nx - 1) / 2) * g.cell, z = (((n / g.nx) | 0) - (g.ny - 1) / 2) * g.cell;
+      if ((x - cx) ** 2 + (z - cz) ** 2 > lim * lim) continue;
+      seen.add(n); stack.push(n);
+    }
+  }
+  let sx = 0, sz = 0; for (const k of cells) { sx += ((k % g.nx) - (g.nx - 1) / 2) * g.cell; sz += (((k / g.nx) | 0) - (g.ny - 1) / 2) * g.cell; }
+  const A = cells.length * g.cell * g.cell, ratio = A / (Math.PI * r * r);
+  if (ratio < 0.5 || ratio > 2.2) return null;
+  return { x: sx / cells.length, z: sz / cells.length, r: Math.sqrt(A / Math.PI), cells };
+}
+
 // Kinds of building model: 0 flat footprint, 1 gable roof, 2 tank (cylinder), 3 structure found in lidar (box).
 export const BTYPE = { flat: 0, gable: 1, tank: 2, lidar: 3 };
 
@@ -170,7 +197,11 @@ export async function buildings(g, { dsm } = {}) {
         // tanks: round outlines (isoperimetric quotient near 1)
         const q = 4 * Math.PI * area / (per * per);
         if (q > 0.86 && ring.length >= 8) {
-          out.push({ type: BTYPE.tank, ring, base, height: h + 0.3, P: [cxs, czs, Math.sqrt(area / Math.PI), 0, 0, 0, h + 0.3, h + 0.3] }); stats.tanks++; continue;
+          // Footprints can sit a few metres off the real tank: where the lidar shows it, use the lidar's centre and size.
+          let tx = cxs, tz = czs, tr = Math.sqrt(area / Math.PI);
+          const fit = dsm && src === 'lidar' ? fitTank(g, dsm, cxs, czs, tr, h) : null;
+          if (fit) { tx = fit.x; tz = fit.z; tr = fit.r; stats.tanksFitted = (stats.tanksFitted || 0) + 1; for (const c of fit.cells) covered[c] = 1; }
+          out.push({ type: BTYPE.tank, ring, base, height: h + 0.3, P: [tx, tz, tr, 0, 0, 0, h + 0.3, h + 0.3] }); stats.tanks++; continue;
         }
         // gable roofs: near-rectangular outline with a clear spread in roof heights
         const box = obb(ring);
