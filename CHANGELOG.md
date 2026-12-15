@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.18 — 2026-12-14
+- Model details (source, survey, grid, elevation range, counts) now sit behind a small "Model details" button in the 3D view, folded by default.
+- The build panel closes when the model is done; it only stays open if the build fails.
+- Berm and swale detection removed (worker, viewer, Layers card).
+- Opens on downtown Edmonton when no site is in the link.
+- Power lines: only overhead lines are drawn; underground or underwater cables, substation busbars and bays, and disused lines are left out. Where a line's towers or poles are mapped, supports go only at those (bends between them no longer get a tower); lines with no supports mapped still use their vertices.
+- Railway track on rail bridge decks (ballast, sleepers, rails on the deck) and through rail tunnels: below ground on a straight grade between the portals, drawn see-through. Road tunnels are still left out.
+- Tested: downtown Edmonton (Capital Line tunnel shown, EPCOR 13.8 kV lines on poles); Lethbridge Viaduct (1.5 km of track on the bridge).
+
 ## v0.0.1 — 2026-12-14
 
 - Repo created: README, ROADMAP, data sources
