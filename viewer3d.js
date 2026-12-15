@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.1';
-import { $, fmt, work } from './app-shared.js?v=0.6.1';
+import * as TC from './terrain-core.js?v=0.6.2';
+import { $, fmt, work } from './app-shared.js?v=0.6.2';
 
 export function createViewer() {
   return (() => {
@@ -421,7 +421,11 @@ export function createViewer() {
       if (L.lk[i] !== 6) continue;
       for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {             // segments in about 2 m steps, so they follow the ground
         const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
-        for (let k = 0; k < n; k++) xz.push(ax + (bx - ax) * k / n, az + (bz - az) * k / n, ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n);
+        for (let k = 0; k < n; k++) {
+          const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
+          if (groundAt(x0, z0) !== groundAt(x0, z0) || groundAt(x1, z1) !== groundAt(x1, z1)) continue;   // on the model only
+          xz.push(x0, z0, x1, z1);
+        }
       }
     }
     if (!xz.length) return;
@@ -449,7 +453,7 @@ export function createViewer() {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: true }));
     lines.renderOrder = 2; group.add(lines);
-    for (const f of list.slice(0, 60)) {                            // labels for the largest
+    for (const f of list.slice(0, 12)) {                            // labels for the 12 largest; the rest are outlines
       const d = document.createElement('div'); d.className = 'lbl rowf'; d.textContent = `${RF_NAME[f.t]} ${f.relief > 0 ? '+' : ''}${f.relief.toFixed(1)} m`;
       d.style.borderColor = '#' + RF_COL[f.t].toString(16).padStart(6, '0');
       const o = new CSS2DObject(d); o.userData = { x: f.cx, z: f.cz }; group.add(o); labels.push(o);

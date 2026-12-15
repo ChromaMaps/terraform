@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.1';
-import { ChunkedSource } from './chunked-source.js?v=0.6.1';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.2';
+import { ChunkedSource } from './chunked-source.js?v=0.6.2';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -224,7 +224,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.1 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.2 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -386,22 +386,26 @@ export async function linesAndWater(g) {
 }
 
 // ---------- rights-of-way: berms, swales, trench settlement (from the lidar ground model) ----------
-// Inside each cutline and pipeline corridor (its cleared width plus 4 m), ground standing above or below its
-// surroundings (local relief: height minus the mean over about 16 m) by 0.25 m or more, in elongated patches:
+// Inside each cutline and pipeline corridor (its cleared width plus 4 m, roads and rail left out), ground standing above
+// or below its surroundings (local relief: height minus the mean over about 16 m) in elongated patches 8 m or longer:
+// 0.4 m or more for berms and swales, 0.3 m for trench lows (which must lie within 4 m of a pipeline's centre line):
 //   cross berm   — raised, across the RoW (diversion berms, cross ditches' spoil)
 //   berm         — raised, along the RoW (windrows, spoil, trench crown)
 //   cross swale  — lowered, across the RoW (swales, cobble swales, crossing channels)
 //   trench low   — lowered, along the RoW (trench settlement over a pipe, ditches)
 // Needs a grid of 2 m or finer; at coarser cells these features are one or two cells wide and not reliable.
 export const ROWF = { crossBerm: 1, berm: 2, crossSwale: 3, trench: 4 };
-export function rowFeatures(g, lines, { minRelief = 0.25, minPeak = 0.3 } = {}) {
+export function rowFeatures(g, lines, { minRelief = 0.25, minPeak = 0.4, trenchPeak = 0.3, minLen = 8, maxList = 80 } = {}) {
   if (!lines?.lp) return { list: [], skipped: 'no rights-of-way here' };
   if (g.cell > 2) return { list: [], skipped: `needs a 2 m grid or finer (this one is ${g.cell} m): use High detail or a smaller frame` };
   const { nx, ny, cell, z } = g, N = nx * ny, cx0 = (nx - 1) / 2, cz0 = (ny - 1) / 2;
-  const corr = new Uint8Array(N), dirx = new Float32Array(N), dirz = new Float32Array(N);
+  // corr: corridor kind per cell; pipeD: distance to the nearest pipeline centre line (m); road: road or rail corridor
+  // (embankments and ditches, left out). Cells of several corridors keep the pipeline's.
+  const corr = new Uint8Array(N), dirx = new Float32Array(N), dirz = new Float32Array(N), pipeD = new Float32Array(N).fill(1e9), road = new Uint8Array(N);
   for (let i = 0; i < lines.lk.length; i++) {
-    const kind = lines.lk[i]; if (kind !== KIND.cutline && kind !== KIND.pipeline) continue;
-    const hw = lines.lw[i] / 2 + 4;
+    const kind = lines.lk[i], isRoad = kind === KIND.road || kind === KIND.rail;
+    if (kind !== KIND.cutline && kind !== KIND.pipeline && !isRoad) continue;
+    const hw = isRoad ? lines.lw[i] / 2 + 4 : lines.lw[i] / 2 + 4;
     for (let q = lines.ls[i]; q < lines.ls[i + 1] - 1; q++) {
       const ax = lines.lp[2 * q], az = lines.lp[2 * q + 1], bx = lines.lp[2 * q + 2], bz = lines.lp[2 * q + 3];
       const L = Math.hypot(bx - ax, bz - az); if (L < 1e-3) continue;
@@ -410,8 +414,12 @@ export function rowFeatures(g, lines, { minRelief = 0.25, minPeak = 0.3 } = {}) 
       const j0 = Math.max(0, Math.floor((Math.min(az, bz) - hw) / cell + cz0)), j1 = Math.min(ny - 1, Math.ceil((Math.max(az, bz) + hw) / cell + cz0));
       for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
         const x = (ii - cx0) * cell, zz = (j - cz0) * cell, t = Math.max(0, Math.min(L, (x - ax) * ux + (zz - az) * uz));
-        if (Math.hypot(x - ax - ux * t, zz - az - uz * t) > hw) continue;
-        const k = j * nx + ii; corr[k] = kind; dirx[k] = ux; dirz[k] = uz;
+        const dist = Math.hypot(x - ax - ux * t, zz - az - uz * t); if (dist > hw) continue;
+        const k = j * nx + ii;
+        if (isRoad) { road[k] = 1; continue; }
+        if (kind === KIND.pipeline && dist < pipeD[k]) pipeD[k] = dist;
+        if (corr[k] !== KIND.pipeline) corr[k] = kind;
+        dirx[k] = ux; dirz[k] = uz;
       }
     }
   }
@@ -423,7 +431,7 @@ export function rowFeatures(g, lines, { minRelief = 0.25, minPeak = 0.3 } = {}) 
   }
   const rel = new Float32Array(N), cand = new Int8Array(N);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i; if (!corr[k] || z[k] !== z[k]) continue;
+    const k = j * nx + i; if (!corr[k] || road[k] || z[k] !== z[k]) continue;
     const a = Math.max(0, i - R), b = Math.max(0, j - R), c = Math.min(nx, i + R + 1), d = Math.min(ny, j + R + 1);
     const sum = S[d * W1 + c] - S[b * W1 + c] - S[d * W1 + a] + S[b * W1 + a], cnt = C[d * W1 + c] - C[b * W1 + c] - C[d * W1 + a] + C[b * W1 + a];
     rel[k] = z[k] - sum / cnt;
@@ -438,15 +446,21 @@ export function rowFeatures(g, lines, { minRelief = 0.25, minPeak = 0.3 } = {}) 
     if (cells.length < minCells || cells.length > 20000) continue;
     let peak = 0, rdx = 0, rdz = 0, row = 0;
     for (const k of cells) { peak = Math.max(peak, Math.abs(rel[k])); rdx += dirx[k]; rdz += dirz[k]; row = corr[k]; }
-    if (peak < minPeak) continue;
+    if (peak < Math.min(minPeak, trenchPeak)) continue;
     const box = obb(cells.map(k => [((k % nx) - cx0) * cell, (((k / nx) | 0) - cz0) * cell])); if (!box) continue;
     const hl = box.hl + cell / 2, hw = box.hw + cell / 2;
-    if (2 * hl < 6 || hl / hw < 2) continue;                         // elongated, 6 m or longer
+    if (2 * hl < minLen || hl / hw < 2) continue;                    // elongated, 8 m or longer
     const rl = Math.hypot(rdx, rdz) || 1, across = Math.abs(box.ux * rdx / rl + box.uz * rdz / rl) < Math.cos(35 * Math.PI / 180);
     const t = sign > 0 ? (across ? ROWF.crossBerm : ROWF.berm) : (across ? ROWF.crossSwale : ROWF.trench);
+    if (t === ROWF.berm && 2 * hl < 15) continue;                    // berms along the RoW: 15 m or longer
+    if (t !== ROWF.trench && peak < minPeak) continue;              // 0.4 m for berms and swales, 0.3 m for trench lows
+    if (t === ROWF.trench) {                                         // trench lows: over a pipe (within 4 m of its centre line)
+      let near = 0; for (const k of cells) if (pipeD[k] <= 4) near++;
+      if (near < cells.length * 0.6) continue;
+    }
     for (const k of cells) mask[k] = t;
     list.push({ t, cx: box.cx, cz: box.cz, ux: box.ux, uz: box.uz, hl, hw, relief: +(sign * peak).toFixed(2), row, len: +(2 * hl).toFixed(1) });
   }
   list.sort((a, b) => Math.abs(b.relief) * b.len - Math.abs(a.relief) * a.len);
-  return { list: list.slice(0, 300), mask };
+  return { list: list.slice(0, maxList), mask, found: list.length };
 }
