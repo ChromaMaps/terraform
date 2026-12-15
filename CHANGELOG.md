@@ -219,3 +219,16 @@ Landmarks and structures.
 - Fix: structures failed to place (localizer)
 - Survey labels no longer say HRDEM outside Canada
 - Tested: Westminster 900 m builds with 40 bridges, 1,246 building parts, London Eye 137 m and 3,287 trees (was 15,330); Edmonton downtown 1.5 km unchanged
+
+## v0.6.15–v0.6.17 — 2026-12-14
+
+- Frame panel moved to the right and made shorter; search results sit above all panels; zoom and scale bottom left
+- Layers card rewritten in plain words: branches fold open; options are two-way toggles with a short explanation
+  (Outline position: As mapped / Match lidar; Tree and roof detail: Normal / Sharp; Roof colour: Plain / From imagery)
+- Roof colour from the imagery (median of points over each roof, tree crowns skipped); walls get a faint tint
+- Tanks: a round outline alone no longer makes a tank. A tank is tagged as one, or is an unnamed round building with no
+  floors, levels or town use (Westminster 4 false tanks to 1)
+- Power lines: lattice towers (transmission) or wood poles (distribution) at each mapped support, height from voltage,
+  turned across the line, wires sagging between them; own layer switch. OpenStreetMap via Overpass, Overture fallback
+- Railway track on mapped rail lines (not bridges or tunnels): ballast bed, sleepers every 65 cm, two rails
+- Saved site context version 13
