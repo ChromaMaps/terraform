@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.5.9">
+<link rel="stylesheet" href="./styles.css?v=0.6.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -133,10 +133,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.5.9';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.5.9';
-import { createViewer } from './viewer3d.js?v=0.5.9';
+import * as TC from './terrain-core.js?v=0.6.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.0';
+import { createViewer } from './viewer3d.js?v=0.6.0';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
+import { ChunkedSource } from './chunked-source.js?v=0.6.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -223,13 +224,13 @@ onStyle(() => {
   scheduleCoverage(0);
 });
 
-// Pipelines (AER, built in as data/pipelines.pmtiles) on the map from zoom 9, under the frame. Nothing if the file is not there.
-const PIPES_URL = new URL('./data/pipelines.pmtiles', location.href).href;
+// Pipelines (AER, built in: data/pipelines.json lists the parts) on the map from zoom 9, under the frame.
 async function addPipelines() {
   try {
-    const p = new PMTiles(PIPES_URL), meta = await p.getMetadata();
+    const src = await ChunkedSource.open(new URL('./data/pipelines.json', location.href).href);
+    const p = new PMTiles(src), meta = await p.getMetadata();
     const proto = new Protocol(); proto.add(p); maplibregl.addProtocol('pmtiles', proto.tile);
-    map.addSource('pipes', { type: 'vector', url: `pmtiles://${PIPES_URL}` });
+    map.addSource('pipes', { type: 'vector', url: `pmtiles://${src.getKey()}` });
     for (const l of meta.vector_layers || []) {
       const filter = ['==', ['geometry-type'], 'LineString'];
       map.addLayer({ id: `pipes-case-${l.id}`, type: 'line', source: 'pipes', 'source-layer': l.id, minzoom: 9, filter, paint: { 'line-color': '#1d2a31', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 15, 4.5] } }, 'frame-shade');

@@ -8,7 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.5.9';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.0';
+import { ChunkedSource } from './chunked-source.js?v=0.6.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -20,14 +21,14 @@ export const KIND = { road: 1, stream: 2, intermittent: 3, rail: 4, cutline: 5, 
 // Cleared width assumed for each right-of-way type, metres.
 export const ROW_WIDTH = { cutline: 6, pipeline: 20 };
 
-// Pipelines: AER pipelines as PMTiles (built by GeoDesk). Built in: data/pipelines.pmtiles on this site, read by
-// range requests (only the tiles a site needs). A file loaded from the user's computer replaces it.
-export const PIPELINES_URL = new URL('./data/pipelines.pmtiles', import.meta.url).href.replace(/\?.*$/, '');
+// Pipelines: AER pipelines as PMTiles (built by GeoDesk), built in as data/pipelines.pmtiles.part0, .part1 … listed in
+// data/pipelines.json (GitHub Pages' 100 MB file limit), read by range requests: only the tiles a site needs.
+export const PIPELINES_MANIFEST = new URL('./data/pipelines.json', import.meta.url).href.replace(/\?.*$/, '');
 let pipelinesTiles = null, builtIn = null;
 export function setPipelinesFile(file) { pipelinesTiles = file ? new PMTiles(new FileSource(file)) : null; return !!file; }
 function pipelinesSource() {
   if (pipelinesTiles) return Promise.resolve(pipelinesTiles);
-  return builtIn ??= (async () => { const p = new PMTiles(PIPELINES_URL); await p.getHeader(); return p; })().catch(() => null);
+  return builtIn ??= (async () => { const p = new PMTiles(await ChunkedSource.open(PIPELINES_MANIFEST)); await p.getHeader(); return p; })().catch(() => null);
 }
 
 let overture = null;
@@ -223,7 +224,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.5.9 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.0 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {

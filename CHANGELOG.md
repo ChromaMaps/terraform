@@ -162,3 +162,7 @@ Compared with LANDFORM at Enbridge Cheecham.
   - Coverage badge: "Lidar about 1.6 m · National lidar through Mapterhorn" outside Canada; 30 m otherwise.
   - Search is worldwide; coordinates take N/S/E/W letters and signs (no more guessing that a positive longitude means west); UTM takes any zone 1–60 with a latitude band (C–M south).
   - Tested with mocked servers: a Swiss site builds from Mapterhorn z15 (2 m cells, no NRCan requests); a Wellington site from Copernicus 30 m.
+
+## v0.6.0 — 2026-12-14 · pipelines built in
+
+- AER pipelines built in: GeoDesk's `pipelines.pmtiles` (146 MB) split into two parts under GitHub's 100 MB limit (`data/pipelines.pmtiles.part0`, `.part1`, listed in `data/pipelines.json`) and read as one archive by `chunked-source.js` with range requests. Shown on the 2D map from zoom 9 and in 3D on every look. Tested: header and zoom 13 tiles at Cheecham (322 segments) and Horse River, and a read across the two parts.

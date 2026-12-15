@@ -1,0 +1,17 @@
+{
+ "name": "AER pipelines (GeoDesk)",
+ "total": 145908795,
+ "sha256_16": "94f747adbb87dccc",
+ "parts": [
+  {
+   "url": "pipelines.pmtiles.part0",
+   "size": 76000000
+  },
+  {
+   "url": "pipelines.pmtiles.part1",
+   "size": 69908795
+  }
+ ],
+ "source": "Alberta Energy Regulator, Enhanced Pipeline dataset, via GeoDesk",
+ "built": "2026-11"
+}
