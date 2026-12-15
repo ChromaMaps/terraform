@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.3';
-import { $, fmt, work } from './app-shared.js?v=0.6.3';
+import * as TC from './terrain-core.js?v=0.6.4';
+import { $, fmt, work } from './app-shared.js?v=0.6.4';
 
 export function createViewer() {
   return (() => {
@@ -44,6 +44,7 @@ export function createViewer() {
     model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
     hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
   });
   const mats = mkMats(), mats30 = mkMats();
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
@@ -55,7 +56,10 @@ export function createViewer() {
 
   function dispose() {
     if (!M) return;
-    for (const o of [M.mesh, M.walls, M.bottom, M.mesh30]) o?.geometry.dispose();
+    for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
+    $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true;
+    for (const c of Object.values(M.cmpModels || {})) c.mesh.geometry.dispose();
+    disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
@@ -134,10 +138,9 @@ export function createViewer() {
       if (M !== model) return;
       M.g.z30 = x.z30;
       if (x.mesh30) {
-        const mesh30 = new THREE.Mesh(terrainGeo(x.mesh30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false;
-        if (M.uv1) mesh30.geometry.setAttribute('uv1', new THREE.BufferAttribute(M.uv1, 2));
-        group.add(mesh30); M.mesh30 = mesh30; M.hs30Canvas = x.hs30Canvas;
-        composeTextures(); applyLook();
+        const label = M.g.usTiles?.length || TC.inUS(M.g.frame) ? 'USGS 30 m (national)' : TC.nearCanada(M.g.frame) ? 'MRDEM 30 m (national)' : 'Copernicus 30 m (global)';
+        addCompareModel('30m', x.mesh30, x.hs30Canvas, label, x.z30);
+        if (!M.cmpKey) compareWith('30m', { open: false });
       }
       $('cmpBtn').disabled = !M.mesh30;
     } catch (err) { console.warn('Extras failed', err); }
@@ -477,29 +480,170 @@ export function createViewer() {
     dirty = true;
   }
 
-  // ---------- pipelines: centre lines draped on the ground, 3 px wide, in every look (imagery too) ----------
-  const pipeMat = new LineMaterial({ color: 0xd9622b, linewidth: 3, worldUnits: false, depthTest: true });
-  function disposePipes() { if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose(); M.pipes = null; }
+  // ---------- pipelines: draped on the ground (or at depth of cover, seen through the ground), coloured by substance ----------
+  // Click one for its licence, operator, substance, size and status, a ground profile along it with crossings, and
+  // chainage every 100 m from where it enters the model. Crossings with roads and streams are marked on the ground.
+  const pipeMat = new LineMaterial({ vertexColors: true, linewidth: 3, worldUnits: false, depthTest: true });
+  const selMat = new LineMaterial({ color: 0xffd24a, linewidth: 6, worldUnits: false, depthTest: false });
+  const COVER = 1.2;                                                // depth of cover, metres (AER minimum is 0.6–1.2 m)
+  let xray = false;
+  const SUB_COL = [[/sour/i, 0xb07a10], [/natural gas|fuel gas|misc.*gas|gas/i, 0xe8c547], [/crude|oil$|^oil/i, 0x5b3a29], [/effluent|multi/i, 0x8e5aa8],
+    [/salt water|produced water/i, 0x2f6f8f], [/water/i, 0x3a8fd6], [/hvp|lvp|ngl|condensate|product/i, 0xd9622b]];
+  const subColor = p => { for (const [re, c] of SUB_COL) if (re.test(p?.sub || '')) return c; return 0xe8793a; };
+  const pipeKey = p => p ? `${p.lic || '?'}-${p.line || '?'}` : '?';
+  function disposePipes() {
+    if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose();
+    if (M.pipes.cross) { things.remove(M.pipes.cross); M.pipes.cross.geometry.dispose(); }
+    disposeSel(); M.pipes = null;
+  }
+  // Join polylines that meet end to end (pieces cut at tile edges).
+  function joinLines(list) {
+    const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5, out = list.map(p => p.slice());
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let a = 0; a < out.length && !merged; a++) for (let b = 0; b < out.length && !merged; b++) {
+        if (a === b) continue; const A = out[a], B = out[b];
+        if (close(A[A.length - 1], B[0])) { out[a] = A.concat(B.slice(1)); out.splice(b, 1); merged = true; }
+        else if (close(A[A.length - 1], B[B.length - 1])) { out[a] = A.concat(B.slice(0, -1).reverse()); out.splice(b, 1); merged = true; }
+        else if (close(A[0], B[0])) { out[a] = B.slice(1).reverse().concat(A); out.splice(b, 1); merged = true; }
+      }
+    }
+    return out;
+  }
+  // Where segment a–b meets c–d: fraction along a–b, or null.
+  const segHit = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s2 = [d[0] - c[0], d[1] - c[1]], den = r[0] * s2[1] - r[1] * s2[0]; if (Math.abs(den) < 1e-9) return null;
+    const t = ((c[0] - a[0]) * s2[1] - (c[1] - a[1]) * s2[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null; };
+  const polyOf = (L, i) => { const p = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) p.push([L.lp[2 * q], L.lp[2 * q + 1]]); return p; };
+  // Crossings of a polyline with roads, streams and other pipelines: [{ s (m along), kind: 'road'|'stream'|'pipe', x, z, name }]
+  function crossingsOf(poly, L, selfKey) {
+    const out = [], bb = p => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of p) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return [x0, z0, x1, z1]; };
+    const B = bb(poly);
+    for (let i = 0; i < L.lk.length; i++) {
+      const k = L.lk[i], kind = k === 1 || k === 4 ? 'road' : k === 2 || k === 3 ? 'stream' : k === 6 ? 'pipe' : null; if (!kind) continue;
+      if (kind === 'pipe' && pipeKey(L.lprops?.[i]) === selfKey) continue;
+      const q = polyOf(L, i), C = bb(q); if (C[0] > B[2] || C[2] < B[0] || C[1] > B[3] || C[3] < B[1]) continue;
+      let s0 = 0;
+      for (let a = 0; a < poly.length - 1; a++) {
+        const len = Math.hypot(poly[a + 1][0] - poly[a][0], poly[a + 1][1] - poly[a][1]);
+        for (let c = 0; c < q.length - 1; c++) { const t = segHit(poly[a], poly[a + 1], q[c], q[c + 1]);
+          if (t !== null) out.push({ s: s0 + t * len, kind, x: poly[a][0] + (poly[a + 1][0] - poly[a][0]) * t, z: poly[a][1] + (poly[a + 1][1] - poly[a][1]) * t, name: kind === 'pipe' ? `${pipeKey(L.lprops?.[i])} ${L.lprops?.[i]?.sub || ''}` : '' }); }
+        s0 += len;
+      }
+    }
+    // one crossing per feature and place (pieces of one road can repeat it)
+    return out.sort((a, b) => a.s - b.s).filter((c, n, arr) => !arr.slice(0, n).some(d => d.kind === c.kind && Math.abs(d.s - c.s) < 3));
+  }
   function makePipes() {
     disposePipes();
     const L = M.ctx?.lines; if (!L?.lk) return;
-    const xz = [];
+    const xz = [], col = [], segKey = [], groups = new Map(), c = new THREE.Color();
     for (let i = 0; i < L.lk.length; i++) {
       if (L.lk[i] !== 6) continue;
+      const pr = L.lprops?.[i] || null, key = pipeKey(pr), live = !pr?.st || /operat/i.test(pr.st);
+      if (!groups.has(key)) groups.set(key, { props: pr, pieces: [] });
+      groups.get(key).pieces.push(polyOf(L, i));
+      c.setHex(subColor(pr)); if (!live) c.lerp(new THREE.Color(0xffffff), 0.55);   // abandoned, discontinued: paler
       for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {             // segments in about 2 m steps, so they follow the ground
         const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
         for (let k = 0; k < n; k++) {
           const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
           if (groundAt(x0, z0) !== groundAt(x0, z0) || groundAt(x1, z1) !== groundAt(x1, z1)) continue;   // on the model only
-          xz.push(x0, z0, x1, z1);
+          xz.push(x0, z0, x1, z1); col.push(c.r, c.g, c.b, c.r, c.g, c.b); segKey.push(key);
         }
       }
     }
     if (!xz.length) return;
-    const line = new LineSegments2(new LineSegmentsGeometry(), pipeMat); line.renderOrder = 3;
-    M.pipes = { line, xz: new Float32Array(xz) }; things.add(line);
-    line.visible = layers.rows; placeThings();
+    const geo = new LineSegmentsGeometry(); const line = new LineSegments2(geo, pipeMat); line.renderOrder = 3;
+    // crossings with roads and streams, as small discs on the ground
+    const cross = []; for (const [key, gr] of groups) for (const poly of joinLines(gr.pieces)) for (const x of crossingsOf(poly, L, key)) if (x.kind !== 'pipe' && groundAt(x.x, x.z) === groundAt(x.x, x.z)) cross.push(x);
+    let crossMesh = null;
+    if (cross.length) {
+      const disc = new THREE.CylinderGeometry(2.2, 2.2, 0.5, 16); disc.translate(0, 0.25, 0);
+      crossMesh = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), cross.length);
+      cross.forEach((x, n) => crossMesh.setColorAt(n, new THREE.Color(x.kind === 'road' ? 0x4f5a62 : 0x3a8fd6)));
+      things.add(crossMesh);
+    }
+    M.pipes = { line, xz: new Float32Array(xz), col: new Float32Array(col), segKey, groups, cross, crossMesh };
+    things.add(line); line.visible = layers.rows; if (crossMesh) crossMesh.visible = layers.rows;
+    const nr = cross.filter(x => x.kind === 'road').length, ns = cross.length - nr;
+    if (groups.size) $('info3d').innerHTML += `<br>${fmt(groups.size)} pipelines (click one for details)${cross.length ? `; crossings: ${nr} road, ${ns} stream` : ''}`;
+    $('xrayBtn').classList.remove('hidden');
+    placeThings();
   }
+  // Pipelines at depth of cover with the ground made see-through, or draped on the ground.
+  function setXray(on) {
+    xray = on; $('xrayBtn').classList.toggle('on', on);
+    for (const m of [...Object.values(mats), ...Object.values(mats30), wallMat]) { m.transparent = on; m.opacity = on ? 0.38 : 1; m.depthWrite = !on; m.needsUpdate = true; }
+    if (on) status(`Pipelines at ${COVER} m depth of cover, ground see-through`, 3500);
+    placeThings();
+  }
+  const pipeY = (gnd) => (gnd === gnd ? gnd : 0) * ex + (xray ? -COVER : 0.4);
+
+  // ---------- selected pipeline: highlight, chainage, info card with a ground profile ----------
+  function disposeSel() {
+    if (!M?.sel) return; things.remove(M.sel.line); M.sel.line.geometry.dispose(); M.sel.labels.forEach(l => { l.element.remove(); things.remove(l); });
+    M.sel = null; $('pipeInfo').classList.add('hidden');
+  }
+  function selectPipe(key) {
+    disposeSel(); if (!M?.pipes) return;
+    const gr = M.pipes.groups.get(key); if (!gr) return;
+    const L = M.ctx.lines, polys = joinLines(gr.pieces).map(p => {     // the parts of the line on the model
+      const on = []; for (let k = 0; k < p.length - 1; k++) { const [ax, az] = p[k], [bx, bz] = p[k + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let q = 0; q < n; q++) { const x = ax + (bx - ax) * q / n, z = az + (bz - az) * q / n; if (groundAt(x, z) === groundAt(x, z)) on.push([x, z]); } }
+      return on; }).filter(p => p.length > 2).sort((a, b) => b.length - a.length);
+    if (!polys.length) return;
+    const poly = polys[0], xz = [];
+    for (let k = 0; k < poly.length - 1; k++) xz.push(...poly[k], ...poly[k + 1]);
+    const line = new LineSegments2(new LineSegmentsGeometry(), selMat); line.renderOrder = 4; things.add(line);
+    // chainage every 100 m from where it enters the model
+    const labels = []; let s = 0, next = 100;
+    for (let k = 0; k < poly.length - 1; k++) {
+      const d = Math.hypot(poly[k + 1][0] - poly[k][0], poly[k + 1][1] - poly[k][1]);
+      while (s + d >= next && labels.length < 60) { const t = (next - s) / d, x = poly[k][0] + (poly[k + 1][0] - poly[k][0]) * t, z = poly[k][1] + (poly[k + 1][1] - poly[k][1]) * t;
+        const el = document.createElement('div'); el.className = 'lbl kp'; el.textContent = `${(next / 1000).toFixed(1)} km`;
+        const o = new CSS2DObject(el); o.userData = { x, z }; things.add(o); labels.push(o); next += 100; }
+      s += d;
+    }
+    M.sel = { key, line, xz: new Float32Array(xz), labels, poly, length: s };
+    placeThings();
+    showPipeInfo(gr.props, poly, crossingsOf(poly, L, key), s);
+  }
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function showPipeInfo(p, poly, cross, len) {
+    const box = $('pipeInfo'), g = M.g;
+    // ground profile every 2 m along the line (true heights), pipe at depth of cover, crossings marked
+    const prof = []; let s = 0;
+    for (let k = 0; k < poly.length; k++) { if (k) s += Math.hypot(poly[k][0] - poly[k - 1][0], poly[k][1] - poly[k - 1][1]); const h = groundAt(poly[k][0], poly[k][1]); if (h === h) prof.push([s, h + g.zmin]); }
+    const W = 360, H = 120, P = 26, zs = prof.map(q => q[1]), z0 = Math.min(...zs) - COVER - 1, z1 = Math.max(...zs) + 1;
+    const X = v => P + (v / Math.max(1, len)) * (W - P - 6), Y = v => H - 16 - (v - z0) / Math.max(1, z1 - z0) * (H - 26);
+    const path = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join('');
+    const pipe = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b - COVER).toFixed(1)}`).join('');
+    const ck = { road: ['#4f5a62', 'R'], stream: ['#3a8fd6', 'S'], pipe: ['#d9622b', 'P'] };
+    const marks = cross.map(c => `<g><line x1="${X(c.s)}" x2="${X(c.s)}" y1="10" y2="${H - 16}" stroke="${ck[c.kind][0]}" stroke-dasharray="2 2"/><text x="${X(c.s)}" y="9" text-anchor="middle" font-size="8" fill="${ck[c.kind][0]}">${ck[c.kind][1]}</text><title>${c.kind === 'pipe' ? 'Pipeline ' + esc(c.name) : c.kind} at ${(c.s / 1000).toFixed(2)} km</title></g>`).join('');
+    const row = (k, v) => v === undefined || v === null || v === '' ? '' : `<div class="row"><span class="k">${k}</span><b>${esc(v)}</b></div>`;
+    const nc = k => cross.filter(c => c.kind === k).length;
+    box.innerHTML = `<button class="xbtn" id="pipeClose" type="button" aria-label="Close">✕</button>
+      <h3>Licence ${esc(p?.lic)} · line ${esc(p?.line)}</h3><p class="sub">${esc(p?.co || 'Operator not listed')}</p>
+      ${row('Substance', p?.sub)}${row('Status', p?.st)}${row('Outside diameter', p?.od ? `${p.od} mm` : '')}${row('Material', p?.mat)}${row('MAOP', p?.maop ? `${fmt(p.maop)} kPa` : '')}${row('H₂S', p?.h2s ? `${p.h2s} mol/kmol` : '')}${row('From – to', p?.from && p?.to ? `${p.from} – ${p.to}` : '')}${row('Licensed length', p?.len ? `${p.len} km` : '')}
+      <h4>Profile in this model · ${(len / 1000).toFixed(2)} km</h4>
+      <svg viewBox="0 0 ${W} ${H}" class="prof"><path d="${path}" fill="none" stroke="#56636a" stroke-width="1.5"/><path d="${pipe}" fill="none" stroke="${'#' + subColor(p).toString(16).padStart(6, '0')}" stroke-width="2" stroke-dasharray="5 3"/>${marks}
+        <text x="${P}" y="${H - 3}" font-size="9" fill="#56636a">0</text><text x="${W - 6}" y="${H - 3}" font-size="9" fill="#56636a" text-anchor="end">${(len / 1000).toFixed(2)} km</text>
+        <text x="2" y="${Y(z1) + 8}" font-size="9" fill="#56636a">${z1.toFixed(0)}</text><text x="2" y="${Y(z0)}" font-size="9" fill="#56636a">${z0.toFixed(0)}</text></svg>
+      <p class="sub">Ground (grey) and pipe at ${COVER} m cover (dashed). Crossings: ${nc('road')} road, ${nc('stream')} stream, ${nc('pipe')} pipeline. Chainage is from where the line enters this model; the line runs on outside it.</p>`;
+    box.classList.remove('hidden');
+    $('pipeClose').onclick = disposeSel;
+  }
+  // click (not drag) on a pipeline
+  const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
+  let downAt = null;
+  renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !M?.pipes || !M.pipes.line.visible) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); ray.camera = cam;
+    const hit = ray.intersectObject(M.pipes.line)[0];
+    if (hit && hit.faceIndex != null) selectPipe(M.pipes.segKey[hit.faceIndex]); else if (M.sel) disposeSel();
+  });
 
   // ---------- rights-of-way features: outlines draped on the ground, with labels ----------
   const RF_COL = { 1: 0xff9f43, 2: 0xf6c177, 3: 0x4fc3f7, 4: 0xff5c5c }, RF_NAME = { 1: 'Cross berm', 2: 'Berm', 3: 'Cross swale', 4: 'Trench low' };
@@ -568,10 +712,18 @@ export function createViewer() {
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
     }
-    if (M.pipes) {                                                  // pipeline lines 0.4 m above the exaggerated ground
+    if (M.pipes) {                                                  // pipelines 0.4 m above the ground, or at depth of cover in x-ray
       const xz = M.pipes.xz, pts = new Float32Array(xz.length / 2 * 3);
-      for (let i = 0; i < xz.length / 2; i++) { const gnd = groundAt(xz[2 * i], xz[2 * i + 1]); pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.4; pts[3 * i + 2] = xz[2 * i + 1]; }
-      M.pipes.line.geometry.setPositions(pts);
+      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])); pts[3 * i + 2] = xz[2 * i + 1]; }
+      M.pipes.line.geometry.setPositions(pts); M.pipes.line.geometry.setColors(M.pipes.col);
+      if (M.pipes.crossMesh) M.pipes.cross.forEach((x, n) => { const gnd = groundAt(x.x, x.z); tmpP.set(x.x, (gnd === gnd ? gnd : 0) * ex, x.z); tmpS.set(1, 1, 1); tmpM.compose(tmpP, tmpQ, tmpS); M.pipes.crossMesh.setMatrixAt(n, tmpM); });
+      if (M.pipes.crossMesh) M.pipes.crossMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (M.sel) {
+      const xz = M.sel.xz, pts = new Float32Array(xz.length / 2 * 3);
+      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])) + 0.1; pts[3 * i + 2] = xz[2 * i + 1]; }
+      M.sel.line.geometry.setPositions(pts);
+      for (const o of M.sel.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 4, o.userData.z); }
     }
     if (M.rowf) {                                                   // outlines 0.25 m above the exaggerated ground
       const p = M.rowf.lines.geometry.attributes.position, xz = M.rowf.xz;
@@ -641,10 +793,44 @@ export function createViewer() {
     return M.imagery;
   }
 
+  // ---------- comparison models: the 30 m national model or another lidar survey, on the same grid ----------
+  function addCompareModel(key, mesh, hsCanvas, label, z) {
+    M.cmpModels ??= {};
+    if (M.cmpModels[key]) return;
+    const m = new THREE.Mesh(terrainGeo(mesh), mats30.model); m.castShadow = m.receiveShadow = true; m.visible = false;
+    if (M.uv1) m.geometry.setAttribute('uv1', new THREE.BufferAttribute(M.uv1, 2));
+    group.add(m); M.cmpModels[key] = { mesh: m, hsCanvas, label, z };
+  }
+  function compareWith(key, { open = true } = {}) {
+    const c = M?.cmpModels?.[key]; if (!c) return false;
+    if (M.mesh30 && M.mesh30 !== c.mesh) M.mesh30.visible = false;
+    M.mesh30 = c.mesh; M.hs30Canvas = c.hsCanvas; M.cmpLabel = c.label; M.cmpZ = c.z; M.cmpKey = key;
+    $('cmpBtn').disabled = false; document.querySelector('[data-look="change"]').disabled = !c.z;
+    composeTextures(); applyLook();
+    if (open) setCompare(true); else applyClipping();
+    return true;
+  }
+  // Change: main model minus the comparison model (newer minus older), on the hillshade. Blue: higher now; red: lower now.
+  function changeCanvas() {
+    const { g } = M, z2 = M.cmpZ, cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.ny;
+    const c = cv.getContext('2d'); c.drawImage(M.hsCanvas, 0, 0, g.nx, g.ny);
+    const im = c.getImageData(0, 0, g.nx, g.ny), d = im.data;
+    for (let k = 0; k < g.z.length; k++) {
+      const dz = g.z[k] - z2[k]; if (!(dz === dz) || Math.abs(dz) < 0.1) continue;
+      const a = Math.min(1, Math.abs(dz) / 1.5) * 0.85, col = dz > 0 ? [59, 127, 196] : [194, 73, 61];
+      for (let q = 0; q < 3; q++) d[4 * k + q] = d[4 * k + q] * (1 - a) + col[q] * a;
+    }
+    c.putImageData(im, 0, 0); return cv;
+  }
+
   function applyLook() {
     if (!M) return;
-    const key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
-    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key];
+    let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
+    if (key === 'change' && !M.cmpZ) key = 'hillshade';
+    if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose();
+      status(`Change against ${M.cmpLabel}: blue higher now, red lower now (full colour at 1.5 m)`); }
+    else if (/^Change against/.test($('imgNote').textContent)) status(null);
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : key];
     M.mesh.castShadow = key !== 'hillshade';
     applyClipping(); dirty = true;
   }
@@ -676,7 +862,7 @@ export function createViewer() {
         M.cmpLabels = [mk(), mk()];
       }
       const [a, b] = M.cmpLabels, y = M.m.relief * 1.05 + 10, D = M.m.depth;
-      a.element.textContent = M.g.usTiles?.length || TC.inUS(M.g.frame) ? 'USGS 30 m (national)' : TC.nearCanada(M.g.frame) ? 'MRDEM 30 m (national)' : 'Copernicus 30 m (global)';
+      a.element.textContent = M.cmpLabel || '30 m model';
       b.element.textContent = `${M.g.source.startsWith('HRDEM') ? `Lidar ${M.g.source.replace('HRDEM ', '')}` : M.g.source}${M.survey ? ` · ${M.survey.name}` : ''}`;
       a.position.set((-W / 2 + sx) / 2, y, -D / 2); b.position.set((sx + W / 2) / 2, y, -D / 2);
       a.visible = split > 0.12; b.visible = split < 0.88;
@@ -717,7 +903,7 @@ export function createViewer() {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
     labelR.setSize(w, h);
-    persp.aspect = w / h; persp.updateProjectionMatrix(); pipeMat.resolution.set(w, h);
+    persp.aspect = w / h; persp.updateProjectionMatrix(); pipeMat.resolution.set(w, h); selMat.resolution.set(w, h);
     ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix();
     dirty = true;
   }
@@ -755,6 +941,7 @@ export function createViewer() {
   $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
   $('resetBtn').onclick = () => setView(view);
   $('cmpBtn').onclick = () => setCompare(!compareOn);
+  $('xrayBtn').onclick = () => setXray(!xray);
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
   $('layersBtn').onclick = e => { e.stopPropagation(); $('layersPnl').classList.toggle('hidden'); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); } });
@@ -764,7 +951,7 @@ export function createViewer() {
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
-    if (cb.dataset.layer === 'rows' && M.pipes) M.pipes.line.visible = cb.checked;
+    if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
     if (cb.dataset.layer === 'roads') for (const b of M.bridges || []) b.visible = cb.checked;
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows'].includes(cb.dataset.layer)) composeTextures();
@@ -788,6 +975,6 @@ export function createViewer() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|rights-of-way|Berms and swales|bridge/.test(l)).join('<br>');
     loadContext();
   }
-  return { setModel, setExtras, status, reloadContext, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

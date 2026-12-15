@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.3">
+<link rel="stylesheet" href="./styles.css?v=0.6.4">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -97,7 +97,7 @@
   <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
 </div>
 <div id="imgNote" class="hidden" role="status"></div>
-<div id="cmpBar" class="hidden"><span>30 m model</span><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
+<div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
   <label><input type="checkbox" data-layer="buildings" checked> Buildings <small>Overture · lidar heights</small></label>
   <label><input type="checkbox" data-layer="trees" checked> Trees <small>lidar canopy · imagery</small></label>
@@ -112,6 +112,7 @@
     <button type="button" data-look="model" class="on">Model</button>
     <button type="button" data-look="imagery">Imagery</button>
     <button type="button" data-look="hillshade">Hillshade</button>
+    <button type="button" data-look="change" disabled title="Change between this model and the one compared: blue higher now, red lower now">Change</button>
   </div>
   <label class="vx">Vertical × <b id="vxVal">1.5</b><input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration"></label>
   <div class="seg" role="group" aria-label="View">
@@ -125,19 +126,24 @@
     <svg viewBox="0 0 20 20"><path d="M10 2v16 M3 5h5v10H3z M12 5h5v10h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Compare</span></button>
   <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
     <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
+  <button type="button" id="xrayBtn" class="gb hidden" title="Pipelines at depth of cover, ground see-through">
+    <svg viewBox="0 0 20 20"><path d="M2 8h16 M2 13h16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg><span class="t">Below ground</span></button>
+  <button type="button" id="hiBtn" class="gb hidden" title="Rebuild this site at High detail (finer cells), keeping the view">
+    <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h2v2h-2z M15 12h2v2h-2z M12 15h2v2h-2z M15 15h2v2h-2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">High detail</span></button>
   <button type="button" id="resetBtn" class="gb" title="Reset view">
     <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
 </div>
 
+<div id="pipeInfo" class="hidden" role="dialog" aria-label="Pipeline"></div>
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.3';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.3';
-import { createViewer } from './viewer3d.js?v=0.6.3';
+import * as TC from './terrain-core.js?v=0.6.4';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.4';
+import { createViewer } from './viewer3d.js?v=0.6.4';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.3';
+import { ChunkedSource } from './chunked-source.js?v=0.6.4';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };
@@ -434,8 +440,9 @@ function stepUI(id, state, detail) {
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
   if (detail != null) li.querySelector('small').textContent = detail;
   if (document.body.classList.contains('mode3d') && building) {
-    if (id === 'read' && state === 'run') V.status(`Preview shown · reading full lidar detail… ${detail || ''}`);
-    if (id === 'mesh' && state === 'run') V.status('Preview shown · building full-detail model…');
+    const what = building?.hi ? 'Building at High detail' : 'Preview shown';
+    if (id === 'read' && state === 'run') V.status(`${what} · reading lidar… ${detail || ''}`);
+    if (id === 'mesh' && state === 'run') V.status(`${what} · building the model…`);
   }
 }
 // On phones the frame panel folds down to its title, the lidar badge and Build.
@@ -449,10 +456,11 @@ $('buildFold').onclick = () => foldBuild(!$('buildPnl').classList.contains('min'
 $('buildBtn').onclick = () => build();
 try { $('fastSrc').checked = localStorage.getItem('terraform.fastSource') !== '0'; } catch { $('fastSrc').checked = true; }
 $('fastSrc').onchange = () => { try { localStorage.setItem('terraform.fastSource', $('fastSrc').checked ? '1' : '0'); } catch {} };
-async function build({ maxCells: forceCells } = {}) {
+// keepView: rebuild from the 3D view (High detail) without the preview, keeping the camera.
+async function build({ maxCells: forceCells, keepView = false } = {}) {
   if (building) return;
   const f = frame;
-  building = f; $('buildBtn').disabled = true;
+  building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `${fmt(f.width)} m across` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
@@ -461,7 +469,8 @@ async function build({ maxCells: forceCells } = {}) {
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
     const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
-    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    if (keepView) V.status('Building at High detail…');
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, preview: !keepView, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
       $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Reading full lidar detail…`;
@@ -480,8 +489,9 @@ async function build({ maxCells: forceCells } = {}) {
     const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? 'HRDEM (project not listed)' : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
-    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown, savedImagery });
+    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
+    setupCompare(g, f); setupHigh(g, maxCells);
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode('3d');
@@ -489,7 +499,39 @@ async function build({ maxCells: forceCells } = {}) {
     console.error(err);
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
-  } finally { building = false; $('buildBtn').disabled = false; }
+  } finally { building = false; $('buildBtn').disabled = false; $('hiBtn').disabled = false; }
+}
+
+// ---------- High detail from the 3D view: shown when the model was built coarser than its lidar allows ----------
+const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
+function setupHigh(g, used) {
+  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
+  let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
+  const can = native && used < HIGH_CELLS() && cell < g.cell;
+  $('hiBtn').classList.toggle('hidden', !can);
+  $('hiBtn').title = can ? `Rebuild at High detail: ${cell} m cells instead of ${g.cell} m (about ${Math.round((g.cell / cell) ** 2)}× the data), keeping the view` : '';
+}
+$('hiBtn').onclick = () => {
+  detail = 'high'; document.querySelectorAll('[data-detail]').forEach(x => x.classList.toggle('on', x.dataset.detail === 'high')); gridEstimate();
+  build({ maxCells: HIGH_CELLS(), keepView: true });
+};
+
+// ---------- compare with: the 30 m model or an older lidar survey of the same site ----------
+function setupCompare(g, f) {
+  const sel = $('cmpWith'), older = (g.projects || []).slice(1).filter(p => p.hrefs?.length);
+  sel.innerHTML = '<option value="30m">30 m model</option>' + older.map(p => `<option value="${p.id}">Lidar ${p.year || ''} · ${p.name}</option>`).join('');
+  sel.value = '30m';
+  sel.onchange = async () => {
+    const id = sel.value;
+    if (V.compareWith(id)) return;                                  // already read
+    sel.disabled = true; V.status('Reading the older lidar survey…');
+    try {
+      const r = await work('survey', f, { id });
+      V.addCompareModel(id, r.mesh, hillshadeCanvas(g, r.hs, r.z), `Lidar ${r.survey.year || ''} · ${r.survey.name}`, r.z);
+      V.compareWith(id); V.status(null);
+    } catch (err) { console.error(err); V.status(`Could not read that survey: ${err.message}`, 4000); sel.value = V.compareKey || '30m'; }
+    finally { sel.disabled = false; }
+  };
 }
 
 

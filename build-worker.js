@@ -8,14 +8,14 @@
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=0.6.3';
-import * as SS from './site-store.js?v=0.6.3';
-import { cacheStats, clearCache } from './cog-lite.js?v=0.6.3';
+import * as TC from './terrain-core.js?v=0.6.4';
+import * as SS from './site-store.js?v=0.6.4';
+import { cacheStats, clearCache } from './cog-lite.js?v=0.6.4';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 // Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
-const CTX_VERSION = 6;
+const CTX_VERSION = 7;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
@@ -54,7 +54,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=0.6.3').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=0.6.4').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         const full = TC.buildGrid(frame, { ...opts, onStep });
         // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
         const span = Math.max(frame.width, frame.height);
@@ -87,8 +87,17 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       }
       send({ id, ok: true, result: { z30: z30 ? z30.slice() : null, mesh30, hs30 } }, buffers);
 
+    } else if (cmd === 'survey') {                                  // another lidar survey on the same grid, for comparison
+      if (!last) throw new Error('Build a model first');
+      const p = (last.projects || []).find(q => q.id === opts.id); if (!p?.hrefs?.length) throw new Error('No files for that survey');
+      const zs = await TC.buildSurvey(last, p.hrefs, { onStep: (s, st, d) => send({ id: 0, extrasProgress: `Lidar ${p.name}… ${d}` }) });
+      if (!zs) throw new Error('That survey has no data in this frame');
+      const mesh = TC.meshArrays(last, { z: zs }), hs = TC.hillshade(last, { exaggeration: 1.5, z: zs });
+      send({ id, ok: true, result: { z: zs, mesh, hs, survey: { id: p.id, name: p.name, year: p.year, date: p.date } } },
+        [mesh.pos.buffer, mesh.nor.buffer, mesh.uv.buffer, mesh.index.buffer, mesh.wallPos.buffer, mesh.wallNor.buffer, hs.buffer]);
+
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=0.6.3');
+      CC ??= await import('./context-core.js?v=0.6.4');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
@@ -102,7 +111,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let result;
       if (sc && sc.v === CTX_VERSION && sc.cell === cell && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=0.6.3');
+        CC ??= await import('./context-core.js?v=0.6.4');
         const [lines, buildings] = await Promise.all([
           CC.linesAndWater(g).catch(err => ({ error: err.message })),
           CC.buildings(g, { dsm, surfaceCell: cell }).catch(err => ({ error: err.message })),

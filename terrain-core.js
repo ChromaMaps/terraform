@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.6.3';
+import { Cog } from './cog-lite.js?v=0.6.4';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.6.3';
+export const VERSION = '0.6.4';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -134,7 +134,7 @@ export async function findProjects(ll) {
   return json.features.map(f => {
     const date = f.properties.datetime || f.properties.start_datetime || '';
     const name = f.id.replace(/_UTM\d+/i, '').replace(/-\d+m$/i, '').replace(/_(\d{4})$/, ' $1').replace(/^([A-Z]{2})-/, '$1 · ').replace(/_/g, ' ');
-    return { id: f.id, name, date: date.slice(0, 10), year: +date.slice(0, 4) || null, dtm: f.assets?.dtm?.href, dsm: f.assets?.dsm?.href };
+    return { id: f.id, name, date: date.slice(0, 10), year: +date.slice(0, 4) || null, dtm: f.assets?.dtm?.href, dsm: f.assets?.dsm?.href, hrefs: f.assets?.dtm?.href ? [f.assets.dtm.href] : [] };
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -494,7 +494,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
-  const projects = usTiles.length ? [...new Map(usTiles.map(t => [t.project, { id: t.project, name: t.name, date: t.date, year: t.year }])).values()] : await projectsP;
+  const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
     tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
     usTiles: usTiles.map(t => t.href),
@@ -533,6 +533,13 @@ export async function buildZ30(g) {
   if (!z30.some(v => v === v)) return null;
   for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) z30[k] = NaN;
   return z30;
+}
+// One lidar survey (its own DTM files, newest mosaic aside) on the grid: for comparing two surveys. NaN where it has no data.
+export async function buildSurvey(g, hrefs, { onStep = () => {} } = {}) {
+  const z = new Float32Array(g.z.length).fill(NaN), prog = progress(d => onStep('survey', 'run', d));
+  const r = await readProjected(hrefs, g.frame, g.nx, g.ny, g.cell, z, prog);
+  for (let k = 0; k < z.length; k++) if (Number.isNaN(g.z[k])) z[k] = NaN;
+  return r.filled ? z : null;
 }
 // Both, as before (Slope Walk and older callers). Surface at the grid's own cell.
 export async function buildExtras(g, { onStep = () => {} } = {}) {

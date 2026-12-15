@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.3';
-import { ChunkedSource } from './chunked-source.js?v=0.6.3';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.4';
+import { ChunkedSource } from './chunked-source.js?v=0.6.4';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -224,7 +224,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell } = {}) {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.3 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.4 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {
@@ -332,7 +332,7 @@ export function prefetch(frame) {
 export async function linesAndWater(g) {
   const loc = localizer(g);
   const lines = [], polys = [];
-  const addLine = (coords, kind, width, bridge = 0) => { if (coords.length > 1) lines.push({ pts: coords.map(([lon, lat]) => loc(lon, lat)), kind, width, bridge }); };
+  const addLine = (coords, kind, width, bridge = 0, props = null) => { if (coords.length > 1) lines.push({ pts: coords.map(([lon, lat]) => loc(lon, lat)), kind, width, bridge, props }); };
   const addPoly = (rings, kind) => polys.push({ rings: rings.map(r => r.map(([lon, lat]) => loc(lon, lat))), kind });
   const geomEach = (geom, onLine, onPoly) => {
     if (!geom) return;
@@ -346,7 +346,7 @@ export async function linesAndWater(g) {
     abHydro(g), abCutlines(g).catch(() => []), pipelineLines(g).catch(() => []),
   ]);
   for (const f of cuts) geomEach(f.geometry, c => addLine(c, KIND.cutline, ROW_WIDTH.cutline), () => {});
-  for (const f of pipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline), () => {});
+  for (const f of pipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline, 0, f.properties || null), () => {});   // attributes kept for the 3D pipeline info
   let osmRoads = 0, osmWater = 0;
   for (const { vt, z, x, y } of tiles) {
     if (!vt) continue;
@@ -381,7 +381,8 @@ export async function linesAndWater(g) {
     let m = 0, nr = 0; for (const q of polys) for (const r of q.rings) { m += r.length; nr++; }
     const pp = new Float32Array(m * 2), rs = new Uint32Array(nr + 1), rpoly = new Uint32Array(nr), pk = new Uint8Array(polys.length);
     let o = 0, ri = 0; polys.forEach((q, i) => { pk[i] = q.kind; for (const r of q.rings) { rs[ri] = o / 2; rpoly[ri++] = i; for (const [a, b] of r) { pp[o++] = a; pp[o++] = b; } } }); rs[nr] = o / 2;
-    return { lp, ls, lk, lw, lb, pp, rs, rpoly, pk };
+    const lprops = lines.map(l => l.props || null);                 // pipelines: lic, line, co, st, sub, od, maop, mat …
+    return { lp, ls, lk, lw, lb, lprops, pp, rs, rpoly, pk };
   };
   return { ...pack(), stats: { bridges: lines.filter(l => l.bridge).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, cutlines: cuts.length, pipelines: pipes.length } };
 }
