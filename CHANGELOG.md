@@ -197,3 +197,10 @@ Compared with LANDFORM at Enbridge Cheecham.
 - **Lidar-fitted building outlines** (switch in Layers, on by default): each Overture footprint may slide up to 3 m onto the building the lidar surface shows. Score: share of points inside the outline raised 2 m or more, minus the share 2 m outside its walls. A shift is used only if it beats the original place by 0.2, reaches 0.5, is not at the edge of the search, and no other shift 2 m or more away scores within 0.03. Unit tests: offset houses found (3 m east, 2 m south-west); a correct outline, an ambiguous row of houses and a building missing from the lidar left alone. Live: downtown Fort McMurray 23 of 126 moved (2.0 m on average), Timberlea 7 of 134 (2.3 m). A first version (4 m, no edge rule) moved 50 and 25 (3.5 m on average in Timberlea), likely onto neighbours.
 - Building heights were already right on slopes (base at the lowest outline point, roof top straight from the lidar surface): unchanged.
 - **Land use** (OpenStreetMap landuse, landcover and parks via OpenFreeMap) as muted tints in the Model look: residential, commercial, industrial, institutional, parks, grass, farmland, wood, bare ground. Layer: Land use.
+
+## v0.6.11 – v0.6.12 — 2026-12-14 · Change: noise threshold and offset correction
+
+- Change panel (Change look): **Show changes beyond** slider (0.05–1.5 m) with **Auto**; **Correct survey offset on stable ground** switch; the measured offset, where it came from and the noise.
+- Offset: median of (newer − older) on stable ground — road cells (shoulders and ditches left out) when there are 300 or more, else roads plus open flat ground (slope under 5 %, no canopy or roof in the lidar surface, no ponds). Removed before colouring when the switch is on.
+- Noise: 1.4826 × median absolute deviation of those differences within 0.75 m of the offset; the automatic threshold is 2.5 × noise, 0.15–1 m. Colour starts at the threshold and is full 1.5 m beyond it.
+- Live, Cheecham 2022 against 2013: offset −0.06 m from 2,034 road cells, noise ±0.03 m, threshold 0.15 m (auto). The first version, from all open flat ground, gave noise ±0.24 m: pads built since 2013 counted as stable.
