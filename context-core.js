@@ -8,8 +8,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.16';
-import { ChunkedSource } from './chunked-source.js?v=0.6.16';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.6.17';
+import { ChunkedSource } from './chunked-source.js?v=0.6.17';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -164,7 +164,23 @@ function classify(t) {
   return null;
 }
 export async function structures(g, { dsm } = {}) {
-  const loc = localizer(g), W = (g.nx - 1) * g.cell / 2 + 10, D = (g.ny - 1) * g.cell / 2 + 10, found = [];
+  const loc = localizer(g), W = (g.nx - 1) * g.cell / 2 + 10, D = (g.ny - 1) * g.cell / 2 + 10, found = [], ovPower = [], power = [];
+  // Power line as model points: supports (towers or poles) inside the model, with the height for the voltage.
+  const W0 = W - 10, D0 = D - 10;
+  const addPower = (t, coords, real) => {
+    const minor = t.power === 'minor_line', v = num(String(t.voltage || '').split(';')[0]) || 0;
+    const h = num(t.height) > 0 ? num(t.height) : minor ? 11 : v >= 400000 ? 50 : v >= 200000 ? 40 : v >= 100000 ? 30 : v >= 50000 ? 22 : v > 0 ? 16 : 25;
+    let run = [];
+    const flush = () => { if (run.length >= 2) power.push({ pts: run, minor: minor || h < 18, h, v, name: t.name || t.ref || '' }); run = []; };
+    coords.forEach(([lon, lat], i) => {
+      if (real && !real[i]) return;                                  // tile clip point, not a support
+      const [px, pz] = loc(lon, lat);
+      if (Math.abs(px) > W0 || Math.abs(pz) > D0) { flush(); return; }
+      if (run.length && Math.hypot(px - run[run.length - 1][0], pz - run[run.length - 1][1]) < 4) return;
+      run.push([px, pz]);
+    });
+    flush();
+  };
   const add = (kind, tags, lon, lat, axis, src) => {
     const [x, z] = loc(lon, lat); if (Math.abs(x) > W || Math.abs(z) > D) return;
     if (found.some(f => Math.hypot(f.x - x, f.z - z) < 8 && (f.kind === kind || kind === 'wheel'))) return;
@@ -174,7 +190,7 @@ export async function structures(g, { dsm } = {}) {
     (async () => {                                                   // Overpass, best effort, 9 s
       const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
       const bb = `${Math.min(...lats)},${Math.min(...lons)},${Math.max(...lats)},${Math.max(...lons)}`;
-      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 200;`;
+      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb});way["power"~"^(line|minor_line)$"](${bb}););out tags geom 600;`;
       for (const ep of OVERPASS) {
         try {
           const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
@@ -188,7 +204,16 @@ export async function structures(g, { dsm } = {}) {
       for (const [z, x, y] of tileRange(g, 13)) {
         const vt = await baseTile(z, x, y).catch(() => null), L = vt?.layers.infrastructure; if (!L) continue;
         for (let k = 0; k < L.length; k++) {
-          const f = L.feature(k), p = f.properties; if (!/tower|mast|chimney|generator|water/.test(`${p.class}`)) continue;
+          const f = L.feature(k), p = f.properties;
+          if (p.subtype === 'power' && /line/.test(`${p.class}`) && f.type === 2) {   // power lines: vertices inside the tile are towers or poles
+            let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
+            const geo = f.loadGeometry(), gj = f.toGeoJSON(x, y, z).geometry, E = f.extent;
+            const lls = gj.type === 'LineString' ? [gj.coordinates] : gj.type === 'MultiLineString' ? gj.coordinates : [];
+            lls.forEach((cs, r) => ovPower.push({ tags: { power: /minor/.test(p.class) ? 'minor_line' : 'line', ...tags }, coords: cs,
+              real: (geo[r] || []).map(pt => pt.x > 0 && pt.y > 0 && pt.x < E && pt.y < E) }));
+            continue;
+          }
+          if (!/tower|mast|chimney|generator|water/.test(`${p.class}`)) continue;
           let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
           const kind = classify(tags) || (p.class === 'communication_tower' ? 'lattice' : null); if (!kind) continue;
           const gj = f.toGeoJSON(x, y, z).geometry, pt = gj.type === 'Point' ? gj.coordinates : centroidLL(gj);
@@ -197,6 +222,8 @@ export async function structures(g, { dsm } = {}) {
       }
     })(),
   ]);
+  if (ovp) { for (const e of ovp) if (e.type === 'way' && /^(line|minor_line)$/.test(e.tags?.power || '') && e.geometry?.length) addPower(e.tags, e.geometry.map(p => [p.lon, p.lat])); }
+  else for (const l of ovPower) addPower(l.tags, l.coords, l.real);
   for (const e of ovp || []) {
     const t = e.tags || {}, kind = classify(t); if (!kind) continue;
     let lon, lat, axis = null;
@@ -224,7 +251,7 @@ export async function structures(g, { dsm } = {}) {
     const rotor = num(t['rotor:diameter']) || num(t['generator:rotor:diameter']);
     return { kind: f.kind, x: f.x, z: f.z, h, from, hub: f.kind === 'wind' ? (hub || (from === 'mapped' && rotor ? h - rotor / 2 : h * 0.62)) : 0,
       d: num(t.diameter) || (f.kind === 'wind' ? rotor || h * 0.7 : f.kind === 'wheel' ? h * 0.9 : 0), axis: f.axis, name: t.name || t['name:en'] || '', src: f.src };
-  }), overpass: ovp != null };
+  }), power, overpass: ovp != null };
 }
 const centroidLL = gj => { const r = gj.type === 'Polygon' ? gj.coordinates[0] : gj.type === 'MultiPolygon' ? gj.coordinates[0][0] : gj.type === 'LineString' ? gj.coordinates : null; if (!r?.length) return null;
   return [r.reduce((s2, p) => s2 + p[0], 0) / r.length, r.reduce((s2, p) => s2 + p[1], 0) / r.length]; };
@@ -377,7 +404,11 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         if (rs && rs !== ROOF.gabled && rs !== ROOF.skillion) { stats.shaped = (stats.shaped || 0) + 1; out.push(partEntry(ring, base, 0, src === 'source' ? h : Math.max(h, num(p.height) || 0), p.roof_shape, num(p.roof_height))); continue; }
         // tanks: round outlines (isoperimetric quotient near 1)
         const q = 4 * Math.PI * area / (per * per);
-        if (q > 0.86 && ring.length >= 8) {
+        // Round is not enough (kiosks, cafés, rotundas): a tank is tagged as one, or is an unnamed round building
+        // with no floors, levels or town use mapped.
+        const tankTag = /tank|silo|gasometer/.test(`${p.class || ''} ${p.subtype || ''}`);
+        const plainRound = !p['@name'] && !(p.num_floors > 0) && p.level == null && p.min_floor == null && (!p.subtype || /industrial|agricultural|outbuilding/.test(p.subtype)) && (!p.class || /industrial|storage|farm|barn|silo|tank|warehouse/.test(p.class));
+        if (q > 0.86 && ring.length >= 8 && (tankTag || plainRound) && h < 45) {
           // Footprints can sit a few metres off the real tank: where the lidar shows it, use the lidar's centre and size.
           let tx = cxs, tz = czs, tr = Math.sqrt(area / Math.PI);
           const fit = dsm && src === 'lidar' ? fitTank(g, dsm, cxs, czs, tr, h) : null;
@@ -398,7 +429,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   }
   // Structures the lidar shows but the footprints miss: raised (> 3 m), smooth on top (roofs, not tree crowns),
   // at least 40 m², not under a footprint, with walls (the surface drops sharply all round; canopy tapers).
-  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.16 found 80 "buildings" in forest).
+  // Only from a surface of 2 m or finer: at 4 m, canopy is as smooth as a roof (v0.6.17 found 80 "buildings" in forest).
   if (dsm && surfaceCell <= 2) {
     const N = g.nx * g.ny, cand = new Uint8Array(N), seenC = new Uint8Array(N);
     for (let j = 1; j < g.ny - 1; j++) for (let i = 1; i < g.nx - 1; i++) {

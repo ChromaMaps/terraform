@@ -7,8 +7,9 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.16';
-import { $, fmt, work } from './app-shared.js?v=0.6.16';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as TC from './terrain-core.js?v=0.6.17';
+import { $, fmt, work } from './app-shared.js?v=0.6.17';
 
 export function createViewer() {
   return (() => {
@@ -49,10 +50,17 @@ export function createViewer() {
   const mats = mkMats(), mats30 = mkMats();
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
   const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
+  // Roof colour: an rcol attribute per vertex (white = plain); faces that look up take it, walls a faint tint.
+  bldMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rcol; varying vec3 vRc; varying float vUp;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvRc = rcol; vUp = objectNormal.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRc; varying float vUp;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(mix(vec3(1.0), vRc, 0.18), vRc, smoothstep(0.35, 0.6, abs(vUp)));');
+  };
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true, landuse: true };
+  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, rowf: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
@@ -157,7 +165,7 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges(); makeStructures();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makeRowf(); makePipes(); makeBridges(); makeStructures(); makePower(); makeRails();
       const b = ctx.buildings, w = ctx.lines;
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
@@ -349,6 +357,120 @@ export function createViewer() {
     }
     return g;
   }
+  // ---------- power lines: towers or poles at each mapped support, wires sagging between them ----------
+  // Unit models (1 m tall, arms along x); instances are scaled to the line's height and turned across the line.
+  const barGeo = (a, b, r) => { const d = new THREE.Vector3().subVectors(b, a), L = d.length(), geo = new THREE.CylinderGeometry(r, r, L, 5, 1, true);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); geo.applyQuaternion(q); geo.translate(...a.clone().addScaledVector(d, 0.5).toArray()); return geo; };
+  const PYLON_ATT = [[-0.2, 0.7], [0.2, 0.7], [-0.2, 0.84], [0.2, 0.84], [0, 1]], POLE_ATT = [[-0.11, 0.93], [0, 1], [0.11, 0.93]];
+  let pylonGeo = null, poleGeo = null;
+  function unitPylon() {
+    if (pylonGeo) return pylonGeo;
+    const gs = [], c = (k, y) => { const w = 0.11 + (0.025 - 0.11) * y, s2 = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k]; return V3(s2[0] * w, y, s2[1] * w * 0.8); };
+    for (let k = 0; k < 4; k++) gs.push(barGeo(c(k, 0), c(k, 1), 0.006));
+    for (let l = 0; l < 6; l++) { const y0 = l / 6, y1 = (l + 1) / 6; for (let k = 0; k < 4; k++) gs.push(barGeo(c(k, y0), c((k + 1) % 4, y1), 0.003)); }
+    for (const y of [0.7, 0.84]) { gs.push(barGeo(V3(-0.22, y, 0), V3(0.22, y, 0), 0.006)); for (const sx of [-1, 1]) gs.push(barGeo(V3(sx * 0.22, y, 0), V3(sx * 0.04, y + 0.06, 0), 0.003)); }
+    return pylonGeo = mergeGeometries(gs.map(g2 => g2.toNonIndexed()));
+  }
+  function unitPole() {
+    if (poleGeo) return poleGeo;
+    const shaft = new THREE.CylinderGeometry(0.011, 0.016, 1, 8); shaft.translate(0, 0.5, 0);
+    const arm = new THREE.BoxGeometry(0.26, 0.012, 0.012); arm.translate(0, 0.93, 0);
+    return poleGeo = mergeGeometries([shaft.toNonIndexed(), arm.toNonIndexed()]);
+  }
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x7a6552, roughness: 0.9 }), wireMat = new THREE.LineBasicMaterial({ color: 0x3a4248 });
+  function makePower() {
+    const P = M.ctx?.structs?.power; if (!P?.length) return;
+    const sup = [];                                                  // supports: x, z, h, across (unit), minor
+    for (const l of P) l.pts.forEach(([x, z], i) => {
+      const a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)];
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+      l.sup ??= []; l.sup[i] = sup.length; sup.push({ x, z, h: l.h, ax: -dz, az: dx, minor: l.minor });
+    });
+    const mk = (geo, mat, list) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = true; im.userData.list = list; im.visible = layers.power; things.add(im); return im; };
+    const towers = sup.filter(s2 => !s2.minor), poles = sup.filter(s2 => s2.minor);
+    const wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMat); wires.visible = layers.power; things.add(wires);
+    M.power = { lines: P, sup, inst: [mk(unitPylon(), steelMat, towers), mk(unitPole(), poleMat, poles)].filter(Boolean), wires };
+    placePower();
+    const nT = towers.length, nP = poles.length;
+    $('info3d').innerHTML += `<br>Power lines: ${P.length} (${[nT && `${fmt(nT)} towers`, nP && `${fmt(nP)} poles`].filter(Boolean).join(', ')}; OpenStreetMap)`;
+  }
+  function placePower() {
+    const W = M?.power; if (!W) return;
+    const yOf = s2 => { const gnd = groundAt(s2.x, s2.z); return (gnd === gnd ? gnd : 0) * ex; };
+    for (const im of W.inst) {
+      im.userData.list.forEach((s2, n) => { tmpP.set(s2.x, yOf(s2), s2.z); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-s2.az, s2.ax)); tmpS.setScalar(s2.h); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+    }
+    tmpQ.identity();
+    const v = [], SEG = 10;
+    for (const l of W.lines) for (let i = 0; i < l.pts.length - 1; i++) {
+      const A = W.sup[l.sup[i]], B = W.sup[l.sup[i + 1]], ya = yOf(A), yb = yOf(B), span = Math.hypot(B.x - A.x, B.z - A.z), sag = Math.min(8, span * 0.025);
+      for (const [ox, oy] of l.minor ? POLE_ATT : PYLON_ATT) {
+        let px = A.x + A.ax * ox * A.h, pz = A.z + A.az * ox * A.h, py = ya + oy * A.h;
+        for (let k = 1; k <= SEG; k++) {
+          const t = k / SEG, x = A.x + A.ax * ox * A.h + (B.x + B.ax * ox * B.h - A.x - A.ax * ox * A.h) * t, z = A.z + A.az * ox * A.h + (B.z + B.az * ox * B.h - A.z - A.az * ox * A.h) * t;
+          const y = ya + oy * A.h + (yb + oy * B.h - ya - oy * A.h) * t - 4 * sag * t * (1 - t);
+          v.push(px, py, pz, x, y, z); px = x; py = y; pz = z;
+        }
+      }
+    }
+    W.wires.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); W.wires.geometry.computeBoundingSphere();
+    dirty = true;
+  }
+  function disposePower() { const W = M?.power; if (!W) return; for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
+
+  // ---------- railway tracks: ballast bed, sleepers and two rails on mapped rail lines (not bridges or tunnels) ----------
+  const ballastMat = new THREE.MeshStandardMaterial({ color: 0x9b958c, roughness: 1 }), sleeperMat = new THREE.MeshStandardMaterial({ color: 0x6d5d4f, roughness: 0.9 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x8d969c, roughness: 0.35, metalness: 0.6 });
+  function makeRails() {
+    const L = M.ctx?.lines; if (!L?.lk) return;
+    const bed = { pos: [], idx: [] }, rails = { pos: [], idx: [] }, sl = []; let km = 0;
+    const quad = (o, a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const G = 0.7175, BED = 0.3;                                      // half the standard gauge; ballast depth
+    for (let i = 0; i < L.lk.length; i++) {
+      if (L.lk[i] !== 4 || L.lb[i]) continue;
+      const P = [];
+      for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {
+        const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+        for (let k = 0; k < n; k++) P.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
+      }
+      P.push([L.lp[2 * (L.ls[i + 1] - 1)], L.lp[2 * (L.ls[i + 1] - 1) + 1]]);
+      let run = 0;
+      for (let k = 0; k < P.length - 1; k++) {
+        const [x0, z0] = P[k], [x1, z1] = P[k + 1], g0 = groundAt(x0, z0), g1 = groundAt(x1, z1); if (!(g0 === g0 && g1 === g1)) continue;
+        const len = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / len, nz = (x1 - x0) / len; km += len / 1000;
+        const at = (x, z, gv, off, y) => [x + nx * off, gv + y, z + nz * off];
+        // ballast: flat top 3 m wide, sloping to the ground at 2 m each side
+        quad(bed, at(x0, z0, g0, -1.5, BED), at(x1, z1, g1, -1.5, BED), at(x1, z1, g1, 1.5, BED), at(x0, z0, g0, 1.5, BED));
+        quad(bed, at(x0, z0, g0, 2.2, 0), at(x0, z0, g0, 1.5, BED), at(x1, z1, g1, 1.5, BED), at(x1, z1, g1, 2.2, 0));
+        quad(bed, at(x1, z1, g1, -2.2, 0), at(x1, z1, g1, -1.5, BED), at(x0, z0, g0, -1.5, BED), at(x0, z0, g0, -2.2, 0));
+        for (const sx of [-G, G]) {                                   // rail: 7 cm head, 15 cm up from the sleepers
+          const y0 = BED + 0.15, y1 = BED + 0.3;
+          quad(rails, at(x0, z0, g0, sx - 0.035, y1), at(x1, z1, g1, sx - 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x0, z0, g0, sx + 0.035, y1));
+          quad(rails, at(x0, z0, g0, sx + 0.035, y0), at(x0, z0, g0, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y0));
+          quad(rails, at(x1, z1, g1, sx - 0.035, y0), at(x1, z1, g1, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y0));
+        }
+        for (run += len; run >= 0.65 && sl.length < 40000; run -= 0.65) {   // sleepers every 65 cm
+          const t = 1 - run / len, x = x0 + (x1 - x0) * Math.max(0, t), z = z0 + (z1 - z0) * Math.max(0, t);
+          sl.push(x, g0 + (g1 - g0) * Math.max(0, t) + BED + 0.075, z, Math.atan2(-(z1 - z0), x1 - x0));
+        }
+      }
+    }
+    if (!bed.pos.length) return;
+    const mk = (o, mat) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = mat === railMat; m.visible = layers.roads; group.add(m); return m; };
+    const parts = [mk(bed, ballastMat), mk(rails, railMat)];
+    if (sl.length) {
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.15, 2.6), sleeperMat, sl.length / 4);
+      for (let n = 0; n < sl.length / 4; n++) { tmpP.set(sl[4 * n], sl[4 * n + 1], sl[4 * n + 2]); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, sl[4 * n + 3]); tmpS.set(1, 1, 1); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); }
+      tmpQ.identity(); im.receiveShadow = true; im.visible = layers.roads; group.add(im); parts.push(im);
+    }
+    M.rails = parts;
+    $('info3d').innerHTML += `<br>Railway track: ${fmt(km, 1)} km (OpenStreetMap)`;
+    dirty = true;
+  }
+  function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
+
   const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
   function makeStructures() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
@@ -361,11 +483,13 @@ export function createViewer() {
 
   function makeBuildings() {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
-    const pos = [], base = [], top = [], idx = [];
-    const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
-    const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); } idx.push(q, q + 1, q + 2); };
+    const pos = [], base = [], top = [], idx = [], who = [];
+    let cur = 0;
+    const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); who.push(cur); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); who.push(cur); } idx.push(q, q + 1, q + 2); };
     for (let b = 0; b < B.base.length; b++) {
       if (M.hideB?.has(b)) continue;
+      cur = b;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
       if (t === 2) {                                                // tank: cylinder with a shallow cone roof
         const [cx, cz, r] = P, n = 40;
@@ -394,14 +518,46 @@ export function createViewer() {
       const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
       for (let i = 0; i < n; i++) { const a2 = contour[i], c2 = contour[(i + 1) % n]; quad([a2.x, a2.y, 0], [c2.x, c2.y, 0], [c2.x, c2.y, h], [a2.x, a2.y, h], bb); }
       const r0 = pos.length / 3;
-      for (const p2 of contour) { pos.push(p2.x, 0, p2.y); base.push(bb); top.push(h); }
+      for (const p2 of contour) { pos.push(p2.x, 0, p2.y); base.push(bb); top.push(h); who.push(b); }
       for (const tt of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-    M.bldBase = new Float32Array(base); M.bldTop = new Float32Array(top);
+    M.bldBase = new Float32Array(base); M.bldTop = new Float32Array(top); M.bldWho = new Uint32Array(who);
+    geo.setAttribute('rcol', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3));
     const mesh = new THREE.Mesh(geo, bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
+    paintRoofs();
+  }
+
+  // Roof colour from the imagery: median colour of points over each building (switch in Layers, Buildings).
+  const roofColour = () => { try { return localStorage.getItem('terraform.roofColour') !== '0'; } catch { return true; } };
+  const s2l = v => Math.pow(v / 255, 2.2);
+  function roofColourOf(B, b) {
+    const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), s0 = B.starts[b], s1 = B.starts[b + 1], pts = [];
+    let cx, cz;
+    if (t === 2 || t === 4) { cx = P[0]; cz = P[1]; } else if (t === 1 || t === 3) { cx = P[0]; cz = P[1]; }
+    else { cx = 0; cz = 0; for (let i = s0; i < s1; i++) { cx += B.pts[2 * i]; cz += B.pts[2 * i + 1]; } cx /= Math.max(1, s1 - s0); cz /= Math.max(1, s1 - s0); }
+    pts.push([cx, cz]);
+    const stepI = Math.max(1, Math.floor((s1 - s0) / 10));
+    for (let i = s0; i < s1; i += stepI) { const x = B.pts[2 * i], z = B.pts[2 * i + 1]; pts.push([cx + (x - cx) * 0.4, cz + (z - cz) * 0.4], [cx + (x - cx) * 0.7, cz + (z - cz) * 0.7]); }
+    const cs = pts.map(([x, z]) => imgAt(x, z)).filter(c => c && !(exg(c) > 0.06));   // skip tree crowns over the roof
+    if (cs.length < 2) return null;
+    const med = k => { const v = cs.map(c => c[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+    let r = med(0), gg = med(1), bl = med(2);
+    const m = (r + gg + bl) / 3; r = m + (r - m) * 0.85; gg = m + (gg - m) * 0.85; bl = m + (bl - m) * 0.85;   // a little less saturated
+    const lift = v => Math.min(255, v * 1.12 + 8);                     // imagery is darker than the lit model
+    return [s2l(lift(r)), s2l(lift(gg)), s2l(lift(bl))];
+  }
+  function paintRoofs() {
+    const B = M?.ctx?.buildings, a = M?.bld?.geometry.attributes.rcol; if (!B || !a) return;
+    const on = roofColour() && M.imageryData, cache = new Map();
+    for (let i = 0; i < M.bldWho.length; i++) {
+      let c = null;
+      if (on) { const b = M.bldWho[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b)); c = cache.get(b); }
+      a.array[3 * i] = c ? c[0] : 1; a.array[3 * i + 1] = c ? c[1] : 1; a.array[3 * i + 2] = c ? c[2] : 1;
+    }
+    a.needsUpdate = true; dirty = true;
   }
 
   // ---------- trees: lidar canopy where there is a surface model, imagery otherwise ----------
@@ -830,6 +986,7 @@ export function createViewer() {
       p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
+    placePower();
     if (M.pipes) {                                                  // pipelines 0.4 m above the ground, or at depth of cover in x-ray
       const xz = M.pipes.xz, pts = new Float32Array(xz.length / 2 * 3);
       for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])); pts[3 * i + 2] = xz[2 * i + 1]; }
@@ -907,7 +1064,7 @@ export function createViewer() {
       mats.imagery.map = tex; mats.imagery.needsUpdate = true; mats30.imagery.map = tex; mats30.imagery.needsUpdate = true;
       status(null);
       applyLook(); dirty = true;
-      hideGreenStructures();
+      hideGreenStructures(); paintRoofs();
     })();
     return M.imagery;
   }
@@ -1124,7 +1281,8 @@ export function createViewer() {
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
     if (cb.dataset.layer === 'rowf' && M.rowf) M.rowf.group.visible = cb.checked;
     if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
-    if (cb.dataset.layer === 'roads') for (const b of M.bridges || []) b.visible = cb.checked;
+    if (cb.dataset.layer === 'roads') for (const b of [...(M.bridges || []), ...(M.rails || [])]) b.visible = cb.checked;
+    if (cb.dataset.layer === 'power' && M.power) { for (const im of M.power.inst) im.visible = cb.checked; M.power.wires.visible = cb.checked; }
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows', 'landuse'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
@@ -1134,6 +1292,9 @@ export function createViewer() {
   const fitBuildings = () => { try { return localStorage.getItem('terraform.fitBuildings') !== '0'; } catch { return true; } };
   $('fitBld').checked = fitBuildings();
   $('fitBld').onchange = () => { try { localStorage.setItem('terraform.fitBuildings', $('fitBld').checked ? '1' : '0'); } catch {} if (M && !M.preview) reloadContext(); };
+
+  $('roofCol').checked = roofColour();
+  $('roofCol').onchange = () => { try { localStorage.setItem('terraform.roofColour', $('roofCol').checked ? '1' : '0'); } catch {} if (M) paintRoofs(); };
 
   // Surface model at 1 m (the grid's own cell) instead of 2 m: finer crowns and roofs, about 4× the download.
   const fineSurface = () => { try { return localStorage.getItem('terraform.surface1m') === '1'; } catch { return false; } };
@@ -1145,7 +1306,7 @@ export function createViewer() {
 
   function reloadContext() {
     if (!M || M.preview) return;
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes(); disposeStructures();
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposeRowf(); disposePipes(); disposeStructures(); disposePower(); disposeRails();
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;

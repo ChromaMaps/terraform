@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.16">
+<link rel="stylesheet" href="./styles.css?v=0.6.17">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -105,11 +105,17 @@
     <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
     <div class="lsub">
       <p class="src">Outlines from Overture Maps, heights from the lidar. Also towers, masts and other structures.</p>
+      
       <div class="opt"><span class="ot">Outline position</span>
         <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
       </div>
       <p class="hint">Mapped outlines are sometimes a few metres off the real roof. <b>Match lidar</b> moves each one (up to 3 m) onto the building the lidar sees. Switch to <b>As mapped</b> if a building looks misplaced.</p>
       <input type="checkbox" id="fitBld" hidden checked>
+      <div class="opt"><span class="ot">Roof colour</span>
+        <div class="seg mini" data-for="roofCol" role="group" aria-label="Roof colour"><button type="button" data-v="0">Plain</button><button type="button" data-v="1">From imagery</button></div>
+      </div>
+      <p class="hint"><b>From imagery</b> paints each roof the colour seen in the aerial photo above it. <b>Plain</b> keeps every building white.</p>
+      <input type="checkbox" id="roofCol" hidden checked>
     </div>
   </div>
   <div class="lg">
@@ -123,7 +129,8 @@
       <input type="checkbox" id="surface1m" hidden>
     </div>
   </div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads and bridges</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads, railways and bridges</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
   <div class="lg">
@@ -173,11 +180,11 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.16';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.16';
-import { createViewer } from './viewer3d.js?v=0.6.16';
+import * as TC from './terrain-core.js?v=0.6.17';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.17';
+import { createViewer } from './viewer3d.js?v=0.6.17';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.16';
+import { ChunkedSource } from './chunked-source.js?v=0.6.17';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };

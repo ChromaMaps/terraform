@@ -197,3 +197,4 @@ body:not(.mode3d) #pipeInfo { display:none !important; }
 body:not(.mode3d) #chgPnl { display:none !important; }
 @media (max-width:760px) { #chgPnl { bottom:calc(64px + env(safe-area-inset-bottom)); } }
   .maplibregl-ctrl-bottom-left { bottom:calc(30px + env(safe-area-inset-bottom)); }
+  #layersPnl .hint ~ .opt { margin-top:12px; }
