@@ -241,8 +241,10 @@ async function tnm(dataset, ll, max = 50) {
 export async function findUS(ll) {
   const items = await tnm(US_1M, ll);
   return items.map(i => {
-    const project = (i.title || '').replace(/^USGS 1 Meter \S+ \S+ /, '');
-    const year = +((project.match(/_(19|20)(\d\d)(?:_|$)/) || [])[0] || '').replace(/_/g, '') || +String(i.publicationDate || '').slice(0, 4) || null;
+    // titles: "USGS 1 Meter 13 x49y440 CO_DRCOG_2020_B20" or "USGS one meter x50y440 CO_SoPlatteRiver-Lot5_2013"
+    const project = (i.title || '').replace(/^USGS (?:1 Meter|one meter)\s+(?:\d+\s+)?x\d+y\d+\s+/i, '');
+    const years = project.match(/(?:19|20)\d\d/g);
+    const year = years ? +years[years.length - 1] : +String(i.publicationDate || '').slice(0, 4) || null;
     return { href: i.downloadURL, project, name: project.replace(/_[A-Z]\d\d$/, '').replace(/_/g, ' '), year, date: String(i.publicationDate || '').slice(0, 10) };
   }).sort((a, b) => (b.year || 0) - (a.year || 0) || b.date.localeCompare(a.date));
 }
