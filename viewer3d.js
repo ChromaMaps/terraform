@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.5';
-import { $, fmt, work } from './app-shared.js?v=0.6.5';
+import * as TC from './terrain-core.js?v=0.6.6';
+import { $, fmt, work } from './app-shared.js?v=0.6.6';
 
 export function createViewer() {
   return (() => {
@@ -493,7 +493,7 @@ export function createViewer() {
   const pipeKey = p => p ? `${p.lic || '?'}-${p.line || '?'}` : '?';
   function disposePipes() {
     if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose();
-    if (M.pipes.cross) { things.remove(M.pipes.cross); M.pipes.cross.geometry.dispose(); }
+    if (M.pipes.crossMesh) { things.remove(M.pipes.crossMesh); M.pipes.crossMesh.geometry.dispose(); M.pipes.crossMesh.dispose(); }
     disposeSel(); M.pipes = null;
   }
   // Join polylines that meet end to end (pieces cut at tile edges).
