@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.6';
-import { $, fmt, work } from './app-shared.js?v=0.6.6';
+import * as TC from './terrain-core.js?v=0.6.7';
+import { $, fmt, work } from './app-shared.js?v=0.6.7';
 
 export function createViewer() {
   return (() => {
@@ -727,7 +727,8 @@ export function createViewer() {
     }
     if (M.rowf) {                                                   // outlines 0.25 m above the exaggerated ground
       const p = M.rowf.lines.geometry.attributes.position, xz = M.rowf.xz;
-      for (let i = 0; i < p.count; i++) { const gnd = groundAt(xz[2 * i], xz[2 * i + 1]); p.array[3 * i] = xz[2 * i]; p.array[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.25; p.array[3 * i + 2] = xz[2 * i + 1]; }
+      const W2 = M.m.width / 2, D2 = M.m.depth / 2, cl = (v, h) => Math.max(-h, Math.min(h, v));   // outline points just off the model: ground at its edge
+      for (let i = 0; i < p.count; i++) { const gnd = groundAt(cl(xz[2 * i], W2), cl(xz[2 * i + 1], D2)); p.array[3 * i] = xz[2 * i]; p.array[3 * i + 1] = (gnd === gnd ? gnd : 0) * ex + 0.25; p.array[3 * i + 2] = xz[2 * i + 1]; }
       p.needsUpdate = true; M.rowf.lines.geometry.computeBoundingSphere();
       for (const o of M.rowf.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 3, o.userData.z); }
     }

@@ -183,3 +183,11 @@ Compared with LANDFORM at Enbridge Cheecham.
 
 - Road and rail bridges from OpenStreetMap (OpenFreeMap `brunnel=bridge`) built as decks with piers: lidar ground models remove bridges, so roads used to dip into rivers. Pieces cut at tile edges are joined; deck height follows the lidar surface where it shows the deck (raised 1.5–60 m, median-filtered, smoothed), else runs bank to bank; at least 1 m above the ground; piers every 30 m where the deck is 4 m up. Bridges are no longer painted onto the ground. Layer: Roads.
 - Live test: Grant MacEwan Bridge, Fort McMurray (800 m frame): both spans over the Athabasca, decks from the 2018 lidar surface.
+
+## v0.6.4 – v0.6.7 — 2026-12-14 · pipelines in 3D, survey comparison, High detail from 3D
+
+- **Pipelines in 3D (2E):** coloured by substance (gas yellow, sour gas amber, crude brown, effluent and multiphase purple, water blue, products orange), paler when not operating. Click one: licence and line, operator, substance, status, diameter, material, MAOP, H2S, from–to, licensed length; a ground profile along the line with the pipe at 1.2 m cover and road, stream and pipeline crossings marked; chainage every 100 m from where it enters the model. Road and stream crossings marked on the ground for all lines. **Below ground**: pipes at depth of cover, ground see-through.
+- **Survey comparison (2F):** the compare bar chooses the 30 m model or any older lidar survey of the site (NRCan project files, USGS projects), read onto the same grid. **Change** look: newer minus older on the hillshade, blue higher now, red lower now, full colour at 1.5 m.
+- **High detail from the 3D view:** shown when the model was built coarser than its lidar allows; rebuilds at High detail keeping the camera.
+- Fixes: rebuilding a site with pipelines failed (crossing markers disposed wrongly); berm and swale outlines dropped down the model's sides at its edge; pipeline card moved to the right; 3D bar icons only below 1180 px.
+- Live tests at Cheecham (1.5 km): 95 pipelines, 16 road and 66 stream crossings; Enbridge 54419-1 (crude, 914 mm) profile over 1.25 km with 15 pipeline crossings; 2013 survey read in 1.6 s (3.1 MB); High detail 2 m to 1 m in 7.5 s.
