@@ -157,6 +157,11 @@ export class Cog {
     c.width = base[T.ImageWidth].value;
     const nd = base[T.GdalNoData] ? new TextDecoder().decode(new Uint8Array((await c.raw(base[T.GdalNoData])).buffer)).replace(/\0/g, '').trim() : '';
     c.nodata = nd === '' ? null : Number(nd);
+    // EPSG code from the GeoKey directory (ProjectedCSTypeGeoKey 3072, else GeographicTypeGeoKey 2048), when given.
+    if (base[34735]) {
+      const gk = await c.values(base[34735]);
+      for (let i = 4; i + 3 < gk.length; i += 4) if ((gk[i] === 3072 || gk[i] === 2048) && gk[i + 1] === 0 && gk[i + 3] > 1000 && gk[i + 3] < 32767) { c.epsg = gk[i + 3]; if (gk[i] === 3072) break; }
+    }
     c.levels = c.images.map(t => ({ tags: t, w: t[T.ImageWidth].value, h: t[T.ImageLength].value, tw: t[T.TileWidth]?.value, th: t[T.TileLength]?.value }))
       .filter(l => l.tw).map(l => ({ ...l, res: c.res * c.width / l.w }));
     for (const l of c.levels) {
@@ -327,7 +332,7 @@ function getPool() {
   try {
     const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
     if (typeof Worker === 'undefined' || n < 2) return pool = false;
-    const url = new URL('./decode-worker.js?v=0.6.0', import.meta.url);
+    const url = new URL('./decode-worker.js?v=0.6.1', import.meta.url);
     pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
     for (let i = 0; i < n; i++) {
       const w = new Worker(url, { type: 'module' });

@@ -8,10 +8,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=0.6.0';
+import { Cog } from './cog-lite.js?v=0.6.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -82,7 +82,7 @@ function frameBounds(f, pad = 0) {
 const cogCache = new Map();          // href -> Promise<reader>
 function openCog(href) {
   if (!cogCache.has(href)) cogCache.set(href, Cog.open(href).then(c => ({
-    nodata: c.nodata, read: async (cell, box, prog = {}) => {
+    nodata: c.nodata, epsg: c.epsg, read: async (cell, box, prog = {}) => {
       const l = c.pick(cell);
       const x0 = Math.floor((box[0] - c.ox) / l.res), x1 = Math.ceil((box[2] - c.ox) / l.res);
       const y0 = Math.floor((c.oy - box[3]) / l.res), y1 = Math.ceil((c.oy - box[1]) / l.res);
@@ -204,6 +204,10 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
   const none = { tiles: [], has: 0, near: 0 };
   const [two, one] = nearCanada(f) ? await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]) : [none, none];
   if (signal?.aborted) return null;
+  if (!two.near && !one.near && inUS(f)) {                          // United States: USGS 3DEP 1 m
+    const us = await findUS(ll).catch(() => []);
+    if (us.length) return { level: 'us', lidarShare: 1, tiles: us.length, newest: us[0].name, year: us[0].year, approx: true };
+  }
   if (!two.near && !one.near) {                                     // no NRCan lidar: does Mapterhorn have national lidar here?
     const mz = await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
     return mz >= 13 ? { level: 'mt', res: mercRes(f.lat, mz), lidarShare: 1, tiles: 0, approx: true } : { level: '30m', lidarShare: 0, tiles: 0 };
@@ -219,6 +223,57 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
     for (const t of pick.tiles) (small ? readWindow(t.href, lcc, cell) : openCog(t.href)).catch(() => {});
   }
   return result;
+}
+
+// ---------- United States: USGS 3DEP (G2) ----------
+// Found through The National Map's product search (TNM Access API), read from the USGS bucket (prd-tnm, public,
+// range requests allowed from web pages). The 1 m DEMs are 10 km tiles, Cloud Optimized GeoTIFFs in NAD83 / UTM
+// (LZW, float32, overviews), one set per lidar project; the newest project wins where projects overlap.
+// Gaps: USGS 1/3 arc-second (about 10 m). Comparison model: USGS 1 arc-second (about 30 m). All bare ground, public domain.
+export const TNM = 'https://tnmaccess.nationalmap.gov/api/v1/products';
+export const inUS = f => f.lat > 24 && f.lat < 49.5 && f.lon > -125 && f.lon < -66.5;   // conterminous US
+const US_1M = 'Digital Elevation Model (DEM) 1 meter', US_10M = 'National Elevation Dataset (NED) 1/3 arc-second', US_30M = 'National Elevation Dataset (NED) 1 arc-second';
+async function tnm(dataset, ll, max = 50) {
+  const json = await stac(`${TNM}?bbox=${ll.map(v => v.toFixed(5)).join(',')}&datasets=${encodeURIComponent(dataset)}&prodFormats=GeoTIFF&max=${max}&outputFormat=JSON`);
+  return (json.items || []).filter(i => /\.tif$/i.test(i.downloadURL || ''));
+}
+// 1 m tiles over a lon/lat box, newest project first: { href, project, name, year, date }.
+export async function findUS(ll) {
+  const items = await tnm(US_1M, ll);
+  return items.map(i => {
+    const project = (i.title || '').replace(/^USGS 1 Meter \S+ \S+ /, '');
+    const year = +((project.match(/_(19|20)(\d\d)(?:_|$)/) || [])[0] || '').replace(/_/g, '') || +String(i.publicationDate || '').slice(0, 4) || null;
+    return { href: i.downloadURL, project, name: project.replace(/_[A-Z]\d\d$/, '').replace(/_/g, ' '), year, date: String(i.publicationDate || '').slice(0, 10) };
+  }).sort((a, b) => (b.year || 0) - (a.year || 0) || b.date.localeCompare(a.date));
+}
+// proj4 definition for the EPSG codes USGS and others use.
+function crsDef(epsg) {
+  if (epsg >= 26901 && epsg <= 26923) return `+proj=utm +zone=${epsg - 26900} +datum=NAD83 +units=m +no_defs`;
+  if (epsg >= 6330 && epsg <= 6348) return `+proj=utm +zone=${epsg - 6329} +ellps=GRS80 +units=m +no_defs`;   // NAD83(2011) UTM 1–19
+  if (epsg >= 32601 && epsg <= 32660) return `+proj=utm +zone=${epsg - 32600} +datum=WGS84 +units=m +no_defs`;
+  if (epsg >= 32701 && epsg <= 32760) return `+proj=utm +zone=${epsg - 32700} +south +datum=WGS84 +units=m +no_defs`;
+  if (epsg === 6350 || epsg === 5070) return '+proj=aea +lat_0=23 +lon_0=-96 +lat_1=29.5 +lat_2=45.5 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs';
+  if (epsg === 4269 || epsg === 4326 || epsg === 4617 || epsg === 6318) return '+proj=longlat +ellps=GRS80 +no_defs';
+  if (epsg === 3979) return 'EPSG:3979';
+  return null;
+}
+// Read COGs in their own projections onto the grid, in the order given (first file wins), into NaN cells only.
+async function readProjected(hrefs, f, nx, ny, cell, z, prog) {
+  const xyBy = new Map(); let filled = 0, used = 0;
+  for (const href of hrefs) {
+    const cog = await openCog(href).catch(() => null); if (!cog) continue;
+    const def = crsDef(cog.epsg); if (!def) continue;
+    const geo = def.includes('longlat'), P = proj4(utmDef(f.zone), def);
+    if (!xyBy.has(def)) xyBy.set(def, warpGrid(f, nx, ny, cell, (e, n) => P.forward([e, n])));
+    const ring = frameRing({ ...f, shape: 'rect' }, 8).map(ll => proj4('EPSG:4326', def, ll));
+    const pad = geo ? cell * 2 / 111320 : cell * 2, xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+    const box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+    const w = await readWindow(href, box, geo ? cell / 111320 : cell, prog).catch(() => null);
+    if (!w) continue;
+    const n = sampleInto(z, xyBy.get(def), [w], true); filled += n; if (n) used++;
+    if (!z.some(v => v !== v)) break;                                // grid full: older projects not needed
+  }
+  return { filled, used };
 }
 
 // ---------- build ----------
@@ -351,17 +406,19 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   const ca = nearCanada(f);
   let tiles = !ca || coverage?.level === '30m' || coverage?.level === 'mt' ? [] : await findTiles(collection, ll);
   if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
-  // No NRCan lidar (outside Canada, or no survey here): Mapterhorn's national lidar where it has some (zoom 13 and up),
+  // United States: USGS 3DEP 1 m lidar.
+  const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await findUS(ll).catch(() => []) : [];
+  // No NRCan or USGS lidar: Mapterhorn's national lidar where it has some (zoom 13 and up),
   // else 30 m: MRDEM in Canada, Copernicus GLO-30 (Mapterhorn zoom 12) elsewhere.
-  const mtZ = tiles.length ? 0 : await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
+  const mtZ = tiles.length || usTiles.length ? 0 : await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
   const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
-  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : 30;
+  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : 'No lidar here, using 30 m');
+  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   const { lcc } = frameBounds(f, cell * 2);
@@ -401,16 +458,25 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
       if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom} (NRCan files failed)`; } else throw err;
     }
   }
+  if (usTiles.length) {
+    const r = await readProjected(usTiles.map(t => t.href), f, nx, ny, cell, z, prog);
+    lidarCells = r.filled; via = 'USGS 3DEP COG';
+  }
   if (!tiles.length && mtRes) {
     mt = await readMapterhorn(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
     if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; }
   }
-  step('read', 'done', tiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
+  step('read', 'done', tiles.length || usTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   let fill30 = null;
   if (lidarCells < z.length) {
     const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
     if (mr && sampleInto(z, xy, [mr], true)) fill30 = 'MRDEM-30';
+    if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
+      const t10 = await tnm(US_10M, ll, 8).catch(() => []);
+      const r = await readProjected(t10.map(t => t.downloadURL), f, nx, ny, cell, z, prog);
+      if (r.filled) fill30 = 'USGS 10 m';
+    }
     if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
       const zc = new Float32Array(z.length).fill(NaN);
       const r = await readMapterhorn(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
@@ -426,10 +492,11 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
-  const projects = await projectsP;
+  const projects = usTiles.length ? [...new Map(usTiles.map(t => [t.project, { id: t.project, name: t.name, date: t.date, year: t.year }])).values()] : await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
     tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
-    source: tiles.length ? `HRDEM ${native} m` : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
+    usTiles: usTiles.map(t => t.href),
+    source: tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen.
@@ -452,12 +519,16 @@ export async function buildZ30(g) {
   const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
   const z30 = new Float32Array(g.z.length).fill(NaN);
   if (mr) sampleInto(z30, xy, [mr]);
-  if (!mr || z30.some(v => v !== v)) {                              // outside Canada: Copernicus GLO-30 via Mapterhorn zoom 12
+  if (inUS(f) && z30.some(v => v !== v)) {                          // United States: USGS 1 arc-second, bare ground
+    const t30 = await tnm(US_30M, frameBounds(f).ll, 4).catch(() => []);
+    await readProjected(t30.map(t => t.downloadURL), f, g.nx, g.ny, g.cell, z30, null);
+  }
+  if (z30.some(v => v !== v)) {                                     // elsewhere: Copernicus GLO-30 via Mapterhorn zoom 12
     const zc = new Float32Array(g.z.length).fill(NaN);
     const r = await readMapterhorn(f, g.nx, g.ny, g.cell, zc, null, { zoom: 12 }).catch(() => ({ filled: 0 }));
-    if (!(r.filled > 0)) return mr ? z30 : null;
-    for (let k = 0; k < z30.length; k++) if (z30[k] !== z30[k]) z30[k] = zc[k];
+    if (r.filled > 0) for (let k = 0; k < z30.length; k++) if (z30[k] !== z30[k]) z30[k] = zc[k];
   }
+  if (!z30.some(v => v === v)) return null;
   for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) z30[k] = NaN;
   return z30;
 }

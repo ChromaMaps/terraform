@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.0';
-import { $, fmt, work } from './app-shared.js?v=0.6.0';
+import * as TC from './terrain-core.js?v=0.6.1';
+import { $, fmt, work } from './app-shared.js?v=0.6.1';
 
 export function createViewer() {
   return (() => {
@@ -605,7 +605,7 @@ export function createViewer() {
         M.cmpLabels = [mk(), mk()];
       }
       const [a, b] = M.cmpLabels, y = M.m.relief * 1.05 + 10, D = M.m.depth;
-      a.element.textContent = TC.nearCanada(M.g.frame) ? 'MRDEM 30 m (national)' : 'Copernicus 30 m (global)';
+      a.element.textContent = M.g.usTiles?.length || TC.inUS(M.g.frame) ? 'USGS 30 m (national)' : TC.nearCanada(M.g.frame) ? 'MRDEM 30 m (national)' : 'Copernicus 30 m (global)';
       b.element.textContent = `${M.g.source.startsWith('HRDEM') ? `Lidar ${M.g.source.replace('HRDEM ', '')}` : M.g.source}${M.survey ? ` · ${M.survey.name}` : ''}`;
       a.position.set((-W / 2 + sx) / 2, y, -D / 2); b.position.set((sx + W / 2) / 2, y, -D / 2);
       a.visible = split > 0.12; b.visible = split < 0.88;
