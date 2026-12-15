@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.10">
+<link rel="stylesheet" href="./styles.css?v=0.6.11">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -137,15 +137,22 @@
 </div>
 
 <div id="pipeInfo" class="hidden" role="dialog" aria-label="Pipeline"></div>
+<div id="chgPnl" class="hidden" aria-label="Change between surveys">
+  <h4 id="chgTitle">Change</h4>
+  <div class="row"><span class="k">Show changes beyond</span><b id="chgThrV">0.30 m</b><button type="button" id="chgAuto" class="mini" title="Set from the measured noise">Auto</button></div>
+  <input id="chgThr" type="range" min="0.05" max="1.5" step="0.05" value="0.3" aria-label="Smallest change shown, in metres">
+  <label class="check"><input id="chgFix" type="checkbox" checked> Correct survey offset on stable ground</label>
+  <p id="chgNote" class="sub"></p>
+</div>
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.10';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.10';
-import { createViewer } from './viewer3d.js?v=0.6.10';
+import * as TC from './terrain-core.js?v=0.6.11';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.11';
+import { createViewer } from './viewer3d.js?v=0.6.11';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.10';
+import { ChunkedSource } from './chunked-source.js?v=0.6.11';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 56.7267, lon: -111.381, width: 2000, height: 2000, shape: 'rect' };

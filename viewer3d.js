@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=0.6.10';
-import { $, fmt, work } from './app-shared.js?v=0.6.10';
+import * as TC from './terrain-core.js?v=0.6.11';
+import { $, fmt, work } from './app-shared.js?v=0.6.11';
 
 export function createViewer() {
   return (() => {
@@ -821,26 +821,76 @@ export function createViewer() {
     if (open) setCompare(true); else applyClipping();
     return true;
   }
-  // Change: main model minus the comparison model (newer minus older), on the hillshade. Blue: higher now; red: lower now.
+  // ---------- Change: main model minus the comparison model (newer minus older), on the hillshade ----------
+  // Offset check: two surveys can differ by a constant (vertical datum, calibration). The median difference on ground
+  // that should not have changed — roads, and open flat ground (slope under 5 %, no canopy or roof in the lidar surface,
+  // no ponds) — is taken as that offset and removed (switch: Correct survey offset). The spread of those differences
+  // (1.4826 × median absolute deviation) is the noise; the threshold defaults to 2.5 × noise, 0.15–1 m, unless set.
+  const chg = (() => { let thr = null, fix = true; try { thr = +localStorage.getItem('terraform.chgThr') || null; fix = localStorage.getItem('terraform.chgFix') !== '0'; } catch {} return { thr, fix }; })();
+  function stableStats() {
+    M.chgStats ??= {}; if (M.chgStats[M.cmpKey]) return M.chgStats[M.cmpKey];
+    const g = M.g, z2 = M.cmpZ, nx = g.nx, ny = g.ny, N = g.z.length, road = new Uint8Array(N), L = M.ctx?.lines;
+    if (L?.lk) for (let i = 0; i < L.lk.length; i++) {               // roads and rail: the cells under them
+      if ((L.lk[i] !== 1 && L.lk[i] !== 4) || L.lb?.[i]) continue;
+      const r = Math.max(0, Math.floor(L.lw[i] / 2 / g.cell) - 1);  // keep off the shoulders and ditches
+      for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {
+        const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (g.cell / 2)));
+        for (let t = 0; t <= n; t++) {
+          const ci = Math.round((ax + (bx - ax) * t / n) / g.cell + (nx - 1) / 2), cj = Math.round((az + (bz - az) * t / n) / g.cell + (ny - 1) / 2);
+          for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const ii = ci + a, jj = cj + b; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) road[jj * nx + ii] = 1; }
+        }
+      }
+    }
+    const hist = new Uint32Array(601); let n = 0, nRoad = 0;          // differences −3…+3 m in 1 cm bins
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const k = j * nx + i, d = g.z[k] - z2[k]; if (!(d === d) || Math.abs(d) > 3 || g.ponds?.mask?.[k]) continue;
+      let ok = road[k];
+      if (!ok) {
+        const sx = (g.z[k + 1] - g.z[k - 1]) / (2 * g.cell), sz = (g.z[k + nx] - g.z[k - nx]) / (2 * g.cell);
+        ok = Math.hypot(sx, sz) < 0.05 && (!g.dsm || g.dsm[k] - g.z[k] < 0.5);
+      }
+      if (!ok) continue;
+      hist[Math.round((d + 3) * 100)]++; n++; if (road[k]) nRoad++;
+    }
+    const medOf = (h, total, lo) => { let c = 0; for (let b = 0; b < h.length; b++) { c += h[b]; if (c >= total / 2) return lo + b / 100; } return 0; };
+    let st = { n, nRoad, med: 0, noise: 0 };
+    if (n >= 500) {
+      const med = medOf(hist, n, -3), mh = new Uint32Array(601);
+      for (let b = 0; b < 601; b++) if (hist[b]) mh[Math.min(600, Math.round(Math.abs(-3 + b / 100 - med) * 100))] += hist[b];
+      st = { n, nRoad, med, noise: 1.4826 * medOf(mh, n, 0) };
+    }
+    return M.chgStats[M.cmpKey] = st;
+  }
+  const autoThr = st => st.n >= 500 ? Math.min(1, Math.max(0.15, Math.ceil(2.5 * st.noise * 20) / 20)) : 0.3;
   function changeCanvas() {
-    const { g } = M, z2 = M.cmpZ, cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.ny;
+    const { g } = M, z2 = M.cmpZ, st = stableStats(), off = chg.fix && st.n >= 500 ? st.med : 0, thr = chg.thr ?? autoThr(st);
+    const cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.ny;
     const c = cv.getContext('2d'); c.drawImage(M.hsCanvas, 0, 0, g.nx, g.ny);
     const im = c.getImageData(0, 0, g.nx, g.ny), d = im.data;
     for (let k = 0; k < g.z.length; k++) {
-      const dz = g.z[k] - z2[k]; if (!(dz === dz) || Math.abs(dz) < 0.1) continue;
-      const a = Math.min(1, Math.abs(dz) / 1.5) * 0.85, col = dz > 0 ? [59, 127, 196] : [194, 73, 61];
+      const dz = g.z[k] - z2[k] - off; if (!(dz === dz) || Math.abs(dz) < thr) continue;
+      const a = Math.min(1, 0.35 + 0.65 * (Math.abs(dz) - thr) / 1.5) * 0.85, col = dz > 0 ? [59, 127, 196] : [194, 73, 61];
       for (let q = 0; q < 3; q++) d[4 * k + q] = d[4 * k + q] * (1 - a) + col[q] * a;
     }
-    c.putImageData(im, 0, 0); return cv;
+    c.putImageData(im, 0, 0);
+    // the panel: threshold, offset, noise
+    $('chgThr').value = thr; $('chgThrV').textContent = `${thr.toFixed(2)} m${chg.thr == null ? ' (auto)' : ''}`; $('chgFix').checked = chg.fix;
+    $('chgNote').innerHTML = st.n < 500 ? `Not enough stable ground (roads, open flat ground) to check the offset between the surveys.`
+      : `${chg.fix ? `Offset corrected: ${off >= 0 ? '+' : ''}${off.toFixed(2)} m` : `Offset not corrected (measured ${st.med >= 0 ? '+' : ''}${st.med.toFixed(2)} m)`}, from ${fmt(st.n)} stable cells (${fmt(st.nRoad)} on roads). Noise about ±${st.noise.toFixed(2)} m.`
+        + ` <span class="leg"><i style="background:#3b7fc4"></i>higher now <i style="background:#c2493d"></i>lower now</span>`;
+    return cv;
   }
+  const redrawChange = () => { if (look === 'change' && M?.cmpZ) applyLook(); };
+  $('chgThr').oninput = () => { chg.thr = +$('chgThr').value; try { localStorage.setItem('terraform.chgThr', chg.thr); } catch {} redrawChange(); };
+  $('chgAuto').onclick = () => { chg.thr = null; try { localStorage.removeItem('terraform.chgThr'); } catch {} redrawChange(); };
+  $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
 
   function applyLook() {
     if (!M) return;
     let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
-    if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose();
-      status(`Change against ${M.cmpLabel}: blue higher now, red lower now (full colour at 1.5 m)`); }
-    else if (/^Change against/.test($('imgNote').textContent)) status(null);
+    if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
+    $('chgPnl').classList.toggle('hidden', key !== 'change');
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : key];
     M.mesh.castShadow = key !== 'hillshade';
     applyClipping(); dirty = true;

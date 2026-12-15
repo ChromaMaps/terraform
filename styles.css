@@ -161,3 +161,13 @@ body:not(.mode3d) #pipeInfo { display:none !important; }
 @media (max-width:760px) { #pipeInfo { top:auto; bottom:calc(66px + env(safe-area-inset-bottom)); max-height:50vh; } }
 /* the 3D bar: icons only when the window is narrow */
 @media (max-width:1180px) { #bar3d .gb .t { display:none; } #bar3d .gb { padding:0 12px; } #bar3d .vx { padding:0 4px; } #bar3d input[type=range] { width:80px; } }
+
+/* Change panel: threshold and offset */
+#chgPnl { position:fixed; z-index:25; left:calc(12px + env(safe-area-inset-left)); bottom:calc(124px + env(safe-area-inset-bottom)); width:min(330px, calc(100vw - 24px)); box-sizing:border-box;
+          padding:10px 14px; border-radius:18px; background:var(--card); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid #fff; box-shadow:0 18px 40px -22px rgba(29,42,49,.45); color:var(--ink); font-size:12.5px; }
+#chgPnl h4 { margin:0 0 4px; font:500 10.5px/1.4 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--haze); }
+#chgPnl p.sub { margin:6px 0 0; color:var(--haze); font-size:11.5px; line-height:1.45; }
+#chgPnl .mini { margin-left:6px; height:22px; padding:0 9px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink2); font-size:11px; cursor:pointer; }
+#chgPnl .leg { white-space:nowrap; } #chgPnl .leg i { display:inline-block; width:9px; height:9px; border-radius:2px; margin:0 3px 0 8px; vertical-align:-1px; }
+body:not(.mode3d) #chgPnl { display:none !important; }
+@media (max-width:760px) { #chgPnl { bottom:calc(64px + env(safe-area-inset-bottom)); } }
