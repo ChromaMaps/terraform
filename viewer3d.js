@@ -1,3 +1,4 @@
+import { matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.6.22';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -8,8 +9,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.21';
-import { $, fmt, work } from './app-shared.js?v=0.6.21';
+import * as TC from './terrain-core.js?v=0.6.22';
+import { $, fmt, work } from './app-shared.js?v=0.6.22';
 
 export function createViewer() {
   return (() => {
@@ -71,7 +72,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
-    disposePipes();
+    disposePipes(); disposePower(); disposeRails();
     for (const b of M.bridges || []) b.geometry.dispose();
     for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
     group.clear(); things.clear();
@@ -167,7 +168,7 @@ export function createViewer() {
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makePipes(); makeBridges(); makeStructures(); makePower(); makeRails();
       const b = ctx.buildings, w = ctx.lines;
-      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights, ${fmt(b.stats.osm || 0)} OpenStreetMap footprints, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
@@ -215,6 +216,7 @@ export function createViewer() {
     const lines = (kinds, color, extra = 0, dash = null) => {
       t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
       for (let i = 0; i < L.lk.length; i++) {
+        if (L.lk[i] === 6 && !show.allPipes && !matchesPipe(L.lprops?.[i])) continue;
         if (!kinds.includes(L.lk[i]) || L.lb?.[i]) continue;         // bridges are 3D decks, not paint
         t.lineWidth = L.lw[i] + extra; t.beginPath();
         for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);
@@ -242,7 +244,8 @@ export function createViewer() {
       }
       lines([2], OV.stream); lines([3], OV.stream, 0, [6, 5]);
     }
-    if (show.rows) { lines([5], OV.cutline); lines([6], OV.pipeRow); lines([6], OV.pipe, -18.6); }   // corridors, then the pipe centre line (1.4 m)
+    if (show.rows) lines([5], OV.cutline);
+    { lines([6], OV.pipeRow); lines([6], OV.pipe, -18.6); }   // corridors, then the pipe centre line (1.4 m)
     if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
   }
 
@@ -269,10 +272,10 @@ export function createViewer() {
       for (const [x, z] of pts) { pos.push(x, 0, z); base.push(bb); top.push(y); }
       for (const tt of THREE.ShapeUtils.triangulateShape(c2, [])) down ? idx.push(r0 + tt[0], r0 + tt[2], r0 + tt[1]) : idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]); };
     const P2 = B.params2?.subarray(b * 4, b * 4 + 4);
-    if (shape === 5 && P2 && roofH > 0) {                             // gabled part: ridge along the long axis of its outline
+    if ((shape === 5 || shape === 7) && P2 && roofH > 0) {                             // gabled part: ridge along the long axis of its outline
       const [ux, uz, hl, hw] = P2, at = (u, v, y) => [cx + u * ux - v * uz, cz + u * uz + v * ux, y];
       const A = at(-hl, -hw, minH), Bv = at(hl, -hw, minH), C = at(hl, hw, minH), Dv = at(-hl, hw, minH);
-      const Ae = at(-hl, -hw, eave), Be = at(hl, -hw, eave), Ce = at(hl, hw, eave), De = at(-hl, hw, eave), R0 = at(-hl, 0, topH), R1 = at(hl, 0, topH);
+      const Ae = at(-hl, -hw, eave), Be = at(hl, -hw, eave), Ce = at(hl, hw, eave), De = at(-hl, hw, eave), ridge = shape === 7 ? Math.max(0, hl - hw) : hl, R0 = at(-ridge, 0, topH), R1 = at(ridge, 0, topH);
       quad(A, Bv, Be, Ae, bb); quad(C, Dv, De, Ce, bb); quad(Bv, C, Ce, Be, bb); quad(Dv, A, Ae, De, bb);
       tri(Be, Ce, R1, bb); tri(De, Ae, R0, bb); quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);
       if (minH > 0.5) cap([[A[0], A[1]], [Bv[0], Bv[1]], [C[0], C[1]], [Dv[0], Dv[1]]], minH, true);
@@ -299,8 +302,7 @@ export function createViewer() {
   }
 
   // ---------- structures: towers, masts, chimneys, wind turbines, water towers, observation wheels ----------
-  // Generic models built from the kind and size (mapped height or diameter, else the lidar, else typical), not copies of
-  // particular landmarks. Each is a group placed on the exaggerated ground at its true height.
+  // Heights stay true when terrain is exaggerated. Named tower profiles are approximate.
   const structMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.7 }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a9, roughness: 0.5, metalness: 0.4 });
   const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.4, metalness: 0.2 });
   function bar(a, b, r, mat) {                                       // a thin cylinder from point a to point b
@@ -308,9 +310,29 @@ export function createViewer() {
     m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; return m;
   }
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const towerGlass = new THREE.MeshStandardMaterial({ color: 0x394d59, roughness: 0.26 });
+  const towerRed = new THREE.MeshStandardMaterial({ color: 0xbb3928 });
   function structModel(st) {
     const g = new THREE.Group(), h = st.h, add = m => { m.castShadow = true; g.add(m); return m; };
-    if (st.kind === 'lattice' || st.kind === 'tower' && h > 40) {    // lattice tower: four legs, tapering, braced
+    if (st.profile) {
+      // Each tier gives its top elevation and radius in metres and the surface below it.
+      const cn = st.profile === 'cn', scale = h / (cn ? 553.3 : 191);
+      const tiers = cn ? [
+        [330, 8], [337, 20, steelMat], [342, 22], [353, 22, towerGlass], [356, 23],
+        [365, 19, steelMat], [369, 7], [442, 5], [445, 8], [448, 8, towerGlass],
+        [451, 4], [475, 2], [490, 1.8, towerRed], [515, 1.5], [530, 1, towerRed], [553.3, 0.35],
+      ] : [
+        [146, 5.5], [153, 12], [155, 12, towerRed], [161, 12, towerGlass],
+        [163, 12.5, towerRed], [168, 12.5, towerGlass], [172, 11, towerRed],
+        [175, 4, steelMat], [187, 1.8, towerRed], [191, 0.7, steelMat],
+      ];
+      let y = 0, r = cn ? 28 : 7;
+      for (const [top, radius, mat = structMat] of tiers) {
+        const geometry = new THREE.CylinderGeometry(radius * scale, r * scale, (top - y) * scale, cn && y === 0 ? 3 : 32);
+        add(new THREE.Mesh(geometry, mat)).position.y = (top + y) * scale / 2;
+        y = top; r = radius;
+      }
+    } else if (st.kind === 'lattice' || st.kind === 'tower' && h > 40) {    // lattice tower: four legs, tapering, braced
       const w0 = Math.max(3, h * 0.07), w1 = Math.max(0.8, h * 0.012), lv = Math.max(4, Math.round(h / 12));
       const corner = (k, y) => { const w = w0 + (w1 - w0) * (y / h), s2 = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k]; return V3(s2[0] * w / 2, y, s2[1] * w / 2); };
       for (let k = 0; k < 4; k++) g.add(bar(corner(k, 0), corner(k, h), 0.25, steelMat));
@@ -386,12 +408,46 @@ export function createViewer() {
     const towers = sup.filter(s2 => !s2.minor), poles = sup.filter(s2 => s2.minor);
     const wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMat); wires.visible = layers.power; things.add(wires);
     M.power = { lines: P, sup, inst: [mk(unitPylon(), steelMat, towers), mk(unitPole(), poleMat, poles)].filter(Boolean), wires };
+    const cross = [], features = [], { g } = M;
+    const ll = ([x, z]) => TC.fromUTM(g.zone, g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z);
+    for (const l of P) {
+      const properties = { name: l.name, voltage: l.v ? (l.v / 1000) + ' kV' : '' };
+      features.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: l.pts.map(ll) } });
+      if (!M.ctx.lines?.lk) continue;
+      for (const hit of crossingsOf(l.pts, M.ctx.lines, null)) {
+        if (!Number.isFinite(groundAt(hit.x, hit.z))) continue;
+        cross.push(hit);
+        features.push({ type: 'Feature', properties: { ...properties, stream: hit.name },
+          geometry: { type: 'Point', coordinates: ll([hit.x, hit.z]) } });
+      }
+    }
+    M.power.features = features;
+    if (cross.length) {
+      const marks = new THREE.InstancedMesh(new THREE.CylinderGeometry(3, 3, 0.7, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffdf42, toneMapped: false }), cross.length);
+      things.add(marks);
+      Object.assign(M.power, { cross, marks });
+    }
+    showPower();
     placePower();
     const nT = towers.length, nP = poles.length;
-    $('info3d').innerHTML += `<br>Power lines: ${P.length} (${[nT && `${fmt(nT)} towers`, nP && `${fmt(nP)} poles`].filter(Boolean).join(', ')}; OpenStreetMap)`;
+    $('info3d').innerHTML += `<br>Power lines: ${P.length} (${[nT && `${fmt(nT)} towers`, nP && `${fmt(nP)} poles`].filter(Boolean).join(', ')}; OpenStreetMap) · ${cross.length} watercourse crossings (yellow)`;
+  }
+  function showPower() {
+    const W = M.power;
+    for (const im of W.inst) im.visible = layers.power;
+    W.wires.visible = layers.power;
+    if (W.marks) W.marks.visible = layers.power && layers.water;
+    window.dispatchEvent(new CustomEvent('spanschange', { detail: layers.power ?
+      W.features.filter(f => layers.water || f.geometry.type !== 'Point') : [] }));
   }
   function placePower() {
     const W = M?.power; if (!W) return;
+    if (W.marks) {
+      W.cross.forEach(({ x, z }, i) => W.marks.setMatrixAt(i, tmpM.makeTranslation(x, groundAt(x, z) * ex + 0.5, z)));
+      W.marks.instanceMatrix.needsUpdate = true;
+      W.marks.computeBoundingSphere();
+    }
     const yOf = s2 => { const gnd = groundAt(s2.x, s2.z); return (gnd === gnd ? gnd : 0) * ex; };
     for (const im of W.inst) {
       im.userData.list.forEach((s2, n) => { tmpP.set(s2.x, yOf(s2), s2.z); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-s2.az, s2.ax)); tmpS.setScalar(s2.h); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); });
@@ -413,7 +469,11 @@ export function createViewer() {
     W.wires.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); W.wires.geometry.computeBoundingSphere();
     dirty = true;
   }
-  function disposePower() { const W = M?.power; if (!W) return; for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
+  function disposePower() {
+    const W = M?.power; if (!W) return;
+    window.dispatchEvent(new CustomEvent('spanschange', { detail: [] }));
+    if (W.marks) { things.remove(W.marks); W.marks.geometry.dispose(); W.marks.material.dispose(); W.marks.dispose(); }
+    for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
 
   // ---------- railway tracks: ballast bed, sleepers and two rails on mapped rail lines ----------
   // On the ground the ballast slopes down to it; on bridges the track sits on the deck; in tunnels it runs below ground on a
@@ -592,6 +652,24 @@ export function createViewer() {
   // Lidar: a tree only where the surface stands >= 2.5 m above ground; crowns are local height peaks in a window that
   // grows with height; crown width follows height. Imagery (when loaded) sets conifer or leafy. Trees stay off roads,
   // water, buildings and rights-of-way.
+  function colourTrees({ inst, list, conifer, trunk }) {
+    if (trunk) return;
+    const col = new THREE.Color(), palette = $('treeColour').checked ? $('palette').value : 'plain';
+    list.forEach(({ v, h }, i) => {
+      if (palette === 'plain') col.setHex(0xd9dddc);
+      else if (palette === 'height') col.setHSL(0.44, 0.48, 0.78 - Math.min(1, h / 30) * 0.58);
+      else if (conifer) col.setHSL(0.36 + v * 0.04, 0.30 + v * 0.1, 0.22 + v * 0.07);
+      else if (palette === 'autumn') col.setHSL(0.02 + v * 0.11, 0.76, 0.47);
+      else col.setHSL(0.24 + v * 0.05, 0.36 + v * 0.1, 0.33 + v * 0.08);
+      inst.setColorAt(i, col);
+    });
+    inst.instanceColor.needsUpdate = true;
+  }
+  $('treeColour').onchange = $('palette').onchange = () => {
+    $('palette').disabled = !$('treeColour').checked;
+    M?.treeSets?.forEach(colourTrees);
+    dirty = true;
+  };
   async function loadTrees() {
     if (!M || M.trees || M.treesLoading) return;
     M.treesLoading = true;
@@ -611,7 +689,7 @@ export function createViewer() {
     if (M.ctx?.lines?.lp || M.ctx?.buildings?.pts) {
       const t = document.createElement('canvas'); t.width = g.nx; t.height = g.ny; const tc = t.getContext('2d', { willReadFrequently: true });
       tc.setTransform(g.nx / M.m.width, 0, 0, g.ny / M.m.depth, g.nx / 2, g.ny / 2);
-      if (M.ctx.lines?.lp) paintInto(tc, { water: true, roads: true, rows: true });
+      if (M.ctx.lines?.lp) paintInto(tc, { water: true, roads: true, rows: true, allPipes: true });
       const B = M.ctx.buildings;
       if (B?.pts) {                                                 // buildings and tanks with a 3 m margin
         tc.fillStyle = '#000'; tc.strokeStyle = '#000'; tc.lineWidth = 6; tc.lineJoin = 'round';
@@ -720,8 +798,7 @@ export function createViewer() {
       const list = keep.filter(t => t.conifer === conifer); if (!list.length) continue;
       const inst = new THREE.InstancedMesh(conifer ? cone : blob, treeMat, list.length);
       inst.castShadow = inst.receiveShadow = true;
-      const col = new THREE.Color();
-      list.forEach((t, n) => { conifer ? col.setHSL(0.36 + t.v * 0.04, 0.30 + t.v * 0.1, 0.22 + t.v * 0.07) : col.setHSL(0.24 + t.v * 0.05, 0.36 + t.v * 0.1, 0.33 + t.v * 0.08); inst.setColorAt(n, col); });
+      colourTrees({ inst, list, conifer });
       things.add(inst); sets.push({ inst, list, conifer });
     }
     if (keep.length) {                                              // trunks: crowns sit on the ground, not above it
@@ -815,10 +892,9 @@ export function createViewer() {
   const SUB_COL = [[/sour/i, 0xb07a10], [/natural gas|fuel gas|misc.*gas|gas/i, 0xe8c547], [/crude|oil$|^oil/i, 0x5b3a29], [/effluent|multi/i, 0x8e5aa8],
     [/salt water|produced water/i, 0x2f6f8f], [/water/i, 0x3a8fd6], [/hvp|lvp|ngl|condensate|product/i, 0xd9622b]];
   const subColor = p => { for (const [re, c] of SUB_COL) if (re.test(p?.sub || '')) return c; return 0xe8793a; };
-  const pipeKey = p => p ? `${p.lic || '?'}-${p.line || '?'}` : '?';
   function disposePipes() {
     if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose();
-    if (M.pipes.crossMesh) { things.remove(M.pipes.crossMesh); M.pipes.crossMesh.geometry.dispose(); M.pipes.crossMesh.dispose(); }
+    if (M.pipes.crossMesh) { things.remove(M.pipes.crossMesh); M.pipes.crossMesh.geometry.dispose(); M.pipes.crossMesh.material.dispose(); M.pipes.crossMesh.dispose(); }
     disposeSel(); M.pipes = null;
   }
   // Join polylines that meet end to end (pieces cut at tile edges).
@@ -836,34 +912,21 @@ export function createViewer() {
     return out;
   }
   // Where segment a–b meets c–d: fraction along a–b, or null.
-  const segHit = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s2 = [d[0] - c[0], d[1] - c[1]], den = r[0] * s2[1] - r[1] * s2[0]; if (Math.abs(den) < 1e-9) return null;
-    const t = ((c[0] - a[0]) * s2[1] - (c[1] - a[1]) * s2[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null; };
-  const polyOf = (L, i) => { const p = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) p.push([L.lp[2 * q], L.lp[2 * q + 1]]); return p; };
-  // Crossings of a polyline with roads, streams and other pipelines: [{ s (m along), kind: 'road'|'stream'|'pipe', x, z, name }]
-  function crossingsOf(poly, L, selfKey) {
-    const out = [], bb = p => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of p) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return [x0, z0, x1, z1]; };
-    const B = bb(poly);
-    for (let i = 0; i < L.lk.length; i++) {
-      const k = L.lk[i], kind = k === 1 || k === 4 ? 'road' : k === 2 || k === 3 ? 'stream' : k === 6 ? 'pipe' : null; if (!kind) continue;
-      if (kind === 'pipe' && pipeKey(L.lprops?.[i]) === selfKey) continue;
-      const q = polyOf(L, i), C = bb(q); if (C[0] > B[2] || C[2] < B[0] || C[1] > B[3] || C[3] < B[1]) continue;
-      let s0 = 0;
-      for (let a = 0; a < poly.length - 1; a++) {
-        const len = Math.hypot(poly[a + 1][0] - poly[a][0], poly[a + 1][1] - poly[a][1]);
-        for (let c = 0; c < q.length - 1; c++) { const t = segHit(poly[a], poly[a + 1], q[c], q[c + 1]);
-          if (t !== null) out.push({ s: s0 + t * len, kind, x: poly[a][0] + (poly[a + 1][0] - poly[a][0]) * t, z: poly[a][1] + (poly[a + 1][1] - poly[a][1]) * t, name: kind === 'pipe' ? `${pipeKey(L.lprops?.[i])} ${L.lprops?.[i]?.sub || ''}` : '' }); }
-        s0 += len;
-      }
-    }
-    // one crossing per feature and place (pieces of one road can repeat it)
-    return out.sort((a, b) => a.s - b.s).filter((c, n, arr) => !arr.slice(0, n).some(d => d.kind === c.kind && Math.abs(d.s - c.s) < 3));
-  }
+  window.addEventListener('pipeschange', () => {
+    if (!M?.ctx) return;
+    composeTextures();
+    makePipes();
+    dirty = true;
+  });
   function makePipes() {
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(line => !line.includes('pipelines (click')).join('<br>');
+    $('xrayBtn').classList.add('hidden');
+    if (xray) setXray(false);
     disposePipes();
     const L = M.ctx?.lines; if (!L?.lk) return;
     const xz = [], col = [], segKey = [], groups = new Map(), c = new THREE.Color();
     for (let i = 0; i < L.lk.length; i++) {
-      if (L.lk[i] !== 6) continue;
+      if (L.lk[i] !== 6 || !matchesPipe(L.lprops?.[i])) continue;
       const pr = L.lprops?.[i] || null, key = pipeKey(pr), live = !pr?.st || /operat/i.test(pr.st);
       if (!groups.has(key)) groups.set(key, { props: pr, pieces: [] });
       groups.get(key).pieces.push(polyOf(L, i));
@@ -889,7 +952,7 @@ export function createViewer() {
       things.add(crossMesh);
     }
     M.pipes = { line, xz: new Float32Array(xz), col: new Float32Array(col), segKey, groups, cross, crossMesh };
-    things.add(line); line.visible = layers.rows; if (crossMesh) crossMesh.visible = layers.rows;
+    things.add(line);
     const nr = cross.filter(x => x.kind === 'road').length, ns = cross.length - nr;
     if (groups.size) $('info3d').innerHTML += `<br>${fmt(groups.size)} pipelines (click one for details)${cross.length ? `; crossings: ${nr} road, ${ns} stream` : ''}`;
     $('xrayBtn').classList.remove('hidden');
@@ -1295,15 +1358,14 @@ export function createViewer() {
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
   $('layersBtn').onclick = e => { e.stopPropagation(); $('layersPnl').classList.toggle('hidden'); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); } });
-  document.querySelectorAll('#layersPnl input').forEach(cb => cb.onchange = () => {
+  document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
-    if (cb.dataset.layer === 'rows' && M.pipes) { M.pipes.line.visible = cb.checked; if (M.pipes.crossMesh) M.pipes.crossMesh.visible = cb.checked; if (!cb.checked) disposeSel(); }
     if (cb.dataset.layer === 'roads') for (const b of [...(M.bridges || []), ...(M.rails || [])]) b.visible = cb.checked;
-    if (cb.dataset.layer === 'power' && M.power) { for (const im of M.power.inst) im.visible = cb.checked; M.power.wires.visible = cb.checked; }
+    if (M.power && ['power', 'water'].includes(cb.dataset.layer)) showPower();
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows', 'landuse'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
@@ -1331,7 +1393,7 @@ export function createViewer() {
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
     M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Structures:|pipelines \(/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };

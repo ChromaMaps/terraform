@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.21">
+<link rel="stylesheet" href="./styles.css?v=0.6.22">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -33,6 +33,20 @@
   </div>
 </header>
 
+<aside class="pnl" id="mapTools">
+  <button type="button" id="toolsBtn" aria-expanded="false" aria-controls="mapOptions">Layers &amp; identify</button>
+  <div id="mapOptions" hidden>
+  <label><input id="identify" type="checkbox"> Identify on click</label>
+  <p>Zoom in and click a feature for details, including Alberta watercourses.</p>
+  <div class="pipeOptions">
+      <label><input type="checkbox" name="visible" checked> Pipelines</label>
+      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
+      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
+    </div>
+  <p id="pipeNote">Loading AER pipelines…</p>
+  <p>Build a model to see its power lines and yellow watercourse crossing markers here.</p>
+  </div>
+</aside>
 <aside id="framePnl" class="pnl" aria-label="Frame your site">
   <button class="xbtn keep" id="foldBtn" type="button" aria-label="Show or hide frame settings" aria-expanded="true">▾</button>
   <h2 class="keep">Frame your site</h2>
@@ -122,6 +136,10 @@
     <div class="lrow"><label><input type="checkbox" data-layer="trees" checked> Trees</label><button class="exp" type="button" aria-expanded="false" aria-label="Tree options"></button></div>
     <div class="lsub">
       <p class="src">Found in the lidar canopy; where there is no lidar, from the imagery.</p>
+      <label class="chk"><input id="treeColour" type="checkbox" checked> Tree colour</label>
+      <select id="palette" aria-label="Tree colour palette">
+        <option value="natural">Natural greens</option><option value="autumn">Autumn</option><option value="height">Height · light to dark</option>
+      </select>
       <div class="opt"><span class="ot">Tree and roof detail</span>
         <div class="seg mini" data-for="surface1m" role="group" aria-label="Tree and roof detail"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
       </div>
@@ -133,7 +151,12 @@
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Pipelines and rights-of-way</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Cutlines and trails</label></div></div>
+  <div class="lg"><div class="pipeOptions">
+      <label><input type="checkbox" name="visible" checked> Pipelines</label>
+      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
+      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
+    </div></div>
 </div>
 <div id="bar3d" class="hidden">
   <div class="seg" role="group" aria-label="Look">
@@ -174,11 +197,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.21';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.21';
-import { createViewer } from './viewer3d.js?v=0.6.21';
+import * as TC from './terrain-core.js?v=0.6.22';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.22';
+import { bindPipes, setupIdentify } from './map-tools.js?v=0.6.22';
+import { createViewer } from './viewer3d.js?v=0.6.22';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.21';
+import { ChunkedSource } from './chunked-source.js?v=0.6.22';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -206,12 +230,16 @@ const style = {
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
+$('toolsBtn').onclick = () => {
+  $('mapOptions').hidden = !$('mapOptions').hidden;
+  $('toolsBtn').setAttribute('aria-expanded', String(!$('mapOptions').hidden));
+};
 const map = new maplibregl.Map({
   container: 'map',
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus · Buildings © Overture Maps · Roads © OpenStreetMap · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -260,6 +288,7 @@ onStyle(() => {
   sizeTag.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
+  setupIdentify(map);
   addPipelines();
   fitFrame(false);
   scheduleCoverage(0);
@@ -277,7 +306,12 @@ async function addPipelines() {
       map.addLayer({ id: `pipes-case-${l.id}`, type: 'line', source: 'pipes', 'source-layer': l.id, minzoom: 9, filter, paint: { 'line-color': '#1d2a31', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 15, 4.5] } }, 'frame-shade');
       map.addLayer({ id: `pipes-${l.id}`, type: 'line', source: 'pipes', 'source-layer': l.id, minzoom: 9, filter, paint: { 'line-color': '#e8793a', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 15, 2.5] } }, 'frame-shade');
     }
-  } catch { /* no built-in pipelines file yet */ }
+    bindPipes(map, meta);
+    $('pipeNote').textContent = 'AER pipelines appear at zoom 9 and higher.';
+  } catch (error) {
+    console.warn(error);
+    $('pipeNote').textContent = 'AER pipeline tiles unavailable.';
+  }
 }
 
 function fitFrame(animate = true) {
@@ -314,6 +348,7 @@ function hitFrame(p, touch) {
 }
 const CURSOR = h => !h ? '' : h.kind === 'move' ? 'move' : h.kind === 'rim' ? 'ew-resize' : h.sx && h.sy ? (h.sx === h.sy ? 'nesw-resize' : 'nwse-resize') : h.sx ? 'ew-resize' : 'ns-resize';
 const startDrag = e => {
+  if ($('identify').checked) return;
   const touch = !!e.originalEvent.touches; if (touch && e.originalEvent.touches.length > 1) return;
   const h = hitFrame(e.point, touch); if (!h) return;
   e.preventDefault();                                               // the map does not pan
@@ -322,7 +357,7 @@ const startDrag = e => {
   map.getCanvas().style.cursor = h.kind === 'move' ? 'grabbing' : CURSOR(h);
 };
 const moveDrag = e => {
-  if (!drag) { if (!e.originalEvent.touches && map.getSource('frame')) map.getCanvas().style.cursor = CURSOR(hitFrame(e.point, false)); return; }
+  if (!drag) { if (!e.originalEvent.touches && map.getSource('frame')) map.getCanvas().style.cursor = $('identify').checked ? 'crosshair' : CURSOR(hitFrame(e.point, false)); return; }
   const [pe, pn] = TC.toUTM(drag.zone, e.lngLat.lng, e.lngLat.lat), f0 = drag.f0, sym = e.originalEvent.shiftKey;
   const to = (ce, cn, w, h) => { const [lon, lat] = TC.fromUTM(drag.zone, ce, cn); setFrame({ lat, lon, width: w, height: h }, { quiet: true }); };
   if (drag.kind === 'move') return to(f0.e + pe - drag.pe, f0.n + pn - drag.pn, f0.width, f0.height);
@@ -497,6 +532,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
   if (building) return;
   const f = frame;
   building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
+  if (!$('mapOptions').hidden) $('toolsBtn').click();
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `${fmt(f.width)} m across` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });

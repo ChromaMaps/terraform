@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.22 — Map identification and model layers
+
+- Open **Layers & identify** on the map to enable click identification. Zoom to level 10 or closer for OpenStreetMap objects and Alberta hydrography. Click a water feature to highlight the returned provincial geometry. Turn Identify off to drag the frame again.
+- AER pipelines have their own visibility control and filters for status and substance. Changes apply to both views, including pipeline corridors, profiles and crossing markers. Cutlines remain independent.
+- After a model build, its mapped power lines and yellow watercourse crossing markers appear on the map. Click with Identify enabled for available names and voltage. Crossings are plan intersections with mapped stream lines within modeled spans. They do not measure vertical clearance. Missing supports, incomplete stream coverage and spans extending outside the model can leave crossings out.
+- In 3D, expand **Trees** to switch colour off or select natural, autumn or height colours. Height shading darkens up to 30 m.
+- Use OpenStreetMap buildings via OpenFreeMap for tiles without Overture buildings. Respect raised parts, retain valid outlines when all parts are unusable, and use ridges on rectangular hipped roofs. Named Calgary Tower and CN Tower structures have approximate tiered models.
+
 ## v0.6.20–v0.6.21 — 2026-12-15
 - Trees from imagery alone (no lidar surface, e.g. USGS 3DEP sites) rebuilt for cities. Midtown Manhattan, 1 km frame: 2,876 trees, mostly on streets in building shadow, down to 246, with streets clear.
   - Leaf colour: brightness 32–130, green at least 8 over blue, excess green above 0.05. Dark teal shadow fails; dull leaf-off canopy passes.
