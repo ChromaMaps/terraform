@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.6.22">
+<link rel="stylesheet" href="./styles.css?v=0.7.5">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.6</small>
+    <span>Terraform</span><small>dev · v0.7</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -107,6 +107,7 @@
 </aside>
 
 <div id="view3d" class="hidden" aria-label="3D terrain model. Drag to orbit, right-drag to pan, scroll to zoom."></div>
+<div id="realNote" class="hidden">Illustrative details · estimated textures and architecture</div>
 <div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><div id="info3d" class="hidden"></div></div>
 <div id="compass" class="hidden" title="North">
   <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
@@ -114,11 +115,18 @@
 <div id="imgNote" class="hidden" role="status"></div>
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
+  <section id="lightOptions" class="hidden">
+    <h4 class="lh">Realistic · appearance</h4>
+    <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
+    <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
+    <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
+    <p class="hint">Daylight is illustrative. Choose seasonal foliage under Trees.</p>
+  </section>
   <h4 class="lh">Layers</h4>
   <div class="lg">
     <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
     <div class="lsub">
-      <p class="src">Outlines from Overture Maps, heights from the lidar. Also towers, masts and other structures.</p>
+      <p class="src">Overture, OpenStreetMap and Edmonton rooflines. Heights from lidar where available. Also towers, masts and other structures.</p>
       
       <div class="opt"><span class="ot">Outline position</span>
         <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
@@ -128,8 +136,13 @@
       <div class="opt"><span class="ot">Roof colour</span>
         <div class="seg mini" data-for="roofCol" role="group" aria-label="Roof colour"><button type="button" data-v="0">Plain</button><button type="button" data-v="1">From imagery</button></div>
       </div>
-      <p class="hint"><b>From imagery</b> paints each roof the colour seen in the aerial photo above it. <b>Plain</b> keeps every building white.</p>
+      <p class="hint"><b>From imagery</b> paints each roof the colour seen in the aerial photo above it. <b>Plain</b> turns off aerial roof colours.</p>
       <input type="checkbox" id="roofCol" hidden checked>
+      <label class="opt">Fill gaps from local GeoJSON
+        <input type="file" id="footprints" accept=".geojson,.json">
+      </label>
+      <p id="fileStatus" role="status" class="hint">Statistics Canada or Microsoft polygons, WGS84, up to 25 MB. Used only in this tab.</p>
+      <button type="button" id="clearFootprints" hidden>Remove local footprints</button>
     </div>
   </div>
   <div class="lg">
@@ -161,6 +174,7 @@
 <div id="bar3d" class="hidden">
   <div class="seg" role="group" aria-label="Look">
     <button type="button" data-look="model" class="on">Model</button>
+    <button type="button" data-look="realistic">Realistic</button>
     <button type="button" data-look="imagery">Imagery</button>
     <button type="button" data-look="hillshade">Hillshade</button>
     <button type="button" data-look="change" disabled title="Change between this model and the one compared: blue higher now, red lower now">Change</button>
@@ -197,12 +211,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.6.22';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.6.22';
-import { bindPipes, setupIdentify } from './map-tools.js?v=0.6.22';
-import { createViewer } from './viewer3d.js?v=0.6.22';
+import * as TC from './terrain-core.js?v=0.7.5';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.7.5';
+import { bindPipes, setupIdentify } from './map-tools.js?v=0.7.5';
+import { createViewer } from './viewer3d.js?v=0.7.5';
 import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.6.22';
+import { ChunkedSource } from './chunked-source.js?v=0.7.5';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -239,7 +253,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Rooflines © City of Edmonton (2019) · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 

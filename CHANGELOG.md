@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.5 — Realistic view
+
+- Add a 1× Realistic view with separate scale memory, daylight presets, adjustable lighting direction, shadow resolution, haze and terrain occlusion.
+- Blend imagery with land cover, water, gravel shoulders and road markings. Add bridge rails, abutments, varied tree crowns, branches and near-view façade details.
+- Supplement Overture with spatially deduplicated OpenStreetMap footprints and City of Edmonton rooflines. Accept optional site-sized GeoJSON extracts. Refresh the context cache while preserving the terrain grid.
+- Match Canadian landmarks by position and mapped ID. Add conservatory pyramids and Legislature dome details, tower framing and distinctive façade materials.
+- Avoid redrawing shadow maps on ordinary camera motion. Reduce detail on lower-powered devices and dense tree stands.
+
 ## v0.6.22 — Map identification and model layers
 
 - Open **Layers & identify** on the map to enable click identification. Zoom to level 10 or closer for OpenStreetMap objects and Alberta hydrography. Click a water feature to highlight the returned provincial geometry. Turn Identify off to drag the frame again.

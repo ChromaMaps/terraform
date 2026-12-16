@@ -1,0 +1,61 @@
+"""Run against a locally served dev build with Playwright and Chromium.
+
+python tests/realistic-browser.py http://localhost:3000/dev.html calgary valley
+Optional TERRAFORM_SCREENSHOTS directory captures identical camera positions.
+"""
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+SITES = {
+    'calgary': '51.046,-114.062,740,740',
+    'valley': '53.53345,-113.512,800,800',
+    'edmonton': '53.535,-113.47728,500,500',
+    'arena': '53.54679,-113.49779,500,500',
+    'library': '51.04552,-114.05507,500,500',
+    'rural': '53.725,-114.12,750,750',
+    'rockies': '51.425,-116.177,750,750',
+    'toronto': '43.64256,-79.38709,500,500',
+}
+
+
+def check_scene(browser, url, name):
+    page = browser.new_page(viewport={'width': 1060, 'height': 710})
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if 'Shader Error' in m.text else None)
+    page.goto(url + '#' + SITES[name] + ',rect', wait_until='domcontentloaded')
+    page.locator('#buildBtn').click()
+    page.wait_for_function('window.terraform?.viewer.model?.ctx', timeout=180000)
+    page.evaluate('window.baseline = terraform.grid.z.slice()')
+    assert page.evaluate('!!terraform.viewer.model.ctx.buildings.stats')
+    for mode in ('realistic', 'model'):
+        page.locator(f'[data-look="{mode}"]').click()
+        page.wait_for_function('document.querySelector("#vx").value === "' +
+                               ('1' if mode == 'realistic' else '1.5') + '"')
+        page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))')
+        if directory := os.environ.get('TERRAFORM_SCREENSHOTS'):
+            page.screenshot(path=Path(directory) / f'{name}-{mode}.png')
+        assert page.evaluate('baseline.every((v,i) => Object.is(v,terraform.grid.z[i]))')
+        if mode == 'realistic':
+            page.locator('#layersBtn').click()
+            page.locator('#shadows').select_option('low')
+            page.locator('#daylight').select_option('high')
+            page.locator('#layersBtn').click()
+            if page.locator('#cmpBtn').is_enabled():
+                page.locator('#cmpBtn').click()
+                page.locator('#cmpBtn').click()
+    assert not errors, errors
+    print(name, 'passed')
+    page.close()
+
+
+if __name__ == '__main__':
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
+        for site in sys.argv[2:] or SITES:
+            check_scene(browser, sys.argv[1], site)
+        browser.close()

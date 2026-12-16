@@ -1,4 +1,6 @@
-import { matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.6.22';
+import { inside, siteLandmarks } from './building-data.js?v=0.7.5';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.7.5';
+import { matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.7.5';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -9,8 +11,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.6.22';
-import { $, fmt, work } from './app-shared.js?v=0.6.22';
+import * as TC from './terrain-core.js?v=0.7.5';
+import { $, fmt, work } from './app-shared.js?v=0.7.5';
 
 export function createViewer() {
   return (() => {
@@ -36,7 +38,7 @@ export function createViewer() {
   const persp = new THREE.PerspectiveCamera(35, 1, 1, 400000);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -400000, 400000);
   const ctlP = new OrbitControls(persp, renderer.domElement), ctlO = new OrbitControls(ortho, renderer.domElement);
-  for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => dirty = true); }
+  for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => cameraDirty = true); }
   ctlO.enabled = false;
   let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
 
@@ -49,6 +51,12 @@ export function createViewer() {
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
   });
   const mats = mkMats(), mats30 = mkMats();
+  mats.realistic = groundMaterial();
+  const facadeMat = buildingMaterial();
+  const surface = mats.realistic.userData.surface;
+  const lightweight = innerWidth <= 760 || navigator.hardwareConcurrency <= 4;
+  let lastScale = 1.5, realScale = 1, cameraDirty = true;
+  const isReal = () => look === 'realistic';
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
   const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
   // Roof colour: an rcol attribute per vertex (white = plain); faces that look up take it, walls a faint tint.
@@ -71,8 +79,11 @@ export function createViewer() {
     disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
-    M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { st.inst.geometry.dispose(); st.inst.dispose(); }
+    M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
     disposePipes(); disposePower(); disposeRails();
+    disposeDetails();
+    surface.cover.value?.dispose(); surface.cover.value = null;
+    surface.aerial.value = null; surface.usePhoto.value = false;
     for (const b of M.bridges || []) b.geometry.dispose();
     for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
     group.clear(); things.clear();
@@ -97,7 +108,21 @@ export function createViewer() {
 
   function placeSun() {
     if (!M) return;
-    const S = Math.max(M.m.width, M.m.depth), alt = 38 * Math.PI / 180, az = 315 * Math.PI / 180;   // from the north-west
+    const real = isReal(), preset = $('daylight').value, quality = $('shadows').value;
+    const S = Math.max(M.m.width, M.m.depth);
+    const alt = (real ? { low:22, high:67, warm:31 }[preset] : 38) * Math.PI / 180;
+    const az = (real ? +$('azimuth').value : 315) * Math.PI / 180;
+    sun.color.setHex(real ? { low:0xffdfb2, high:0xfff9ef, warm:0xffe1b9 }[preset] : 0xfff6ea);
+    sun.intensity = real ? 2.25 : 2.6;
+    sun.castShadow = !real || quality !== 'off';
+    const resolution = !real || quality==='high' ? 4096 : quality==='low' || lightweight ? 1024 : 2048;
+    if (sun.shadow.mapSize.x !== resolution) {
+      sun.shadow.map?.dispose(); sun.shadow.map = null;
+      sun.shadow.mapSize.set(resolution,resolution);
+    }
+    scene.fog = real ? new THREE.FogExp2(0xc5d7e1,.19 / Math.max(S,800)) : null;
+    el.classList.toggle('real',real);
+    dirty = true;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
     sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
     const c = sun.shadow.camera; c.left = c.bottom = -S * 0.8; c.right = c.top = S * 0.8; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
@@ -159,12 +184,13 @@ export function createViewer() {
 
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
   async function loadContext() {
-    const model = M; status('Loading buildings, roads and water…');
+    const model = M, revision = (M.revision || 0) + 1;
+    M.revision = revision; status('Loading buildings, roads and water…');
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
     const surface = layers.buildings || layers.trees ? (fineSurface() ? 1 : 2) : 0;
     try {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
-      if (M !== model) return;
+      if (M !== model || revision !== M.revision) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makePipes(); makeBridges(); makeStructures(); makePower(); makeRails();
       const b = ctx.buildings, w = ctx.lines;
@@ -173,6 +199,9 @@ export function createViewer() {
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
+      if (!$('clearFootprints').hidden) $('fileStatus').textContent=`${fmt(b.stats?.imported || 0)} footprints added in this frame. Files stay local to this tab.`;
+      if (b.stats?.city || b.stats?.cityHeights) $('info3d').innerHTML += `<br>Edmonton rooflines (2019) · ${b.stats.city || 0} added, ${b.stats.cityHeights || 0} matched heights`;
+      applyLook();
       if (M === model && layers.trees) loadTrees();
     } catch (err) { console.error(err); status('Could not load buildings, roads and water', 4000); }
   }
@@ -197,8 +226,28 @@ export function createViewer() {
       if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
       const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
     };
+    M.coverDirty = true;
+    if (isReal()) paintSurface();
     draw(null, mats.model); draw(M.hsCanvas, mats.hillshade);
     if (M.mesh30) { draw(null, mats30.model); if (M.hs30Canvas) draw(M.hs30Canvas, mats30.hillshade); }
+  }
+  function paintSurface() {
+    const geo = M.mesh.geometry;
+    if (!geo.hasAttribute('occlusion')) geo.setAttribute('occlusion',terrainShade(M.g));
+    geo.setAttribute('aerialUV',geo.attributes.uv1 || geo.attributes.uv);
+    surface.aerial.value = mats.imagery.map;
+    surface.usePhoto.value = !!(mats.imagery.map && geo.attributes.uv1);
+    if (!M.coverDirty) return;
+    const cv = document.createElement('canvas'), {g,overlay:ov} = M;
+    cv.width = ov?.w || g.nx; cv.height = ov?.h || g.ny;
+    const c=cv.getContext('2d');
+    if (layers.water && g.ponds?.count) c.drawImage(pondCanvas(),0,0,cv.width,cv.height);
+    if (ov) {
+      c.setTransform(cv.width/M.m.width,0,0,cv.height/M.m.depth,cv.width/2,cv.height/2);
+      paintInto(c,{ ...layers, natural:true });
+    }
+    surface.cover.value?.dispose(); surface.cover.value=canvasTex(cv);
+    M.coverDirty=false;
   }
   // Ponds found in the lidar, as an image the size of the grid.
   function pondCanvas() {
@@ -216,9 +265,10 @@ export function createViewer() {
     const lines = (kinds, color, extra = 0, dash = null) => {
       t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
       for (let i = 0; i < L.lk.length; i++) {
+        if (show.marking && L.lw[i] < 7) continue;
         if (L.lk[i] === 6 && !show.allPipes && !matchesPipe(L.lprops?.[i])) continue;
         if (!kinds.includes(L.lk[i]) || L.lb?.[i]) continue;         // bridges are 3D decks, not paint
-        t.lineWidth = L.lw[i] + extra; t.beginPath();
+        t.lineWidth = show.marking ? Math.max(.19,1/sx) : L.lw[i] + extra; t.beginPath();
         for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);
         t.stroke();
       }
@@ -227,7 +277,7 @@ export function createViewer() {
     if (show.landuse && show.landuse !== 'off') {                   // muted land use tints, under everything else
       const LU = { 26: '#efe9d4', 25: '#e1ead9', 27: '#d9e3d2', 28: '#ece6da', 24: '#dbe7d3', 20: '#e9e4de', 21: '#ebe2dc', 22: '#e3e1e8', 23: '#ece5d6' };
       for (const kind of [26, 25, 27, 28, 24, 20, 21, 22, 23]) {
-        t.fillStyle = LU[kind];
+        t.fillStyle = show.natural ? ({24:'#71875877',25:'#83925977',26:'#ae985966',27:'#415e4277',28:'#a6896f99'}[kind] || '#87847e44') : LU[kind];
         for (let p = 0; p < L.pk.length; p++) {
           if (L.pk[p] !== kind) continue;
           t.beginPath(); for (let r = 0; r < L.rpoly.length; r++) if (L.rpoly[r] === p) ring(L.rs[r], L.rs[r + 1] - L.rs[r]); t.fill('evenodd');
@@ -244,9 +294,14 @@ export function createViewer() {
       }
       lines([2], OV.stream); lines([3], OV.stream, 0, [6, 5]);
     }
-    if (show.rows) lines([5], OV.cutline);
-    { lines([6], OV.pipeRow); lines([6], OV.pipe, -18.6); }   // corridors, then the pipe centre line (1.4 m)
-    if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
+    if (show.rows) lines([5], show.natural ? '#b9ae8177' : OV.cutline);
+    lines([6], show.natural ? '#d2bb8577' : OV.pipeRow); lines([6], OV.pipe, -18.6);   // corridors, then the pipe centre line (1.4 m)
+    if (show.natural && show.roads) {
+      lines([1], '#b6ac95', 1.8); lines([1], '#595d61');
+      show.marking=true;
+      lines([1], '#ebd99a', 0, [4,6]);
+      show.marking=false;
+    } else if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
   }
 
   // Ground height at a model point, interpolated between grid points as the terrain mesh is.
@@ -553,8 +608,8 @@ export function createViewer() {
       tmpQ.identity(); im.receiveShadow = true; im.visible = layers.roads; group.add(im); parts.push(im);
     }
     M.rails = parts;
-    const more = [kmBridge >= 0.05 && `${fmt(kmBridge, 1)} km on bridges`, kmTunnel >= 0.05 && `${fmt(kmTunnel, 1)} km in tunnels, shown see-through`].filter(Boolean);
-    $('info3d').innerHTML += km + kmBridge >= 0.05 ? `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)` : `<br>Railway track: ${fmt(kmTunnel, 1)} km, all in tunnels, shown see-through (OpenStreetMap)`;
+    const more = [kmBridge >= 0.05 && `${fmt(kmBridge, 1)} km on bridges`, kmTunnel >= 0.05 && `${fmt(kmTunnel, 1)} km in tunnels, visible through ground in Model`].filter(Boolean);
+    $('info3d').innerHTML += km + kmBridge >= 0.05 ? `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)` : `<br>Railway track: ${fmt(kmTunnel, 1)} km, all in tunnels, visible through ground in Model (OpenStreetMap)`;
     dirty = true;
   }
   function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
@@ -577,6 +632,9 @@ export function createViewer() {
     const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); who.push(cur); } idx.push(q, q + 1, q + 2); };
     for (let b = 0; b < B.base.length; b++) {
       if (M.hideB?.has(b)) continue;
+      const key=B.landmark?.[b];
+      if ((key==='cn' || key==='calgary') && M.ctx.structs?.list?.some(st=>st.profile===key)) continue;
+      if (key==='glass' && isReal()) continue;
       cur = b;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
       if (t === 2) {                                                // tank: cylinder with a shallow cone roof
@@ -601,7 +659,13 @@ export function createViewer() {
         quad(Ae, Be, R1, R0, bb); quad(Ce, De, R0, R1, bb);           // roof planes
         continue;
       }
-      if (t === 4) { partMesh(B, b, bb, quad, tri, pos, base, top, idx); continue; }   // building part with its own roof
+      if (t === 4) {
+        // Cap vertices are added directly, so fill ownership for the entire part.
+        const start=pos.length/3;
+        partMesh(B, b, bb, quad, tri, pos, base, top, idx);
+        who.length=pos.length/3; who.fill(b,start);
+        continue;
+      }   // building part with its own roof
       const s0 = B.starts[b], s1 = B.starts[b + 1], n = s1 - s0; if (n < 3) continue;   // flat footprint or lidar box
       const contour = []; for (let i = s0; i < s1; i++) contour.push(new THREE.Vector2(B.pts[2 * i], B.pts[2 * i + 1]));
       for (let i = 0; i < n; i++) { const a2 = contour[i], c2 = contour[(i + 1) % n]; quad([a2.x, a2.y, 0], [c2.x, c2.y, 0], [c2.x, c2.y, h], [a2.x, a2.y, h], bb); }
@@ -613,7 +677,13 @@ export function createViewer() {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
     M.bldBase = new Float32Array(base); M.bldTop = new Float32Array(top); M.bldWho = new Uint32Array(who);
     geo.setAttribute('rcol', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3));
-    const mesh = new THREE.Mesh(geo, bldMat); mesh.castShadow = mesh.receiveShadow = true;
+    const details = new Float32Array(2*who.length);
+    for (let i=0; i<who.length; i++) {
+      details[2*i]=top[i];
+      details[2*i+1]=B.type[who[i]]===2 ? 9 : B.styles?.[who[i]] || 0;
+    }
+    geo.setAttribute('details',new THREE.BufferAttribute(details,2));
+    const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
     paintRoofs();
   }
@@ -671,18 +741,19 @@ export function createViewer() {
     dirty = true;
   };
   async function loadTrees() {
-    if (!M || M.trees || M.treesLoading) return;
+    if (!M?.ctx || M.trees || M.treesLoading) return;
     M.treesLoading = true;
-    const model = M, g = M.g;
+    const model = M, g = M.g, revision=M.revision;
     await loadImagery().catch(() => {});
-    if (M !== model) return;
+    if (M !== model || revision!==M.revision) return;
     status('Placing trees…');
     await new Promise(r => setTimeout(r, 30));
+    if (M !== model || revision!==M.revision) return;
     const N = g.nx * g.ny, img = M.imageryData, uv1 = M.uv1;
     const rgb = k => {
       if (!img || !uv1) return null;
       const px = Math.min(img.width - 1, Math.max(0, Math.floor(uv1[2 * k] * img.width))), py = Math.min(img.height - 1, Math.max(0, Math.floor((1 - uv1[2 * k + 1]) * img.height)));
-      const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
+      const o = (py * img.width + px) * 4; return img.data[o+3] ? [img.data[o], img.data[o + 1], img.data[o + 2]] : null;
     };
     // blocked cells: roads, water, rights-of-way (with a margin) and buildings
     const block = new Uint8Array(N);
@@ -770,7 +841,8 @@ export function createViewer() {
       const leaf = new Uint8Array(N);
       for (let k = 0; k < N; k++) {
         if (block[k] || Number.isNaN(g.z[k])) continue;
-        const c = rgb(k), bright = (c[0] + c[1] + c[2]) / 3;
+        const c = rgb(k); if (!c) continue;
+        const bright = (c[0] + c[1] + c[2]) / 3;
         if (bright >= 32 && bright < 130 && c[1] - c[2] >= 8 && (2 * c[1] - c[0] - c[2]) / (3 * bright + 1) > 0.05) leaf[k] = 1;
       }
       // a crown is a patch: most cells within about 2 m are leaf too (roof edges and speckle are not)
@@ -839,7 +911,7 @@ export function createViewer() {
       }
     }
     const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };
-    const out = { road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
+    const out = { trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
     M.railDecks = [];                                               // deck profiles, for the track on rail bridges
     for (const sg of segs) {
       // resample every 2 m, on the model only
@@ -870,6 +942,17 @@ export function createViewer() {
         quad(d, c, b, a);                                             // deck top
         quad([a[0], a[1] - T, a[2]], [b[0], b[1] - T, b[2]], [c[0], c[1] - T, c[2]], [d[0], d[1] - T, d[2]]);   // underside
         quad([a[0], a[1] - T, a[2]], a, b, [b[0], b[1] - T, b[2]]); quad(c, d, [d[0], d[1] - T, d[2]], [c[0], c[1] - T, c[2]]);   // sides
+        if (!sg.rail) {
+          for (const [u,v] of [[a,b],[c,d]]) {
+            const q=out.trim.pos.length/3;
+            out.trim.pos.push(...u,...v,v[0],v[1]+.86,v[2],u[0],u[1]+.86,u[2]);
+            out.trim.idx.push(q,q+1,q+2,q,q+2,q+3);
+          }
+          if (k===0 || k===n-2) {
+            const j=k===0 ? 0 : n-1;
+            box(...on[j],gnd[j]-.5,h[j]-.2,hw*.85);
+          }
+        }
         run += L2;
         if (run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
       }
@@ -877,7 +960,9 @@ export function createViewer() {
     }
     const mk = (o, mat) => { if (!o.pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.visible = layers.roads; group.add(m); return m; };
-    M.bridges = [mk(out.road, bridgeMat), mk(out.rail, railBridgeMat)].filter(Boolean);
+    M.railings = mk(out.trim, railBridgeMat);
+    M.bridges = [M.railings, mk(out.road, bridgeMat), mk(out.rail, railBridgeMat)].filter(Boolean);
+    if (M.railings) M.railings.visible = isReal() && layers.roads;
     if (count) $('info3d').innerHTML += `<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`;
     dirty = true;
   }
@@ -1061,7 +1146,7 @@ export function createViewer() {
       if (n && green / n >= 0.6) hide.add(b);
     }
     if (!hide.size) return;
-    M.hideB = hide;
+    M.hideB = hide; disposeDetails();
     if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld = null; makeBuildings(); }
     $('info3d').innerHTML = $('info3d').innerHTML.replace(/(\d[\d,]*) found in lidar/, m => `${m}, ${fmt(hide.size)} on canopy hidden`);
   }
@@ -1243,12 +1328,34 @@ export function createViewer() {
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
     if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
     $('chgPnl').classList.toggle('hidden', key !== 'change');
-    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : key];
+    if (isReal()) paintSurface();
+    // Preserve the schematic underground track in the analytical looks only.
+    tunnelMat.depthTest = tunnelRailMat.depthTest = isReal();
+    if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
+    if (M.railings) M.railings.visible = isReal() && layers.roads;
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
     M.mesh.castShadow = key !== 'hillshade';
     applyClipping(); dirty = true;
   }
   function setLook(l) {
+    const switching = isReal() !== (l === 'realistic');
+    if (switching) {
+      if (isReal()) realScale=ex; else lastScale=ex;
+      ex=l==='realistic' ? realScale : lastScale;
+      $('vx').value=ex; $('vxVal').textContent=ex;
+      group.scale.y=ex;
+    }
     look = l;
+    $('realNote').classList.toggle('hidden',!isReal());
+    $('lightOptions').classList.toggle('hidden',!isReal());
+    if (M && switching) {
+      placeSun();
+      if (M.ctx?.buildings?.landmark?.includes('glass')) {
+        if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld=null; }
+        makeBuildings();
+      }
+      placeThings();
+    }
     document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === l));
     if (!M) return;
     if (l === 'imagery' && !mats.imagery.map) loadImagery();
@@ -1264,8 +1371,13 @@ export function createViewer() {
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
     for (const k of ['model', 'imagery', 'hillshade']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
+    mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
+    for (const o of M.structs || []) o.traverse(child=>{
+      if (child.isMesh) child.castShadow=!on;
+      if (child.material) child.material.clippingPlanes=on ? [planeL] : null;
+    });
     if (M.bld) { M.bld.material.clippingPlanes = on ? [planeL] : null; M.bld.castShadow = !on; }
     treeMat.clippingPlanes = trunkMat.clippingPlanes = on ? [planeL] : null;
     for (const st of M.treeSets || []) st.inst.castShadow = !on;     // shadow maps ignore the cut: no stray shadows on the 30 m side
@@ -1295,8 +1407,32 @@ export function createViewer() {
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
     if (!M) return;
     const S = Math.max(M.m.width, M.m.depth), target = new THREE.Vector3(0, M.m.relief * 0.3 * ex, 0);
+    // Frame tall landmarks before asynchronous context loads. Keep the
+    // user's camera untouched when switching looks or rebuilding in place.
+    const {g,m}=M;
+    const peaks = siteLandmarks((lon,lat)=>{
+      const [e,n]=TC.toUTM(g.zone,lon,lat);
+      return [e-g.x0-g.cell*g.nx/2,g.y0-g.cell*g.ny/2-n];
+    },m.width/2,m.depth/2).map(({key,x,z})=>new THREE.Vector3(x,
+      (groundAt(x,z)||0)*ex+({cn:553.3,calgary:191,bow:236,brook:247}[key]||0),z));
+    const tallest=Math.max(0,...peaks.map(p=>p.y));
+    if (v!=='plan' && tallest>S*.35) target.y=Math.max(target.y,(tallest-S*.28)*.46);
     const place = (camera, az, el2, dist) => {
       const a = az * Math.PI / 180, e = el2 * Math.PI / 180;
+      if (v!=='plan' && peaks.length) {
+        const back = new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));
+        const right = new THREE.Vector3(Math.cos(a),0,-Math.sin(a));
+        const up = new THREE.Vector3().crossVectors(back,right);
+        const points=[...peaks];
+        for (const x of [-m.width/2,m.width/2]) for (const z of [-m.depth/2,m.depth/2])
+          points.push(new THREE.Vector3(x,m.base*ex,z));
+        for (const point of points) {
+          const delta=point.clone().sub(target);
+          const span=Math.max(Math.abs(delta.dot(up))/.77,Math.abs(delta.dot(right))/.94/aspect());
+          if (camera===persp) dist=Math.max(dist,delta.dot(back)+span/Math.tan(persp.fov*Math.PI/360));
+          else halfH=Math.max(halfH,span);
+        }
+      }
       camera.position.set(target.x + Math.sin(a) * Math.cos(e) * dist, target.y + Math.sin(e) * dist, target.z + Math.cos(a) * Math.cos(e) * dist);
     };
     ctl.enabled = false;
@@ -1327,7 +1463,9 @@ export function createViewer() {
     requestAnimationFrame(loop);
     if (el.classList.contains('hidden')) return;
     const moved = ctl.update();
-    if (!moved && !dirty) return;
+    if (!moved && !dirty && !cameraDirty) return;
+    if (M) updateDetail();
+    cameraDirty = false;
     renderer.shadowMap.needsUpdate = dirty;
     renderer.render(scene, cam); labelR.render(scene, cam);
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
@@ -1343,6 +1481,68 @@ export function createViewer() {
     if (ms) status.h = setTimeout(() => n.classList.add('hidden'), ms);
   }
 
+  function disposeDetails() {
+    for (const o of M.details || []) {
+      things.remove(o);
+      o.traverse(child => { child.geometry?.dispose(); child.material?.dispose(); });
+    }
+    M.details=null;
+    if (M.fittings) {
+      things.remove(M.fittings);
+      M.fittings.geometry.dispose(); M.fittings.material.dispose(); M.fittings.dispose();
+    }
+    M.fittings=undefined;
+  }
+  function updateDetail() {
+    const range = cam===persp ? cam.position.distanceTo(ctl.target) : 2*halfH/cam.zoom;
+    const near = isReal() && range < (M.near ? 1750 : 1600);
+    M.near = near;
+    for (const st of M.treeSets || []) {
+      st.simple ??= st.inst.geometry;
+      const limit = lightweight ? (st.conifer ? 2200 : 700) : (st.conifer ? 16000 : 5000);
+      const high = near && st.list.length < limit;
+      const geo = high ? st.rich ??= (st.trunk ? branchGeometry() : crownGeometry(st.conifer)) : st.simple;
+      if (geo!==st.inst.geometry) { st.inst.geometry=geo; st.inst.computeBoundingSphere(); dirty=true; }
+    }
+    const B=M.ctx?.buildings;
+    if (isReal() && B?.sites && !M.details) {
+      M.details=[];
+      for (const site of B.sites) {
+        const y=groundAt(site.x,site.z);
+        if (!Number.isFinite(y)) continue;
+        const o=landmarkDetail(site);
+        if (!o) continue;
+        o.userData={...site,y}; M.details.push(o); things.add(o);
+      }
+      dirty=true;
+    }
+    if (near && layers.buildings && B?.base && M.fittings===undefined) {
+      M.fittings=fittings(B,M.hideB,inside);
+      if (M.fittings) things.add(M.fittings);
+    }
+    if (M.fittings) {
+      const m=M.fittings;
+      if (m.userData.scale!==ex) { m.userData.place(ex); m.userData.scale=ex; }
+      if (m.visible!==(near && layers.buildings)) dirty=true;
+      m.visible=near && layers.buildings;
+      m.material.clippingPlanes=compareOn ? [planeL] : null;
+      m.castShadow=!compareOn;
+    }
+    for (const o of M.details || []) {
+      const st=o.userData;
+      o.visible=isReal() && layers.buildings;
+      o.position.set(st.x,st.y*ex,st.z);
+      for (const m of o.children) {
+        m.material.clippingPlanes=compareOn ? [planeL] : null;
+        m.castShadow=!compareOn;
+      }
+    }
+  }
+  for (const id of ['azimuth','shadows']) $(id).onchange=placeSun;
+  $('daylight').onchange=()=>{
+    $('azimuth').value = $('daylight').value==='low' ? '135' : '225';
+    placeSun();
+  };
   // Controls in the 3D bar.
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => setLook(b.dataset.look));
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -1365,6 +1565,7 @@ export function createViewer() {
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
     if (cb.dataset.layer === 'roads') for (const b of [...(M.bridges || []), ...(M.rails || [])]) b.visible = cb.checked;
+    if (M.railings) M.railings.visible = isReal() && layers.roads;
     if (M.power && ['power', 'water'].includes(cb.dataset.layer)) showPower();
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
     if (['roads', 'water', 'rows', 'landuse'].includes(cb.dataset.layer)) composeTextures();
@@ -1387,13 +1588,31 @@ export function createViewer() {
     if (M && !M.preview && M.g.cell < 2) reloadContext();
   };
 
+  async function setFootprints(file) {
+    $('footprints').disabled=$('clearFootprints').disabled=true;
+    try {
+      const n=await work('footprints',null,{file});
+      $('clearFootprints').hidden=!n;
+      $('fileStatus').textContent=n ? `${fmt(n)} local polygons · filling gaps` : 'Local footprints removed.';
+      reloadContext();
+    } catch (error) {
+      $('fileStatus').textContent=error.message + ' Current data unchanged.';
+    } finally {
+      $('footprints').value='';
+      $('footprints').disabled=$('clearFootprints').disabled=false;
+    }
+  }
+  $('footprints').onchange=()=>{ if ($('footprints').files[0]) setFootprints($('footprints').files[0]); };
+  $('clearFootprints').onclick=()=>setFootprints(null);
+
   function reloadContext() {
     if (!M || M.preview) return;
+    disposeDetails();
     M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails();
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
-    for (const st of M.treeSets || []) { things.remove(st.inst); st.inst.geometry.dispose(); st.inst.dispose(); }
-    M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
+    for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
+    M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };

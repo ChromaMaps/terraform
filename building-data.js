@@ -1,0 +1,123 @@
+// Spatial index in model metres. Reject lower-priority footprints that overlap
+// the interior of accepted outlines, including duplicates at tile seams.
+export class Footprints {
+  cells = new Map();
+  keys(ring) {
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const [x,z] of ring) { l = Math.min(x,l); r = Math.max(x,r); t = Math.min(z,t); b = Math.max(z,b); }
+    const keys = [];
+    for (let i = Math.floor(l/64); i <= Math.floor(r/64); i++)
+      for (let j = Math.floor(t/64); j <= Math.floor(b/64); j++) keys.push(i + ',' + j);
+    return keys;
+  }
+  add(ring, info) {
+    const item = { ring, info };
+    for (const key of this.keys(ring)) {
+      if (!this.cells.has(key)) this.cells.set(key, []);
+      this.cells.get(key).push(item);
+    }
+  }
+  match(ring) {
+    const candidates = new Set(this.keys(ring).flatMap(k => this.cells.get(k) || []));
+    for (const other of candidates) {
+      if (overlap(ring, other.ring) || overlap(other.ring, ring)) return other;
+    }
+  }
+}
+
+export function inside(ring, x, z) {
+  let c = false;
+  for (let i = 0, j = ring.length-1; i < ring.length; j = i++) {
+    const [a,b] = ring[i], [d,e] = ring[j];
+    if ((b > z) !== (e > z) && x < (d-a)*(z-b)/(e-b)+a) c = !c;
+  }
+  return c;
+}
+function overlap(a,b) {
+  let x = 0, z = 0;
+  for (const [u,v] of a) { x += u/a.length; z += v/a.length; }
+  if (inside(a,x,z) && inside(b,x,z)) return true;
+  // Inset probes keep adjoining units with a shared wall separate.
+  let n = 0;
+  for (const [u,v] of a) {
+    const i = u*.92+x*.08, j = v*.92+z*.08;
+    if (inside(b,i,j) && inside(a,i,j) && ++n >= Math.ceil(a.length*.25)) return true;
+  }
+  return false;
+}
+
+export async function cityRoofs(corners, loc) {
+  const roofs = new Footprints(), features = [];
+  const x = corners.map(c=>c[0]), y = corners.map(c=>c[1]);
+  const west = Math.min(...x), east = Math.max(...x), north = Math.max(...y), south = Math.min(...y);
+  if (east < -113.75 || west > -113.24 || north < 53.33 || south > 53.73) return { roofs, features };
+  const params = new URLSearchParams({ $where: `within_box(the_geom,${north},${west},${south},${east})`, $limit: 10000 });
+  try {
+    const res = await fetch('https://data.edmonton.ca/resource/jpxi-a9a5.geojson?' + params, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return { roofs, features };
+    for (const f of (await res.json()).features) {
+      const height = +f.properties.building_height;
+      if (!(height > 2 && height < 350)) continue;
+      const polys = f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.coordinates || [];
+      for (const poly of polys) {
+        const ring = poly[0].slice(0,-1).map(([lng,lat])=>loc(lng,lat));
+        if (ring.length < 3) continue;
+        roofs.add(ring, height);
+        features.push({ properties: { height, '@geometry_source': 'Edmonton 2019' }, toGeoJSON: () => ({geometry: {type:'Polygon',coordinates:poly}}) });
+      }
+    }
+  } catch { /* optional historic data */ }
+  return { roofs, features };
+}
+
+// Overture IDs and centres from the 2026-11-18 tiles. Keep the location
+// check even for named structures (e.g. Edmonton also has a CN Tower).
+export const landmarks = [
+  ['calgary', 'Calgary Tower', -114.06313, 51.04430, '9e1bc769-6235-4acb-afb9-3eb0a9a339cd'],
+  ['cn', 'CN Tower', -79.38709, 43.64256, 'f8848705-3eb8-47b3-b30e-52f44e9d1195'],
+  ['bow', 'The Bow', -114.06197, 51.04786, '4a0c62e6-19b1-44dc-ad19-bcf51076781a'],
+  ['brook', 'Brookfield Place', -114.06603, 51.04718, 'da351e04-3135-42d2-8f81-0748c6afa0a3'],
+  ['library', 'Calgary Central Library', -114.05507, 51.04552, 'cf0da3d3-28b0-429d-a84a-b36b8bae3767'],
+  ['leg', 'Alberta Legislature Building', -113.50663, 53.53355, 'df69d9c1-d3de-42e6-a364-5d6332e99692'],
+  ['arena', 'Rogers Place', -113.49779, 53.54679, 'e16ef00c-ed50-46a4-8c21-d676cd8aa4da'],
+  ['glass', 'Muttart Conservatory', -113.47728, 53.53521, null]
+];
+export function siteLandmarks(loc, w, d) {
+  return landmarks.flatMap(([key,name,lon,lat,id]) => {
+    const [x,z] = loc(lon,lat);
+    return Math.abs(x) < w && Math.abs(z) < d ? [{ key,name,id,x,z }] : [];
+  });
+}
+export function facade(p, height, key) {
+  const type = (p.class || '') + ' ' + (p.subtype || '');
+  if (key === 'bow') return 4;
+  if (key === 'brook') return 5;
+  if (key === 'library') return 6;
+  if (key === 'arena') return 7;
+  if (key === 'leg') return 8;
+  if (/warehouse|industrial|agricultural|barn|farm|garage|shed/.test(type)) return 3;
+  if (/office|commercial|hotel|retail/.test(type)) return 2;
+  return height > 16 ? 1 : 0;
+}
+
+// Optional, site-sized exports from Statistics Canada or Microsoft. Only
+// geometry and numeric height travel into the model, never file attributes.
+export function readFootprints(data) {
+  if (data?.type!=='FeatureCollection' || !Array.isArray(data.features))
+    throw Error('Choose a WGS84 GeoJSON FeatureCollection.');
+  const out=[];
+  for (const f of data.features) {
+    const g=f?.geometry, p=f?.properties || {};
+    const polys=g?.type==='Polygon' ? [g.coordinates] : g?.type==='MultiPolygon' ? g.coordinates : [];
+    for (const poly of polys || []) {
+      const ring=poly?.[0];
+      if (!Array.isArray(ring) || ring.length<4 || !ring.every(v=>Array.isArray(v) && Number.isFinite(v[0]) && Math.abs(v[0])<=180 && Number.isFinite(v[1]) && Math.abs(v[1])<=90)) continue;
+      const [x,y]=ring[0];
+      if (ring.some(([a,b])=>Math.abs(x-a)>.1 || Math.abs(y-b)>.1)) continue;
+      const height=Number(p.height ?? p.Height ?? p.building_height);
+      out.push({ ring, height:height>0 && height<1000 ? height : null });
+    }
+  }
+  if (!out.length) throw Error('No valid WGS84 building polygons in this file.');
+  return out;
+}

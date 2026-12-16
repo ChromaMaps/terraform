@@ -219,3 +219,16 @@ body:not(.mode3d) #chgPnl { display:none !important; }
 .identifyCard { max-height:32vh; overflow:auto; padding:4px 10px; color:var(--ink2); font:13px/1.4 var(--sans); }
 .identifyCard strong { display:block; margin-top:6px; color:var(--ink); text-transform:capitalize; }
 .identifyCard p:empty { display:none; }
+
+#view3d.real { background:linear-gradient(#aecadf,#f4eede 70%,#dce2df); }
+#realNote { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); z-index:19; pointer-events:none; border-radius:16px; padding:5px 12px; background:#172934d9; color:white; font-size:12px; text-align:center; width:max-content; max-width:80vw; }
+body:not(.mode3d) #realNote { display:none; }
+#lightOptions { border-bottom:1px solid var(--line); margin-bottom:10px; padding-bottom:10px; }
+#lightOptions label { display:flex; align-items:center; justify-content:space-between; margin:5px 0; }
+#lightOptions select { width:54%; padding:5px; background:white; border:1px solid var(--line); border-radius:8px; }
+#layersPnl #footprints { width:100%; height:auto; font-size:12px; }
+#layersPnl #clearFootprints { margin-top:6px; background:white; border:1px solid var(--line); border-radius:8px; padding:5px 10px; cursor:pointer; }
+#cmpBar:not(.hidden) ~ #layersPnl { max-height:calc(100vh - 204px); }
+body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
+#bar3d { overflow-x:auto; scrollbar-width:none; }
+#bar3d > * { flex:none; }

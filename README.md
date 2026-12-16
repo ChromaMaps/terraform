@@ -6,7 +6,19 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**Status:** Phase 2B done (faster builds, buildings, trees, roads, water, survey year, before/after). Next: Phase 3, slope, hillshade and curvature. See [ROADMAP.md](ROADMAP.md).
+**v0.7.5** adds an optional Realistic view. See [ROADMAP.md](ROADMAP.md) for planned analysis tools.
+
+## Realistic view
+
+Build a site and choose **Realistic** in the 3D toolbar. The initial vertical scale is 1×. Switching back restores the previous scale. Open **Layers** for daylight presets, light direction and shadow quality. Expand **Trees** for autumn or height colours. Smaller scenes show additional crown shapes, branches, balconies and rooftop fixtures when viewed up close.
+
+The measured terrain grid is unchanged. Roof and façade details, windows, water reflections, lane markings, foliage, landmarks and bridge components are approximate. Sun direction and daylight presets are for illustration. Use original survey data for measurement.
+
+### Additional footprints
+
+The viewer fills gaps in Overture with OpenStreetMap and, within Edmonton, city rooflines from 2019. The city source can be older than surrounding construction. To add a local extract, choose **Layers → Buildings → Fill gaps from local GeoJSON**. Export a small subset from Statistics Canada’s Open Database of Buildings or Microsoft’s Canadian Building Footprints as a WGS84 GeoJSON FeatureCollection (longitude, latitude). Use polygons or multipolygons. Optional heights are in metres. The 25 MB limit applies to the uncompressed file.
+
+Imports stay in this tab. Loading a different file replaces the current one. Remove it to return to the standard sources. Rooflines and imports supplement geometry where primary outlines are absent. Inner courtyards and very small or narrow structures may be omitted.
 
 ## Try it
 

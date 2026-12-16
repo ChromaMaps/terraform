@@ -92,3 +92,20 @@ Downloads: tiles barely compress (LZW float32, about 84 % of raw), so time follo
 
 cog-lite decode check against tifffile output (1100 × 1300 float32, 256 px tiles, nodata block): 0 mismatches for LZW, LZW + pred 3, Deflate + pred 3, raw LE, raw BE.
 Live timings still to measure in a browser at Cheecham and Peace River.
+
+## v0.7.5 — Realistic view
+
+Headless Chromium with software WebGL, 960×650 and 1060×710. During development we exercised the Model and Realistic looks, split comparison, shadow quality and a return to Model. Element-by-element checks of the elevation grid included NaN gaps. Renderings are illustrative and were reviewed visually. Desktop GPU frame rate and survey-grade landmark accuracy were not measured.
+
+| Scene | Check |
+| --- | --- |
+| Calgary, 740 m | 174 mapped buildings, Calgary Tower profile, The Bow and Brookfield Place IDs |
+| Calgary Central Library, 500 m | Mapped geometry and close-range fittings |
+| Edmonton, 500 m | Muttart pyramid group. 9 additional city outlines and 2 matched heights |
+| Edmonton river valley, 800 m | Legislature dome, North Saskatchewan River and bridges |
+| Rogers Place, 500 m | Arena outline and exterior material |
+| Rural Alberta, 750 m | Forest, road markings, 13 pipelines and two power lines |
+| Lake Louise area, 750 m | Elevation and imagery where no building heights were derived from lidar |
+| Toronto, 500 m | CN Tower automatically framed with its antenna visible |
+
+For a repeat run, serve the repository with HTTP byte ranges and use a Python environment with Playwright and Chromium. Run `python tests/realistic-browser.py http://localhost:3000/dev.html`. Set `TERRAFORM_SCREENSHOTS` to a local directory to capture both styles. Test upstream data may change. Run `node --test tests/*.mjs` for the offline tests.

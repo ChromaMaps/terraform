@@ -1,3 +1,4 @@
+import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.7.5';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -8,8 +9,8 @@
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.6.22';
-import { ChunkedSource } from './chunked-source.js?v=0.6.22';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.7.5';
+import { ChunkedSource } from './chunked-source.js?v=0.7.5';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -81,16 +82,6 @@ async function overtureTile(z, x, y) {
     return r ? new VectorTile(new Pbf(new Uint8Array(r.data))) : null;
   })().catch(() => null));
   return tileCache.get(key);
-}
-
-// Point in polygon (ring of [x, z]).
-function inside(ring, x, z) {
-  let c = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, zi] = ring[i], [xj, zj] = ring[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
-  }
-  return c;
 }
 
 // Grid value at model point (nearest cell); NaN outside.
@@ -263,12 +254,17 @@ export async function structures(g, { dsm } = {}) {
     add(kind, t, lon, lat, axis, 'OpenStreetMap');
   }
   const DEF = { lattice: 60, mast: 50, chimney: 40, watertower: 35, wind: 90, tower: 30, wheel: 60 };
+  const towers = siteLandmarks(loc, W - 10, D - 10).filter(l => ['cn','calgary'].includes(l.key));
+  for (const l of towers) {
+    const matches = found.filter(f => ['tower','lattice','mast'].includes(f.kind) && Math.hypot(f.x-l.x,f.z-l.z) < 17);
+    const item = matches.find(f => f.tags.name === l.name) || matches[0];
+    for (const m of matches) found.splice(found.indexOf(m),1);
+    found.push({ kind:'tower', x:l.x, z:l.z, profile:l.key, src:'Overture', tags: { name:l.name, height:item?.tags?.name === l.name ? item.tags.height : undefined } });
+  }
   return { list: found.map(f => {
     const t = f.tags, tagH = num(t.height), hub = num(t['height:hub']) || num(t.hub_height);
     let h = tagH > 0 ? tagH : NaN, from = 'mapped';
-    const name = t['name:en'] || t.name || '';
-    const profile = f.kind === 'tower' && /^Calgary Tower$/i.test(name) ? 'calgary'
-      : f.kind === 'tower' && /^(CN Tower|Tour CN)$/i.test(name) ? 'cn' : null;
+    const profile = f.profile;
     if (profile && !(h > 0)) { h = profile === 'cn' ? 553.3 : 191; from = 'nominal'; }
     if (!(h === h) && dsm) {                                         // highest lidar surface within 4 m
       let top = -Infinity; const gnd = gridAt(g, g.z, f.x, f.z);
@@ -350,9 +346,16 @@ function alignFootprint(g, dsm, ring, { maxShift = 3 } = {}) {
   return [bx, bz];
 }
 
-export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {}) {
+export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const tiles = await Promise.all(tileRange(g, 14).map(([z, x, y]) => overtureTile(z, x, y).then(vt => ({ vt, z, x, y }))));
+  const [tiles, city] = await Promise.all([
+    Promise.all(tileRange(g, 14).map(async ([z,x,y]) => {
+      const [vt, osm] = await Promise.all([overtureTile(z,x,y), openFreeMapTile(z,x,y)]);
+      return { vt, osm, z, x, y };
+    })),
+    cityRoofs(gridCorners(area(g)), loc)
+  ]);
+  const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
   // building parts (towers, spires, domes, wings with their own heights and roofs), by building
   const partsOf = new Map(), seenPart = new Set();
@@ -368,14 +371,23 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   const stats = { total: 0, lidarHeight: 0, sourceHeight: 0, defaultHeight: 0, dropped: 0, tanks: 0, gables: 0, fromLidar: 0, shifted: 0, sources: {} };
   const covered = new Uint8Array(g.nx * g.ny);                        // cells under a footprint (for lidar-found structures)
   const cellOf = (x, z) => { const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i; };
-  for (const { vt, z, x, y } of tiles) {
-    // Use the same OpenStreetMap tiles as roads when Overture has no buildings.
-    // Never stack the two footprint sets in a tile.
-    const fallback = !vt?.layers.building?.length;
-    const layer = fallback ? (await openFreeMapTile(z, x, y))?.layers.building : vt.layers.building;
+  const local = (extra || []).filter(({ ring }) => {
+    const [x,z] = loc(...ring[0]);
+    return Math.abs(x)<W+500 && Math.abs(z)<D+500;
+  }).map(({ ring,height })=>({
+    properties: { height, '@geometry_source':'Local GeoJSON' },
+    toGeoJSON:()=>({ geometry:{type:'Polygon', coordinates:[ring]} })
+  }));
+  const batches = [
+    ...tiles.map(t => ({ ...t, layer:t.vt?.layers.building })),
+    ...tiles.map(t => ({ ...t, layer:t.osm?.layers.building, fallback:true })),
+    { layer: { length:city.features.length, feature:i=>city.features[i] }, municipal:true },
+    { layer: { length:local.length, feature:i=>local[i] }, imported:true }
+  ];
+  for (const { layer, fallback, municipal, imported, z, x, y } of batches) {
     if (!layer) continue;
     for (let k = 0; k < layer.length; k++) {
-      const f = layer.feature(k), p = f.properties;
+      const f = layer.feature(k), p = { ...f.properties };
       if (p.is_underground || (fallback && p.hide_3d)) continue;
       if (fallback) {
         p['@geometry_source'] = 'OpenStreetMap';
@@ -393,6 +405,11 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
         const area = polyArea(ring), per = polyPerim(ring);
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
+        if ((fallback || municipal || imported) && index.match(ring)) continue;
+        const site = sites.find(l => (l.id && p.id === l.id) ||
+          (l.key==='glass' && Math.hypot(cxs-l.x,czs-l.z)<40) ||
+          (!p.id && inside(ring,l.x,l.z)));
+        const key = site?.key;
         let sh = null;
         if (dsm && fit) {                                            // footprint onto the building the lidar shows
           sh = alignFootprint(g, dsm, ring);
@@ -414,13 +431,24 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
         let h = NaN, src = 'default';
         const top = pct(roof, 0.75);
         if (top >= 2.2 && top < 250) { h = top; src = 'lidar'; }
+        if (!(h > 0) && !municipal && (fallback || !p.height)) {
+          const roof = city.roofs.match(ring);
+          if (roof && Math.abs(polyArea(roof.ring)/area - 1) < .35) {
+            h = roof.info; src = 'source'; stats.cityHeights = (stats.cityHeights || 0) + 1;
+          }
+        }
         if (!(h === h) && p.height > 0) { h = p.height; src = 'source'; }
         if (!(h === h) && p.num_floors > 0) { h = p.num_floors * 3.2; src = 'source'; }
         if (!(h === h)) h = 6;
         stats[src === 'lidar' ? 'lidarHeight' : src === 'source' ? 'sourceHeight' : 'defaultHeight']++;
+        index.add(ring);
+        if (imported) stats.imported = (stats.imported || 0) + 1;
+        if (municipal) stats.city = (stats.city || 0) + 1;
         if (fallback) stats.osm = (stats.osm || 0) + 1;
         const sname = p['@geometry_source'] || 'Other'; stats.sources[sname] = (stats.sources[sname] || 0) + 1; stats.total++;
         const base = ground - g.zmin - 0.3;
+        const style = facade(p,h,key);
+        const emit = obj => out.push({ ...obj, style, landmark:key });
         // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.
         const parts = !fallback && p.id ? partsOf.get(p.id) : null;
         if (parts?.length) {
@@ -433,17 +461,17 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
             let topH = num(q.height) > 0 ? num(q.height) : num(q.num_floors) > 0 ? num(q.num_floors) * 3.2 : h;
             if (topH <= minH) topH = minH + 3;
             stats.parts = (stats.parts || 0) + 1;
-            out.push(partEntry(r2, base, minH, topH, q.roof_shape, num(q.roof_height)));
+            emit(partEntry(r2, base, minH, topH, q.roof_shape, num(q.roof_height)));
           }
           if (out.length > before) continue;
         }
         if (fallback && p.render_min_height > 0 && p.render_height > p.render_min_height) {
-          out.push(partEntry(ring, base, +p.render_min_height, +p.render_height, 'flat', 0));
+          emit(partEntry(ring, base, +p.render_min_height, +p.render_height, 'flat', 0));
           continue;
         }
         // Whole buildings with a mapped roof shape other than flat (gabled roofs keep the lidar test below).
         const rs = ROOF[p.roof_shape];
-        if (rs && rs !== ROOF.gabled && rs !== ROOF.skillion) { stats.shaped = (stats.shaped || 0) + 1; out.push(partEntry(ring, base, 0, src === 'source' ? h : Math.max(h, num(p.height) || 0), p.roof_shape, num(p.roof_height))); continue; }
+        if (rs && rs !== ROOF.gabled && rs !== ROOF.skillion) { stats.shaped = (stats.shaped || 0) + 1; emit(partEntry(ring, base, 0, src === 'source' ? h : Math.max(h, num(p.height) || 0), p.roof_shape, num(p.roof_height))); continue; }
         // tanks: round outlines (isoperimetric quotient near 1)
         const q = 4 * Math.PI * area / (per * per);
         // Round is not enough (kiosks, cafés, rotundas): a tank is tagged as one, or is an unnamed round building
@@ -455,17 +483,17 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
           let tx = cxs, tz = czs, tr = Math.sqrt(area / Math.PI);
           const fit = dsm && src === 'lidar' ? fitTank(g, dsm, cxs, czs, tr, h) : null;
           if (fit) { tx = fit.x; tz = fit.z; tr = fit.r; stats.tanksFitted = (stats.tanksFitted || 0) + 1; for (const c of fit.cells) covered[c] = 1; }
-          out.push({ type: BTYPE.tank, ring, base, height: h + 0.3, P: [tx, tz, tr, 0, 0, 0, h + 0.3, h + 0.3] }); stats.tanks++; continue;
+          emit({ type: BTYPE.tank, ring, base, height: h + 0.3, P: [tx, tz, tr, 0, 0, 0, h + 0.3, h + 0.3] }); stats.tanks++; continue;
         }
         // gable roofs: near-rectangular outline with a clear spread in roof heights
         const box = obb(ring);
-        if (src === 'lidar' && box && area / (4 * box.hl * box.hw) > 0.85 && roof.length >= 6) {
+        if (!key && h < 25 && src === 'lidar' && box && area / (4 * box.hl * box.hw) > 0.85 && roof.length >= 6) {
           const eave = pct(roof, 0.15), ridge = pct(roof, 0.95);
-          if (ridge - eave > Math.max(1.0, 0.18 * box.hw) && eave > 1.8) {
-            out.push({ type: BTYPE.gable, ring, base, height: ridge + 0.3, P: [box.cx, box.cz, box.ux, box.uz, box.hl, box.hw, eave + 0.3, ridge + 0.3] }); stats.gables++; continue;
+          if (ridge - eave > Math.max(1.0, 0.18 * box.hw) && eave > 1.8 && ridge - eave < Math.min(9, box.hw * 1.5)) {
+            emit({ type: BTYPE.gable, ring, base, height: ridge + 0.3, P: [box.cx, box.cz, box.ux, box.uz, box.hl, box.hw, eave + 0.3, ridge + 0.3] }); stats.gables++; continue;
           }
         }
-        out.push({ type: BTYPE.flat, ring, base, height: h + 0.3, P: [0, 0, 0, 0, 0, 0, h + 0.3, h + 0.3] });
+        emit({ type: BTYPE.flat, ring, base, height: h + 0.3, P: [0, 0, 0, 0, 0, 0, h + 0.3, h + 0.3] });
       }
     }
   }
@@ -524,7 +552,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true } = {
   const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
   let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, params2, stats };
+  return { pts, starts, base, height, type, params, params2, stats, sites,
+    styles: Uint8Array.from(out, b => b.style || 0), landmark: out.map(b => b.landmark || null) };
 }
 
 // ---------- roads and water ----------
