@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0 — Alberta downtown pilots
+
+- Combine the [0.10–0.15 milestones](docs/alberta.md) in the dev viewer. Load 38 downtown building tiles and eight Edmonton relative surface tiles on demand.
+- Add named landmark meshes and two optional 2025 roof reconstructions, mapped street trees, parcel matches, LRT details and Walterdale arches.
+- Keep the original terrain grid and global context fallback. Invalidate old context records and avoid saving partial city downloads.
+
+## v0.9.0 — Osaka and Golden Gate
+
+- Add Konohana PLATEAU models, optional illustrative coaster tracks and suspension bridge details.
+
 ## v0.8.2 — Osaka coaster routes
 
 - Add the USJ search shortcut and a site-specific OpenStreetMap extract with 33 track ways, three named attractions and one partial group.

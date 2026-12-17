@@ -332,7 +332,7 @@ function getPool() {
   try {
     const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
     if (typeof Worker === 'undefined' || n < 2) return pool = false;
-    const url = new URL('./decode-worker.js?v=0.9.0', import.meta.url);
+    const url = new URL('./decode-worker.js?v=1.0.0', import.meta.url);
     pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
     for (let i = 0; i < n; i++) {
       const w = new Worker(url, { type: 'module' });

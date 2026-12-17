@@ -1,10 +1,10 @@
-import { coasters, removeKit, goldenFrame } from './structures.js?v=0.9.0';
-import { profile } from './profiles.js?v=0.9.0';
-import { projectRoutes } from './rides.js?v=0.9.0';
-import { skywalk } from './infrastructure.js?v=0.9.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=0.9.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.9.0';
-import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.9.0';
+import { coasters, removeKit, walterdale, lrtDetails, goldenFrame } from './structures.js?v=1.0.0';
+import { profile } from './profiles.js?v=1.0.0';
+import { projectRoutes } from './rides.js?v=1.0.0';
+import { skywalk } from './infrastructure.js?v=1.0.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.0.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.0.0';
+import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.0.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -15,8 +15,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.9.0';
-import { $, fmt, work } from './app-shared.js?v=0.9.0';
+import * as TC from './terrain-core.js?v=1.0.0';
+import { $, fmt, work } from './app-shared.js?v=1.0.0';
 
 export function createViewer() {
   return (() => {
@@ -84,7 +84,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
-    disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.suspension); M.suspension=null;
+    disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     disposeDetails();
     surface.cover.value?.dispose(); surface.cover.value = null;
     surface.aerial.value = null; surface.usePhoto.value = false;
@@ -205,6 +205,9 @@ export function createViewer() {
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
       if (!$('clearFootprints').hidden) $('fileStatus').textContent=`${fmt(b.stats?.imported || 0)} footprints added in this frame. Files stay local to this tab.`;
+      if(ctx.survey) $('info3d').innerHTML+='<br>Edmonton 2025 · 1 m relative surface · '+ctx.survey+' tiles';
+      if(b.stats?.municipal) $('info3d').innerHTML+='<br>'+b.stats.municipal+' 3D city models · '+(M.g.zone===12?'Edmonton 2019':'Calgary · Jan 2023 edition');
+      if(b.stats?.addresses) $('info3d').innerHTML+='<br>'+b.stats.addresses+' Edmonton parcel address matches';
       if(b.stats?.plateau) $('info3d').innerHTML+=`<br>${b.stats.plateau} buildings · © Osaka City 2025 via <a href="https://www.geospatial.jp/ckan/dataset/plateau-27100-osaka-shi-2025" target="_blank" rel="noopener">MLIT PLATEAU</a> · converted · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>`;
       if (b.stats?.city || b.stats?.cityHeights) $('info3d').innerHTML += `<br>Edmonton rooflines (2019) · ${b.stats.city || 0} added, ${b.stats.cityHeights || 0} matched heights`;
       applyLook();
@@ -723,8 +726,10 @@ export function createViewer() {
       cur = b;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
       if(t===5) {
-        const {x,z,p,f}=B.meshes[b];
-        for(const i of f) {
+        const mesh=B.meshes[b],{x,z}=mesh;
+        const roof=isReal() && mesh.roof;
+        const solids=roof ? (roof.replace?[roof]:[mesh,roof]) : [mesh];
+        for(const {p,f} of solids) for(const i of f) {
           const k=i*3;
           idx.push(who.length);
           pos.push(x+p[k]/100,0,z-p[k+1]/100);
@@ -957,6 +962,30 @@ export function createViewer() {
         if (best) { const rnd = hash(k), h = 9 + rnd * 9; trees.push({ x: (i - (g.nx - 1) / 2) * g.cell, z: (j - (g.ny - 1) / 2) * g.cell, h, r: 0.2 * h, conifer: rnd < 0.5, v: rnd }); }
       }
     }
+    // Prefer mapped trunks over canopy peaks. Clear only nearby synthetic trees.
+    const mapped=[], occupied=new Set();
+    for(const [x,z,species,diameter] of M.ctx.buildings?.streetTrees||[]) {
+      const i=Math.floor(x/g.cell+g.nx/2),j=Math.floor(z/g.cell+g.ny/2);
+      if(i<0||j<0||i>=g.nx||j>=g.ny) continue;
+      const k=i+j*g.nx;
+      if(block[k]===1||!Number.isFinite(g.z[k])||occupied.has(k)) continue;
+      const peak=g.dsm?.[k]-g.z[k];
+      const h=peak>2&&peak<35?peak:Math.min(22,4+(diameter||18)*.27);
+      const conifer=/spruce|pine|fir|cedar|larch/i.test(species||'');
+      const r=Math.min(6,h*(conifer?.17:.28));
+      mapped.push({x,z,h,r,conifer,v:hash(k)});
+      occupied.add(k);
+      const margin=Math.ceil(Math.max(3,r)/g.cell);
+      for(let a=Math.max(0,i-margin);a<=Math.min(g.nx-1,i+margin);a++)
+        for(let b=Math.max(0,j-margin);b<=Math.min(g.ny-1,j+margin);b++) if(!block[b*g.nx+a]) block[b*g.nx+a]=2;
+    }
+    if(mapped.length) {
+      let n=0;
+      for(const t of trees) if(block[Math.floor(t.z/g.cell+g.ny/2)*g.nx+Math.floor(t.x/g.cell+g.nx/2)]!==2) trees[n++]=t;
+      trees.length=n;
+      trees.push(...mapped);
+      $('info3d').innerHTML+='<br>'+mapped.length+' city tree locations · sizes estimated';
+    }
     const MAX = 120000; const keep = trees.length > MAX ? trees.filter((_, i) => i % Math.ceil(trees.length / MAX) === 0) : trees;
     // two shapes: conifer cone, leafy crown
     const cone = new THREE.ConeGeometry(1, 1, 7); cone.translate(0, 0.5, 0);
@@ -990,15 +1019,24 @@ export function createViewer() {
   const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.8 }), railBridgeMat = new THREE.MeshStandardMaterial({ color: 0x8c949a, roughness: 0.7, metalness: 0.2, side:THREE.DoubleSide });
   const skyGlassMat=new THREE.MeshStandardMaterial({color:0x588796,roughness:.2,transparent:true,opacity:.74,side:THREE.DoubleSide});
   function bridgeDetailVisibility(){
-    for(const obj of [M.skyGlass,M.railings,M.suspension]) if(obj) obj.visible=isReal() && layers.roads;
+    if(M.transit) M.transit.visible=!compareOn && isReal() && layers.rails;
+    for(const obj of [M.skyGlass,M.railings,M.suspension,M.walter]) if(obj) obj.visible=!compareOn && isReal() && layers.roads;
   }
   function makeBridges() {
     const L = M.ctx?.lines; if (!L?.lb) return;
     const g = M.g, segs = [];
-    const golden=goldenFrame(g,(lon,lat)=>{
+    M.transit=lrtDetails(M.ctx.buildings?.transit,groundAt);
+    if(M.transit) {
+      group.add(M.transit);
+      $('info3d').innerHTML+='<br>Edmonton LRT · mapped platforms and tracks · estimated overhead wires';
+    }
+    const project=(lon,lat)=>{
       const [e,n]=TC.toUTM(g.zone,lon,lat);
       return V3(e-g.x0-g.nx*g.cell/2,0,g.y0-g.ny*g.cell/2-n);
-    },groundAt);
+    };
+    const ends=g.zone===12 && Math.abs(g.frame.lon+113.5017)<.05 && Math.abs(g.frame.lat-53.5284)<.04
+      ? [[-113.5022812,53.5272642],[-113.5011394,53.5295048]].map(p=>{const a=project(...p);return [a.x,a.z];}) : null;
+    const golden=goldenFrame(g,project,groundAt);
     if(golden?.obj.children.length) {
       M.suspension=golden.obj; group.add(M.suspension);
       $('info3d').innerHTML+='<br>Golden Gate Bridge · estimated deck profile, towers and cables';
@@ -1024,7 +1062,7 @@ export function createViewer() {
     const out = { glass:{pos:[],idx:[]}, trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
     M.railDecks = [];                                               // deck profiles, for the track on rail bridges
     for (const sg of segs) {
-      const link=sg.path && skywalk(M.ctx.buildings,sg.pts);
+      const link=sg.path && skywalk(M.ctx.buildings,sg.pts,sg.level);
       if(link) {sg.pts[0]=link.start; sg.pts[sg.pts.length-1]=link.end;}
       // resample every 2 m, on the model only
       const P = [];
@@ -1046,8 +1084,13 @@ export function createViewer() {
       h = gnd.map((_, k) => { let a = anchors[0], b = anchors[anchors.length - 1]; for (const an of anchors) { if (an[0] <= k) a = an; if (an[0] >= k) { b = an; break; } } return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); });
       h = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4); return w.reduce((s, v) => s + v, 0) / w.length; });
       h = h.map((v, k) => Math.max(v, gnd[k] + 1));
-      const suspension=golden && on.some(p=>golden.contains(...p));
-      if(suspension) h=h.map((y,i)=>golden.contains(...on[i]) && !Number.isFinite(med[i])?golden.height(...on[i],y):y);
+      const arch=!sg.rail && !sg.path && !M.walter && walterdale(on,h,ends);
+      if(arch) {
+        M.walter=arch; group.add(arch);
+        $('info3d').innerHTML+='<br>Walterdale Bridge · illustrative arches on mapped road';
+      }
+      const suspension=arch || (golden && on.some(p=>golden.contains(...p)));
+      if(suspension && golden) h=h.map((y,i)=>golden.contains(...on[i]) && !Number.isFinite(med[i])?golden.height(...on[i],y):y);
       const enclosed=link && !suspension && gnd.every(v=>link.deck-v>2.5);
       if(enclosed) {
         // A raised measured deck takes precedence over an estimated storey.
@@ -1393,7 +1436,7 @@ export function createViewer() {
       const B=M.ctx.buildings,i=M.bldWho[hit.face.a],info=B.info?.[i];
       const kind=String(info?.kind || 'Structure').replaceAll('_',' ');
       return [hit.point,info?.name || 'Unnamed '+kind.toLowerCase(),
-        [info?.name && kind,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar'].filter(Boolean).join(' · ')];
+        [info?.name && kind,info?.address && 'Parcel · '+info.address,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar',info?.nameSource && 'Name · '+info.nameSource,isReal() && B.meshes?.[i]?.roof && 'Illustrative roof · Edmonton 2025 lidar'].filter(Boolean).join(' · ')];
     }
     let root=hit.object;
     while(root.parent && !targets.includes(root)) root=root.parent;
@@ -1680,7 +1723,7 @@ export function createViewer() {
     $('lightOptions').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
-      if (M.ctx?.buildings?.landmark?.includes('glass')) {
+      if (M.ctx?.buildings?.landmark?.includes('glass') || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
         if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld=null; }
         makeBuildings();
       }
@@ -1697,6 +1740,7 @@ export function createViewer() {
   const planeL = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0), plane30 = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
   function applyClipping() {
     if (!M) return;
+    bridgeDetailVisibility();
     const W = M.m.width, sx = -W / 2 + split * W;
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
@@ -1946,7 +1990,7 @@ export function createViewer() {
   function reloadContext() {
     if (!M || M.preview) return;
     disposeDetails();
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.suspension); M.suspension=null;
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
     M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;

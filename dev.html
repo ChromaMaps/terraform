@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.9.0">
+<link rel="stylesheet" href="./styles.css?v=1.0.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.9</small>
+    <span>Terraform</span><small>dev · v1.0</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -215,12 +215,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.9.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.9.0';
-import { bindPipes } from './map-tools.js?v=0.9.0';
-import { createViewer } from './viewer3d.js?v=0.9.0';
+import * as TC from './terrain-core.js?v=1.0.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.0.0';
+import { bindPipes } from './map-tools.js?v=1.0.0';
+import { createViewer } from './viewer3d.js?v=1.0.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.9.0';
+import { ChunkedSource } from './chunked-source.js?v=1.0.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -253,7 +253,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Rooflines © City of Edmonton (2019) · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -461,6 +461,22 @@ $('q').addEventListener('keydown', async e => {
   if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
   if (e.key !== 'Enter') return;
   const q = $('q').value.trim(); if (!q) return;
+  const pilots={
+    'ice district':[53.54592,-113.4968,640],
+    'stantec tower':[53.54505,-113.49616,410],
+    'rogers place':[53.54679,-113.49779,510],
+    'walterdale bridge':[53.52838,-113.50171,530],
+    'downtown edmonton':[53.5445,-113.495,1250],
+    'downtown calgary':[51.046,-114.063,1050]
+  };
+  if(Object.hasOwn(pilots,q.toLowerCase())) {
+    const [lat,lon,size]=pilots[q.toLowerCase()];
+    $('results').classList.add('hidden');
+    setFrame({lat,lon,width:size,height:size,shape:'rect'});
+    if(document.body.classList.contains('mode3d')) setMode('map');
+    fitFrame();
+    return;
+  }
   if (/^golden gate bridge$/i.test(q)) {
     $('results').classList.add('hidden');
     setFrame({lat:37.81976,lon:-122.47856,width:2200,height:2200,shape:'rect'});

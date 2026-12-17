@@ -1,0 +1,78 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {blocks,surfaces} from '../ab-index.js';
+import {cityBlocks,municipalMeshes,surveySurface,edmontonInventory,parcelAddress} from '../alberta.js';
+import {skywalk} from '../infrastructure.js';
+
+const raw=file=>readFileSync(new URL('../data/ab/'+file,import.meta.url));
+const local=url=>new Response(readFileSync(url));
+const ice={zone:12,x0:334330,y0:5936200,nx:550,ny:500,cell:1};
+test('downtown city packets have bounded, finite triangle indices and offsets',()=>{
+  const counts={11:0,12:0},ids=new Set();
+  for(const [zone,x,y] of blocks) {
+    const tile=JSON.parse(raw((zone===12?'edm':'yyc')+'-'+x+'-'+y+'.json'));
+    for(const [id,b] of Object.entries(tile)) {
+      assert.ok(!ids.has(id));
+      ids.add(id);
+      counts[zone]++;
+      assert.ok(b.o.every(Number.isFinite) && b.r.length>=3);
+      for(const {p,f} of [b,b.roof].filter(Boolean)) {
+        assert.ok(p.length%3===0 && p.every(Number.isFinite));
+        assert.ok(f.length%3===0 && f.length>0 && f.every(i=>Number.isInteger(i)&&i>=0&&i<p.length/3));
+      }
+    }
+  }
+  assert.deepEqual(counts,{11:792,12:668});
+});
+
+test('only nearby packets load, failed requests do not remove global fallback',async t=>{
+  const mock=t.mock.method(globalThis,'fetch',local);
+  assert.deepEqual(cityBlocks({...ice,zone:11}),[]);
+  assert.deepEqual(await municipalMeshes({...ice,x0:400000}),[]);
+  assert.deepEqual(await edmontonInventory([[135,34],[136,35]],()=>{}),{});
+  assert.equal(mock.mock.callCount(),0);
+  const list=await municipalMeshes(ice);
+  assert.ok(list.some(b=>b.properties.name==='Stantec Tower'&&b.mesh.roof));
+  assert.ok(list.some(b=>b.properties.name==='Rogers Place'&&b.mesh.roof.replace));
+  assert.ok(mock.mock.callCount()<blocks.length);
+  mock.mock.mockImplementation(async()=>{throw Error('unavailable')});
+  assert.equal((await municipalMeshes(ice)).incomplete,true);
+  const original=new Float32Array(4);
+  assert.equal((await surveySurface(ice,original)).dsm,original);
+});
+
+test('2025 tiles are centimetre heights and preserve ground, fallback surface and nodata',async t=>{
+  t.mock.method(globalThis,'fetch',local);
+  for(const [name,x,y,w,h] of surfaces) {
+    const bytes=gunzipSync(raw(name+'.gzbin'));
+    assert.equal(bytes.length,w*h*2);
+    const heights=new Uint16Array(bytes.buffer,bytes.byteOffset,w*h);
+    assert.ok(heights.every(v=>v<=32000 || v===65535));
+  }
+  const z=new Float32Array(ice.nx*ice.ny).fill(660);
+  z[12]=NaN;
+  const original=new Float32Array(z.length).fill(661);
+  const {dsm,count}=await surveySurface({...ice,z},original);
+  assert.ok(count>=2 && dsm.some(v=>v>905));
+  assert.equal(dsm[12],661);
+  assert.ok(original.every(v=>v===661));
+  assert.ok(z.every((v,i)=>i===12?Number.isNaN(v):v===660));
+});
+
+test('ambiguous parcel addresses stay blank',()=>{
+  const ring=[[0,0],[10,0],[10,10],[0,10]];
+  const points=[[20,4,'Other'],[4,4,'A']];
+  const map=new Map([['0,0',points]]);
+  assert.equal(parcelAddress(map,['0,0'],ring),'A');
+  points.push([4,6,'B']);
+  assert.equal(parcelAddress(map,['0,0'],ring),undefined);
+});
+test('a second pedway level fits both buildings or falls back to the first',()=>{
+  const b={pts:[0,0,10,0,10,10,0,10,30,0,40,0,40,10,30,10],starts:[0,4,8],base:[0,0],height:[17,16],type:[5,5]};
+  const points=[[10,5],[30,5]];
+  assert.equal(skywalk(b,points,2).deck,8.7);
+  b.height[1]=9;
+  assert.equal(skywalk(b,points,2).deck,5.3);
+});

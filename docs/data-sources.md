@@ -1,6 +1,8 @@
 # Data sources
 
-All terrain comes from Natural Resources Canada's CanElevation Series. Files are Cloud Optimized GeoTIFFs (COGs), so the browser reads only the part it needs.
+See [Alberta municipal sources, conversions and licences](alberta.md) for the v1.0 city pilots.
+
+Canadian terrain primarily comes from Natural Resources Canada's CanElevation Series. Files are Cloud Optimized GeoTIFFs (COGs), so the browser reads only the part it needs.
 
 ## Elevation
 

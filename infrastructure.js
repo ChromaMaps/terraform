@@ -26,7 +26,7 @@ export function supportRuns(points,supports,minor) {
 
 // Confirm an existing pedestrian bridge actually reaches two distinct façades.
 // Permit small tile quantization and lidar registration offsets, never infer a new route.
-export function skywalk(B,points) {
+export function skywalk(B,points,layer=1) {
   if(!B?.starts || points.length<2) return;
   const ends=[points[0],points.at(-1)];
   const length=Math.hypot(ends[0][0]-ends[1][0],ends[0][1]-ends[1][1]);
@@ -46,7 +46,10 @@ export function skywalk(B,points) {
   });
   const [a,b]=matches;
   if(!a || !b || a.i===b.i) return;
-  const deck=Math.max(B.base[a.i],B.base[b.i])+5.3;
+  // Layer expresses vertical order. Constrain higher crossings to the
+  // available height of both host facades.
+  const floor=Math.max(B.base[a.i],B.base[b.i])+5.3;
+  const deck=layer>1 && floor+6<=Math.min(B.base[a.i]+B.height[a.i],B.base[b.i]+B.height[b.i])?floor+3.4:floor;
   if(matches.some(({i})=>deck+2.6>B.base[i]+B.height[i])) return;
   return {start:a.point,end:b.point,deck,ceiling:Math.min(...matches.map(({i})=>B.base[i]+B.height[i]))-2.6};
 }

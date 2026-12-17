@@ -109,3 +109,9 @@ Headless Chromium with software WebGL, 960×650 and 1060×710. During developmen
 | Toronto, 500 m | CN Tower automatically framed with its antenna visible |
 
 For a repeat run, serve the repository with HTTP byte ranges and use a Python environment with Playwright and Chromium. Run `python tests/realistic-browser.py http://localhost:3000/dev.html`. Set `TERRAFORM_SCREENSHOTS` to a local directory to capture both styles. Test upstream data may change. Run `node --test tests/*.mjs` for the offline tests.
+
+## Alberta v1.0 pilot
+
+Chromium with software WebGL, new page per scene. A 640 m ICE District build loaded 45 city models, six overlapping survey tiles, 19 parcel matches and 158 mapped trees after exclusions. A 750 m Calgary frame loaded 176 city models. The Walterdale frame matched the road deck and created two arch material batches. Model → Realistic → Model retained every terrain value in all three scenes. Live API counts can vary.
+
+Run `node tools/benchmark.mjs` for the isolated municipal mesh and survey data path. Seven local Node runs per frame with a 1 m grid yielded median loading and processing times of 71 ms for ICE District (2,018,235 bytes), 59 ms for downtown Calgary (2,066,983 bytes) and zero municipal tile requests in Osaka. This excludes network time, live inventory lookups, the federal terrain build and GPU work. Full cold builds took tens of seconds with software rendering. These measurements do not predict phone performance.

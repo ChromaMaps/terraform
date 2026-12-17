@@ -11,6 +11,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'ice': '53.54592,-113.4968,640,640',
+    'walterdale': '53.52838,-113.50171,530,530',
     'golden': '37.81976,-122.47856,2200,2200',
     'usj': '34.6662,135.433,920,920',
     'osaka': '34.656203,135.430971,410,410',
@@ -69,6 +71,17 @@ def check_scene(browser, url, name):
             page.screenshot(path=Path(directory) / f'{name}-{mode}.png')
         assert page.evaluate('baseline.every((v,i) => Object.is(v,terraform.grid.z[i]))')
         if mode == 'realistic':
+            if name == 'ice':
+                assert page.evaluate('''()=>{
+                  const m=terraform.viewer.model,b=m.ctx.buildings;
+                  return m.ctx.survey>0 && b.stats.municipal>20 && m.transit.visible &&
+                    b.meshes.filter(x=>x?.roof).length===2 &&
+                    ['Rogers Place','Stantec Tower','JW Marriott'].every(n=>b.info.some(x=>x?.name.startsWith(n)));
+                }''')
+            if name == 'walterdale':
+                assert page.evaluate('terraform.viewer.model.walter.visible')
+            if name == 'calgary':
+                assert page.evaluate('terraform.viewer.model.ctx.buildings.stats.municipal>50')
             if name == 'usj':
                 assert page.evaluate('terraform.viewer.model.ctx.buildings.stats.plateau > 300')
                 page.check('#track3d')
@@ -87,9 +100,13 @@ def check_scene(browser, url, name):
                 assert 'Eiffel Tower' in page.locator('#featureCard').inner_text()
                 assert not page.locator('.pipeOptions').is_visible()
             page.locator('#layersBtn').click()
-            for key in ('rails', 'tunnels', 'crossings'):
+            for key in ('rails', 'tunnels', 'crossings', 'roads'):
                 control = page.locator(f'[data-layer="{key}"]')
                 control.click()
+                if key == 'roads' and name=='walterdale':
+                    assert page.evaluate('!terraform.viewer.model.walter.visible')
+                if key == 'rails' and name=='ice':
+                    assert page.evaluate('!terraform.viewer.model.transit.visible')
                 if key == 'rails':
                     assert page.evaluate('!(terraform.viewer.model.rails || []).some(o=>o.visible)')
                 control.click()

@@ -1,7 +1,8 @@
-import { plateauBuildings } from './plateau.js?v=0.9.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=0.9.0';
-import { supportRuns } from './infrastructure.js?v=0.9.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.9.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=1.0.0';
+import { plateauBuildings } from './plateau.js?v=1.0.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=1.0.0';
+import { supportRuns } from './infrastructure.js?v=1.0.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=1.0.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -12,8 +13,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.9.0';
-import { ChunkedSource } from './chunked-source.js?v=0.9.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=1.0.0';
+import { ChunkedSource } from './chunked-source.js?v=1.0.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -201,7 +202,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=0.9.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=1.0.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -368,12 +369,12 @@ function alignFootprint(g, dsm, ring, { maxShift = 3 } = {}) {
 
 export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const [tiles, city, plateau] = await Promise.all([
+  const [tiles, city, plateau, alberta, inventory] = await Promise.all([
     Promise.all(tileRange(g, 14).map(async ([z,x,y]) => {
       const [vt, osm] = await Promise.all([overtureTile(z,x,y), openFreeMapTile(z,x,y)]);
       return { vt, osm, z, x, y };
     })),
-    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g)
+    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc)
   ]);
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
@@ -398,9 +399,10 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
     properties: { height, '@geometry_source':'Local GeoJSON' },
     toGeoJSON:()=>({ geometry:{type:'Polygon', coordinates:[ring]} })
   }));
-  const plateauIndex=new Footprints();
+  const meshIndex=new Footprints();
+  const meshes=alberta.concat(plateau);
   const batches = [
-    {layer:{length:plateau.length,feature:i=>plateau[i]},cityMesh:true},
+    {layer:{length:meshes.length,feature:i=>meshes[i]},cityMesh:true},
     ...tiles.map(t => ({ ...t, layer:t.vt?.layers.building })),
     ...tiles.map(t => ({ ...t, layer:t.osm?.layers.building, fallback:true })),
     { layer: { length:city.features.length, feature:i=>city.features[i] }, municipal:true },
@@ -427,7 +429,18 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
         const area = polyArea(ring), per = polyPerim(ring);
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
-        if (!cityMesh && plateau.length && plateauIndex.match(ring)) continue;
+        if (!cityMesh && meshes.length) {
+          const match=meshIndex.match(ring);
+          if(match) {
+            const name=p['@name'] || p.name;
+            if(!match.info.name && typeof name==='string' && name && inside(match.ring,cxs,czs)
+                && Math.abs(polyArea(match.ring)/area-1)<.15) {
+              match.info.name=name;
+              match.info.nameSource=p['@geometry_source'] || 'Overture';
+            }
+            continue;
+          }
+        }
         if ((fallback || municipal || imported) && index.match(ring)) continue;
         // The fountain sculpture is mapped as a circular building in some sources.
         if(!cityMesh && sites.some(l=>l.key==='globe' && Math.hypot(cxs-l.x,czs-l.z)<4 && area<220)) continue;
@@ -435,7 +448,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           (l.key==='eiffel' && (inside(ring,l.x,l.z) || (/tour eiffel|eiffel tower/i.test(p['@name'] || p.name) && Math.hypot(cxs-l.x,czs-l.z)<85))) ||
           (l.key==='glass' && Math.hypot(cxs-l.x,czs-l.z)<40) ||
           (l.key!=='globe' && !p.id && inside(ring,l.x,l.z)));
-        const key = site?.key;
+        const key = (cityMesh && p.key) || site?.key;
         let sh = null;
         if (!cityMesh && dsm && fit) {                                            // footprint onto the building the lidar shows
           sh = alignFootprint(g, dsm, ring);
@@ -476,12 +489,15 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         const style = facade(p,h,key);
         const name = site?.name || p['@name'] || p.name || '';
         const pitch=h/Number(p.num_floors);
-        const info = {storey:pitch>=2.6 && pitch<=5.5 ? pitch : 0, name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
+        const address=inventory.index?.size ? parcelAddress(inventory.index,index.keys(ring),ring) : undefined;
+        if(address) stats.addresses=(stats.addresses||0)+1;
+        const info = {address,storey:pitch>=2.6 && pitch<=5.5 ? pitch : 0, name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
           source:sname==='Other' ? 'Overture' : sname, height:h, basis:src==='lidar'?'lidar':src==='source' && p.height && !fallback?'mapped':'estimate'};
         const emit = obj => out.push({ ...obj, style, landmark:key, info });
         if(cityMesh) {
-          plateauIndex.add(ring);
-          stats.plateau=(stats.plateau||0)+1;
+          meshIndex.add(ring,info);
+          const field=alberta.length?'municipal':'plateau';
+          stats[field]=(stats[field]||0)+1;
           emit({type:5,ring,base,height:h,mesh:f.mesh,P:[]});
           continue;
         }
@@ -588,7 +604,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
   const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
   let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, params2, stats, sites, meshes:out.map(b=>b.mesh || null), info:out.map(b=>b.info || null),
+  return { pts, starts, base, height, type, params, params2, stats, sites, retryCity:!!(alberta.incomplete || inventory.incomplete), transit:inventory.transit, streetTrees:inventory.trees, meshes:out.map(b=>b.mesh || null), info:out.map(b=>b.info || null),
     styles: Uint8Array.from(out, b => b.style || 0), landmark: out.map(b => b.landmark || null) };
 }
 

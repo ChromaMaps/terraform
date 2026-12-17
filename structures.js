@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {profile,rise} from './profiles.js?v=0.9.0';
-import {groundFeature,waterAt} from './map-tools.js?v=0.9.0';
-import {inside} from './building-data.js?v=0.9.0';
+import {profile,rise} from './profiles.js?v=1.0.0';
+import {groundFeature,waterAt} from './map-tools.js?v=1.0.0';
+import {inside} from './building-data.js?v=1.0.0';
 
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);
 const up=v(0,1,0);
@@ -158,4 +158,81 @@ export function goldenFrame(g,project,ground) {
     const blend=THREE.MathUtils.smoothstep(Math.min(s+470,len+470-s),0,125);
     return THREE.MathUtils.lerp(existing,sea+deck(s),blend);
   }};
+}
+
+// The mapped road deck fixes both ends of the Walterdale arches. Require a
+// continuous, nearly complete span, even for a cropped river-valley frame.
+export function walterdale(points,heights,ends) {
+  if(!ends) return;
+  const nearest=([x,z])=>{
+    let d=10,idx=-1;
+    points.forEach(([a,b],i)=>{const r=Math.hypot(a-x,b-z);if(r<d){d=r;idx=i;}});
+    return idx;
+  };
+  const [i,j]=ends.map(nearest);
+  if(i<0||j<0||Math.abs(j-i)<90) return;
+  const {beam,finish}=kit(), ivory=0xe9eeef;
+  const point=k=>v(points[k][0],heights[k],points[k][1]);
+  const dir=point(j).sub(point(i));dir.y=0;dir.normalize();
+  const side=v(-dir.z,0,dir.x);
+  for(const sign of [-1,1]) {
+    let last=null;
+    for(let k=0;k<=48;k++) {
+      const t=k/48,deck=point(Math.round(i+(j-i)*t));
+      const rise=4*t*(1-t);
+      const arch=deck.clone().addScaledVector(side,sign*(12-4*rise)).addScaledVector(up,43*rise-2);
+      const foot=deck.clone().addScaledVector(side,sign*8);
+      if(last) {
+        beam(last.arch,arch,2.6,ivory);
+        beam(last.foot,foot,.95,ivory);
+      }
+      if(k%2===0 && k && k<48) beam(arch,foot,.16,0x798991);
+      if(k%4===0) beam(foot,deck,.9,ivory);
+      last={foot,arch};
+    }
+  }
+  return finish();
+}
+
+// Only the mapped surface Metro and Valley Line ways are eligible. Never
+// span a missing sample, a tunnel or a gap between separate ways.
+export function lrtDetails(ways,ground) {
+  if(!ways?.length) return;
+  const platforms=[];
+  const {beam,finish}=kit();
+  for(const way of ways) {
+    const path=way.p.map(([x,z])=>v(x,ground(x,z),z));
+    if(way.platform) {
+      if(!path.every(p=>Number.isFinite(p.y))) continue;
+      const shape=new THREE.Shape(path.map(p=>new THREE.Vector2(p.x,-p.z)));
+      const deck=new THREE.ExtrudeGeometry(shape,{depth:.65,bevelEnabled:false});
+      deck.rotateX(-Math.PI/2);
+      deck.translate(0,Math.min(...path.map(p=>p.y))-.12,0);
+      const m=new THREE.Mesh(deck,new THREE.MeshStandardMaterial({color:0xa1a59f}));
+      platforms.push(m);
+      continue;
+    }
+    for(let i=1;i<path.length;i++) {
+      const a=path[i-1],b=path[i],d=b.clone().sub(a);d.y=0;
+      const steps=Math.ceil(d.length()/34);
+      if(!steps || steps>100) continue;
+      const aside=v(-d.z,0,d.x).normalize();
+      let last=null;
+      for(let j=0;j<=steps;j++) {
+        const p=a.clone().lerp(b,j/steps);
+        p.y=ground(p.x,p.z);
+        if(!Number.isFinite(p.y)) {last=null;continue;}
+        const wire=p.clone().addScaledVector(up,5.9);
+        if(last && Math.abs(last.y-wire.y)<5) beam(last,wire,.075,0x454e53);
+        if(j<steps && (j || i===1 || d.length()>14)) {
+          const pole=p.clone().addScaledVector(aside,3.1),top=pole.clone().addScaledVector(up,6.6);
+          beam(pole,top,.21,0x647580);
+          beam(top,wire,.12,0x647580);
+        }
+        last=wire;
+      }
+    }
+  }
+  const obj=finish();if(platforms.length) obj.add(...platforms);
+  return obj.children.length?obj:undefined;
 }
