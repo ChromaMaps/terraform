@@ -36,6 +36,7 @@ with sync_playwright() as pw:
           // Synthetic movement without requiring native pointer capture.
           const capture=canvas.setPointerCapture,release=canvas.releasePointerCapture;
           canvas.setPointerCapture=canvas.releasePointerCapture=()=>{};
+          const original=m.bld?.geometry, width=canvas.width;
           event('pointerdown',350);
           const samples=[];
           for(let i=1;i<=6;i++){
@@ -45,10 +46,16 @@ with sync_playwright() as pw:
           }
           event('pointerup',422);
           canvas.setPointerCapture=capture;canvas.releasePointerCapture=release;
-          return {grid:[m.g.nx,m.g.ny],trees:m.treeSets.reduce((s,t)=>s+(t.trunk?0:t.list.length),0),buildings:m.ctx.buildings.stats.total,samples}
+          if (original!==m.bld?.geometry) throw Error('Picking geometry changed');
+          window.stillWidth=width;
+          return {orbit:m.orbitStats,grid:[m.g.nx,m.g.ny],trees:m.treeSets.reduce((s,t)=>s+(t.trunk?0:t.list.length),0),buildings:m.ctx.buildings.stats.total,samples}
         }""")
         print(site,json.dumps(result),flush=True)
         assert page.evaluate('base.every((v,i)=>Object.is(v,terraform.grid.z[i]))')
+        page.wait_for_function("document.querySelector('#view3d canvas').width===stillWidth")
+        if site=='downtown' and result.get('orbit'):
+            assert result['orbit']['cells']>1
+            assert result['orbit']['triangles']<=result['orbit']['full']
         assert not errors,errors
         page.close()
     b.close()

@@ -49,6 +49,10 @@ with sync_playwright() as pw:
     p.wait_for_function('window.restored')
     p.evaluate('next()')
     assert p.evaluate('!gl.isContextLost() && baseline.every((v,i)=>Object.is(v,m.g.z[i]))')
+    assert p.evaluate("""()=>{
+      const s=terraform.viewer.diagnostics.snapshot();
+      return s.losses===1 && s.events.some(e=>e.kind==='graphics restored');
+    }""")
     print('graphics restored',flush=True)
     p.evaluate("document.querySelector('[data-mode=map]').click()")
     p.click('#buildBtn')

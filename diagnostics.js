@@ -35,11 +35,27 @@ export function monitor(clock = () => performance.now()) {
 
 export function attachDiagnostics(renderer, version, sceneStats) {
   const log = monitor();
+  // An interrupted build can also mean a normal reload. Never infer a crash from it.
+  const key='terraform.lastStage';
+  const stages=['build','terrain','build failed','graphics lost','graphics restored',
+    'worker failed','script error','unhandled rejection'];
+  let previousStage=null;
+  try {
+    const value=sessionStorage.getItem(key);
+    if (stages.includes(value)) previousStage=value;
+    sessionStorage.removeItem(key);
+  } catch { /* Storage may be disabled. */ }
+  function record(kind) {
+    log.record(kind);
+    if (stages.includes(kind)) {
+      try { sessionStorage.setItem(key,kind); } catch { /* Counters still work. */ }
+    }
+  }
   const panel = document.getElementById('performancePanel');
   const heap = () => performance.memory?.usedJSHeapSize;
   function snapshot() {
     const {memory, render} = renderer.info;
-    return {version, ...log.snapshot(), ...sceneStats(), ...memory,
+    return {version, previousStage, ...log.snapshot(), ...sceneStats(), ...memory,
       calls: render.calls, triangles: render.triangles,
       heapMiB: heap() ? Math.round(heap()/1048576) : null,
       canvas: [renderer.domElement.width, renderer.domElement.height]};
@@ -69,8 +85,8 @@ export function attachDiagnostics(renderer, version, sceneStats) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  window.addEventListener('error', () => log.record('script error'));
-  window.addEventListener('unhandledrejection', () => log.record('unhandled rejection'));
+  window.addEventListener('error', () => record('script error'));
+  window.addEventListener('unhandledrejection', () => record('unhandled rejection'));
   document.addEventListener('visibilitychange', () => log.frame(false));
-  return {...log,snapshot};
+  return {...log,record,snapshot};
 }

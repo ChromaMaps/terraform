@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.3.0 — Downtown rendering
+
+- Combine visible building cells into one moving draw. Distant detailed meshes can use their footprint and height during motion. Preserve exact picking and comparison geometry.
+- Simplify moving crowns and trunks, reduce the damping tail on slow frames and avoid recalculating normals when only building bases move.
+- Include the last moving building counts and previous tab stage in local diagnostics.
+
+## v1.2.0 — Reliability diagnostics
+
+- Add a local Performance panel and JSON export with build, orbit, renderer and failure counters.
+- Add a repeat-build browser test for terrain stability and renderer resource growth.
+
 ## v1.1.0 — Viewer performance and recovery
 
 - Reduce terrain, tree and pixel work during orbit, then restore the detailed model at rest.

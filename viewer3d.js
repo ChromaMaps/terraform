@@ -1,16 +1,17 @@
-import {attachDiagnostics} from './diagnostics.js?v=1.2.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.2.0';
-import {buildingGeometry} from './building-mesh.js?v=1.2.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.2.0';
-import {paintLayers} from './terrain-paint.js?v=1.2.0';
-import { coasters, removeKit } from './structures.js?v=1.2.0';
-import { profile } from './profiles.js?v=1.2.0';
-import { projectRoutes } from './rides.js?v=1.2.0';
-import {makeBridges} from './bridge-mesh.js?v=1.2.0';
-import {collectTrees} from './tree-placement.js?v=1.2.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.2.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.2.0';
-import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.2.0';
+import {buildingBatches} from './building-batches.js?v=1.3.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.3.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.3.0';
+import {buildingGeometry} from './building-mesh.js?v=1.3.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.3.0';
+import {paintLayers} from './terrain-paint.js?v=1.3.0';
+import { coasters, removeKit } from './structures.js?v=1.3.0';
+import { profile } from './profiles.js?v=1.3.0';
+import { projectRoutes } from './rides.js?v=1.3.0';
+import {makeBridges} from './bridge-mesh.js?v=1.3.0';
+import {collectTrees} from './tree-placement.js?v=1.3.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.3.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.3.0';
+import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.3.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -21,14 +22,15 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.2.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.2.0';
+import * as TC from './terrain-core.js?v=1.3.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.3.0';
 
 export function createViewer() {
   return (() => {
   const el = $('view3d');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   const diagnostics = attachDiagnostics(renderer, VERSION, () => ({
+    lastOrbit: M?.orbitStats,
     grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
   }));
   hooks.workerFailed = () => diagnostics.record('worker failed');
@@ -118,7 +120,7 @@ export function createViewer() {
     disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
-    M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
+    disposeBuildings(); for (const st of M.treeSets || []) { (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.motion?.dispose(); st.inst.dispose(); }
     disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     disposeDetails();
     surface.cover.value?.dispose(); surface.cover.value = null;
@@ -541,9 +543,18 @@ export function createViewer() {
   }
   function disposeStructures() { for (const o of M?.structs || []) { things.remove(o); o.traverse(m => m.geometry?.dispose()); } if (M) M.structs = null; }
 
+  function disposeBuildings() {
+    if (!M.bld) return;
+    things.remove(M.bld);
+    M.batches?.dispose();
+    M.bld.geometry.dispose();
+    M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.proxies=M.orbitStats=null;
+  }
+
   function makeBuildings() {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
-    const {geo,base,top,who}=buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
+    const {geo,base,top,who,proxies}=buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
+    M.proxies=proxies;
     M.bldBase=base; M.bldTop=top; M.bldWho=who;
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
@@ -1014,7 +1025,7 @@ export function createViewer() {
     }
     if (!hide.size) return;
     M.hideB = hide; disposeDetails();
-    if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld = null; makeBuildings(); }
+    if (M.bld) { disposeBuildings(); makeBuildings(); }
     $('info3d').innerHTML = $('info3d').innerHTML.replace(/(\d[\d,]*) found in lidar/, m => `${m}, ${fmt(hide.size)} on canopy hidden`);
   }
 
@@ -1025,10 +1036,27 @@ export function createViewer() {
   function placeThings() {
     if(M?.rides && M.rides.scale!==ex) rideVisibility();
     if (!M) return;
-    if (M.bld) {
-      const p = M.bld.geometry.attributes.position;
+    if (M.bld && M.bld.userData.ex!==ex) {
+      M.bld.userData.ex=ex;
+      M.batches?.dispose();
+      M.batches=null;
+      const geo=M.bld.geometry, p=geo.attributes.position;
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
-      p.needsUpdate = true; M.bld.geometry.computeVertexNormals(); M.bld.geometry.computeBoundingSphere();
+      p.needsUpdate=true;
+      // All vertices on a building move by the same amount when exaggeration changes.
+      if (!geo.attributes.normal) {
+        const exact=geo.index;
+        if (M.proxies.size) {
+          const all=new exact.array.constructor(exact.count+Array.from(M.proxies.values()).reduce((n,a)=>n+a.length,0));
+          all.set(exact.array);
+          let offset=exact.count;
+          for (const proxy of M.proxies.values()) { all.set(proxy,offset); offset+=proxy.length; }
+          geo.setIndex(new THREE.BufferAttribute(all,1));
+        }
+        geo.computeVertexNormals();
+        geo.setIndex(exact);
+      }
+      geo.computeBoundingSphere();
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
     placePower();
@@ -1237,7 +1265,7 @@ export function createViewer() {
     if (M && switching) {
       placeSun();
       if (M.ctx?.buildings?.landmark?.includes('glass') || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
-        if (M.bld) { things.remove(M.bld); M.bld.geometry.dispose(); M.bld=null; }
+        if (M.bld) { disposeBuildings(); }
         makeBuildings();
       }
       placeThings();
@@ -1373,7 +1401,7 @@ export function createViewer() {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
     // Bound the damping tail on devices that miss frames.
-    ctl.dampingFactor=interacting ? .12 : 1-Math.pow(.92,Math.max(1,Math.min(12,(now-previousFrame)/16.67)));
+    ctl.dampingFactor=interacting ? .12 : 1-Math.pow(.92,Math.max(1,Math.min(96,(now-previousFrame)/16.67)));
     const moved = ctl.update();
     previousFrame=now;
     const moving=!!M && !compareOn && !M.preview && (moved || cameraDirty) && (interacting || inMotion);
@@ -1390,8 +1418,17 @@ export function createViewer() {
     const full=M?.mesh.geometry;
     const reduced=moving && movingGeometry();
     if(reduced) M.mesh.geometry=reduced;
+    const buildings=moving && M.bld?.visible && M.bld.geometry.index.count>3000 && M.bld.geometry;
+    if (buildings) {
+      M.batches ??= buildingBatches(buildings,M.bldWho,M.proxies);
+      M.bld.geometry=M.batches.select(cam,renderer.domElement.height);
+      M.orbitStats=M.bld.geometry.userData;
+    }
     try { renderer.render(scene,cam); }
-    finally { if(reduced) M.mesh.geometry=full; }
+    finally {
+      if(reduced) M.mesh.geometry=full;
+      if(buildings) M.bld.geometry=buildings;
+    }
     labelR.render(scene,cam);
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;
@@ -1426,7 +1463,12 @@ export function createViewer() {
       st.simple ??= st.inst.geometry;
       const limit = lightweight ? (st.conifer ? 2200 : 700) : (st.conifer ? 16000 : 5000);
       const high = !inMotion && near && st.list.length < limit;
-      const geo = high ? st.rich ??= (st.trunk ? branchGeometry() : crownGeometry(st.conifer)) : st.simple;
+      if (inMotion && !st.motion) {
+        st.motion=st.trunk ? new THREE.CylinderGeometry(.7,1,1,3,1,true)
+          : st.conifer ? new THREE.ConeGeometry(1,1,5,1,true) : new THREE.IcosahedronGeometry(1,0);
+        st.motion.translate(0,st.trunk || st.conifer ? .5 : 1,0);
+      }
+      const geo = inMotion ? st.motion : high ? st.rich ??= (st.trunk ? branchGeometry() : crownGeometry(st.conifer)) : st.simple;
       if (geo!==st.inst.geometry) { st.inst.geometry=geo; st.inst.computeBoundingSphere(); dirty=true; }
     }
     const B=M.ctx?.buildings;
@@ -1535,9 +1577,9 @@ export function createViewer() {
   function reloadContext() {
     if (!M || M.preview) return;
     disposeDetails();
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
+    disposeBuildings(); disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = M.skyGlass = M.railings = M.railBridge = M.railDecks = null;
-    for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
+    for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.motion?.dispose(); st.inst.dispose(); }
     M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|possible building links|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();

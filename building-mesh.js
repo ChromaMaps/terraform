@@ -45,6 +45,7 @@ function partMesh(B, b, bb, quad, tri, pos, base, top, idx) {
 export function buildingGeometry(B,hidden,structures,realistic) {
 // Triangulate each part and retain picking IDs.
   const pos = [], base = [], top = [], idx = [], who = [];
+  const proxies = new Map();
   let cur = 0;
   const quad = (a, b, c, d, bb) => { const q = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); who.push(cur); } idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
   const tri = (a, b, c, bb) => { const q = pos.length / 3; for (const v of [a, b, c]) { pos.push(v[0], 0, v[1]); base.push(bb); top.push(v[2]); who.push(cur); } idx.push(q, q + 1, q + 2); };
@@ -55,7 +56,9 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     if (key==='glass' && realistic) continue;
     cur = b;
     const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
+    let proxyStart;
     if(t===5) {
+      const start=idx.length;
       const mesh=B.meshes[b],{x,z}=mesh;
       const roof=realistic && mesh.roof;
       const solids=roof ? (roof.replace?[roof]:[mesh,roof]) : [mesh];
@@ -65,7 +68,11 @@ export function buildingGeometry(B,hidden,structures,realistic) {
         pos.push(x+p[k]/100,0,z-p[k+1]/100);
         base.push(bb); top.push(p[k+2]/100); who.push(b);
       }
-      continue;
+      // Keep the surveyed mesh intact. Only add a distant silhouette when
+      // the actual footprint costs substantially less and the site is unmarked.
+      const count=B.starts[b+1]-B.starts[b];
+      if (key || count<3 || !(h>0) || (3*count-2)*6 >= idx.length-start) continue;
+      proxyStart=idx.length;
     }
     if (t === 2) {                                                // tank: cylinder with a shallow cone roof
       const [cx, cz, r] = P, n = 40;
@@ -102,9 +109,12 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     const r0 = pos.length / 3;
     for (const p2 of contour) { pos.push(p2.x, 0, p2.y); base.push(bb); top.push(h); who.push(b); }
     for (const tt of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(r0 + tt[0], r0 + tt[1], r0 + tt[2]);
+    if (proxyStart!==undefined) proxies.set(b,new Uint32Array(idx.splice(proxyStart)));
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); // Proxy vertices can require 32-bit indices even if the full draw fits in 16 bits.
+  const Index=who.length>65535 ? Uint32Array : Uint16Array;
+  geo.setIndex(new THREE.BufferAttribute(new Index(idx),1));
 
   geo.setAttribute('rcol', new THREE.BufferAttribute(new Float32Array(pos.length).fill(1), 3));
   const details = new Float32Array(3*who.length);
@@ -114,5 +124,5 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     details[3*i+2]=B.info?.[who[i]]?.storey || 0;
   }
   geo.setAttribute('details',new THREE.BufferAttribute(details,3));
-  return {geo,base:new Float32Array(base),top:new Float32Array(top),who:new Uint32Array(who)};
+  return {geo,proxies,base:new Float32Array(base),top:new Float32Array(top),who:new Uint32Array(who)};
 }
