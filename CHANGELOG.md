@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.2 — Osaka coaster routes
+
+- Add the USJ search shortcut and a site-specific OpenStreetMap extract with 33 track ways, three named attractions and one partial group.
+- Show selectable route overlays, a plan-view fit control, mapped distances and tunnel dashes. Hide the overlay during comparison.
+- Read other mapped track ways from existing Overpass queries. Preserve gaps and distinct endpoints without creating imaginary heights or joining crossings.
+
 ## v0.8.1 — Façades and observation wheels
 
 - Remove article lookups from Identify. Use wider façade bays, plausible mapped floor spacing and softer distant glass.

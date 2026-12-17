@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.8.1">
+<link rel="stylesheet" href="./styles.css?v=0.8.2">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -94,6 +94,13 @@
 
 <div id="view3d" class="hidden" aria-label="3D terrain model. Drag to orbit, right-drag to pan, scroll to zoom."></div>
 <div id="realNote" class="hidden">Illustrative details · estimated textures and architecture</div>
+<div id="rideKey" hidden>
+  <select id="rideMenu" aria-label="Filter coaster routes"></select>
+  <button id="fitRide" aria-label="Fit visible routes in plan view" title="Fit visible routes in plan view">Fit</button>
+  <button id="hideRides" title="Hide routes" aria-label="Hide coaster routes">×</button>
+  <small>Plan overlay · Heights unknown · Dashes mark tunnels</small>
+  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</div>
 <div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><div id="info3d" class="hidden"></div></div>
 <div id="compass" class="hidden" title="North">
   <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
@@ -141,6 +148,7 @@
       <input type="checkbox" id="surface1m" hidden>
     </div>
   </div>
+  <div class="lg" id="rideLayer" hidden><div class="lrow"><label><input id="rideToggle" type="checkbox" data-layer="rides" checked> Coaster routes</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rails" checked> Railways</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="tunnels" checked> Rail tunnels · estimated</label></div></div>
@@ -206,12 +214,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.8.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.1';
-import { bindPipes } from './map-tools.js?v=0.8.1';
-import { createViewer } from './viewer3d.js?v=0.8.1';
+import * as TC from './terrain-core.js?v=0.8.2';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.2';
+import { bindPipes } from './map-tools.js?v=0.8.2';
+import { createViewer } from './viewer3d.js?v=0.8.2';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.8.1';
+import { ChunkedSource } from './chunked-source.js?v=0.8.2';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -452,6 +460,14 @@ $('q').addEventListener('keydown', async e => {
   if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
   if (e.key !== 'Enter') return;
   const q = $('q').value.trim(); if (!q) return;
+  if (/^(usj|universal studios japan)$/i.test(q)) {
+    $('results').classList.add('hidden');
+    setFrame({lat:34.6662,lon:135.433,width:920,height:920,shape:'rect'});
+    if(document.body.classList.contains('mode3d')) setMode('map');
+    fitFrame();
+    toast('Universal Studios Japan · Build model to see coaster routes');
+    return;
+  }
   const c = parseCoords(q);
   if (c) { goTo(c.lat, c.lon); toast(`Frame moved to ${c.label}`); return; }
   const box = $('results');
@@ -649,6 +665,7 @@ const paths = {
   buildings:'M3 18V6h8v12M11 9h6v9M6 9h2m-2 3h2m-2 3h2M1 18h18',
   trees:'M10 2l6 8h-3l4 5H3l4-5H4zM10 15v4',
   roads:'M7 2L3 18M13 2l4 16M10 3v3m0 3v3m0 3v3',
+  rides:'M2 17V9c0-8 9-8 9 0s7 8 7 0M6 6v11m8-3v3',
   rails:'M7 2L4 18M13 2l3 16M5 5h10M4 10h12M2 15h16',
   tunnels:'M2 17V10a8 8 0 0 1 16 0v7M6 17l2-6h4l2 6M6 14h8',
   crossings:'M3 3l14 14M17 3L3 17M10 6a4 4 0 1 0 .01 0',

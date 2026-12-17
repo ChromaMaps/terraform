@@ -6,7 +6,9 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**v0.8.1** adds quieter façades, two observation wheel profiles and stricter overhead span checks. Click a building for its available name, height basis, source and position. Enable **Identify** for terrain, roads, railways, water and yellow power crossing markers. Missing support data can leave valid power lines out.
+**v0.8.2** adds selectable coaster routes. Search for **USJ** or [open the Osaka frame](https://chromamaps.github.io/terraform/dev.html?release=0.8.2#34.6662,135.433,920,920,rect), then choose **Build model**. Select a route and click **Fit** for a north-up view. Click any route for its mapped distance within the frame. Dashes indicate tunnels. **Layers → Coaster routes** restores the overlay after closing it. Track heights are unknown. See [source credits and limitations](docs/data-sources.md#coaster-routes-v082).
+
+ Click a building for its available name, height basis, source and position. Enable **Identify** for terrain, roads, railways, water and yellow power crossing markers. Missing support data can leave valid power lines out.
 
 Try [Tempozan](https://chromamaps.github.io/terraform/dev.html#34.656203,135.430971,410,410,rect) or the [London Eye](https://chromamaps.github.io/terraform/dev.html#51.50334,-0.11968,430,430,rect). See the [global models roadmap](docs/global-models.md) for the USJ coaster pilot, bridge improvements and data sources.
 

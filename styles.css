@@ -282,3 +282,20 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 @media(max-width:1020px) {
   body:has(#layersPnl:not(.hidden),#morePanel:not(.hidden)) #realNote {visibility:hidden}
 }
+
+#rideKey {position:fixed;top:calc(82px + env(safe-area-inset-top));right:82px;z-index:23;
+  border-radius:14px;background:#152d35f2;color:white;padding:9px 12px;box-shadow:0 6px 25px #12283126;
+  max-width:calc(100vw - 40px);box-sizing:border-box}
+#rideMenu {border:0;background:#304953;border-left:4px solid var(--route);border-radius:6px;padding:6px;color:white;
+  width:calc(100% - 80px);font:500 13px var(--sans);cursor:pointer}
+#rideMenu option {background:#18333d}
+#rideKey button {border:0;background:none;color:white;font-size:19px;cursor:pointer;width:30px}
+#rideKey #fitRide {font:600 13px var(--sans);width:39px;background:#c8e9de;color:#143332;border-radius:6px;height:30px}
+#rideKey small,#rideKey a {display:block;font-size:11px;margin-top:5px;color:#e4eeee}
+#rideKey a {font-size:10px;color:#bddad8}
+body:not(.mode3d) #rideKey {display:none}
+@media(max-width:650px){
+  #rideKey {top:auto;right:50%;transform:translateX(50%);bottom:calc(82px + env(safe-area-inset-bottom));width:max-content}
+  body:has(#rideKey:not([hidden])) #realNote {bottom:calc(182px + env(safe-area-inset-bottom))}
+  body:has(#featureCard:not([hidden]),#layersPnl:not(.hidden),#morePanel:not(.hidden)) #rideKey {display:none}
+}

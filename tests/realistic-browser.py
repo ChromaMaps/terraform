@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'usj': '34.6662,135.433,920,920',
     'osaka': '34.656203,135.430971,410,410',
     'london': '51.50334,-0.11968,430,430',
     'paris': '48.85826,2.29450,600,600',
@@ -36,6 +37,20 @@ def check_scene(browser, url, name):
     page.evaluate('window.baseline = terraform.grid.z.slice()')
     assert page.evaluate('!!terraform.viewer.model.ctx.buildings.stats')
     assert page.locator('#nearby').count() == 0
+    if name == 'usj':
+        assert page.locator('#rideMenu option').count() == 5
+        page.select_option('#rideMenu','0')
+        page.click('#fitRide')
+        assert page.evaluate('terraform.viewer.model.rides.owners.every(o=>o.route===terraform.viewer.model.rides.routes[0])')
+        assert page.locator('[data-view="plan"]').evaluate('e=>e.classList.contains("on")')
+        page.click('#hideRides')
+        assert not page.evaluate('terraform.viewer.model.rides.ink.visible')
+        page.click('#layersBtn')
+        page.click('#rideToggle')
+        page.click('#closeLayers')
+        assert page.evaluate('terraform.viewer.model.rides.ink.visible')
+        page.select_option('#rideMenu','')
+        page.click('[data-view="persp"]')
     if name in ('osaka', 'london'):
         wheels = page.evaluate('''()=>terraform.viewer.model.structs.filter(o=>o.userData.wheelKey).map(o=>{
           const frame=o.children[0].geometry;

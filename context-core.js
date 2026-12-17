@@ -1,5 +1,6 @@
-import { supportRuns } from './infrastructure.js?v=0.8.1';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.1';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=0.8.2';
+import { supportRuns } from './infrastructure.js?v=0.8.2';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.2';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -10,8 +11,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.8.1';
-import { ChunkedSource } from './chunked-source.js?v=0.8.1';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.8.2';
+import { ChunkedSource } from './chunked-source.js?v=0.8.2';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -183,12 +184,13 @@ export async function structures(g, { dsm } = {}) {
     if (found.some(f => Math.hypot(f.x - x, f.z - z) < 8 && (f.kind === kind || kind === 'wheel'))) return;
     found.push({ kind, x, z, tags, axis, src });
   };
-  const [ovp] = await Promise.all([
+  const osaka=intersectsOsaka(gridCorners(area(g)));
+  const [ovp,localTracks] = await Promise.all([
     (async () => {                                                   // Overpass, best effort, 9 s
       const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
       const bb = [Math.min(...lats),Math.min(...lons),Math.max(...lats),Math.max(...lons)]
         .map((v,i)=>(i<2 ? Math.floor(v*10000) : Math.ceil(v*10000))/10000).join(',');
-      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)(${bb})["power"~"^(tower|pole|portal|terminal)$"];out skel;`;
+      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)(${bb})["power"~"^(tower|pole|portal|terminal)$"];out skel;way["roller_coaster"="track"](${bb});out body geom 250;`;
       for (const ep of OVERPASS) {
         try {
           const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
@@ -198,6 +200,8 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=0.8.2',import.meta.url),{signal:AbortSignal.timeout(3500)})
+      .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
         const vt = await baseTile(z, x, y).catch(() => null), L = vt?.layers.infrastructure; if (!L) continue;
@@ -272,7 +276,10 @@ export async function structures(g, { dsm } = {}) {
     for (const m of matches) found.splice(found.indexOf(m),1);
     found.push({ kind:'tower', x:l.x, z:l.z, profile:l.key, src:'Landmark model', tags: { name:l.name, height:item?.tags?.name === l.name ? item.tags.height : undefined } });
   }
-  return { list: found.map(f => {
+  const tracks=Array.isArray(localTracks?.ways) && Array.isArray(localTracks?.rides)
+    ? localTracks : liveRoutes(ovp);
+  for(const way of tracks.ways) way.points=way.points.map(pt=>loc(...pt));
+  return { tracks, list: found.map(f => {
     const t = f.tags, tagH = num(t.height), hub = num(t['height:hub']) || num(t.hub_height);
     let h = tagH > 0 ? tagH : NaN, from = 'mapped';
     if(f.wheel && !(h>0)) { h=f.wheel.height; from='nominal'; }
