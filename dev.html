@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.7.5">
+<link rel="stylesheet" href="./styles.css?v=0.8.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.7</small>
+    <span>Terraform</span><small>dev · v0.8</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -33,20 +33,6 @@
   </div>
 </header>
 
-<aside class="pnl" id="mapTools">
-  <button type="button" id="toolsBtn" aria-expanded="false" aria-controls="mapOptions">Layers &amp; identify</button>
-  <div id="mapOptions" hidden>
-  <label><input id="identify" type="checkbox"> Identify on click</label>
-  <p>Zoom in and click a feature for details, including Alberta watercourses.</p>
-  <div class="pipeOptions">
-      <label><input type="checkbox" name="visible" checked> Pipelines</label>
-      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
-      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
-    </div>
-  <p id="pipeNote">Loading AER pipelines…</p>
-  <p>Build a model to see its power lines and yellow watercourse crossing markers here.</p>
-  </div>
-</aside>
 <aside id="framePnl" class="pnl" aria-label="Frame your site">
   <button class="xbtn keep" id="foldBtn" type="button" aria-label="Show or hide frame settings" aria-expanded="true">▾</button>
   <h2 class="keep">Frame your site</h2>
@@ -115,63 +101,67 @@
 <div id="imgNote" class="hidden" role="status"></div>
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
-  <section id="lightOptions" class="hidden">
-    <h4 class="lh">Realistic · appearance</h4>
+  <h4 class="lh">Layers <button id="closeLayers" aria-label="Close layers">×</button></h4>
+  <details id="lightOptions" class="hidden">
+    <summary>Lighting &amp; shadows</summary>
     <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
     <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
     <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
-    <p class="hint">Daylight is illustrative. Choose seasonal foliage under Trees.</p>
-  </section>
-  <h4 class="lh">Layers</h4>
+  </details>
+
   <div class="lg">
     <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
     <div class="lsub">
-      <p class="src">Overture, OpenStreetMap and Edmonton rooflines. Heights from lidar where available. Also towers, masts and other structures.</p>
       
       <div class="opt"><span class="ot">Outline position</span>
         <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
       </div>
-      <p class="hint">Mapped outlines are sometimes a few metres off the real roof. <b>Match lidar</b> moves each one (up to 3 m) onto the building the lidar sees. Switch to <b>As mapped</b> if a building looks misplaced.</p>
       <input type="checkbox" id="fitBld" hidden checked>
       <div class="opt"><span class="ot">Roof colour</span>
         <div class="seg mini" data-for="roofCol" role="group" aria-label="Roof colour"><button type="button" data-v="0">Plain</button><button type="button" data-v="1">From imagery</button></div>
       </div>
-      <p class="hint"><b>From imagery</b> paints each roof the colour seen in the aerial photo above it. <b>Plain</b> turns off aerial roof colours.</p>
       <input type="checkbox" id="roofCol" hidden checked>
       <label class="opt">Fill gaps from local GeoJSON
         <input type="file" id="footprints" accept=".geojson,.json">
       </label>
-      <p id="fileStatus" role="status" class="hint">Statistics Canada or Microsoft polygons, WGS84, up to 25 MB. Used only in this tab.</p>
+      <p id="fileStatus" role="status" class="hint">WGS84 · 25 MB max · Local only</p>
       <button type="button" id="clearFootprints" hidden>Remove local footprints</button>
     </div>
   </div>
   <div class="lg">
     <div class="lrow"><label><input type="checkbox" data-layer="trees" checked> Trees</label><button class="exp" type="button" aria-expanded="false" aria-label="Tree options"></button></div>
     <div class="lsub">
-      <p class="src">Found in the lidar canopy; where there is no lidar, from the imagery.</p>
       <label class="chk"><input id="treeColour" type="checkbox" checked> Tree colour</label>
       <select id="palette" aria-label="Tree colour palette">
         <option value="natural">Natural greens</option><option value="autumn">Autumn</option><option value="height">Height · light to dark</option>
       </select>
-      <div class="opt"><span class="ot">Tree and roof detail</span>
-        <div class="seg mini" data-for="surface1m" role="group" aria-label="Tree and roof detail"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
+      <div class="opt"><span class="ot">Detail · Sharp uses 4× data</span>
+        <div class="seg mini" data-for="surface1m" role="group" aria-label="Detail · Sharp uses 4× data"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
       </div>
-      <p class="hint"><b>Sharp</b> reads the lidar at 1 m instead of 2 m: crisper tree crowns and roof edges, but about 4× the download. Only changes models built at <b>High</b> detail.</p>
       <input type="checkbox" id="surface1m" hidden>
     </div>
   </div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads, railways and bridges</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rails" checked> Railways</label></div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="tunnels" checked> Rail tunnels · estimated</label></div></div>
+  <div class="lg pipeOptions"><div class="lrow">
+      <label><input type="checkbox" name="visible" checked> Pipelines</label><button class="exp" type="button" aria-expanded="false" aria-label="Pipeline options"></button></div>
+    <div class="lsub"><p id="pipeNote" class="hint">Loading AER filters…</p>
+      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
+      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
+      <label class="chk"><input type="checkbox" data-layer="corridors" checked> Right of way · estimated</label>
+      <div class="key"><i></i>Gas <i></i>Oil <i></i>Water · pale = inactive</div>
+    </div></div>
+  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="crossings" checked> Crossing markers</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
   <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Cutlines and trails</label></div></div>
-  <div class="lg"><div class="pipeOptions">
-      <label><input type="checkbox" name="visible" checked> Pipelines</label>
-      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
-      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
-    </div></div>
+
 </div>
 <div id="bar3d" class="hidden">
+  <select id="lookMenu" aria-label="Display style"></select>
+  <select id="viewMenu" aria-label="Camera"></select>
   <div class="seg" role="group" aria-label="Look">
     <button type="button" data-look="model" class="on">Model</button>
     <button type="button" data-look="realistic">Realistic</button>
@@ -179,26 +169,31 @@
     <button type="button" data-look="hillshade">Hillshade</button>
     <button type="button" data-look="change" disabled title="Change between this model and the one compared: blue higher now, red lower now">Change</button>
   </div>
-  <label class="vx">Vertical × <b id="vxVal">1.5</b><input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration"></label>
   <div class="seg" role="group" aria-label="View">
     <button type="button" data-view="persp" class="on" title="Perspective">Persp</button>
     <button type="button" data-view="axo" title="Axonometric">Axo</button>
     <button type="button" data-view="plan" title="Plan, north up">Plan</button>
   </div>
-  <button type="button" id="layersBtn" class="gb" title="Buildings, trees, roads, water">
+  <button type="button" id="layersBtn" class="gb" aria-label="Layers" aria-expanded="false" aria-controls="layersPnl" title="Layers">
     <svg viewBox="0 0 20 20"><path d="M10 2l8 4-8 4-8-4z M2 10l8 4 8-4 M2 14l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Layers</span></button>
+  <button id="identifyBtn" aria-label="Identify" class="gb" title="Identify features" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M10 0v6m0 8v6M0 10h6m8 0h6"/></svg><span class="t">Identify</span></button>
+  <button id="moreBtn" class="gb" title="View settings" aria-label="View settings" aria-expanded="false" aria-controls="morePanel"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M3 10h.1M10 10h.1M17 10h.1"/></svg></button>
+</div>
+<div id="morePanel" class="hidden" role="group" aria-label="View settings">
+  <label class="vx">Vertical × <b id="vxVal">1.5</b><input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration"></label>
   <button type="button" id="cmpBtn" class="gb" title="Before and after: 30 m model against lidar">
     <svg viewBox="0 0 20 20"><path d="M10 2v16 M3 5h5v10H3z M12 5h5v10h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Compare</span></button>
   <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
     <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
-  <button type="button" id="xrayBtn" class="gb hidden" title="Pipelines at depth of cover, ground see-through">
-    <svg viewBox="0 0 20 20"><path d="M2 8h16 M2 13h16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg><span class="t">Below ground</span></button>
+  <button type="button" id="xrayBtn" class="gb hidden" title="Estimated underground pipelines and rail tunnels">
+    <svg viewBox="0 0 20 20"><path d="M2 8h16 M2 13h16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg><span class="t">X-ray</span></button>
   <button type="button" id="hiBtn" class="gb hidden" title="Rebuild this site at High detail (finer cells), keeping the view">
     <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h2v2h-2z M15 12h2v2h-2z M12 15h2v2h-2z M15 15h2v2h-2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">High detail</span></button>
   <button type="button" id="resetBtn" class="gb" title="Reset view">
     <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
 </div>
 
+<aside id="featureCard" hidden aria-live="polite"><button id="closeFeature" aria-label="Close details">×</button><strong></strong><div></div><button id="nearby">Find nearby Wikipedia articles</button><section id="articles"></section></aside>
 <div id="pipeInfo" class="hidden" role="dialog" aria-label="Pipeline"></div>
 <div id="chgPnl" class="hidden" aria-label="Change between surveys">
   <h4 id="chgTitle">Change</h4>
@@ -211,12 +206,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.7.5';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.7.5';
-import { bindPipes, setupIdentify } from './map-tools.js?v=0.7.5';
-import { createViewer } from './viewer3d.js?v=0.7.5';
-import { PMTiles, Protocol } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.7.5';
+import * as TC from './terrain-core.js?v=0.8.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.0';
+import { bindPipes } from './map-tools.js?v=0.8.0';
+import { createViewer } from './viewer3d.js?v=0.8.0';
+import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
+import { ChunkedSource } from './chunked-source.js?v=0.8.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -244,16 +239,12 @@ const style = {
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
-$('toolsBtn').onclick = () => {
-  $('mapOptions').hidden = !$('mapOptions').hidden;
-  $('toolsBtn').setAttribute('aria-expanded', String(!$('mapOptions').hidden));
-};
 const map = new maplibregl.Map({
   container: 'map',
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Rooflines © City of Edmonton (2019) · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Rooflines © City of Edmonton (2019) · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -302,27 +293,20 @@ onStyle(() => {
   sizeTag.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
-  setupIdentify(map);
-  addPipelines();
+
   fitFrame(false);
   scheduleCoverage(0);
 });
 
-// Pipelines (AER, built in: data/pipelines.json lists the parts) on the map from zoom 9, under the frame.
+let pipelineFiltersLoaded = false;
 async function addPipelines() {
   try {
     const src = await ChunkedSource.open(new URL('./data/pipelines.json', location.href).href);
     const p = new PMTiles(src), meta = await p.getMetadata();
-    const proto = new Protocol(); proto.add(p); maplibregl.addProtocol('pmtiles', proto.tile);
-    map.addSource('pipes', { type: 'vector', url: `pmtiles://${src.getKey()}` });
-    for (const l of meta.vector_layers || []) {
-      const filter = ['==', ['geometry-type'], 'LineString'];
-      map.addLayer({ id: `pipes-case-${l.id}`, type: 'line', source: 'pipes', 'source-layer': l.id, minzoom: 9, filter, paint: { 'line-color': '#1d2a31', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 15, 4.5] } }, 'frame-shade');
-      map.addLayer({ id: `pipes-${l.id}`, type: 'line', source: 'pipes', 'source-layer': l.id, minzoom: 9, filter, paint: { 'line-color': '#e8793a', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 15, 2.5] } }, 'frame-shade');
-    }
-    bindPipes(map, meta);
-    $('pipeNote').textContent = 'AER pipelines appear at zoom 9 and higher.';
+    bindPipes(meta);
+    $('pipeNote').textContent = 'Alberta · AER';
   } catch (error) {
+    pipelineFiltersLoaded=false;
     console.warn(error);
     $('pipeNote').textContent = 'AER pipeline tiles unavailable.';
   }
@@ -362,7 +346,7 @@ function hitFrame(p, touch) {
 }
 const CURSOR = h => !h ? '' : h.kind === 'move' ? 'move' : h.kind === 'rim' ? 'ew-resize' : h.sx && h.sy ? (h.sx === h.sy ? 'nesw-resize' : 'nwse-resize') : h.sx ? 'ew-resize' : 'ns-resize';
 const startDrag = e => {
-  if ($('identify').checked) return;
+
   const touch = !!e.originalEvent.touches; if (touch && e.originalEvent.touches.length > 1) return;
   const h = hitFrame(e.point, touch); if (!h) return;
   e.preventDefault();                                               // the map does not pan
@@ -371,7 +355,7 @@ const startDrag = e => {
   map.getCanvas().style.cursor = h.kind === 'move' ? 'grabbing' : CURSOR(h);
 };
 const moveDrag = e => {
-  if (!drag) { if (!e.originalEvent.touches && map.getSource('frame')) map.getCanvas().style.cursor = $('identify').checked ? 'crosshair' : CURSOR(hitFrame(e.point, false)); return; }
+  if (!drag) { if (!e.originalEvent.touches && map.getSource('frame')) map.getCanvas().style.cursor = CURSOR(hitFrame(e.point, false)); return; }
   const [pe, pn] = TC.toUTM(drag.zone, e.lngLat.lng, e.lngLat.lat), f0 = drag.f0, sym = e.originalEvent.shiftKey;
   const to = (ce, cn, w, h) => { const [lon, lat] = TC.fromUTM(drag.zone, ce, cn); setFrame({ lat, lon, width: w, height: h }, { quiet: true }); };
   if (drag.kind === 'move') return to(f0.e + pe - drag.pe, f0.n + pn - drag.pn, f0.width, f0.height);
@@ -546,7 +530,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
   if (building) return;
   const f = frame;
   building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
-  if (!$('mapOptions').hidden) $('toolsBtn').click();
+
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `${fmt(f.width)} m across` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
@@ -626,6 +610,57 @@ function setupCompare(g, f) {
 const V = createViewer();
 hooks.extrasProgress = d => V.status(d);
 
+function closePanels() {
+  $('morePanel').classList.add('hidden');
+  $('moreBtn').setAttribute('aria-expanded','false');
+  $('layersPnl').classList.add('hidden');
+  $('layersBtn').classList.remove('on');
+  $('layersBtn').setAttribute('aria-expanded','false');
+  $('featureCard').hidden = true;
+}
+$('closeLayers').onclick = closePanels;
+$('moreBtn').onclick = () => {
+  const open = $('morePanel').classList.contains('hidden');
+  closePanels();
+  $('morePanel').classList.toggle('hidden',!open);
+  $('moreBtn').setAttribute('aria-expanded',String(open));
+};
+addEventListener('pointerdown', e => {
+  if (!e.target.closest('#morePanel,#moreBtn')) {
+    $('morePanel').classList.add('hidden');
+    $('moreBtn').setAttribute('aria-expanded','false');
+  }
+});
+addEventListener('keydown', e => { if (e.key==='Escape') closePanels(); });
+for (const key of ['look','view']) {
+  const menu = $(key+'Menu');
+  const buttons = [...document.querySelectorAll('[data-'+key+']')];
+  const sync = () => buttons.forEach((b,i) => {
+    if (!menu.options[i]) menu.add(new Option(b.textContent,b.dataset[key]));
+    menu.options[i].disabled=b.disabled;
+    if (b.classList.contains('on')) menu.selectedIndex=i;
+  });
+  const obs=new MutationObserver(sync);
+  buttons.forEach(b=>obs.observe(b,{attributes:true}));
+  menu.onchange=()=>buttons[menu.selectedIndex].click();
+  sync();
+}
+const paths = {
+  buildings:'M3 18V6h8v12M11 9h6v9M6 9h2m-2 3h2m-2 3h2M1 18h18',
+  trees:'M10 2l6 8h-3l4 5H3l4-5H4zM10 15v4',
+  roads:'M7 2L3 18M13 2l4 16M10 3v3m0 3v3m0 3v3',
+  rails:'M7 2L4 18M13 2l3 16M5 5h10M4 10h12M2 15h16',
+  tunnels:'M2 17V10a8 8 0 0 1 16 0v7M6 17l2-6h4l2 6M6 14h8',
+  crossings:'M3 3l14 14M17 3L3 17M10 6a4 4 0 1 0 .01 0',
+  power:'M11 1L4 11h5l-1 8 8-11h-6z',
+  landuse:'M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12m6-10v12',
+  water:'M2 7q2-3 5 0t6 0t5 0M2 12q2-3 5 0t6 0t5 0',
+  rows:'M3 16h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9',
+  visible:'M2 6h9a5 5 0 0 1 5 5v7M2 10h9a1 1 0 0 1 1 1v7M5 4v8m5 3h8'
+};
+for (const input of document.querySelectorAll('.lrow input')) {
+  input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+paths[input.dataset.layer || input.name]+'"/></svg>');
+}
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m === '3d';
@@ -633,6 +668,13 @@ function setMode(m) {
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   for (const id of ['view3d', 'bar3d', 'infoBox', 'compass']) $(id).classList.toggle('hidden', !is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
+  if (is3d) {
+    const ring=TC.frameRing(V.model.g.frame,1);
+    const ab=ring.some(([x,y])=>x>=-120.1 && x<=-109.9 && y>=48.9 && y<=60.1);
+    document.querySelector('.pipeOptions').hidden=!ab;
+    if(ab && !pipelineFiltersLoaded) { pipelineFiltersLoaded=true; addPipelines(); }
+  }
+  if (!is3d) closePanels();
   if (is3d) V.wake(); else map.resize();
 }
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });

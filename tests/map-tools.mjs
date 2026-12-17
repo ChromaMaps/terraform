@@ -19,3 +19,16 @@ assert.equal(crossingsOf(span, lines, 'other').length, 3);
 Object.assign(pipes, { visible: false, st: '', sub: '' });
 assert(!matchesPipe(lines.lprops[3]));
 assert.equal(crossingsOf(span, lines, null).length, 2);
+
+import {groundFeature} from '../map-tools.js';
+const scene={
+  lk:[2,4],ls:[0,2,4],lp:[-10,0,10,0, -10,20,10,20],lw:[2,3],lb:[0,2],
+  lprops:[{name:'Bow River'},{}],pk:[10],rpoly:[0,0],rs:[0,4,8],
+  pp:[0,30,20,30,20,50,0,50, 5,35,15,35,15,45,5,45],names:['Lake']
+};
+assert.equal(groundFeature(scene,0,1,{water:true})[0],'Bow River');
+assert.equal(groundFeature(scene,0,1,{water:false}),undefined);
+assert.equal(groundFeature(scene,0,20,{rails:true,tunnels:false}),undefined);
+assert.match(groundFeature(scene,0,20,{rails:true,tunnels:true})[0],/tunnel/);
+assert.equal(groundFeature(scene,1,40,{water:true})[0],'Lake');
+assert.equal(groundFeature(scene,10,40,{water:true}),undefined);

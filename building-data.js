@@ -73,6 +73,7 @@ export async function cityRoofs(corners, loc) {
 // Overture IDs and centres from the 2026-11-18 tiles. Keep the location
 // check even for named structures (e.g. Edmonton also has a CN Tower).
 export const landmarks = [
+  ['eiffel', 'Eiffel Tower', 2.29450, 48.85826, null],
   ['calgary', 'Calgary Tower', -114.06313, 51.04430, '9e1bc769-6235-4acb-afb9-3eb0a9a339cd'],
   ['cn', 'CN Tower', -79.38709, 43.64256, 'f8848705-3eb8-47b3-b30e-52f44e9d1195'],
   ['bow', 'The Bow', -114.06197, 51.04786, '4a0c62e6-19b1-44dc-ad19-bcf51076781a'],

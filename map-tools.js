@@ -1,4 +1,4 @@
-// Shared by the map and model. Use the archive's actual categories, including uncommon substances.
+// Use the archive's actual categories, including uncommon substances.
 export const pipes = { visible: true, st: '', sub: '' };
 export const matchesPipe = p => pipes.visible && (!pipes.st || p?.st === pipes.st) && (!pipes.sub || p?.sub === pipes.sub);
 export function pipeFilter() {
@@ -7,15 +7,10 @@ export function pipeFilter() {
   return filter;
 }
 
-export function bindPipes(map, meta) {
+export function bindPipes(meta) {
   const panels = document.querySelectorAll('.pipeOptions');
   const attrs = meta.tilestats?.layers?.[0]?.attributes || [];
-  const ids = meta.vector_layers.flatMap(l => ['pipes-' + l.id, 'pipes-case-' + l.id]);
   function sync() {
-    for (const id of ids) {
-      map.setFilter(id, pipeFilter());
-      map.setLayoutProperty(id, 'visibility', pipes.visible ? 'visible' : 'none');
-    }
     for (const panel of panels) {
       panel.querySelector('input').checked = pipes.visible;
       for (const select of panel.querySelectorAll('select')) {
@@ -30,93 +25,13 @@ export function bindPipes(map, meta) {
       for (const value of values) select.add(new Option(value, value));
     }
     panel.onchange = ({ target }) => {
+      if (!target.name) return;
       pipes[target.name] = target.name === 'visible' ? target.checked : target.value;
       sync();
       window.dispatchEvent(new Event('pipeschange'));
     };
   }
   sync();
-}
-
-const hydroURL = 'https://geospatial.alberta.ca/titan/rest/services/environment/base_water_feature/MapServer';
-const empty = { type: 'FeatureCollection', features: [] };
-export function setupIdentify(map) {
-  const toggle = document.getElementById('identify');
-  let popup, request;
-  const clear = () => {
-    request?.abort();
-    map.getSource('hydroHit').setData(empty);
-  };
-  map.addSource('hydroHit', { type: 'geojson', data: empty });
-  map.addLayer({ id: 'hydroHit', source: 'hydroHit', type: 'line', paint: { 'line-color': '#40d7ff', 'line-width': 4 } });
-  map.addSource('spans', { type: 'geojson', data: empty });
-  map.addLayer({ id: 'spans', source: 'spans', type: 'line', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffe258', 'line-width': 2 } });
-  map.addLayer({ id: 'crossings', source: 'spans', type: 'circle', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': '#ffe258', 'circle-radius': 5, 'circle-stroke-color': '#25343a', 'circle-stroke-width': 2 } });
-  window.addEventListener('spanschange', e => map.getSource('spans').setData({ ...empty, features: e.detail }));
-  window.addEventListener('pipeschange', () => popup?.remove());
-  // The imagery is raster. Load queryable OSM geometry only on demand.
-  toggle.onchange = () => {
-    popup?.remove();
-    if (!toggle.checked || map.getSource('objects')) return;
-    map.addSource('objects', { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
-    for (const [layer, type] of Object.entries({ building: 'fill', transportation: 'line', waterway: 'line', water: 'fill', poi: 'circle' })) {
-      map.addLayer({ id: 'object-' + layer, source: 'objects', 'source-layer': layer, type, minzoom: 10,
-        paint: { [type + '-color']: layer.startsWith('water') ? '#51ceff' : '#fff', [type + '-opacity']: layer.startsWith('water') ? 0.7 : 0.18 } }, 'frame-shade');
-    }
-  };
-  toggle.addEventListener('change', () => {
-    for (const layer of map.getStyle().layers) if (layer.source === 'objects')
-      map.setLayoutProperty(layer.id, 'visibility', toggle.checked ? 'visible' : 'none');
-  });
-  map.on('click', async ({ point: { x, y }, lngLat }) => {
-    if (!toggle.checked) return;
-    popup?.remove();
-    const box = [[x - 5, y - 5], [x + 5, y + 5]];
-    const noHits = () => map.isSourceLoaded('objects') ? 'No mapped objects found here.' : 'Map features are loading. Click again shortly.';
-    const root = document.createElement('div');
-    root.className = 'identifyCard';
-    const rows = new Set();
-    function add(title, ...fields) {
-      const detail = fields.filter(Boolean).join(' · ');
-      if (rows.has(title + detail)) return;
-      rows.add(title + detail);
-      const heading = document.createElement('strong');
-      heading.textContent = title;
-      root.append(heading, document.createTextNode(detail));
-    }
-    for (const hit of map.queryRenderedFeatures(box)) {
-      const p = hit.properties;
-      if (hit.source === 'pipes') add('Pipeline ' + [p.lic, p.line].join('–'), p.co, p.st, p.sub, p.od && p.od + ' mm');
-      if (hit.source === 'objects') add(p.name || p['name:en'] || hit.sourceLayer, p.class || hit.sourceLayer, p.subclass, p.ref, p.render_height && 'Model height ' + p.render_height + ' m');
-      if (hit.source === 'spans') add(hit.layer.id === 'crossings' ? 'Power line over watercourse' : 'Power line', p.name, p.voltage, p.stream);
-    }
-    const note = document.createElement('p');
-    root.append(note);
-    popup = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setDOMContent(root).addTo(map).on('close', clear);
-    const { lng, lat } = lngLat;
-    note.textContent = rows.size ? '' : noHits();
-    if (lng < -120.1 || lng > -109.9 || lat < 48.9 || lat > 60.1) return;
-    if (map.getZoom() < 10) { note.textContent = 'Zoom in to identify Alberta watercourses.'; return; }
-    note.textContent = 'Checking Alberta hydrography…';
-    request = new AbortController();
-    const { signal } = request;
-    const bounds = box.map(p => map.unproject(p));
-    const env = [bounds[0].lng, bounds[1].lat, bounds[1].lng, bounds[0].lat].join(',');
-    const results = await Promise.allSettled([107, 108, 72, 77].map(async id => {
-      const params = new URLSearchParams({ geometry: env, geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326,
-        spatialRel: 'esriSpatialRelIntersects', outFields: 'FEATURE_TYPE,NAME', returnGeometry: true, f: 'geojson' });
-      const r = await fetch(hydroURL + '/' + id + '/query?' + params, { signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]) });
-      const data = await r.json();
-      if (!Array.isArray(data.features)) throw Error('Hydrography unavailable');
-      return data.features;
-    }));
-    if (signal.aborted) return;
-    const features = results.flatMap(r => r.value || []);
-    for (const { properties: p } of features) add(p.NAME || 'Alberta water feature', p.FEATURE_TYPE, 'Alberta hydrography');
-    map.getSource('hydroHit').setData({ ...empty, features });
-    note.textContent = results.some(r => r.status === 'rejected') ? 'Some Alberta hydrography layers unavailable.' : rows.size ? '' : noHits();
-    root.append(note);
-  });
 }
 
 export const pipeKey = p => p ? `${p.lic || '?'}-${p.line || '?'}` : '?';
@@ -143,4 +58,39 @@ export function crossingsOf(poly, L, selfKey) {
   }
   // one crossing per feature and place (pieces of one road can repeat it)
   return out.sort((a, b) => a.s - b.s).filter((c, n, arr) => !arr.slice(0, n).some(d => d.kind === c.kind && d.name === c.name && Math.abs(d.s - c.s) < (c.kind === 'road' ? 3 : 0.1)));
+}
+
+// Pick from the same packed geometry as the ground texture, only on a tap.
+export function groundFeature(L,x,z,show) {
+  if (!L?.lk) return;
+  const visible = [false,show.roads,show.water,show.water,show.rails,show.rows];
+  const labels = ['', 'Road', 'Watercourse', 'Seasonal stream', 'Railway', 'Trail / cutline'];
+  let nearest=Infinity, result;
+  for(let i=0;i<L.lk.length;i++) {
+    const kind=L.lk[i], tunnel=L.lb[i]===2;
+    if(!visible[kind] || (tunnel && !show.tunnels)) continue;
+    for(let j=L.ls[i]*2+2;j<L.ls[i+1]*2;j+=2) {
+      const a=L.lp[j-2], b=L.lp[j-1], u=L.lp[j]-a, v=L.lp[j+1]-b;
+      const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
+      const d=Math.hypot(x-a-u*t,z-b-v*t);
+      if(d>=nearest || d>Math.max(3,L.lw[i]/2+1)) continue;
+      nearest=d;
+      const p=L.lprops[i], label=labels[kind]+(tunnel?' · tunnel':L.lb[i]?' · bridge':'');
+      result=[p?.name || label,[p?.name && label,p?.kind,tunnel && 'Estimated depth'].filter(Boolean).join(' · ')];
+    }
+  }
+  if(result || !show.water) return result;
+  for(let i=0;i<L.rpoly.length;) {
+    const k=L.rpoly[i], kind=L.pk[k];
+    let hit=false;
+    do {
+      if(kind===10 || kind===11) {
+        for(let j=L.rs[i],q=L.rs[i+1]-1;j<L.rs[i+1];q=j++) {
+          const a=L.pp[2*j],b=L.pp[2*j+1],c=L.pp[2*q],d=L.pp[2*q+1];
+          if((b>z)!==(d>z) && x<(c-a)*(z-b)/(d-b)+a) hit=!hit;
+        }
+      }
+    } while(L.rpoly[++i]===k);
+    if(hit) return [L.names?.[k] || 'Water',kind===11?'Wetland':'Water body'];
+  }
 }

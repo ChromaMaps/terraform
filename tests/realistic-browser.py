@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'paris': '48.85826,2.29450,600,600',
     'calgary': '51.046,-114.062,740,740',
     'valley': '53.53345,-113.512,800,800',
     'edmonton': '53.535,-113.47728,500,500',
@@ -41,13 +42,27 @@ def check_scene(browser, url, name):
             page.screenshot(path=Path(directory) / f'{name}-{mode}.png')
         assert page.evaluate('baseline.every((v,i) => Object.is(v,terraform.grid.z[i]))')
         if mode == 'realistic':
+            if name == 'paris':
+                page.mouse.click(530, 355)
+                page.locator('#featureCard').wait_for()
+                assert 'Eiffel Tower' in page.locator('#featureCard').inner_text()
+                assert not page.locator('.pipeOptions').is_visible()
             page.locator('#layersBtn').click()
+            for key in ('rails', 'tunnels', 'crossings'):
+                control = page.locator(f'[data-layer="{key}"]')
+                control.click()
+                if key == 'rails':
+                    assert page.evaluate('!(terraform.viewer.model.rails || []).some(o=>o.visible)')
+                control.click()
+            page.locator('#lightOptions summary').click()
             page.locator('#shadows').select_option('low')
             page.locator('#daylight').select_option('high')
             page.locator('#layersBtn').click()
             if page.locator('#cmpBtn').is_enabled():
+                page.locator('#moreBtn').click()
                 page.locator('#cmpBtn').click()
                 page.locator('#cmpBtn').click()
+                page.locator('#moreBtn').click()
     assert not errors, errors
     print(name, 'passed')
     page.close()

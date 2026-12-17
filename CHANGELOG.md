@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.0 — 3D identification and layers
+
+- Move identification and layer controls into the model, with compact mobile menus, icon switches, and expandable lighting and filter settings.
+- Identify buildings and mapped water features from the loaded model. Offer nearby Wikipedia articles on demand.
+- Add the Eiffel Tower, separate railway and tunnel controls, X-ray tracks, coloured pipeline routes and optional corridors.
+- Skip AER downloads abroad and use Mapzen terrain as a last resort. Refresh saved context for new names and landmarks.
+
 ## v0.7.5 — Realistic view
 
 - Add a 1× Realistic view with separate scale memory, daylight presets, adjustable lighting direction, shadow resolution, haze and terrain occlusion.

@@ -203,22 +203,8 @@ body:not(.mode3d) #chgPnl { display:none !important; }
   .maplibregl-ctrl-bottom-left { bottom:calc(30px + env(safe-area-inset-bottom)); }
   #layersPnl .hint ~ .opt { margin-top:12px; }
 
-.mode3d #mapTools { display:none }
-#mapTools { left:12px; width:fit-content; padding:11px 16px; font-size:14px; }
-#mapTools:has(#mapOptions:not([hidden])) { width:min(256px,calc(100vw - 24px)); z-index:28; max-height:50vh; }
-#toolsBtn { background:none; padding:0; border:0; cursor:pointer; font-weight:600; }
-#toolsBtn::before { content:"▸ "; }
-#toolsBtn[aria-expanded=true]::before { content:"▾ "; }
-#mapTools p { font-size:12px; line-height:1.45; color:var(--ink2); margin:6px 0; }
-#mapTools label, .pipeOptions label { display:flex; align-items:center; gap:9px; padding:10px 0 4px; font-weight:500; }
-#mapTools input { margin:0; width:16px; height:16px; accent-color:var(--ink2); }
-.pipeOptions { display:grid; grid-template-columns: 2fr 3fr; gap:4px; }
-.pipeOptions label { grid-column:1/-1; }
 .pipeOptions select, #palette { border:1px solid var(--line); background:white; border-radius:9px; padding:6px; min-width:0; width:100%; font:13px var(--sans); color:var(--ink); margin:4px 0 10px; }
 .pipeOptions select:disabled, #palette:disabled { opacity:.5; }
-.identifyCard { max-height:32vh; overflow:auto; padding:4px 10px; color:var(--ink2); font:13px/1.4 var(--sans); }
-.identifyCard strong { display:block; margin-top:6px; color:var(--ink); text-transform:capitalize; }
-.identifyCard p:empty { display:none; }
 
 #view3d.real { background:linear-gradient(#aecadf,#f4eede 70%,#dce2df); }
 #realNote { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); z-index:19; pointer-events:none; border-radius:16px; padding:5px 12px; background:#172934d9; color:white; font-size:12px; text-align:center; width:max-content; max-width:80vw; }
@@ -232,3 +218,70 @@ body:not(.mode3d) #realNote { display:none; }
 body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #bar3d { overflow-x:auto; scrollbar-width:none; }
 #bar3d > * { flex:none; }
+
+/* The primary dock always fits. Secondary controls open above it. */
+#bar3d { left:50%;right:auto;transform:translateX(-50%);width:max-content;gap:5px;background:#182e37f5;border-radius:18px;box-shadow:0 7px 25px #08202d38; }
+#bar3d .gb, #bar3d .seg button, #morePanel .gb { background:transparent;box-shadow:none;border-radius:11px;color:#f3f8fa;height:40px;padding:0 12px; }
+#bar3d .gb::before,#bar3d .gb::after,#morePanel .gb::before,#morePanel .gb::after {display:none}
+#bar3d .seg { background:#0a1e26;box-shadow:none;border-radius:13px; }
+#bar3d button:hover,#morePanel button:hover { background:#36505b; }
+#bar3d button.on,#morePanel button.on { background:#b4eddb;color:#10342e; }
+#bar3d button:disabled { display:none }
+#bar3d .gb .t {display:inline}
+#bar3d select { display:none;appearance:auto;border:0;background:#304851;color:white;font:500 13px var(--sans);border-radius:10px;height:40px;padding:0 6px; }
+#morePanel,#featureCard { position:fixed;z-index:27;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));border-radius:16px;padding:10px;background:#182e37;color:white;box-shadow:0 10px 32px #09212d33;width:min(300px,90vw);max-height:calc(100dvh - 158px);overflow:auto;box-sizing:border-box; }
+#morePanel {display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#morePanel .gb {padding:0 5px;font-size:13px}
+#morePanel .vx {grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:10px;font-size:13px;}
+#morePanel input {min-width:0;flex:1;accent-color:#b4eddb;}
+#featureCard {left:14px;transform:none;background:white;color:#405460;padding:16px;font:13px/1.55 var(--sans);overflow-wrap:anywhere;z-index:25}
+#featureCard strong {display:block;font-size:16px;color:#152d35}
+#featureCard a {color:#126858;display:inline-block;margin-top:6px}
+#closeFeature,#closeLayers {float:right;background:#eff4f5;border:0;border-radius:50%;width:30px;height:30px;font-size:19px;cursor:pointer;color:#314754}
+#layersPnl .lh {line-height:30px;font-size:12px;letter-spacing:.1em}
+#layersPnl .lrow label {min-height:42px;box-sizing:border-box}
+#layersPnl .lrow svg {width:19px;height:19px;fill:none;stroke:#51707b;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#layersPnl .lrow input {order:2;margin-left:auto;appearance:none;width:32px;height:19px;border-radius:20px;background:#c2cdd0;cursor:pointer;padding:3px;}
+#layersPnl .lrow input::before {content:'';display:block;width:13px;height:13px;background:white;border-radius:50%}
+#layersPnl .lrow input:checked {background:#147868}
+#layersPnl .lrow input:checked::before {transform:translateX(13px)}
+#layersPnl .lrow:not(:has(.exp)) {padding-right:36px}
+#layersPnl .lsub {padding:6px 0 14px 28px}
+#layersPnl .opt {margin-top:10px}
+#layersPnl .key {font-size:11px;margin-top:10px}
+.key i {display:inline-block;background:#e8c547;width:8px;height:8px;border-radius:50%}
+.key i:nth-child(2) {background:#5b3a29}
+.key i:nth-child(3) {background:#3a8fd6}
+@media(max-width:970px) {
+  #bar3d .seg[aria-label=View] {display:none}
+  #bar3d #viewMenu {display:block}
+}
+@media(max-width:820px) {
+  #bar3d .seg[aria-label=Look] {display:none}
+  #bar3d #lookMenu {display:block}
+}
+@media(max-width:490px) {
+  #bar3d .gb .t {display:none}
+  #bar3d .gb {width:40px;padding:0}
+  #bar3d .gb svg {width:19px;height:19px}
+  #bar3d #lookMenu {width:min(28vw,100px)}
+  #bar3d #viewMenu {width:min(21vw,78px)}
+  #bar3d {gap:2px;max-width:calc(100vw - 8px)}
+}
+#lightOptions summary { cursor:pointer;font-weight:500;padding:5px 0; }
+#layersPnl {left:14px;transform:none;bottom:calc(84px + env(safe-area-inset-bottom));width:min(316px,calc(100vw - 28px));}
+#layersPnl .lrow label {min-height:39px;}
+#layersPnl .lg[hidden] {display:none;}
+#layersPnl .lh {position:sticky;top:-10px;background:white;padding:6px 0;z-index:1;}
+#nearby {border:0;padding:8px 0 0;background:none;color:#126858;cursor:pointer;font:inherit;text-decoration:underline}
+#articles p {margin:8px 0 0}
+#bar3d #lookMenu {order:0}
+#bar3d #viewMenu {order:1}
+#bar3d .gb {order:2}
+#lightOptions {padding-bottom:4px;margin-bottom:4px}
+#layersPnl .lh {padding:2px 0}
+@media(min-width:700px) {#layersPnl .lrow label {min-height:37px}}
+#featureCard {top:calc(119px + env(safe-area-inset-top));bottom:auto;max-height:calc(100dvh - 246px)}
+@media(max-width:1020px) {
+  body:has(#layersPnl:not(.hidden),#morePanel:not(.hidden)) #realNote {visibility:hidden}
+}

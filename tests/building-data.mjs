@@ -16,6 +16,7 @@ test('location distinguishes Edmonton and Toronto CN Towers', () => {
   assert.deepEqual(near(-113.4914,53.547),[]);
   assert.equal(near(-79.3871,43.64255)[0].key,'cn');
   assert.equal(near(-114.0631,51.0443)[0].key,'calgary');
+  assert.equal(near(2.2945,48.85826)[0].key,'eiffel');
   assert.notEqual(facade({},200,'bow'),facade({},200,'brook'));
   assert.equal(facade({class:'warehouse'},8),3);
 });

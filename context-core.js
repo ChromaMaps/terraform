@@ -1,4 +1,4 @@
-import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.7.5';
+import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -9,8 +9,8 @@ import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.7.5';
-import { ChunkedSource } from './chunked-source.js?v=0.7.5';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.8.0';
+import { ChunkedSource } from './chunked-source.js?v=0.8.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -254,18 +254,23 @@ export async function structures(g, { dsm } = {}) {
     add(kind, t, lon, lat, axis, 'OpenStreetMap');
   }
   const DEF = { lattice: 60, mast: 50, chimney: 40, watertower: 35, wind: 90, tower: 30, wheel: 60 };
-  const towers = siteLandmarks(loc, W - 10, D - 10).filter(l => ['cn','calgary'].includes(l.key));
+  const towers = siteLandmarks(loc, W - 10, D - 10).filter(l => ['cn','calgary','eiffel'].includes(l.key));
   for (const l of towers) {
+    // Small turbines on the tower are mounted in the truss, not ground-based masts.
+    if (l.key==='eiffel') for (let i=found.length-1;i>=0;i--) {
+      const f=found[i];
+      if (f.kind==='wind' && Math.hypot(f.x-l.x,f.z-l.z)<25) found.splice(i,1);
+    }
     const matches = found.filter(f => ['tower','lattice','mast'].includes(f.kind) && Math.hypot(f.x-l.x,f.z-l.z) < 17);
     const item = matches.find(f => f.tags.name === l.name) || matches[0];
     for (const m of matches) found.splice(found.indexOf(m),1);
-    found.push({ kind:'tower', x:l.x, z:l.z, profile:l.key, src:'Overture', tags: { name:l.name, height:item?.tags?.name === l.name ? item.tags.height : undefined } });
+    found.push({ kind:'tower', x:l.x, z:l.z, profile:l.key, src:'Landmark model', tags: { name:l.name, height:item?.tags?.name === l.name ? item.tags.height : undefined } });
   }
   return { list: found.map(f => {
     const t = f.tags, tagH = num(t.height), hub = num(t['height:hub']) || num(t.hub_height);
     let h = tagH > 0 ? tagH : NaN, from = 'mapped';
     const profile = f.profile;
-    if (profile && !(h > 0)) { h = profile === 'cn' ? 553.3 : 191; from = 'nominal'; }
+    if (profile && !(h > 0)) { h = profile === 'cn' ? 553.3 : profile === 'eiffel' ? 330 : 191; from = 'nominal'; }
     if (!(h === h) && dsm) {                                         // highest lidar surface within 4 m
       let top = -Infinity; const gnd = gridAt(g, g.z, f.x, f.z);
       for (let dz = -4; dz <= 4; dz += g.cell) for (let dx = -4; dx <= 4; dx += g.cell) { const v = gridAt(g, dsm, f.x + dx, f.z + dz); if (v > top) top = v; }
@@ -407,6 +412,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
         if ((fallback || municipal || imported) && index.match(ring)) continue;
         const site = sites.find(l => (l.id && p.id === l.id) ||
+          (l.key==='eiffel' && (inside(ring,l.x,l.z) || (/tour eiffel|eiffel tower/i.test(p['@name'] || p.name) && Math.hypot(cxs-l.x,czs-l.z)<85))) ||
           (l.key==='glass' && Math.hypot(cxs-l.x,czs-l.z)<40) ||
           (!p.id && inside(ring,l.x,l.z)));
         const key = site?.key;
@@ -448,7 +454,10 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         const sname = p['@geometry_source'] || 'Other'; stats.sources[sname] = (stats.sources[sname] || 0) + 1; stats.total++;
         const base = ground - g.zmin - 0.3;
         const style = facade(p,h,key);
-        const emit = obj => out.push({ ...obj, style, landmark:key });
+        const name = site?.name || p['@name'] || p.name || '';
+        const info = {name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
+          source:sname==='Other' ? 'Overture' : sname, height:h, basis:src==='lidar'?'lidar':src==='source' && p.height && !fallback?'mapped':'estimate'};
+        const emit = obj => out.push({ ...obj, style, landmark:key, info });
         // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.
         const parts = !fallback && p.id ? partsOf.get(p.id) : null;
         if (parts?.length) {
@@ -552,7 +561,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
   const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
   let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, params2, stats, sites,
+  return { pts, starts, base, height, type, params, params2, stats, sites, info:out.map(b=>b.info || null),
     styles: Uint8Array.from(out, b => b.style || 0), landmark: out.map(b => b.landmark || null) };
 }
 
@@ -574,6 +583,8 @@ function abCutlines(g) {
 }
 
 async function pipelineLines(g) {
+  const corners=gridCorners(area(g));
+  if(!pipelinesTiles && !corners.some(([x,y])=>x>=-120.1 && x<=-109.9 && y>=48.9 && y<=60.1)) return [];
   const src = await pipelinesSource(); if (!src) return [];
   const h = await src.getHeader(), z = Math.min(14, h.maxZoom);
   const out = [];
@@ -609,7 +620,7 @@ export async function linesAndWater(g) {
   const loc = localizer(g);
   const lines = [], polys = [];
   const addLine = (coords, kind, width, bridge = 0, props = null) => { if (coords.length > 1) lines.push({ pts: coords.map(([lon, lat]) => loc(lon, lat)), kind, width, bridge, props }); };
-  const addPoly = (rings, kind) => polys.push({ rings: rings.map(r => r.map(([lon, lat]) => loc(lon, lat))), kind });
+  const addPoly = (rings, kind, name='') => polys.push({ name, rings: rings.map(r => r.map(([lon, lat]) => loc(lon, lat))), kind });
   const geomEach = (geom, onLine, onPoly) => {
     if (!geom) return;
     if (geom.type === 'LineString') onLine(geom.coordinates);
@@ -633,7 +644,7 @@ export async function linesAndWater(g) {
       if (tun && !rail) continue;                                     // road tunnels: not shown; rail tunnels: drawn as track below ground
       const w = ROAD_WIDTH[cls]; if (!w) continue;
       const br = f.properties.brunnel === 'bridge' ? 1 : tun ? 2 : 0;   // bridges (1): decks in 3D; tunnels (2): track below; neither painted
-      geomEach(f.toGeoJSON(x, y, z).geometry, c => { addLine(c, cls === 'rail' || cls === 'transit' ? KIND.rail : KIND.road, w, br); osmRoads++; }, () => {});
+      geomEach(f.toGeoJSON(x, y, z).geometry, c => { addLine(c, cls === 'rail' || cls === 'transit' ? KIND.rail : KIND.road, w, br, {name:f.properties.name || f.properties.ref, kind:f.properties.subclass || cls}); osmRoads++; }, () => {});
     }
     for (const [name, table] of [['landcover', LANDCOVER], ['landuse', LANDUSE], ['park', null]]) {   // land use tints
       const lay = vt.layers[name]; if (!lay) continue;
@@ -644,7 +655,7 @@ export async function linesAndWater(g) {
     }
     const wa = vt.layers.water;
     if (wa && !hydro.length) for (let k = 0; k < wa.length; k++) {
-      const f = wa.feature(k); geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => { addPoly(r, KIND.water); osmWater++; });
+      const f = wa.feature(k); geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => { addPoly(r, KIND.water, f.properties.name); osmWater++; });
     }
     const ww = vt.layers.waterway;
     if (ww && !hydro.some(f => f.layer === 107 || f.layer === 108)) for (let k = 0; k < ww.length; k++) {
@@ -653,8 +664,8 @@ export async function linesAndWater(g) {
     }
   }
   for (const f of hydro) {
-    if (f.layer === 72) geomEach(f.geometry, () => {}, r => addPoly(r, KIND.water));
-    else if (f.layer === 77) geomEach(f.geometry, () => {}, r => addPoly(r, /WET|MARSH|SWAMP|BOG|FEN/i.test(f.properties.FEATURE_TYPE || '') ? KIND.wetland : KIND.water));
+    if (f.layer === 72) geomEach(f.geometry, () => {}, r => addPoly(r, KIND.water, f.properties.NAME));
+    else if (f.layer === 77) geomEach(f.geometry, () => {}, r => addPoly(r, /WET|MARSH|SWAMP|BOG|FEN/i.test(f.properties.FEATURE_TYPE || '') ? KIND.wetland : KIND.water, f.properties.NAME));
     else geomEach(f.geometry, c => addLine(c, f.layer === 108 ? KIND.intermittent : KIND.stream, f.layer === 108 ? 1.8 : 3, 0, { name: f.properties.NAME || '' }), () => {});
   }
   // Pack: lines as flat points with starts, kind and width; polygons as rings with ring starts and a polygon index.
@@ -666,7 +677,7 @@ export async function linesAndWater(g) {
     const pp = new Float32Array(m * 2), rs = new Uint32Array(nr + 1), rpoly = new Uint32Array(nr), pk = new Uint8Array(polys.length);
     let o = 0, ri = 0; polys.forEach((q, i) => { pk[i] = q.kind; for (const r of q.rings) { rs[ri] = o / 2; rpoly[ri++] = i; for (const [a, b] of r) { pp[o++] = a; pp[o++] = b; } } }); rs[nr] = o / 2;
     const lprops = lines.map(l => l.props || null);                 // pipelines: lic, line, co, st, sub, od, maop, mat …
-    return { lp, ls, lk, lw, lb, lprops, pp, rs, rpoly, pk };
+    return { lp, ls, lk, lw, lb, lprops, pp, rs, rpoly, pk, names:polys.map(p=>p.name) };
   };
   return { ...pack(), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, cutlines: cuts.length, pipelines: pipes.length } };
 }

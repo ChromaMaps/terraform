@@ -1,6 +1,6 @@
-import { inside, siteLandmarks } from './building-data.js?v=0.7.5';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.7.5';
-import { matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.7.5';
+import { inside, siteLandmarks } from './building-data.js?v=0.8.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.8.0';
+import { groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.8.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -11,8 +11,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.7.5';
-import { $, fmt, work } from './app-shared.js?v=0.7.5';
+import * as TC from './terrain-core.js?v=0.8.0';
+import { $, fmt, work } from './app-shared.js?v=0.8.0';
 
 export function createViewer() {
   return (() => {
@@ -69,7 +69,7 @@ export function createViewer() {
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { buildings: true, trees: true, roads: true, water: true, rows: true, landuse: true, power: true };
+  const layers = { buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, water: true, rows: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
@@ -88,6 +88,7 @@ export function createViewer() {
     for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
     group.clear(); things.clear();
     for (const set of [mats, mats30]) for (const k of ['model', 'imagery', 'hillshade']) { set[k].map?.dispose(); set[k].map = null; set[k].needsUpdate = true; }
+    $('featureCard').hidden=true;
     M = null;
   }
 
@@ -295,13 +296,18 @@ export function createViewer() {
       lines([2], OV.stream); lines([3], OV.stream, 0, [6, 5]);
     }
     if (show.rows) lines([5], show.natural ? '#b9ae8177' : OV.cutline);
-    lines([6], show.natural ? '#d2bb8577' : OV.pipeRow); lines([6], OV.pipe, -18.6);   // corridors, then the pipe centre line (1.4 m)
+    if(show.corridors || show.allPipes) lines([6],show.natural?'#d2bb8544':'#ead6b080');
+    lines([6],'#433729',-17.8); lines([6],OV.pipe,-18.6);   // corridors, then the pipe centre line (1.4 m)
     if (show.natural && show.roads) {
       lines([1], '#b6ac95', 1.8); lines([1], '#595d61');
       show.marking=true;
       lines([1], '#ebd99a', 0, [4,6]);
       show.marking=false;
-    } else if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); lines([4], OV.rail, 0, [8, 6]); }
+    } else if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); }
+    if (show.rails || show.allPipes) {
+      lines([4], '#837970', .5);
+      lines([4], '#d4c9b8', -1.2, [1, 3]);
+    }
   }
 
   // Ground height at a model point, interpolated between grid points as the terrain mesh is.
@@ -367,7 +373,52 @@ export function createViewer() {
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const towerGlass = new THREE.MeshStandardMaterial({ color: 0x394d59, roughness: 0.26 });
   const towerRed = new THREE.MeshStandardMaterial({ color: 0xbb3928 });
+  const iron = new THREE.MeshStandardMaterial({color:0x8a6951,roughness:.65,metalness:.35,side:THREE.DoubleSide});
+  function eiffel(h) {
+    // Approximate curved legs with braced bays. Batch the entire truss in one draw.
+    const pieces=[];
+    function beam(a,b,r) {
+      const m=bar(a,b,r,iron);
+      m.updateMatrix();
+      pieces.push(m.geometry.toNonIndexed().applyMatrix4(m.matrix));
+      m.geometry.dispose();
+    }
+    const profile=[[0,53,8],[22,45,7],[42,36,6],[57,30,5],[76,25,4],[96,21,4],[116,18,3],[145,13,2.6],[174,10,2],[205,8,1.8],[239,6,1.6],[276,5,1.4]];
+    for(const sx of [-1,1]) for(const sz of [-1,1]) {
+      for(let i=1;i<profile.length;i++) {
+        const [y,w,r]=profile[i-1], [Y,W,R]=profile[i];
+        const point=(t,dx=0,dz=0)=>V3(sx*(w+(W-w)*t+dx*(r+(R-r)*t)),y+(Y-y)*t,sz*(w+(W-w)*t+dz*(r+(R-r)*t)));
+        for(const a of [-1,1]) for(const b of [-1,1]) beam(point(0,a,b),point(1,a,b),r*.19);
+        for(const [dx,dz] of [[1,0],[0,1]]) {
+          for(const dir of [-1,1]) beam(point(0,dx*dir,dz*dir),point(1,-dx*dir,-dz*dir),r*.13);
+          if(y>=116 && (dx?sx:sz)>0) {
+            const mirror=v=>V3(dx?-v.x:v.x,v.y,dz?-v.z:v.z);
+            beam(point(0),mirror(point(0)),.62);
+            beam(point(0),mirror(point(1)),.52);
+            beam(point(1),mirror(point(0)),.52);
+          }
+        }
+      }
+      for(let j=0;j<12;j++) {
+        const arch=t=>V3(sx*45*Math.cos(t),18+31*Math.sin(t),sz*(45-11*Math.sin(t)));
+        const a=arch(j*Math.PI/12),b=arch((j+1)*Math.PI/12);
+        if(sx>0) beam(a,b,1.25);
+        if(sz>0) beam(V3(a.z,a.y,a.x),V3(b.z,b.y,b.x),1.25);
+      }
+    }
+    for(const [y,w,t] of [[57,72,6],[116,43,5],[276,18,8],[285,13,7]])
+      pieces.push(new THREE.BoxGeometry(w,t,w).toNonIndexed().translate(0,y,0));
+    beam(V3(0,285,0),V3(0,307,0),2.4);
+    beam(V3(0,307,0),V3(0,330,0),.84);
+    const mesh=new THREE.Mesh(mergeGeometries(pieces),iron);
+    pieces.forEach(p=>p.dispose());
+    mesh.rotation.y=Math.PI*.25;
+    mesh.scale.y=h/330;
+    mesh.castShadow=true;
+    return mesh;
+  }
   function structModel(st) {
+    if(st.profile==='eiffel') return eiffel(st.h);
     const g = new THREE.Group(), h = st.h, add = m => { m.castShadow = true; g.add(m); return m; };
     if (st.profile) {
       // Each tier gives its top elevation and radius in metres and the surface below it.
@@ -463,20 +514,13 @@ export function createViewer() {
     const towers = sup.filter(s2 => !s2.minor), poles = sup.filter(s2 => s2.minor);
     const wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMat); wires.visible = layers.power; things.add(wires);
     M.power = { lines: P, sup, inst: [mk(unitPylon(), steelMat, towers), mk(unitPole(), poleMat, poles)].filter(Boolean), wires };
-    const cross = [], features = [], { g } = M;
-    const ll = ([x, z]) => TC.fromUTM(g.zone, g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z);
-    for (const l of P) {
-      const properties = { name: l.name, voltage: l.v ? (l.v / 1000) + ' kV' : '' };
-      features.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: l.pts.map(ll) } });
+    const cross=[];
+    for(const l of P) {
       if (!M.ctx.lines?.lk) continue;
-      for (const hit of crossingsOf(l.pts, M.ctx.lines, null)) {
-        if (!Number.isFinite(groundAt(hit.x, hit.z))) continue;
-        cross.push(hit);
-        features.push({ type: 'Feature', properties: { ...properties, stream: hit.name },
-          geometry: { type: 'Point', coordinates: ll([hit.x, hit.z]) } });
+      for (const hit of crossingsOf(l.pts,M.ctx.lines,null)) {
+        if (Number.isFinite(groundAt(hit.x,hit.z))) cross.push({...hit,line:l});
       }
     }
-    M.power.features = features;
     if (cross.length) {
       const marks = new THREE.InstancedMesh(new THREE.CylinderGeometry(3, 3, 0.7, 16),
         new THREE.MeshBasicMaterial({ color: 0xffdf42, toneMapped: false }), cross.length);
@@ -492,9 +536,7 @@ export function createViewer() {
     const W = M.power;
     for (const im of W.inst) im.visible = layers.power;
     W.wires.visible = layers.power;
-    if (W.marks) W.marks.visible = layers.power && layers.water;
-    window.dispatchEvent(new CustomEvent('spanschange', { detail: layers.power ?
-      W.features.filter(f => layers.water || f.geometry.type !== 'Point') : [] }));
+    if (W.marks) W.marks.visible = layers.power && layers.water && layers.crossings;
   }
   function placePower() {
     const W = M?.power; if (!W) return;
@@ -526,7 +568,6 @@ export function createViewer() {
   }
   function disposePower() {
     const W = M?.power; if (!W) return;
-    window.dispatchEvent(new CustomEvent('spanschange', { detail: [] }));
     if (W.marks) { things.remove(W.marks); W.marks.geometry.dispose(); W.marks.material.dispose(); W.marks.dispose(); }
     for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
 
@@ -546,6 +587,11 @@ export function createViewer() {
     P.push(pts[pts.length - 1]); return P;
   };
   const linePts = (L, i) => { const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]); return pts; };
+  function syncTransport() {
+    for(const b of M.bridges || []) b.visible=b===M.railBridge?layers.rails:layers.roads;
+    if(M.railings) M.railings.visible=isReal() && layers.roads;
+    for(const b of M.rails || []) b.visible=layers.rails && (layers.tunnels || ![tunnelMat,tunnelRailMat].includes(b.material));
+  }
   function makeRails() {
     const L = M.ctx?.lines; if (!L?.lk) return;
     const bed = { pos: [], idx: [] }, rails = { pos: [], idx: [] }, tun = { pos: [], idx: [] }, tunRails = [], sl = []; let km = 0, kmBridge = 0, kmTunnel = 0;
@@ -608,6 +654,8 @@ export function createViewer() {
       tmpQ.identity(); im.receiveShadow = true; im.visible = layers.roads; group.add(im); parts.push(im);
     }
     M.rails = parts;
+    if(tun.pos.length) $('xrayBtn').classList.remove('hidden');
+    syncTransport();
     const more = [kmBridge >= 0.05 && `${fmt(kmBridge, 1)} km on bridges`, kmTunnel >= 0.05 && `${fmt(kmTunnel, 1)} km in tunnels, visible through ground in Model`].filter(Boolean);
     $('info3d').innerHTML += km + kmBridge >= 0.05 ? `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)` : `<br>Railway track: ${fmt(kmTunnel, 1)} km, all in tunnels, visible through ground in Model (OpenStreetMap)`;
     dirty = true;
@@ -617,7 +665,7 @@ export function createViewer() {
   const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
   function makeStructures() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
-    M.structs = list.map(st => { const o = structModel(st); o.userData = { x: st.x, z: st.z }; o.visible = layers.buildings; things.add(o); return o; });
+    M.structs = list.map(st => { const o = structModel(st); o.userData = st; o.visible = layers.buildings; things.add(o); return o; });
     const counts = {}; for (const st of list) counts[st.kind] = (counts[st.kind] || 0) + 1;
     $('info3d').innerHTML += `<br>Structures: ${Object.entries(counts).map(([k, v]) => `${v} ${KIND_NAME[k]}${v > 1 ? 's' : ''}`).join(', ')}${list.some(s2 => s2.name) ? ` (${list.filter(s2 => s2.name).slice(0, 3).map(s2 => s2.name).join(', ')})` : ''}`;
     placeThings();
@@ -633,7 +681,7 @@ export function createViewer() {
     for (let b = 0; b < B.base.length; b++) {
       if (M.hideB?.has(b)) continue;
       const key=B.landmark?.[b];
-      if ((key==='cn' || key==='calgary') && M.ctx.structs?.list?.some(st=>st.profile===key)) continue;
+      if ((key==='cn' || key==='calgary' || key==='eiffel') && M.ctx.structs?.list?.some(st=>st.profile===key)) continue;
       if (key==='glass' && isReal()) continue;
       cur = b;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
@@ -961,7 +1009,9 @@ export function createViewer() {
     const mk = (o, mat) => { if (!o.pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.visible = layers.roads; group.add(m); return m; };
     M.railings = mk(out.trim, railBridgeMat);
-    M.bridges = [M.railings, mk(out.road, bridgeMat), mk(out.rail, railBridgeMat)].filter(Boolean);
+    M.railBridge=mk(out.rail,railBridgeMat);
+    M.bridges=[M.railings,mk(out.road,bridgeMat),M.railBridge].filter(Boolean);
+    syncTransport();
     if (M.railings) M.railings.visible = isReal() && layers.roads;
     if (count) $('info3d').innerHTML += `<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`;
     dirty = true;
@@ -1005,7 +1055,7 @@ export function createViewer() {
   });
   function makePipes() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(line => !line.includes('pipelines (click')).join('<br>');
-    $('xrayBtn').classList.add('hidden');
+    $('xrayBtn').classList.toggle('hidden',!M.rails?.some(o=>o.material===tunnelMat));
     if (xray) setXray(false);
     disposePipes();
     const L = M.ctx?.lines; if (!L?.lk) return;
@@ -1034,7 +1084,7 @@ export function createViewer() {
       const disc = new THREE.CylinderGeometry(2.2, 2.2, 0.5, 16); disc.translate(0, 0.25, 0);
       crossMesh = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), cross.length);
       cross.forEach((x, n) => crossMesh.setColorAt(n, new THREE.Color(x.kind === 'road' ? 0x4f5a62 : 0x3a8fd6)));
-      things.add(crossMesh);
+      crossMesh.visible=layers.crossings; things.add(crossMesh);
     }
     M.pipes = { line, xz: new Float32Array(xz), col: new Float32Array(col), segKey, groups, cross, crossMesh };
     things.add(line);
@@ -1047,7 +1097,8 @@ export function createViewer() {
   function setXray(on) {
     xray = on; $('xrayBtn').classList.toggle('on', on);
     for (const m of [...Object.values(mats), ...Object.values(mats30), wallMat]) { m.transparent = on; m.opacity = on ? 0.38 : 1; m.depthWrite = !on; m.needsUpdate = true; }
-    if (on) status(`Pipelines at ${COVER} m depth of cover, ground see-through`, 3500);
+    tunnelMat.depthTest=tunnelRailMat.depthTest=isReal() && !on;
+    if (on) status('Estimated depths · '+(M.pipes?COVER+' m pipe cover · ':'')+'schematic underground view',3500);
     placeThings();
   }
   const pipeY = (gnd) => (gnd === gnd ? gnd : 0) * ex + (xray ? -COVER : 0.4);
@@ -1108,16 +1159,90 @@ export function createViewer() {
   }
   // click (not drag) on a pipeline
   const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
+  const card=$('featureCard'), identify=$('identifyBtn');
+  $('closeFeature').onclick=()=>card.hidden=true;
+  identify.onclick=()=>{
+    const on=identify.classList.toggle('on');
+    identify.setAttribute('aria-pressed',String(on));
+    renderer.domElement.style.cursor=on?'crosshair':'';
+    card.hidden=true;
+    if(on) status('Tap a building, road, railway or watercourse',3000);
+  };
+  function describe(point,title,detail) {
+    if(M.sel) disposeSel();
+    const g=M.g;
+    const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+point.x,g.y0-g.ny*g.cell/2-point.z);
+    card.querySelector('strong').textContent=title;
+    card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(' · ');
+    const nearby=$('nearby'), articles=$('articles');
+    articles.replaceChildren();
+    nearby.hidden=false;
+    nearby.onclick=async()=>{
+      const request=new URLSearchParams({action:'query',format:'json',origin:'*',list:'geosearch',
+        gscoord:lat.toFixed(5)+'|'+lon.toFixed(5),gsradius:250,gslimit:3});
+      nearby.hidden=true;
+      const note=document.createElement('p');
+      note.textContent='Checking Wikipedia…';
+      articles.replaceChildren(note);
+      try {
+        const response=await fetch('https://en.wikipedia.org/w/api.php?'+request,{signal:AbortSignal.timeout(5000)});
+        const places=(await response.json()).query.geosearch;
+        note.textContent=places.length?'Nearby on Wikipedia':'No nearby articles';
+        for(const place of places) {
+          const a=document.createElement('a');
+          a.textContent=place.title+' · '+Math.round(place.dist)+' m';
+          a.href='https://en.wikipedia.org/?curid='+Number(place.pageid);
+          a.target='_blank'; a.rel='noopener noreferrer'; note.append(document.createElement('br'),a);
+        }
+      } catch { note.textContent='Wikipedia unavailable'; }
+    };
+    card.hidden=false;
+  }
+  function pickBuilding() {
+    if(!layers.buildings) return;
+    const targets=[M.bld,...M.structs||[],...M.details||[]].filter(o=>o?.visible);
+    const hit=ray.intersectObjects(targets,true).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
+    if(!hit) return;
+    if(hit.object===M.bld) {
+      const B=M.ctx.buildings,i=M.bldWho[hit.face.a],info=B.info?.[i];
+      const kind=String(info?.kind || 'Structure').replaceAll('_',' ');
+      return [hit.point,info?.name || 'Unnamed '+kind.toLowerCase(),
+        [info?.name && kind,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar'].filter(Boolean).join(' · ')];
+    }
+    let root=hit.object;
+    while(root.parent && !targets.includes(root)) root=root.parent;
+    const st=root.userData;
+    return [hit.point,st.name || KIND_NAME[st.kind] || 'Structure',
+      [st.h && fmt(st.h,1)+' m ('+st.from+')',st.profile||st.key?'Illustrative landmark':st.src].filter(Boolean).join(' · ')];
+  }
   let downAt = null;
-  renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerdown',e=>{downAt=e.isPrimary && !e.button?[e.clientX,e.clientY]:null;});
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !M?.pipes || !M.pipes.line.visible) return;
-    const r = renderer.domElement.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); ray.camera = cam;
-    const hit = ray.intersectObject(M.pipes.line)[0];
-    if (hit && hit.faceIndex != null) selectPipe(M.pipes.segKey[hit.faceIndex]); else if (M.sel) disposeSel();
+    if (!downAt || Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5 || !M?.ctx) return;
+    downAt=null;
+    const r=renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
+    ray.camera=cam;
+    card.hidden=true;
+    if(identify.classList.contains('on') && M.power?.marks?.visible) {
+      const mark=ray.intersectObject(M.power.marks)[0];
+      if(mark) {
+        const c=M.power.cross[mark.instanceId];
+        return describe(mark.point,c.name || 'Watercourse',[c.line.name || 'Power line',c.line.v && c.line.v/1000+' kV','Overhead crossing'].filter(Boolean).join(' · '));
+      }
+    }
+    const building=pickBuilding();
+    if(building) return describe(...building);
+    const pipe=M.pipes?.line.visible && ray.intersectObject(M.pipes.line)[0];
+    if(pipe && pipe.faceIndex!=null) return selectPipe(M.pipes.segKey[pipe.faceIndex]);
+    if(M.sel) disposeSel();
+    if(!identify.classList.contains('on')) return;
+    const hit=ray.intersectObject(M.mesh)[0];
+    if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
+    const {x,z}=hit.point;
+    const feature=groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers);
+    describe(hit.point,...(feature || ['Terrain',fmt(groundAt(x,z)+M.g.zmin,1)+' m elevation']));
   });
-
 
   // Imagery colour at a model point (nearest grid vertex), or null before the imagery is in.
   function imgAt(x, z) {
@@ -1330,7 +1455,7 @@ export function createViewer() {
     $('chgPnl').classList.toggle('hidden', key !== 'change');
     if (isReal()) paintSurface();
     // Preserve the schematic underground track in the analytical looks only.
-    tunnelMat.depthTest = tunnelRailMat.depthTest = isReal();
+    tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     if (M.railings) M.railings.visible = isReal() && layers.roads;
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
@@ -1414,7 +1539,7 @@ export function createViewer() {
       const [e,n]=TC.toUTM(g.zone,lon,lat);
       return [e-g.x0-g.cell*g.nx/2,g.y0-g.cell*g.ny/2-n];
     },m.width/2,m.depth/2).map(({key,x,z})=>new THREE.Vector3(x,
-      (groundAt(x,z)||0)*ex+({cn:553.3,calgary:191,bow:236,brook:247}[key]||0),z));
+      (groundAt(x,z)||0)*ex+({cn:553.3,eiffel:330,calgary:191,bow:236,brook:247}[key]||0),z));
     const tallest=Math.max(0,...peaks.map(p=>p.y));
     if (v!=='plan' && tallest>S*.35) target.y=Math.max(target.y,(tallest-S*.28)*.46);
     const place = (camera, az, el2, dist) => {
@@ -1556,19 +1681,20 @@ export function createViewer() {
   $('cmpBtn').onclick = () => setCompare(!compareOn);
   $('xrayBtn').onclick = () => setXray(!xray);
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
-  $('layersBtn').onclick = e => { e.stopPropagation(); $('layersPnl').classList.toggle('hidden'); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
-  addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); } });
+  $('layersBtn').onclick = e => { e.stopPropagation(); card.hidden=true; $('layersPnl').classList.toggle('hidden'); $('layersBtn').setAttribute('aria-expanded',String(!$('layersPnl').classList.contains('hidden'))); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
+  addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); $('layersBtn').setAttribute('aria-expanded','false'); } });
   document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !M.surfaceAsked && M.g.tiles?.length) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
-    if (cb.dataset.layer === 'roads') for (const b of [...(M.bridges || []), ...(M.rails || [])]) b.visible = cb.checked;
-    if (M.railings) M.railings.visible = isReal() && layers.roads;
-    if (M.power && ['power', 'water'].includes(cb.dataset.layer)) showPower();
+    card.hidden=true;
+    syncTransport();
+    if(M.pipes?.crossMesh) M.pipes.crossMesh.visible=layers.crossings;
+    if (M.power && ['power', 'water','crossings'].includes(cb.dataset.layer)) showPower();
     if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
-    if (['roads', 'water', 'rows', 'landuse'].includes(cb.dataset.layer)) composeTextures();
+    if (['roads','rails','corridors','water','rows','landuse'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
   });
 
