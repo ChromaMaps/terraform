@@ -1,0 +1,20 @@
+# Nearby city detail in v1.7
+
+Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.7.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Right-drag to pan and click a building for available names, addresses and height sources. Toggle **Buildings** and **Trees** in **Layers**. Choose **Overview** to return to the regional frame. **2 km detail area** opens the map around the current camera target for a separate build.
+
+## How it works
+
+1. A frame over 5 km on either axis starts with regional terrain. Once the final context is ready, approaching a visible span of 1,450 m requests a 1,536 m square around the camera target. Zooming back past 1,900 m clears the detail. The span is estimated at the target, so an oblique view can show ground beyond the loaded square.
+2. Centres normally move in 512 m steps. A 340 m margin around each centre reduces swaps when panning back and forth. A 320 ms delay coalesces target changes. Only one request runs at once. Superseded requests may finish but cannot install their results.
+3. The worker samples the regional terrain triangles at 4 m intervals for placement and masking. This adds no elevation measurements. It reads nearby building records, roads and water masks, plus the Edmonton relative surface where available. Up to two eligible neighbourhoods are cached in worker memory per regional grid. No city packets are saved to the recent-site store.
+4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, leaving 3D or returning to overview clears the active objects.
+
+## Coverage and performance
+
+The viewer uses the existing [building and vegetation sources](data-sources.md), including Edmonton, Calgary and Osaka models where covered. Building heights can be defaults. Tree sizes are estimates. Imagery can miss trees, especially in large frames. A missing mask can suppress vegetation. Partial source coverage and rendering limits mean displayed counts are unsuitable for inventories.
+
+The standard budget allows 2,600 buildings and 4,000 trees. The lightweight budget allows 1,200 buildings and 2,000 trees. An additional geometry cost estimate can reduce building counts, prioritising landmarks and buildings near the neighbourhood centre. Network time, mesh generation and GPU costs vary by site and device.
+
+## Verification
+
+Run `node --test tests/*.mjs` for the offline suite. Serve the repository over HTTP with byte ranges, then run `python tests/city-browser.py http://localhost:8170/dev.html` with Playwright, Chromium and network access. The browser check depends on current Edmonton coverage. It exercises building selection, panning, layer changes, Realistic mode, disposal and exact preservation of regional heights.

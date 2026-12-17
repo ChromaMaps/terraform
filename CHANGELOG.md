@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.0 — Nearby city detail
+
+- Zoom into a regional model to load buildings and vegetation around the camera. Click a building for available source details.
+- Reuse two recent neighbourhoods, limit geometry on dense sites and discard superseded results. Release active meshes on return to overview.
+- Preserve regional elevations. Centre the 2 km detail action on the current view.
+- Add [streaming documentation](docs/city-streaming.md), offline regressions and a Chromium test for Edmonton.
+
 ## v1.6.0 — Regional terrain
 
 - Frame rectangles or circles up to 20 km. Switch to regional terrain when either dimension exceeds 5 km. Return to the central 2 km from View settings.

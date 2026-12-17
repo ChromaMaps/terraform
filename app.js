@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=1.6.0';
-import * as TC from './terrain-core.js?v=1.6.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.6.0';
-import { bindPipes } from './map-tools.js?v=1.6.0';
-import { createViewer } from './viewer3d.js?v=1.6.0';
+import {regional,regionPlan} from './regional.js?v=1.7.0';
+import * as TC from './terrain-core.js?v=1.7.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.7.0';
+import { bindPipes } from './map-tools.js?v=1.7.0';
+import { createViewer } from './viewer3d.js?v=1.7.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=1.6.0';
+import { ChunkedSource } from './chunked-source.js?v=1.7.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -454,7 +454,7 @@ function setupCompare(g, f) {
 const V = createViewer();
 $('focusSite').onclick=()=>{
   if (!V.model || building) return;
-  const {lat,lon}=V.model.g.frame;
+  const {lat,lon}=V.focusPoint();
   setMode('map');
   setFrame({lat,lon,width:2000,height:2000,shape:'rect'});
   fitFrame();
@@ -526,7 +526,7 @@ function setMode(m) {
     document.querySelector('.pipeOptions').hidden=!ab;
     if(ab && !pipelineFiltersLoaded) { pipelineFiltersLoaded=true; addPipelines(); }
   }
-  if (!is3d) closePanels();
+  if (!is3d) { V.stopCity(); closePanels(); }
   if (is3d) V.wake(); else map.resize();
 }
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });

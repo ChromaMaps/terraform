@@ -1,10 +1,10 @@
-import {regional,regionPlan,mapLimited} from './regional.js?v=1.6.0';
-import {RequestCache} from './request-cache.js?v=1.6.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=1.6.0';
-import { plateauBuildings } from './plateau.js?v=1.6.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=1.6.0';
-import { supportRuns } from './infrastructure.js?v=1.6.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=1.6.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=1.7.0';
+import {RequestCache} from './request-cache.js?v=1.7.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=1.7.0';
+import { plateauBuildings } from './plateau.js?v=1.7.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=1.7.0';
+import { supportRuns } from './infrastructure.js?v=1.7.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=1.7.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -15,8 +15,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=1.6.0';
-import { ChunkedSource } from './chunked-source.js?v=1.6.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=1.7.0';
+import { ChunkedSource } from './chunked-source.js?v=1.7.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -207,7 +207,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=1.6.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=1.7.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -665,7 +665,7 @@ export function prefetch(frame) {
   abHydro(g).catch(() => {}); abCutlines(g).catch(() => {});
 }
 
-export async function linesAndWater(g) {
+export async function linesAndWater(g,{maskOnly=false}={}) {
   const loc = localizer(g);
   const lines = [], polys = [];
   const addLine = (coords, kind, width, bridge = 0, props = null) => { if (coords.length > 1) lines.push({ pts: coords.map(([lon, lat]) => loc(lon, lat)), kind, width, bridge, props }); };
@@ -683,7 +683,7 @@ export async function linesAndWater(g) {
       async ([z,x,y])=>({vt:await openFreeMapTile(z,x,y),z,x,y})),[],[],[]
   ] : await Promise.all([
     Promise.all(tileRange(g, 14).map(([z, x, y]) => openFreeMapTile(z, x, y).then(vt => ({ vt, z, x, y })))),
-    abHydro(g), abCutlines(g).catch(() => []), pipelineLines(g).catch(() => []),
+    maskOnly?[]:abHydro(g), maskOnly?[]:abCutlines(g).catch(() => []), maskOnly?[]:pipelineLines(g).catch(() => []),
   ]);
   for (const f of cuts) geomEach(f.geometry, c => addLine(c, KIND.cutline, ROW_WIDTH.cutline), () => {});
   for (const f of pipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline, 0, f.properties || null), () => {});   // attributes kept for the 3D pipeline info

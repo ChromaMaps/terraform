@@ -310,3 +310,10 @@ body:not(.mode3d) #rideKey {display:none}
 #performancePanel summary {cursor:pointer;padding:6px 0}
 #performancePanel output {display:block;white-space:pre-line;font:12px/1.65 system-ui;font-variant-numeric:tabular-nums}
 #performancePanel button.gb {color:#b4eddb;padding:0}
+
+/* Keep the regional controls alongside model details. */
+#cityZoom {margin-left:5px;padding:0 13px;height:30px;border:1px solid #f1fbfa;border-radius:18px;background:#183740;color:#d9fff4;font:500 12px var(--sans);cursor:pointer}
+#cityZoom:hover {background:#275462}
+#cityState:not(:empty) {display:block;width:fit-content;margin-top:6px;background:var(--card);color:var(--ink);border-radius:14px;padding:6px 11px;font-size:12px}
+#layersPnl.regional .lsub :is(.opt:has([data-for="fitBld"],[data-for="surface1m"],#footprints),#fileStatus,#clearFootprints) {display:none}
+@media(max-width:480px) {#infoBox:has(#cityTools:not([hidden])) {max-width:calc(100vw - 92px)} #cityZoom {padding:0 8px}}
