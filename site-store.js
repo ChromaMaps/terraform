@@ -46,7 +46,8 @@ export function patch(key, fields, meta = {}) {
     const t = d.transaction(['data', 'meta'], 'readwrite'), ds = t.objectStore('data'), ms = t.objectStore('meta');
     const g = ds.get(key);
     g.onsuccess = () => {
-      const rec = Object.assign(g.result || { key }, fields);
+      // A new grid invalidates derived grids and old overlay alignments.
+      const rec = Object.assign(fields.grid ? {key} : g.result || {key}, fields);
       ds.put(rec);
       const m0 = ms.get(key);
       m0.onsuccess = () => ms.put(Object.assign(m0.result || { key, savedAt: Date.now(), pinned: false }, meta, { usedAt: Date.now(), bytes: sizeOf(rec) }));
@@ -62,9 +63,25 @@ export async function pin(key, name, on = true) {
 }
 export async function remove(key) { await tx(['data', 'meta'], 'readwrite', (d, m) => { d.delete(key); m.delete(key); }); }
 
+// Bound both the number and estimated binary size of unpinned models.
+// Keep the latest model even when it alone exceeds the target.
+export function evictions(records, budget=192*1024*1024) {
+  const recent=records.filter(r=>!r.pinned).sort((a,b)=>b.usedAt-a.usedAt);
+  let used=0;
+  return recent.filter((r,i)=>{
+    used+=r.bytes || 0;
+    return i>0 && (i>=KEEP_RECENT || used>budget);
+  }).map(r=>r.key);
+}
+
 async function trimRecent() {
-  const all = await list(), recent = all.filter(r => !r.pinned);
-  for (const r of recent.slice(KEEP_RECENT)) await remove(r.key).catch(() => {});
+  // Select and remove in one transaction so a concurrent pin cannot be lost.
+  await tx(['data','meta'],'readwrite',async (data,meta)=>{
+    for(const key of evictions(await req(meta.getAll()))) {
+      data.delete(key);
+      meta.delete(key);
+    }
+  });
 }
 
 // { sites, pinned, bytes }

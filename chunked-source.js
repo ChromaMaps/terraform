@@ -1,4 +1,4 @@
-import {readRange} from './read-range.js?v=1.5.0';
+import {readRange} from './read-range.js?v=1.6.0';
 // Terraform chunked source — a PMTiles archive split into parts (GitHub Pages allows files up to 100 MB),
 // read as one file. A manifest lists the parts in order: { total, parts: [{ url, size }] } (see data/pipelines.json).
 // Each byte range is read from the part or parts it falls in, with HTTP range requests.

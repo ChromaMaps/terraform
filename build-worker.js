@@ -1,5 +1,6 @@
-import {surveySurface} from './alberta.js?v=1.5.0';
-import { readFootprints } from './building-data.js?v=1.5.0';
+import {regional} from './regional.js?v=1.6.0';
+import {surveySurface} from './alberta.js?v=1.6.0';
+import { readFootprints } from './building-data.js?v=1.6.0';
 let localFootprints=null;
 // Terraform build worker: coverage checks, grid builds, mesh arrays and context data, off the main thread.
 // One worker per page, so opened COGs, thumbnails and vector tiles stay cached between calls.
@@ -11,9 +12,9 @@ let localFootprints=null;
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=1.5.0';
-import * as SS from './site-store.js?v=1.5.0';
-import { cacheStats, clearCache } from './cog-lite.js?v=1.5.0';
+import * as TC from './terrain-core.js?v=1.6.0';
+import * as SS from './site-store.js?v=1.6.0';
+import { cacheStats, clearCache } from './cog-lite.js?v=1.6.0';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
@@ -24,7 +25,7 @@ function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
   return { hs, m, buffers: [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer] };
 }
-const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'lidarShare', 'source', 'via'];
+const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'lidarShare', 'source', 'via'];
 const pickGrid = g => Object.fromEntries(GRID_FIELDS.map(k => [k, g[k]]));
 
 // Lidar surface model on the current grid at `cell` metres, read once per cell size (and saved with the site).
@@ -49,22 +50,26 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       const key = SS.siteKey(frame, opts.maxCells || 1024);
       const onStep = (step, state, detail) => send({ id, step: [step, state, detail] });
       let rec = opts.fresh ? null : await SS.getData(key);
+      const meta = rec?.grid ? await SS.getMeta(key) : null;
+      // Older snapshots lack US tile metadata. Rebuild stale unpinned grids.
+      if (rec?.grid && !meta?.pinned && ((TC.inUS(frame) && rec.grid.usTiles===undefined) ||
+        (opts.source==='nrcan' && rec.grid.tiles?.length && rec.grid.via?.startsWith('Mapterhorn')))) rec=null;
       // Retry primary sources after a temporary outage. Respect pinned offline sites.
-      if(rec?.grid?.source?.startsWith("Mapzen") && !(await SS.getMeta(key))?.pinned) rec=null;
+      if(rec?.grid?.source?.startsWith("Mapzen") && !meta?.pinned) rec=null;
       let g;
       if (rec?.grid) {                                              // opened from the site store
-        const meta = await SS.getMeta(key);
         g = { ...rec.grid, z: new Float32Array(rec.grid.z), frame, ms: 0, fromStore: meta?.pinned ? 'field' : 'recent' };
         for (const s of ['find', 'read', 'fill', 'grid']) onStep(s, 'done', s === 'read' ? (meta?.pinned ? `Saved for field${meta.name ? `: ${meta.name}` : ''}` : 'Saved from an earlier build') : '');
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=1.5.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=1.6.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         const full = TC.buildGrid(frame, { ...opts, onStep });
         // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
         const span = Math.max(frame.width, frame.height);
         let pending=true;
-        if(opts.preview!==false) TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) })
+        if(opts.preview!==false) (span>=1500 ? TC.overviewGrid(frame,{preview:true}) :
+          TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) }))
           .then(g => { if(!pending) return; delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
           .catch(() => {});
         try { g=await full; } finally { pending=false; }  // a slow preview cannot delay or replace the result
@@ -73,13 +78,13 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       send({ id, step: ['mesh', 'run'] });
       const xy = g.xy; delete g.xy;                                // projected cells stay here, for the extras
       last = { ...g, z: g.z.slice(), xy, key, saved: rec };
-      const ponds = TC.findPonds(g);
+      const ponds = regional(frame) ? {count:0,mask:new Uint8Array(0)} : TC.findPonds(g);
       const p = meshPack(g);
       send({ id, step: ['mesh', 'done', `${(p.m.index.length / 3 / 1e6).toFixed(2)} M triangles`] });
       const savedImagery = rec?.imagery ? { blob: rec.imagery, meta: rec.imgMeta } : null;
       send({ id, ok: true, result: { grid: g, hs: p.hs, mesh: p.m, ponds, savedImagery } }, [...p.buffers, ponds.mask.buffer]);
       const base = last;
-      z30P = rec?.z30 ? Promise.resolve(rec.z30)
+      z30P = regional(frame) ? Promise.resolve(null) : rec?.z30 ? Promise.resolve(rec.z30)
         : TC.buildZ30(base).then(z30 => { if (z30) SS.patch(key, { z30: z30.slice() }); return z30; });
 
     } else if (cmd === 'extras') {                                  // the 30 m comparison model
@@ -110,13 +115,25 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       localFootprints=opts.file ? readFootprints(JSON.parse(await opts.file.text())) : null;
       send({ id, ok:true, result:localFootprints?.length || 0 });
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=1.5.0');
+      CC ??= await import('./context-core.js?v=1.6.0');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
     } else if (cmd === 'context') {
       // opts.surface: 0 (no lidar surface: buildings get source or default heights), 2 (2 m) or 1 (the grid's own cell).
       if (!last) throw new Error('Build a model first');
+      if (regional(last.frame)) {
+        const grid=last;
+        let lines=grid.saved?.regionalLines;
+        if (!lines) {
+          CC ??= await import('./context-core.js?v=1.6.0');
+          lines=await CC.linesAndWater(grid);
+          if (last!==grid) throw Error('Replaced by a new build');
+          if (!lines.partial) SS.patch(grid.key,{regionalLines:lines});
+        }
+        send({id,ok:true,result:{lines,buildings:{},structs:{list:[]},surfaceCell:0}});
+        return;
+      }
       const g = last, want = opts.surface ? (opts.surface === 1 ? g.cell : 2) : 0, fit = opts.fit !== false;
       const sampled = want ? await surface(want).catch(() => null) : null;
       // Some survey tiles contain no surface values in the selected frame.
@@ -129,14 +146,14 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let result;
       if (sc && sc.survey===coverage && sc.v === CTX_VERSION && sc.cell === cell && sc.fit === fit && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=1.5.0');
+        CC ??= await import('./context-core.js?v=1.6.0');
         const [lines, buildings, structs] = await Promise.all([
           CC.linesAndWater(g).catch(err => ({ error: err.message })),
           CC.buildings(g, { dsm, surfaceCell: cell, fit, extra }).catch(err => ({ error: err.message })),
           CC.structures(g, { dsm }).catch(err => ({ list: [], error: err.message })),
         ]);
         result = { buildings, lines, structs };
-        if (!extra && lines.lp && buildings.pts && !buildings.retryCity) {
+        if (!extra && lines.lp && !lines.partial && buildings.pts && !buildings.retryCity && !structs.error) {
           const data = structuredClone(result);
           SS.patch(g.key, { ctx: { v: CTX_VERSION, survey:coverage, cell, fit, pipes: pipesLoaded, data } });
           if (g.saved) g.saved.ctx = { v: CTX_VERSION, survey:coverage, cell, fit, pipes: pipesLoaded, data };

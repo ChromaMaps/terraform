@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.0 — Regional terrain
+
+- Frame rectangles or circles up to 20 km. Switch to regional terrain when either dimension exceeds 5 km. Return to the central 2 km from View settings.
+- Race a lightweight overview against final terrain for uncached builds from 1.5 km. Preserve the camera and discard late previews.
+- Add GSI Japan DEM10B as a 10 m fallback for detailed Japanese sites and limit concurrent tile reads.
+- Cache complete regional map overlays. Keep up to eight recent unpinned grids with a 192 MiB binary data target. Preserve pinned sites and the newest site.
+- Preserve US survey metadata on reopen and refresh derived data when replacing a grid.
+
 ## v1.5.0 — Realistic materials and lighting
 
 - Vary building finishes and group distant facade detail into broad bands. Fade roof seams as the camera pulls away.

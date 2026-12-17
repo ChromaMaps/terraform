@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=1.5.0">
+<link rel="stylesheet" href="./styles.css?v=1.6.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v1.5</small>
+    <span>Terraform</span><small>dev · v1.6</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -43,13 +43,14 @@
   </div>
 
   <h4 id="sizeHead">Size</h4>
-  <div class="row"><span class="k" id="wLabel">Width (m)</span><input id="wNum" class="num" type="number" min="500" max="5000" step="50"></div>
-  <input id="wRange" type="range" min="500" max="5000" step="50" aria-label="Width in metres">
+  <div class="row"><span class="k" id="wLabel">Width (m)</span><input id="wNum" class="num" type="number" min="500" max="20000" step="50"></div>
+  <input id="wRange" type="range" min="500" max="20000" step="50" aria-label="Width in metres">
   <div id="hBox">
-    <div class="row"><span class="k">Height (m)</span><input id="hNum" class="num" type="number" min="500" max="5000" step="50"></div>
-    <input id="hRange" type="range" min="500" max="5000" step="50" aria-label="Height in metres">
+    <div class="row"><span class="k">Height (m)</span><input id="hNum" class="num" type="number" min="500" max="20000" step="50"></div>
+    <input id="hRange" type="range" min="500" max="20000" step="50" aria-label="Height in metres">
   </div>
 
+  <p class="hint" id="regionalHint" hidden>Regional view · terrain, imagery, roads and water. Use 5 km or less per side for buildings and trees.</p>
   <h4>Detail</h4>
   <div class="seg full" role="group" aria-label="Model detail">
     <button type="button" data-detail="standard" class="on" title="Up to about 1000 cells across">Standard</button>
@@ -110,6 +111,7 @@
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
   <h4 class="lh">Layers <button id="closeLayers" aria-label="Close layers">×</button></h4>
+  <p class="hint" id="regionalLayers" hidden>Regional view · use a frame up to 5 km per side for buildings, trees and infrastructure.</p>
   <details id="lightOptions" class="hidden">
     <summary>Lighting &amp; shadows</summary>
     <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
@@ -197,6 +199,7 @@
     <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
   <button type="button" id="xrayBtn" class="gb hidden" title="Estimated underground pipelines and rail tunnels">
     <svg viewBox="0 0 20 20"><path d="M2 8h16 M2 13h16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg><span class="t">X-ray</span></button>
+  <button type="button" id="focusSite" class="gb hidden" title="Frame the central 2 km on the map for a detailed build">2 km detail area</button>
   <button type="button" id="hiBtn" class="gb hidden" title="Rebuild this site at High detail (finer cells), keeping the view">
     <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h2v2h-2z M15 12h2v2h-2z M12 15h2v2h-2z M15 15h2v2h-2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">High detail</span></button>
   <button type="button" id="resetBtn" class="gb" title="Reset view">
@@ -218,4 +221,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=1.5.0"></script>
+<script type="module" src="./app.js?v=1.6.0"></script>

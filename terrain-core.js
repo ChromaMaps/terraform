@@ -1,4 +1,5 @@
-import {RequestCache} from './request-cache.js?v=1.5.0';
+import {regional,regionPlan,japan,gsiHeight,mapLimited} from './regional.js?v=1.6.0';
+import {RequestCache} from './request-cache.js?v=1.6.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -9,13 +10,13 @@ import {RequestCache} from './request-cache.js?v=1.5.0';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=1.5.0';
+import { Cog } from './cog-lite.js?v=1.6.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
-export const MIN_SIZE = 500, MAX_SIZE = 5000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
+export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
 
 // Canada Atlas Lambert: the projection of every CanElevation COG (confirmed in Phase 0).
 proj4.defs('EPSG:3979', '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
@@ -187,6 +188,7 @@ async function readWindow(href, box, cell, prog) {
 // about 1–3 s even where the big COGs have never been opened. Shares are approximate at frame edges;
 // buildGrid reads the real lidar. Also opens the chosen COG in the background so Build starts warm.
 export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } = {}) {
+  if (regional(f)) return {level:"region",lidarShare:0};
   const { ll, lcc } = frameBounds(f);
   const N = 24, pts = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -211,6 +213,7 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
   }
   if (!two.near && !one.near) {                                     // no NRCan lidar: does Mapterhorn have national lidar here?
     const mz = await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
+    if (mz<13 && await hasGSI(f)) return {level:'jp',lidarShare:0};
     return mz >= 13 ? { level: 'mt', res: mercRes(f.lat, mz), lidarShare: 1, tiles: 0, approx: true } : { level: '30m', lidarShare: 0, tiles: 0 };
   }
   const use1 = one.has >= two.has - 0.02 && one.near > 0;
@@ -285,25 +288,34 @@ async function readProjected(hrefs, f, nx, ny, cell, z, prog) {
 // HRDEM (the same lidar), about 10x smaller to download than the COGs. Zoom 12 and below is Copernicus 30 m.
 export const MAPTERHORN = 'https://tiles.mapterhorn.com';
 const mtCache = new RequestCache(48);
-async function mapterhornTile(z, x, y, prog, aws=false) {
+async function elevationTile(z, x, y, prog, provider='mt') {
   const path = `${z}/${x}/${y}`;
-  const key = aws ? 'aws/'+path : path;
+  const gsi=provider==='gsi', aws=provider==='aws';
+  const key = gsi ? 'gsi/'+path : aws ? 'aws/'+path : path;
   if (!mtCache.has(key)) mtCache.set(key, (async () => {
-    const url = aws ? `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${path}.png` : `${MAPTERHORN}/${path}.webp`;
+    const url = gsi ? `https://cyberjapandata.gsi.go.jp/xyz/dem_png/${path}.png` : aws ? `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${path}.png` : `${MAPTERHORN}/${path}.webp`;
     const r = await fetch(url,{signal:AbortSignal.timeout(12000)});
     if (!r.ok) return null;
     const blob = await r.blob(); prog?.onBytes?.(blob.size);
     const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    if(bmp.width!==(aws?256:512) || bmp.height!==bmp.width) { bmp.close(); return null; }
+    if(bmp.width!==(provider==='mt'?512:256) || bmp.height!==bmp.width) { bmp.close(); return null; }
     const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d', { willReadFrequently: true });
     c.drawImage(bmp, 0, 0);
     const size=bmp.width;
     bmp.close();
     const d = c.getImageData(0, 0, size, size).data, out = new Float32Array(size * size);
-    for (let i = 0; i < out.length; i++) out[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+    for (let i = 0; i < out.length; i++) out[i] = gsi ? gsiHeight(d[4*i],d[4*i+1],d[4*i+2]) : d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
     return { z: out, w: size };
   })().catch(() => null));
   return mtCache.get(key);
+}
+// A bounding box alone also includes neighbouring countries and open water.
+async function hasGSI(f) {
+  if(!japan(f)) return false;
+  const x=Math.floor((f.lon+180)/360*16384);
+  const y=Math.floor((1-Math.asinh(Math.tan(f.lat*Math.PI/180))/Math.PI)*8192);
+  const tile=await elevationTile(14,x,y,null,'gsi');
+  return !!tile?.z.some(Number.isFinite);
 }
 // Zoom whose pixels are at least as fine as `cell` metres at this latitude (512 px tiles), up to maxZ.
 export const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
@@ -316,20 +328,22 @@ export function mapterhornMaxZoom(lon, lat) {
     const s = Math.sin(lat * Math.PI / 180);
     for (let z = 17; z >= 12; z--) {
       const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
-      if (await mapterhornTile(z, x, y)) return z;
+      if (await elevationTile(z, x, y)) return z;
     }
     return 0;
   })());
-  return mtMax.get(key);
+  const pending=mtMax.get(key);
+  pending.then(z=>{ if(!z && mtMax.get(key)===pending) mtMax.delete(key); });
+  return pending;
 }
 
 // Read Mapterhorn onto the grid cells (lon/lat per cell). Returns the number of cells filled, or -1 when the
 // lidar zoom is not available here (then the caller uses NRCan's files).
 // opts.maxZ: finest zoom to use (15 in Canada; mapterhornMaxZoom elsewhere); opts.zoom forces one (12: Copernicus 30 m).
-async function readMapterhorn(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: forceZoom, aws=false } = {}) {
+async function readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: forceZoom, provider='mt' } = {}) {
   const zoom = forceZoom ?? mapterhornZoom(f.lat, cell, maxZ);
   if (zoom < 13 && forceZoom == null) return { zoom, filled: -1 };
-  const size=aws?256:512, W=2 ** zoom * size;
+  const size=provider==='mt'?512:256, W=2 ** zoom * size;
   const lonlat = warpGrid(f, nx, ny, cell, (e, n) => {             // Web Mercator pixels of each cell centre
     const [lon, lat] = fromUTM(f.zone, e, n), s = Math.sin(lat * Math.PI / 180);
     return [(lon + 180) / 360 * W, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * W];
@@ -337,11 +351,12 @@ async function readMapterhorn(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: force
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let k = 0; k < nx * ny; k++) { const px = lonlat[2 * k], py = lonlat[2 * k + 1]; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
   const tx0 = Math.floor((x0 - 1) / size), tx1 = Math.floor((x1 + 1) / size), ty0 = Math.floor((y0 - 1) / size), ty1 = Math.floor((y1 + 1) / size);
+  if ((tx1-tx0+1)*(ty1-ty0+1)>64) return {zoom,filled:-1};
   // one tile first: if this zoom has no lidar tiles here, stop before fetching the rest
-  if (!(await mapterhornTile(zoom, Math.floor((x0 + x1) / (2*size)), Math.floor((y0 + y1) / (2*size)), prog, aws))) return { zoom, filled: -1 };
+  if (!(await elevationTile(zoom, Math.floor((x0 + x1) / (2*size)), Math.floor((y0 + y1) / (2*size)), prog, provider))) return { zoom, filled: -1 };
   const tiles = new Map(), jobs = [];
-  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push(mapterhornTile(zoom, tx, ty, prog, aws).then(t => tiles.set(`${tx}/${ty}`, t)));
-  await Promise.all(jobs);
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push([tx,ty]);
+  await mapLimited(jobs,6,async ([tx,ty])=>tiles.set(`${tx}/${ty}`,await elevationTile(zoom,tx,ty,prog,provider)));
   if ([...tiles.values()].some(t => !t)) return { zoom, filled: -1 };   // a tile missing at this zoom: no lidar tiles here
   const at = (px, py) => { const tx = Math.floor(px / size), ty = Math.floor(py / size), t = tiles.get(`${tx}/${ty}`); return t ? t.z[(py - ty * size) * size + (px - tx * size)] : NaN; };
   let filled = 0;
@@ -404,7 +419,39 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // the COGs at Cheecham); NRCan's files start too if Mapterhorn has not finished within HEDGE_MS, and the first
 // complete answer wins. Cells under 2 m always read NRCan's files.
 const HEDGE_MS = 1500;
+// Quick regional mosaic. No catalogue queries, point clouds or full-resolution city tiles.
+export async function overviewGrid(f,{maxCells=1024,preview=false,onStep=()=>{}}={}) {
+  const start=performance.now(), {nx,ny,cell,zoom}=regionPlan(f,maxCells,preview);
+  const z=new Float32Array(nx*ny);
+  onStep('find','done',preview?'Overview':'Regional terrain');
+  onStep('read','run');
+  const prog=progress(d=>onStep('read','run',d));
+  const low=Math.min(12,zoom);
+  const sources=preview ? [[zoom,'mt']] : [
+    ...(zoom>12?[[zoom,'mt']]:[]),[low,'mt'],[low-1,'mt'],[low,'aws']
+  ];
+  for(const [level,provider] of sources) {
+    z.fill(NaN);
+    const r=await readTerrainTiles(f,nx,ny,cell,z,prog,{zoom:level,provider}).catch(()=>null);
+    if(!(r?.filled>0)) continue;
+    let zmin=Infinity,zmax=-Infinity;
+    for(let i=0;i<z.length;i++) {
+      if(f.shape==='circle' && !inFrame(f,f.xmin+(i%nx+.5)*cell,f.ymax-(Math.floor(i/nx)+.5)*cell)) z[i]=NaN;
+      if(Number.isFinite(z[i])) { zmin=Math.min(zmin,z[i]); zmax=Math.max(zmax,z[i]); }
+    }
+    if(!Number.isFinite(zmin)) continue;
+    const source=provider==='aws'?'Mapzen Terrain Tiles · coarse estimate':level>12?'Mapterhorn regional terrain':'Copernicus GLO-30 via Mapterhorn';
+    onStep('read','done',source);
+    onStep('fill','done','Regional grid');
+    onStep('grid','done',nx+' × '+ny);
+    return {z,nx,ny,cell,zmin,zmax,zone:f.zone,x0:f.xmin,y0:f.ymax,frame:f,projects:[],tiles:[],usTiles:[],
+      lidarShare:0,source,via:'Zoom '+level,ms:performance.now()-start};
+  }
+  throw Error('Regional terrain is unavailable. Try again or choose a smaller frame.');
+}
+
 export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast' } = {}) {
+  if(regional(f)) return overviewGrid(f,{maxCells,onStep});
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
   const { ll } = frameBounds(f);
@@ -420,13 +467,15 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   // else 30 m: MRDEM in Canada, Copernicus GLO-30 (Mapterhorn zoom 12) elsewhere.
   const mtZ = tiles.length || usTiles.length ? 0 : await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0);
   const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
-  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : 30;
+  // DEM10B is a terrain grid, not a lidar coverage claim.
+  const useGSI=!mtRes && await hasGSI(f);
+  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : useGSI ? 10 : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : 'No lidar here, using 30 m');
+  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : useGSI ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   const { lcc } = frameBounds(f, cell * 2);
@@ -439,14 +488,14 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   // RMS 0.10 m against NRCan at Cheecham) on request, or as a backup when the COGs fail.
   const xy = cellCentres(f, nx, ny, cell);
   if (tiles.length && source === 'mapterhorn' && cell >= 2) {
-    mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
+    mt = await readTerrainTiles(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
     if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
   } else if (tiles.length && source === 'fast' && cell >= 2) {
     // Hedged read: Mapterhorn now, NRCan after HEDGE_MS (or at once if Mapterhorn fails); first full grid wins.
     const zm = new Float32Array(nx * ny).fill(NaN), zn = new Float32Array(nx * ny).fill(NaN);
     let startNr, nrP = null;
     const nrGo = new Promise(r => startNr = r);
-    const mtP = readMapterhorn(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
+    const mtP = readTerrainTiles(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
       .then(r => { if (r.filled > nx * ny * 0.9) return { z: zm, filled: r.filled, via: `Mapterhorn z${r.zoom}` }; startNr(); throw new Error('Mapterhorn incomplete'); });
     const timer = setTimeout(startNr, HEDGE_MS);
     nrP = nrGo.then(async () => {
@@ -462,7 +511,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
       const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
       lidarCells = sampleInto(z, xy, lidar);
     } catch (err) {
-      mt = await readMapterhorn(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
+      mt = await readTerrainTiles(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
       if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom} (NRCan files failed)`; } else throw err;
     }
   }
@@ -471,13 +520,17 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     lidarCells = r.filled; via = 'USGS 3DEP COG';
   }
   if (!tiles.length && mtRes) {
-    mt = await readMapterhorn(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
+    mt = await readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
     if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; }
   }
   step('read', 'done', tiles.length || usTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   let fill30 = null;
-  if (lidarCells < z.length) {
+  if(!lidarCells && (useGSI || (mtRes && japan(f)))) {
+    const r=await readTerrainTiles(f,nx,ny,cell,z,prog,{zoom:14,provider:'gsi'}).catch(()=>null);
+    if(r?.filled>0) fill30='GSI Japan DEM10B · 10 m';
+  }
+  if (z.some(Number.isNaN)) {
     const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
     if (mr && sampleInto(z, xy, [mr], true)) fill30 = 'MRDEM-30';
     if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
@@ -487,13 +540,13 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     }
     if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
       const zc = new Float32Array(z.length).fill(NaN);
-      const r = await readMapterhorn(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
+      const r = await readTerrainTiles(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
       if (r.filled > 0) { for (let k = 0; k < z.length; k++) if (z[k] !== z[k]) z[k] = zc[k]; fill30 = fill30 ? `${fill30} + Copernicus 30 m` : 'Copernicus 30 m'; }
     }
   }
   // Last-resort global terrain only. Never mix Mapzen heights into a partial survey.
   if (!z.some(Number.isFinite)) {
-    const result=await readMapterhorn(f,nx,ny,cell,z,prog,{zoom:12,aws:true}).catch(()=>null);
+    const result=await readTerrainTiles(f,nx,ny,cell,z,prog,{zoom:12,provider:'aws'}).catch(()=>null);
     if (!(result?.filled > 0)) throw Error('No elevation data available. Try again or choose another site.');
     fill30='Mapzen Terrain Tiles · coarse estimate';
   }
@@ -539,7 +592,7 @@ export async function buildZ30(g) {
   }
   if (z30.some(v => v !== v)) {                                     // elsewhere: Copernicus GLO-30 via Mapterhorn zoom 12
     const zc = new Float32Array(g.z.length).fill(NaN);
-    const r = await readMapterhorn(f, g.nx, g.ny, g.cell, zc, null, { zoom: 12 }).catch(() => ({ filled: 0 }));
+    const r = await readTerrainTiles(f, g.nx, g.ny, g.cell, zc, null, { zoom: 12 }).catch(() => ({ filled: 0 }));
     if (r.filled > 0) for (let k = 0; k < z30.length; k++) if (z30[k] !== z30[k]) z30[k] = zc[k];
   }
   if (!z30.some(v => v === v)) return null;
@@ -583,7 +636,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=1.5.0';
+export {meshArrays} from './terrain-mesh.js?v=1.6.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

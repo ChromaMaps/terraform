@@ -1,20 +1,21 @@
-import {daylight} from './lighting.js?v=1.5.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.5.0';
-import {roofColourOf,exg} from './roof-colour.js?v=1.5.0';
-import {buildingBatches} from './building-batches.js?v=1.5.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.5.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.5.0';
-import {buildingGeometry} from './building-mesh.js?v=1.5.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.5.0';
-import {paintLayers} from './terrain-paint.js?v=1.5.0';
-import { coasters, removeKit } from './structures.js?v=1.5.0';
-import { profile } from './profiles.js?v=1.5.0';
-import { projectRoutes } from './rides.js?v=1.5.0';
-import {makeBridges} from './bridge-mesh.js?v=1.5.0';
-import {collectTrees} from './tree-placement.js?v=1.5.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.5.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.5.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.5.0';
+import {regional} from './regional.js?v=1.6.0';
+import {daylight} from './lighting.js?v=1.6.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.6.0';
+import {roofColourOf,exg} from './roof-colour.js?v=1.6.0';
+import {buildingBatches} from './building-batches.js?v=1.6.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.6.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.6.0';
+import {buildingGeometry} from './building-mesh.js?v=1.6.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.6.0';
+import {paintLayers} from './terrain-paint.js?v=1.6.0';
+import { coasters, removeKit } from './structures.js?v=1.6.0';
+import { profile } from './profiles.js?v=1.6.0';
+import { projectRoutes } from './rides.js?v=1.6.0';
+import {makeBridges} from './bridge-mesh.js?v=1.6.0';
+import {collectTrees} from './tree-placement.js?v=1.6.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.6.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.6.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.6.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -25,8 +26,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.5.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.5.0';
+import * as TC from './terrain-core.js?v=1.6.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.6.0';
 
 export function createViewer() {
   return (() => {
@@ -36,6 +37,7 @@ export function createViewer() {
     reflections:$('reflections').checked, view:look, shadows:$('shadows').value, daylight:$('daylight').value,
     compare:compareOn, buildingBatches:!!M?.batches,
     lastOrbit: M?.orbitStats,
+    regional:M ? regional(M.g.frame) : false, cache:M?.g.fromStore || 'network',
     grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
   }));
   hooks.workerFailed = () => diagnostics.record('worker failed');
@@ -221,7 +223,13 @@ export function createViewer() {
     if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
     else setView(view);
     setLook(look); setCompare(compareOn);
-    if (preview) { status('Preview shown · reading full lidar detail…'); return; }
+    const wide=regional(g.frame);
+    for (const el of document.querySelectorAll('#layersPnl [data-layer]')) {
+      if (!['roads','water','landuse','rides','corridors'].includes(el.dataset.layer)) el.closest('.lg').hidden=wide;
+    }
+    $('regionalLayers').hidden=!wide;
+    $('focusSite').classList.toggle('hidden',!wide || preview);
+    if (preview) { status('Terrain preview · loading final elevation…'); return; }
     status(null);
     loadContext();
     loadImagery().catch(() => {});                                // imagery beside context: trees need it, and it no longer waits for them
@@ -247,13 +255,22 @@ export function createViewer() {
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
   async function loadContext() {
     const model = M, revision = (M.revision || 0) + 1;
-    M.revision = revision; status('Loading buildings, roads and water…');
+    const wide=regional(model.g.frame);
+    M.revision = revision; status(wide?'Loading regional roads and water…':'Loading buildings, roads and water…');
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
-    const surface = layers.buildings || layers.trees ? (fineSurface() ? 1 : 2) : 0;
+    const surface = !wide && (layers.buildings || layers.trees) ? (fineSurface() ? 1 : 2) : 0;
     try {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model || revision !== M.revision) return;
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
+      if (wide) {
+        M.ctx=ctx;
+        paintOverlay(); composeTextures(); applyLook();
+        const w=ctx.lines.stats;
+        $('info3d').innerHTML+='<br>Regional · '+fmt(w.lines)+' lines · '+fmt(w.polys)+' areas · OpenStreetMap'+(ctx.lines.partial?' (partial coverage)':'');
+        status(null);
+        return;
+      }
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makePipes();
       makeBridges(M,group,groundAt,html=>{ $('info3d').innerHTML+=html; });
       syncTransport();
@@ -610,7 +627,7 @@ export function createViewer() {
     dirty = true;
   };
   async function loadTrees() {
-    if (!M?.ctx || M.trees || M.treesLoading) return;
+    if (!M?.ctx || regional(M.g.frame) || M.trees || M.treesLoading) return;
     M.treesLoading = true;
     const model = M, revision=M.revision;
     await loadImagery().catch(() => {});
@@ -1010,7 +1027,7 @@ export function createViewer() {
     const corners = TC.gridCorners(g), lons = corners.map(c => c[0]), lats = corners.map(c => c[1]);
     const lat = (Math.min(...lats) + Math.max(...lats)) / 2, span = Math.max(M.m.width, M.m.depth);
     const limit=budget().texture;
-    const target = Math.max(g.cell * 0.7, span / limit);
+    const target = Math.max(g.cell * 0.7, span / (regional(g.frame) ? Math.min(limit,2048) : limit));
     let z = Math.max(10, Math.min(19, Math.floor(Math.log2(156543.034 * Math.cos(lat * Math.PI / 180) / target))));
     const tx = (lon, z) => (lon + 180) / 360 * 2 ** z;
     const ty = (la, z) => { const s = Math.sin(la * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z; };

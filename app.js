@@ -1,9 +1,10 @@
-import * as TC from './terrain-core.js?v=1.5.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.5.0';
-import { bindPipes } from './map-tools.js?v=1.5.0';
-import { createViewer } from './viewer3d.js?v=1.5.0';
+import {regional,regionPlan} from './regional.js?v=1.6.0';
+import * as TC from './terrain-core.js?v=1.6.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.6.0';
+import { bindPipes } from './map-tools.js?v=1.6.0';
+import { createViewer } from './viewer3d.js?v=1.6.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=1.5.0';
+import { ChunkedSource } from './chunked-source.js?v=1.6.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -36,7 +37,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM10B (processed), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -59,6 +60,8 @@ function drawFrame() {
 }
 function updatePanel() {
   for (const [r, n, v] of [['wRange', 'wNum', frame.width], ['hRange', 'hNum', frame.height]]) { $(r).value = v; $(n).value = v; }
+  $('regionalHint').hidden=!regional(frame);
+  $('fastSrc').closest('label').classList.toggle('hidden',regional(frame));
   $('hBox').classList.toggle('hidden', frame.shape === 'circle');
   $('wLabel').textContent = frame.shape === 'circle' ? 'Diameter (m)' : 'Width (m)';
   document.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === frame.shape));
@@ -175,8 +178,8 @@ map.on('dblclick', e => setFrame({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
 // Panel controls.
 const bindSize = (range, num, key) => {
   $(range).oninput = () => setFrame({ [key]: +$(range).value }, { quiet: true });
-  $(range).onchange = () => scheduleCoverage();
-  $(num).onchange = () => setFrame({ [key]: +$(num).value });
+  $(range).onchange = () => { scheduleCoverage(); fitFrame(); };
+  $(num).onchange = () => { setFrame({ [key]: +$(num).value }); fitFrame(); };
 };
 bindSize('wRange', 'wNum', 'width'); bindSize('hRange', 'hNum', 'height');
 document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
@@ -194,10 +197,12 @@ async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
     const c = await work('coverage', f, { maxCells: maxCellsFor() });
-    if (token !== covToken || !c) return;
+    if (token !== covToken || f!==frame || !c) return;
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
-    if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
+    if (c.level==='region') setBadge('','Regional terrain','Mapterhorn overview with global terrain fallback');
+    else if (c.level==='jp') setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
+    else if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
     else if (c.level === 'mt') setBadge('l2', `Lidar about ${fmt(c.res, 1)} m`, 'National lidar through Mapterhorn');
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
     else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}`, 'Full coverage from NRCan HRDEM');
@@ -300,8 +305,13 @@ addEventListener('pointerdown', e => { if (!e.target.closest('.search')) $('resu
 let detail = 'standard';
 const maxCellsFor = () => (detail === 'high' ? 2048 : 1024) / (innerWidth <= 760 ? 1.6 : 1);
 function gridEstimate() {
+  if(regional(frame)) {
+    const {nx,ny,cell}=regionPlan(frame,maxCellsFor());
+    $('gridEst').textContent=fmt(nx)+' × '+fmt(ny)+' at '+cell+' m';
+    return;
+  }
   const c = lastCov?.key === frameKey(frame) ? lastCov.c : null;
-  const native = !c ? 1 : c.level === '2m' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : 1;   // 'us': 1 m
+  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : 1;   // 'us': 1 m
   let cell = native; while (Math.max(frame.width, frame.height) / cell > maxCellsFor() * 1.02) cell *= 2;
   const nx = Math.round(frame.width / cell), ny = Math.round(frame.height / cell);
   $('gridEst').textContent = native === 30 ? '30 m data' : `${fmt(nx)} × ${fmt(ny)} at ${cell} m`;
@@ -366,8 +376,9 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
     if (keepView) V.status('Building at High detail…');
     const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, preview: !keepView, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
+      V.diagnostics.record('preview');
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
-      $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Reading full lidar detail…`;
+      $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Loading final terrain…`;
       const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
       previewShown = true; setMode('3d');
     });
@@ -380,7 +391,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
     $('result').classList.remove('hidden');
     $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
-    const survey = newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
+    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
@@ -393,6 +404,10 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
   } catch (err) {
     console.error(err);
     V.diagnostics.record('build failed');
+    if (V.model?.preview) {
+      V.status('Preview only · final terrain unavailable. Return to Map to retry.');
+      $('info3d').textContent='Preview only · final terrain unavailable';
+    }
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
   } finally { building = false; $('buildBtn').disabled = false; $('hiBtn').disabled = false; }
@@ -403,7 +418,8 @@ const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
 function setupHigh(g, used) {
   const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
   let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
-  const can = native && used < HIGH_CELLS() && cell < g.cell;
+  if (regional(g.frame)) cell=regionPlan(g.frame,HIGH_CELLS()).cell;
+  const can = (regional(g.frame) || native) && used < HIGH_CELLS() && cell < g.cell;
   $('hiBtn').classList.toggle('hidden', !can);
   $('hiBtn').title = can ? `Rebuild at High detail: ${cell} m cells instead of ${g.cell} m (about ${Math.round((g.cell / cell) ** 2)}× the data), keeping the view` : '';
 }
@@ -436,6 +452,13 @@ function setupCompare(g, f) {
 
 // ---------- 3D viewer ----------
 const V = createViewer();
+$('focusSite').onclick=()=>{
+  if (!V.model || building) return;
+  const {lat,lon}=V.model.g.frame;
+  setMode('map');
+  setFrame({lat,lon,width:2000,height:2000,shape:'rect'});
+  fitFrame();
+};
 hooks.extrasProgress = d => V.status(d);
 
 function closePanels() {
@@ -499,7 +522,7 @@ function setMode(m) {
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) {
     const ring=TC.frameRing(V.model.g.frame,1);
-    const ab=ring.some(([x,y])=>x>=-120.1 && x<=-109.9 && y>=48.9 && y<=60.1);
+    const ab=!regional(V.model.g.frame) && ring.some(([x,y])=>x>=-120.1 && x<=-109.9 && y>=48.9 && y<=60.1);
     document.querySelector('.pipeOptions').hidden=!ab;
     if(ab && !pipelineFiltersLoaded) { pipelineFiltersLoaded=true; addPipelines(); }
   }
@@ -515,7 +538,7 @@ addEventListener('keydown', e => {
 
 // ---------- 3D viewer (three.js) ----------
 
-addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6) { setFrame(s); fitFrame(); } });
+addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6 || s.width!==frame.width || s.height!==frame.height || s.shape!==frame.shape) { setFrame(s); fitFrame(); } });
 
 // Layers card: option toggles mirror hidden checkboxes; branches fold
 (() => {
