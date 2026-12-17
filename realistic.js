@@ -73,15 +73,15 @@ export function groundMaterial() {
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
   material.onBeforeCompile = sh => {
-    const vary = 'varying vec3 rc, localPos; varying vec2 facadeUV; varying float upFace; flat varying float kind;';
-    sh.vertexShader = vary + 'attribute vec3 rcol; attribute vec2 details;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
+    const vary = 'varying vec3 rc, localPos; varying vec2 facadeUV; varying float upFace; flat varying float kind, storey;';
+    sh.vertexShader = vary + 'attribute vec3 rcol; attribute vec3 details;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      rc=rcol; localPos=position; kind=details.y; upFace=abs(normal.y);
+      rc=rcol; localPos=position; kind=details.y; storey=details.z; upFace=abs(normal.y);
       facadeUV=vec2(dot(position.xz,vec2(normal.z,-normal.x)),details.x);`);
     sh.fragmentShader = vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=facadeUV;
-      float pixel=length(fwidth(p)), detail=1.-smoothstep(.35,2.1,pixel);
+      float pixel=length(fwidth(p)), detail=1.-smoothstep(.24,1.35,pixel);
       float glass=0.;
       if(upFace>.34) {
         vec2 q=localPos.xz;
@@ -92,14 +92,18 @@ export function buildingMaterial() {
         diffuseColor.rgb=roof*(.94+.09*grain(q*.6)-panel*.12*detail);
       } else {
         bool curtain=kind==2. || kind==4. || kind==5.;
-        vec2 size=vec2(curtain?1.65:3.25,curtain?3.9:3.15);
+        float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
+        vec2 size=vec2(curtain?4.8:kind==1.?5.6:4.4,pitch);
         vec2 cell=fract(p/size);
-        float rnd=mix(.45,rand2(floor(p/size)),detail);
+        // Several bays share the same soft reflection. Avoid a noisy checkerboard.
+        float rnd=mix(.45,grain(p/vec2(22.,16.)),detail);
         vec3 wall=mix(vec3(.49,.405,.32),vec3(.76,.74,.68),.55);
-        vec3 pane=mix(vec3(.038,.081,.104),vec3(.22,.34,.425),.14+.45*rnd+.3*abs(normalize(vViewPosition).y));
-        float opening=step(.2,cell.x)*step(cell.x,.8)*step(.24,cell.y)*step(cell.y,.83);
+        vec3 pane=mix(vec3(.088,.153,.19),vec3(.31,.44,.52),.1+.42*rnd+.36*abs(normalize(vViewPosition).y));
+        vec2 aa=clamp(fwidth(p/size),vec2(.009),vec2(.22));
+        vec2 aperture=1.-smoothstep(vec2(.27,.255)-aa,vec2(.27,.255)+aa,abs(cell-.5));
+        float opening=aperture.x*aperture.y;
         if(curtain) {
-          opening=step(.045,cell.x)*step(.12,cell.y);
+          opening=smoothstep(.018-aa.x,.018+aa.x,min(cell.x,1.-cell.x))*smoothstep(.05-aa.y,.05+aa.y,min(cell.y,1.-cell.y));
           wall=vec3(.22,.25,.27);
           if(kind==4.) {
             float crossbar=min(abs(fract(p.x/18.+p.y/36.)-.5),abs(fract(p.x/18.-p.y/36.)-.5));
@@ -107,8 +111,8 @@ export function buildingMaterial() {
           }
           if(kind==5.) pane*=vec3(.8,1.08,1.04);
         } else if(kind==1.) {
-          if(cell.y<.14) wall*=1.-.56*detail;
-          if(cell.y>.14 && cell.y<.21) wall=mix(wall,vec3(.82),detail);
+          wall=mix(vec3(.39,.365,.33),vec3(.58,.56,.52),grain(vec2(p.x*.04,0.)));
+          wall*=1.-.12*detail*(1.-smoothstep(.04,.15,cell.y));
         } else if(kind==3.) {
           opening=step(.76,cell.y)*step(.35,cell.x);
           wall=vec3(.36,.39,.4)*(.8+.2*sin(p.x*12.)*detail);
@@ -126,8 +130,8 @@ export function buildingMaterial() {
         } else if(kind==9.) { opening=0.; wall=vec3(.68); }
         glass=mix(curtain?.83:kind==9.?0.:.28,opening,detail);
         if (curtain) {
-          float band=cos(p.y*1.61)*.5+.5;
-          pane*=.88+.22*smoothstep(0.,150.,p.y)+.12*band*(1.-smoothstep(1.,4.,pixel));
+          float band=cos(cell.y*6.283185)*.5+.5;
+          pane*=.88+.22*smoothstep(0.,150.,p.y)+.055*band*detail;
           if (kind==4.) {
             vec2 diag=abs(fract(p.x/18.+vec2(p.y,-p.y)/36.)-.5);
             glass*=smoothstep(.005,.06,min(diag.x,diag.y));

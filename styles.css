@@ -236,7 +236,6 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #morePanel input {min-width:0;flex:1;accent-color:#b4eddb;}
 #featureCard {left:14px;transform:none;background:white;color:#405460;padding:16px;font:13px/1.55 var(--sans);overflow-wrap:anywhere;z-index:25}
 #featureCard strong {display:block;font-size:16px;color:#152d35}
-#featureCard a {color:#126858;display:inline-block;margin-top:6px}
 #closeFeature,#closeLayers {float:right;background:#eff4f5;border:0;border-radius:50%;width:30px;height:30px;font-size:19px;cursor:pointer;color:#314754}
 #layersPnl .lh {line-height:30px;font-size:12px;letter-spacing:.1em}
 #layersPnl .lrow label {min-height:42px;box-sizing:border-box}
@@ -273,8 +272,6 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #layersPnl .lrow label {min-height:39px;}
 #layersPnl .lg[hidden] {display:none;}
 #layersPnl .lh {position:sticky;top:-10px;background:white;padding:6px 0;z-index:1;}
-#nearby {border:0;padding:8px 0 0;background:none;color:#126858;cursor:pointer;font:inherit;text-decoration:underline}
-#articles p {margin:8px 0 0}
 #bar3d #lookMenu {order:0}
 #bar3d #viewMenu {order:1}
 #bar3d .gb {order:2}

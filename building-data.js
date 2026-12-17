@@ -122,3 +122,10 @@ export function readFootprints(data) {
   if (!out.length) throw Error('No valid WGS84 building polygons in this file.');
   return out;
 }
+
+// Centre and major axis from OSM ways 382746499 and 204068874, © OSM contributors.
+// Nominal wheel dimensions are display defaults, overridden by source tags.
+export const observationWheels = [
+  {key:'tempozan', name:'Tempozan Ferris Wheel', center:[135.430971,34.656203], end:[135.431345,34.655853], height:112.5, diameter:100, cabins:60},
+  {key:'eye', name:'London Eye', center:[-.1196765,51.5033416], end:[-.119553,51.503943], height:135, diameter:120, cabins:32}
+];

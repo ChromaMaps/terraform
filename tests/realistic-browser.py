@@ -11,6 +11,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'osaka': '34.656203,135.430971,410,410',
+    'london': '51.50334,-0.11968,430,430',
     'paris': '48.85826,2.29450,600,600',
     'calgary': '51.046,-114.062,740,740',
     'valley': '53.53345,-113.512,800,800',
@@ -33,6 +35,15 @@ def check_scene(browser, url, name):
     page.wait_for_function('window.terraform?.viewer.model?.ctx', timeout=180000)
     page.evaluate('window.baseline = terraform.grid.z.slice()')
     assert page.evaluate('!!terraform.viewer.model.ctx.buildings.stats')
+    assert page.locator('#nearby').count() == 0
+    if name in ('osaka', 'london'):
+        wheels = page.evaluate('''()=>terraform.viewer.model.structs.filter(o=>o.userData.wheelKey).map(o=>{
+          const frame=o.children[0].geometry;
+          frame.computeBoundingBox();
+          return [o.userData.cabins,o.children.length,frame.boundingBox.max.y];
+        })''')
+        assert len(wheels)==1 and wheels[0][:2]==[60 if name=='osaka' else 32,2]
+        assert wheels[0][2] >= (110 if name=='osaka' else 130)
     for mode in ('realistic', 'model'):
         page.locator(f'[data-look="{mode}"]').click()
         page.wait_for_function('document.querySelector("#vx").value === "' +

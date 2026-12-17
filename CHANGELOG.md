@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1 — Façades and observation wheels
+
+- Remove article lookups from Identify. Use wider façade bays, plausible mapped floor spacing and softer distant glass.
+- Add Tempozan and London Eye profiles. Keep the wheel vertical by rotating only the axle. Batch spokes, frames and cabins by material.
+- Require mapped power supports, split routes at gaps and avoid supports inside mapped water bodies. Model details reports missing live support data when the fallback has no confirmed spans.
+- Separate bridge types and mapped levels when joining tile fragments. Fit short pedestrian links near two distinct buildings with estimated elevated decks.
+
 ## v0.8.0 — 3D identification and layers
 
 - Move identification and layer controls into the model, with compact mobile menus, icon switches, and expandable lighting and filter settings.

@@ -80,6 +80,11 @@ export function groundFeature(L,x,z,show) {
     }
   }
   if(result || !show.water) return result;
+  return waterAt(L,x,z);
+}
+
+export function waterAt(L,x,z) {
+  if(!L?.rpoly) return;
   for(let i=0;i<L.rpoly.length;) {
     const k=L.rpoly[i], kind=L.pk[k];
     let hit=false;

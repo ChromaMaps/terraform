@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.8.0">
+<link rel="stylesheet" href="./styles.css?v=0.8.1">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -193,7 +193,7 @@
     <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
 </div>
 
-<aside id="featureCard" hidden aria-live="polite"><button id="closeFeature" aria-label="Close details">×</button><strong></strong><div></div><button id="nearby">Find nearby Wikipedia articles</button><section id="articles"></section></aside>
+<aside id="featureCard" hidden aria-live="polite"><button id="closeFeature" aria-label="Close details">×</button><strong></strong><div></div></aside>
 <div id="pipeInfo" class="hidden" role="dialog" aria-label="Pipeline"></div>
 <div id="chgPnl" class="hidden" aria-label="Change between surveys">
   <h4 id="chgTitle">Change</h4>
@@ -206,12 +206,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.8.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.0';
-import { bindPipes } from './map-tools.js?v=0.8.0';
-import { createViewer } from './viewer3d.js?v=0.8.0';
+import * as TC from './terrain-core.js?v=0.8.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.1';
+import { bindPipes } from './map-tools.js?v=0.8.1';
+import { createViewer } from './viewer3d.js?v=0.8.1';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.8.0';
+import { ChunkedSource } from './chunked-source.js?v=0.8.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };

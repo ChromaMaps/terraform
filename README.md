@@ -6,7 +6,9 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**v0.8.0** moves Layers and Identify into the built model. Click a building for its available name, height basis, source and position. Enable **Identify** for terrain, roads, railways, water and yellow power crossing markers. The optional nearby articles button sends the selected coordinates to English Wikipedia. Articles within 250 m give local context and may describe a different building.
+**v0.8.1** adds quieter façades, two observation wheel profiles and stricter overhead span checks. Click a building for its available name, height basis, source and position. Enable **Identify** for terrain, roads, railways, water and yellow power crossing markers. Missing support data can leave valid power lines out.
+
+Try [Tempozan](https://chromamaps.github.io/terraform/dev.html#34.656203,135.430971,410,410,rect) or the [London Eye](https://chromamaps.github.io/terraform/dev.html#51.50334,-0.11968,430,430,rect). See the [global models roadmap](docs/global-models.md) for the USJ coaster pilot, bridge improvements and data sources.
 
 **Layers** separates roads, railways, tunnels, crossing markers and pipeline corridors. Expand Pipelines in Alberta for AER filters. The **…** menu holds vertical scale, comparison, grid, reset and X-ray where available. Pipeline corridors, cover and tunnel profiles are illustrative. Always confirm utility locations and depths independently.
 

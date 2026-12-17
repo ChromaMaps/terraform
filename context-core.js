@@ -1,4 +1,5 @@
-import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.0';
+import { supportRuns } from './infrastructure.js?v=0.8.1';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.1';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -9,8 +10,8 @@ import { Footprints, inside, cityRoofs, siteLandmarks, facade } from './building
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.8.0';
-import { ChunkedSource } from './chunked-source.js?v=0.8.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.8.1';
+import { ChunkedSource } from './chunked-source.js?v=0.8.1';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -170,16 +171,12 @@ export async function structures(g, { dsm } = {}) {
     if (!overhead(t)) return;
     const minor = t.power === 'minor_line', v = num(String(t.voltage || '').split(';')[0]) || 0;
     const h = num(t.height) > 0 ? num(t.height) : minor ? 11 : v >= 400000 ? 50 : v >= 200000 ? 40 : v >= 100000 ? 30 : v >= 50000 ? 22 : v > 0 ? 16 : 25;
-    let run = [];
-    const flush = () => { if (run.length >= 2) power.push({ pts: run, minor: minor || h < 18, h, v, name: t.name || t.ref || '' }); run = []; };
-    coords.forEach(([lon, lat], i) => {
-      if (real && !real[i]) return;                                  // tile clip point, not a support
-      const [px, pz] = loc(lon, lat);
-      if (Math.abs(px) > W0 || Math.abs(pz) > D0) { flush(); return; }
-      if (run.length && Math.hypot(px - run[run.length - 1][0], pz - run[run.length - 1][1]) < 4) return;
-      run.push([px, pz]);
+    const points=coords.map(coord=>{
+      if(!coord) return null;
+      const [x,z]=loc(...coord);
+      return Math.abs(x)>W0 || Math.abs(z)>D0 ? null : [x,z];
     });
-    flush();
+    for(const pts of supportRuns(points,real,minor)) power.push({pts,minor:minor||h<18,h,v,name:t.name||t.ref||''});
   };
   const add = (kind, tags, lon, lat, axis, src) => {
     const [x, z] = loc(lon, lat); if (Math.abs(x) > W || Math.abs(z) > D) return;
@@ -189,12 +186,13 @@ export async function structures(g, { dsm } = {}) {
   const [ovp] = await Promise.all([
     (async () => {                                                   // Overpass, best effort, 9 s
       const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
-      const bb = `${Math.min(...lats)},${Math.min(...lons)},${Math.max(...lats)},${Math.max(...lons)}`;
-      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)["power"~"^(tower|pole|portal|terminal)$"];out skel;`;
+      const bb = [Math.min(...lats),Math.min(...lons),Math.max(...lats),Math.max(...lons)]
+        .map((v,i)=>(i<2 ? Math.floor(v*10000) : Math.ceil(v*10000))/10000).join(',');
+      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)(${bb})["power"~"^(tower|pole|portal|terminal)$"];out skel;`;
       for (const ep of OVERPASS) {
         try {
           const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
-          const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal }); clearTimeout(t);
+          const r = await fetch(ep+'?'+new URLSearchParams({data:q}),{signal:ctl.signal}); clearTimeout(t);
           if (!r.ok) continue; const j = await r.json(); return j.elements || [];
         } catch {}
       }
@@ -226,18 +224,16 @@ export async function structures(g, { dsm } = {}) {
     })(),
   ]);
   // Supports: where a line has towers or poles mapped, only those vertices carry it; bends and junctions between them do not.
-  // A line with none mapped falls back to its vertices.
+  // Omit unsupported runs rather than invent poles from geometry vertices.
   if (ovp) {
     const sup = new Set(ovp.filter(e => e.type === 'node').map(e => e.id));
     for (const e of ovp) if (e.type === 'way' && e.tags?.power && e.geometry?.length) {
       const real = e.nodes?.length === e.geometry.length ? e.nodes.map(id => sup.has(id)) : null;
-      const ns = real ? real.filter(Boolean).length : 0;                // mostly mapped: trust the supports; patchy: use every vertex
-      addPower(e.tags, e.geometry.map(p => [p.lon, p.lat]), ns >= 2 && ns >= 0.5 * (real.length - 2) ? real : null);
+      addPower(e.tags,e.geometry.map(p=>p && [p.lon,p.lat]),real);
     }
   } else for (const l of ovPower) {
     const near = l.coords.map(([lon, lat]) => { const [px, pz] = loc(lon, lat); return ovSup.some(q => Math.hypot(q[0] - px, q[1] - pz) < 3); });
-    const ns = near.filter(Boolean).length;
-    addPower(l.tags, l.coords, ns >= 2 && ns >= 0.5 * (near.length - 2) ? l.real.map((v, i) => v && near[i]) : l.real);
+    addPower(l.tags,l.coords,l.real.map((v,i)=>v && near[i]));
   }
   for (const e of ovp || []) {
     const t = e.tags || {}, kind = classify(t); if (!kind) continue;
@@ -252,6 +248,16 @@ export async function structures(g, { dsm } = {}) {
     const [x, z] = loc(lon, lat);
     const i = found.findIndex(f => Math.hypot(f.x - x, f.z - z) < 8); if (i >= 0) found.splice(i, 1);   // Overpass has the fuller tags
     add(kind, t, lon, lat, axis, 'OpenStreetMap');
+  }
+  // OSM wheel outlines commonly lack dimensions. Only match the two known sites.
+  for(const wheel of observationWheels) {
+    const [x,z]=loc(...wheel.center);
+    if(Math.abs(x)>W-10 || Math.abs(z)>D-10) continue;
+    const [ax,az]=loc(...wheel.end);
+    const foundWheel=found.find(f=>f.kind==='wheel' && Math.hypot(f.x-x,f.z-z)<35);
+    const item=foundWheel || {kind:'wheel',tags:{},src:'Landmark model'};
+    Object.assign(item,{x,z,axis:[ax-x,az-z],wheel});
+    if(!foundWheel) found.push(item);
   }
   const DEF = { lattice: 60, mast: 50, chimney: 40, watertower: 35, wind: 90, tower: 30, wheel: 60 };
   const towers = siteLandmarks(loc, W - 10, D - 10).filter(l => ['cn','calgary','eiffel'].includes(l.key));
@@ -269,6 +275,7 @@ export async function structures(g, { dsm } = {}) {
   return { list: found.map(f => {
     const t = f.tags, tagH = num(t.height), hub = num(t['height:hub']) || num(t.hub_height);
     let h = tagH > 0 ? tagH : NaN, from = 'mapped';
+    if(f.wheel && !(h>0)) { h=f.wheel.height; from='nominal'; }
     const profile = f.profile;
     if (profile && !(h > 0)) { h = profile === 'cn' ? 553.3 : profile === 'eiffel' ? 330 : 191; from = 'nominal'; }
     if (!(h === h) && dsm) {                                         // highest lidar surface within 4 m
@@ -279,7 +286,7 @@ export async function structures(g, { dsm } = {}) {
     if (!(h === h)) { h = DEF[f.kind]; from = 'typical'; }
     const rotor = num(t['rotor:diameter']) || num(t['generator:rotor:diameter']);
     return { kind: f.kind, profile, x: f.x, z: f.z, h, from, hub: f.kind === 'wind' ? (hub || (from === 'mapped' && rotor ? h - rotor / 2 : h * 0.62)) : 0,
-      d: num(t.diameter) || (f.kind === 'wind' ? rotor || h * 0.7 : f.kind === 'wheel' ? h * 0.9 : 0), axis: f.axis, name: t.name || t['name:en'] || '', src: f.src };
+      cabins:f.wheel?.cabins, wheelKey:f.wheel?.key, d: num(t.diameter) || f.wheel?.diameter || (f.kind === 'wind' ? rotor || h * 0.7 : f.kind === 'wheel' ? h * 0.9 : 0), axis: f.axis, name: f.wheel?.name || t.name || t['name:en'] || '', src: f.src };
   }), power, overpass: ovp != null };
 }
 const centroidLL = gj => { const r = gj.type === 'Polygon' ? gj.coordinates[0] : gj.type === 'MultiPolygon' ? gj.coordinates[0][0] : gj.type === 'LineString' ? gj.coordinates : null; if (!r?.length) return null;
@@ -455,7 +462,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         const base = ground - g.zmin - 0.3;
         const style = facade(p,h,key);
         const name = site?.name || p['@name'] || p.name || '';
-        const info = {name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
+        const pitch=h/Number(p.num_floors);
+        const info = {storey:pitch>=2.6 && pitch<=5.5 ? pitch : 0, name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
           source:sname==='Other' ? 'Overture' : sname, height:h, basis:src==='lidar'?'lidar':src==='source' && p.height && !fallback?'mapped':'estimate'};
         const emit = obj => out.push({ ...obj, style, landmark:key, info });
         // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.
@@ -644,7 +652,7 @@ export async function linesAndWater(g) {
       if (tun && !rail) continue;                                     // road tunnels: not shown; rail tunnels: drawn as track below ground
       const w = ROAD_WIDTH[cls]; if (!w) continue;
       const br = f.properties.brunnel === 'bridge' ? 1 : tun ? 2 : 0;   // bridges (1): decks in 3D; tunnels (2): track below; neither painted
-      geomEach(f.toGeoJSON(x, y, z).geometry, c => { addLine(c, cls === 'rail' || cls === 'transit' ? KIND.rail : KIND.road, w, br, {name:f.properties.name || f.properties.ref, kind:f.properties.subclass || cls}); osmRoads++; }, () => {});
+      geomEach(f.toGeoJSON(x, y, z).geometry, c => { addLine(c, cls === 'rail' || cls === 'transit' ? KIND.rail : KIND.road, w, br, {name:f.properties.name || f.properties.ref, kind:f.properties.subclass || cls, path:cls==='path', level:f.properties.layer || 0}); osmRoads++; }, () => {});
     }
     for (const [name, table] of [['landcover', LANDCOVER], ['landuse', LANDUSE], ['park', null]]) {   // land use tints
       const lay = vt.layers[name]; if (!lay) continue;

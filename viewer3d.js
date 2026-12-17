@@ -1,6 +1,7 @@
-import { inside, siteLandmarks } from './building-data.js?v=0.8.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.8.0';
-import { groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.8.0';
+import { skywalk } from './infrastructure.js?v=0.8.1';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=0.8.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.8.1';
+import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.8.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -11,8 +12,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.8.0';
-import { $, fmt, work } from './app-shared.js?v=0.8.0';
+import * as TC from './terrain-core.js?v=0.8.1';
+import { $, fmt, work } from './app-shared.js?v=0.8.1';
 
 export function createViewer() {
   return (() => {
@@ -470,10 +471,29 @@ export function createViewer() {
       if (st.axis) w.rotation.y = -Math.atan2(st.axis[1], st.axis[0]);
       for (const zo of [-1.2, 1.2]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.45, 8, 64), steelMat); rim.position.z = zo; rim.castShadow = true; w.add(rim); }
       const ns = 24; for (let k = 0; k < ns; k++) { const a = k / ns * Math.PI * 2; for (const zo of [-1.2, 1.2]) w.add(bar(V3(0, 0, 0), V3(Math.cos(a) * R, Math.sin(a) * R, zo), 0.08, steelMat)); }
-      const nc = Math.max(8, Math.round(R / 2)); for (let k = 0; k < nc; k++) { const a = k / nc * Math.PI * 2, c = new THREE.Mesh(new THREE.CapsuleGeometry(Math.max(0.9, R * 0.05), Math.max(1.5, R * 0.08), 4, 8), cabinMat); c.rotation.z = Math.PI / 2; c.position.set(Math.cos(a) * (R + 1.2), Math.sin(a) * (R + 1.2), 0); c.castShadow = true; w.add(c); }
-      w.add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 4, 12), steelMat)).rotation.x = Math.PI / 2;
+      const nc = st.cabins || Math.max(8, Math.round(R / 2)); for (let k = 0; k < nc; k++) { const a = k / nc * Math.PI * 2, c = new THREE.Mesh(new THREE.CapsuleGeometry(Math.max(0.9, R * (st.wheelKey==='tempozan' ? .025 : .04)), Math.max(1.2, R * (st.wheelKey==='tempozan' ? .024 : .06)), 4, 8), cabinMat); c.rotation.z = Math.PI / 2;
+        const radius=st.wheelKey==='tempozan'?R:R+1.2;
+        c.position.set(Math.cos(a)*radius,Math.sin(a)*radius-(st.wheelKey==='tempozan'?1.2:0),0); c.castShadow = true; w.add(c); }
+      const axle=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,4,12),steelMat);
+      axle.rotation.x=Math.PI/2;
+      w.add(axle);
       for (const s2 of [-1, 1]) for (const zo of [-1, 1]) g.add(bar(V3(s2 * R * 0.45, 0, zo * R * 0.2), V3(0, cy, zo * 1.5), 0.7, steelMat));
       if (st.axis) { const legs = new THREE.Group(); for (const m of g.children.slice(1)) legs.add(m); legs.rotation.y = w.rotation.y; g.add(legs); }   // legs follow the wheel's plane
+      // Two draws per wheel irrespective of the number of cabins and spokes.
+      g.updateMatrixWorld(true);
+      const batches=new Map();
+      g.traverse(m=>{
+        if(!m.isMesh) return;
+        if(!batches.has(m.material)) batches.set(m.material,[]);
+        const geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
+        batches.get(m.material).push(geo.applyMatrix4(m.matrixWorld));
+        m.geometry.dispose();
+      });
+      g.clear();
+      for(const [material,geos] of batches) {
+        add(new THREE.Mesh(mergeGeometries(geos),material));
+        geos.forEach(geo=>geo.dispose());
+      }
     } else {                                                          // other towers: tapered shaft with a cap
       const w = Math.max(3, h * 0.08);
       add(new THREE.Mesh(new THREE.CylinderGeometry(w * 0.35, w * 0.5, h * 0.9, 4), structMat)).position.y = h * 0.45;
@@ -503,7 +523,20 @@ export function createViewer() {
   }
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x7a6552, roughness: 0.9 }), wireMat = new THREE.LineBasicMaterial({ color: 0x3a4248 });
   function makePower() {
-    const P = M.ctx?.structs?.power; if (!P?.length) return;
+    const P=[];
+    for(const line of M.ctx?.structs?.power || []) {
+      let pts=[];
+      // Discard supports in mapped water bodies and split instead of joining across them.
+      for(const [x,z] of line.pts) {
+        if(!Number.isFinite(groundAt(x,z)) || waterAt(M.ctx.lines,x,z)?.[1]==='Water body') { pts=[]; continue; }
+        pts.push([x,z]);
+        if(pts.length===2) P.push({...line,pts});
+      }
+    }
+    if(!P.length) {
+      if(!M.ctx?.structs?.overpass) $('info3d').innerHTML+='<br>Power lines: live support data unavailable. No confirmed spans in the fallback data.';
+      return;
+    }
     const sup = [];                                                  // supports: x, z, h, across (unit), minor
     for (const l of P) l.pts.forEach(([x, z], i) => {
       const a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)];
@@ -725,12 +758,13 @@ export function createViewer() {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
     M.bldBase = new Float32Array(base); M.bldTop = new Float32Array(top); M.bldWho = new Uint32Array(who);
     geo.setAttribute('rcol', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3));
-    const details = new Float32Array(2*who.length);
+    const details = new Float32Array(3*who.length);
     for (let i=0; i<who.length; i++) {
-      details[2*i]=top[i];
-      details[2*i+1]=B.type[who[i]]===2 ? 9 : B.styles?.[who[i]] || 0;
+      details[3*i]=top[i];
+      details[3*i+1]=B.type[who[i]]===2 ? 9 : B.styles?.[who[i]] || 0;
+      details[3*i+2]=B.info?.[who[i]]?.storey || 0;
     }
-    geo.setAttribute('details',new THREE.BufferAttribute(details,2));
+    geo.setAttribute('details',new THREE.BufferAttribute(details,3));
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
     paintRoofs();
@@ -945,23 +979,27 @@ export function createViewer() {
     const g = M.g, segs = [];
     for (let i = 0; i < L.lk.length; i++) if (L.lb[i] === 1) {
       const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]);
-      segs.push({ pts, w: L.lw[i], rail: L.lk[i] === 4 });
+      const {path,level}=L.lprops?.[i] || {};
+      segs.push({ pts, w: L.lw[i], rail: L.lk[i] === 4, path, level });
     }
     // join pieces that meet end to end (tile edges)
     const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
     for (let merged = true; merged;) {
       merged = false;
       for (let a = 0; a < segs.length && !merged; a++) for (let b = 0; b < segs.length && !merged; b++) {
-        if (a === b || segs[a].rail !== segs[b].rail) continue;
+        if (a === b || segs[a].rail !== segs[b].rail || segs[a].path!==segs[b].path || segs[a].level!==segs[b].level || segs[a].w!==segs[b].w) continue;
         const A = segs[a].pts, B = segs[b].pts;
         if (close(A[A.length - 1], B[0])) { segs[a].pts = A.concat(B.slice(1)); segs.splice(b, 1); merged = true; }
         else if (close(A[A.length - 1], B[B.length - 1])) { segs[a].pts = A.concat(B.slice(0, -1).reverse()); segs.splice(b, 1); merged = true; }
       }
     }
     const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };
+    let walkways=0;
     const out = { trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
     M.railDecks = [];                                               // deck profiles, for the track on rail bridges
     for (const sg of segs) {
+      const link=sg.path && skywalk(M.ctx.buildings,sg.pts);
+      if(link) {sg.pts[0]=link.start; sg.pts[sg.pts.length-1]=link.end;}
       // resample every 2 m, on the model only
       const P = [];
       for (let k = 0; k < sg.pts.length - 1; k++) {
@@ -969,7 +1007,11 @@ export function createViewer() {
         for (let q = 0; q < n; q++) P.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]);
       }
       P.push(sg.pts[sg.pts.length - 1]);
-      const on = P.filter(([x, z]) => groundAt(x, z) === groundAt(x, z)); if (on.length < 4) continue;
+      const first=P.findIndex(([x,z])=>Number.isFinite(groundAt(x,z)));
+      if(first<0) continue;
+      const on=[];
+      for(let i=first;i<P.length && Number.isFinite(groundAt(...P[i]));i++) on.push(P[i]);
+      if(on.length<4) continue;
       const gnd = on.map(([x, z]) => groundAt(x, z)), n = on.length;
       // deck from the lidar surface where it is raised, else from the ends
       let h = on.map(([x, z], k) => { const d = dsmAt(x, z) - gnd[k]; return d > 1.5 && d < 60 ? dsmAt(x, z) : NaN; });
@@ -978,6 +1020,14 @@ export function createViewer() {
       h = gnd.map((_, k) => { let a = anchors[0], b = anchors[anchors.length - 1]; for (const an of anchors) { if (an[0] <= k) a = an; if (an[0] >= k) { b = an; break; } } return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); });
       h = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4); return w.reduce((s, v) => s + v, 0) / w.length; });
       h = h.map((v, k) => Math.max(v, gnd[k] + 1));
+      if(link && gnd.every(v=>link.deck-v>2.5)) {
+        // A raised measured deck takes precedence over an estimated storey.
+        const samples=med.slice(Math.floor(n*.25),Math.ceil(n*.75)).filter(Number.isFinite).sort((a,b)=>a-b);
+        const level=samples[Math.floor(samples.length/2)];
+        if(samples.length<3) h.fill(link.deck);
+        else if(level<=link.ceiling && gnd.every(v=>level-v>2.5)) h.fill(level);
+        walkways++;
+      }
       if (sg.rail) M.railDecks.push({ pts: on, h: h.slice() });
       // deck: a ribbon with sides, 1 m deep; piers every 30 m where the deck is 4 m or more up
       const o = sg.rail ? out.rail : out.road, hw = Math.max(2, sg.w / 2 + (sg.rail ? 0.5 : 1)), T = 1;
@@ -996,13 +1046,13 @@ export function createViewer() {
             out.trim.pos.push(...u,...v,v[0],v[1]+.86,v[2],u[0],u[1]+.86,u[2]);
             out.trim.idx.push(q,q+1,q+2,q,q+2,q+3);
           }
-          if (k===0 || k===n-2) {
+          if (!link && (k===0 || k===n-2)) {
             const j=k===0 ? 0 : n-1;
             box(...on[j],gnd[j]-.5,h[j]-.2,hw*.85);
           }
         }
         run += L2;
-        if (run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
+        if (!link && run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
       }
       count++;
     }
@@ -1013,6 +1063,7 @@ export function createViewer() {
     M.bridges=[M.railings,mk(out.road,bridgeMat),M.railBridge].filter(Boolean);
     syncTransport();
     if (M.railings) M.railings.visible = isReal() && layers.roads;
+    if(walkways) $('info3d').innerHTML+=`<br>${walkways} possible building links · estimated deck levels`;
     if (count) $('info3d').innerHTML += `<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`;
     dirty = true;
   }
@@ -1174,28 +1225,6 @@ export function createViewer() {
     const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+point.x,g.y0-g.ny*g.cell/2-point.z);
     card.querySelector('strong').textContent=title;
     card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(' · ');
-    const nearby=$('nearby'), articles=$('articles');
-    articles.replaceChildren();
-    nearby.hidden=false;
-    nearby.onclick=async()=>{
-      const request=new URLSearchParams({action:'query',format:'json',origin:'*',list:'geosearch',
-        gscoord:lat.toFixed(5)+'|'+lon.toFixed(5),gsradius:250,gslimit:3});
-      nearby.hidden=true;
-      const note=document.createElement('p');
-      note.textContent='Checking Wikipedia…';
-      articles.replaceChildren(note);
-      try {
-        const response=await fetch('https://en.wikipedia.org/w/api.php?'+request,{signal:AbortSignal.timeout(5000)});
-        const places=(await response.json()).query.geosearch;
-        note.textContent=places.length?'Nearby on Wikipedia':'No nearby articles';
-        for(const place of places) {
-          const a=document.createElement('a');
-          a.textContent=place.title+' · '+Math.round(place.dist)+' m';
-          a.href='https://en.wikipedia.org/?curid='+Number(place.pageid);
-          a.target='_blank'; a.rel='noopener noreferrer'; note.append(document.createElement('br'),a);
-        }
-      } catch { note.textContent='Wikipedia unavailable'; }
-    };
     card.hidden=false;
   }
   function pickBuilding() {
@@ -1213,7 +1242,7 @@ export function createViewer() {
     while(root.parent && !targets.includes(root)) root=root.parent;
     const st=root.userData;
     return [hit.point,st.name || KIND_NAME[st.kind] || 'Structure',
-      [st.h && fmt(st.h,1)+' m ('+st.from+')',st.profile||st.key?'Illustrative landmark':st.src].filter(Boolean).join(' · ')];
+      [st.h && fmt(st.h,1)+' m ('+st.from+')',st.profile||st.key||st.wheelKey?'Illustrative landmark':st.src].filter(Boolean).join(' · ')];
   }
   let downAt = null;
   renderer.domElement.addEventListener('pointerdown',e=>{downAt=e.isPrimary && !e.button?[e.clientX,e.clientY]:null;});
@@ -1540,6 +1569,10 @@ export function createViewer() {
       return [e-g.x0-g.cell*g.nx/2,g.y0-g.cell*g.ny/2-n];
     },m.width/2,m.depth/2).map(({key,x,z})=>new THREE.Vector3(x,
       (groundAt(x,z)||0)*ex+({cn:553.3,eiffel:330,calgary:191,bow:236,brook:247}[key]||0),z));
+    const wheel=observationWheels.find(({center})=>{
+      const [e,n]=TC.toUTM(g.zone,...center);
+      return Math.hypot(e-g.frame.e,n-g.frame.n)<S*.2;
+    });
     const tallest=Math.max(0,...peaks.map(p=>p.y));
     if (v!=='plan' && tallest>S*.35) target.y=Math.max(target.y,(tallest-S*.28)*.46);
     const place = (camera, az, el2, dist) => {
@@ -1562,7 +1595,7 @@ export function createViewer() {
     };
     ctl.enabled = false;
     if (v === 'persp') {
-      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, -28, 34, S * 1.95 * Math.max(1, 1.2 / aspect()));
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, wheel?.key==='eye'?-77:wheel?-52:-28, wheel?24:34, S * 1.95 * Math.max(1, 1.2 / aspect()));
       ctlP.enableRotate = true;
     } else {
       cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.62 : 0.72) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
@@ -1738,7 +1771,7 @@ export function createViewer() {
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
     M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|possible building links|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
   return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
