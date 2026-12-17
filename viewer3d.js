@@ -1,17 +1,19 @@
-import {buildingBatches} from './building-batches.js?v=1.3.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.3.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.3.0';
-import {buildingGeometry} from './building-mesh.js?v=1.3.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.3.0';
-import {paintLayers} from './terrain-paint.js?v=1.3.0';
-import { coasters, removeKit } from './structures.js?v=1.3.0';
-import { profile } from './profiles.js?v=1.3.0';
-import { projectRoutes } from './rides.js?v=1.3.0';
-import {makeBridges} from './bridge-mesh.js?v=1.3.0';
-import {collectTrees} from './tree-placement.js?v=1.3.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.3.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.3.0';
-import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.3.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.4.0';
+import {roofColourOf,exg} from './roof-colour.js?v=1.4.0';
+import {buildingBatches} from './building-batches.js?v=1.4.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.4.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.4.0';
+import {buildingGeometry} from './building-mesh.js?v=1.4.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.4.0';
+import {paintLayers} from './terrain-paint.js?v=1.4.0';
+import { coasters, removeKit } from './structures.js?v=1.4.0';
+import { profile } from './profiles.js?v=1.4.0';
+import { projectRoutes } from './rides.js?v=1.4.0';
+import {makeBridges} from './bridge-mesh.js?v=1.4.0';
+import {collectTrees} from './tree-placement.js?v=1.4.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.4.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.4.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.4.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -22,14 +24,16 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.3.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.3.0';
+import * as TC from './terrain-core.js?v=1.4.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.4.0';
 
 export function createViewer() {
   return (() => {
   const el = $('view3d');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   const diagnostics = attachDiagnostics(renderer, VERSION, () => ({
+    view:look, shadows:$('shadows').value, daylight:$('daylight').value,
+    compare:compareOn, buildingBatches:!!M?.batches,
     lastOrbit: M?.orbitStats,
     grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
   }));
@@ -533,7 +537,6 @@ export function createViewer() {
   }
   function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
 
-  const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
   function makeStructures() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
     M.structs = list.map(st => { const o = structModel(st); o.userData = st; o.visible = layers.buildings; things.add(o); return o; });
@@ -563,29 +566,12 @@ export function createViewer() {
 
   // Roof colour from the imagery: median colour of points over each building (switch in Layers, Buildings).
   const roofColour = () => { try { return localStorage.getItem('terraform.roofColour') !== '0'; } catch { return true; } };
-  const s2l = v => Math.pow(v / 255, 2.2);
-  function roofColourOf(B, b) {
-    const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), s0 = B.starts[b], s1 = B.starts[b + 1], pts = [];
-    let cx, cz;
-    if (t === 2 || t === 4) { cx = P[0]; cz = P[1]; } else if (t === 1 || t === 3) { cx = P[0]; cz = P[1]; }
-    else { cx = 0; cz = 0; for (let i = s0; i < s1; i++) { cx += B.pts[2 * i]; cz += B.pts[2 * i + 1]; } cx /= Math.max(1, s1 - s0); cz /= Math.max(1, s1 - s0); }
-    pts.push([cx, cz]);
-    const stepI = Math.max(1, Math.floor((s1 - s0) / 10));
-    for (let i = s0; i < s1; i += stepI) { const x = B.pts[2 * i], z = B.pts[2 * i + 1]; pts.push([cx + (x - cx) * 0.4, cz + (z - cz) * 0.4], [cx + (x - cx) * 0.7, cz + (z - cz) * 0.7]); }
-    const cs = pts.map(([x, z]) => imgAt(x, z)).filter(c => c && !(exg(c) > 0.06));   // skip tree crowns over the roof
-    if (cs.length < 2) return null;
-    const med = k => { const v = cs.map(c => c[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
-    let r = med(0), gg = med(1), bl = med(2);
-    const m = (r + gg + bl) / 3; r = m + (r - m) * 0.85; gg = m + (gg - m) * 0.85; bl = m + (bl - m) * 0.85;   // a little less saturated
-    const lift = v => Math.min(255, v * 1.12 + 8);                     // imagery is darker than the lit model
-    return [s2l(lift(r)), s2l(lift(gg)), s2l(lift(bl))];
-  }
   function paintRoofs() {
     const B = M?.ctx?.buildings, a = M?.bld?.geometry.attributes.rcol; if (!B || !a) return;
     const on = roofColour() && M.imageryData, cache = new Map();
     for (let i = 0; i < M.bldWho.length; i++) {
       let c = null;
-      if (on) { const b = M.bldWho[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b)); c = cache.get(b); }
+      if (on) { const b = M.bldWho[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b, imgAt)); c = cache.get(b); }
       a.array[3 * i] = c ? c[0] : 1; a.array[3 * i + 1] = c ? c[1] : 1; a.array[3 * i + 2] = c ? c[2] : 1;
     }
     a.needsUpdate = true; dirty = true;
@@ -801,25 +787,10 @@ export function createViewer() {
     box.classList.remove('hidden');
     $('pipeClose').onclick = disposeSel;
   }
-  // click (not drag) on a pipeline
-  const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
-  const card=$('featureCard'), identify=$('identifyBtn');
-  $('closeFeature').onclick=()=>card.hidden=true;
-  identify.onclick=()=>{
-    const on=identify.classList.toggle('on');
-    identify.setAttribute('aria-pressed',String(on));
-    renderer.domElement.style.cursor=on?'crosshair':'';
-    card.hidden=true;
-    if(on) status('Tap a building, road, railway or watercourse',3000);
-  };
-  function describe(point,title,detail) {
-    if(M.sel) disposeSel();
-    const g=M.g;
-    const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+point.x,g.y0-g.ny*g.cell/2-point.z);
-    card.querySelector('strong').textContent=title;
-    card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(' · ');
-    card.hidden=false;
-  }
+  const card=bindIdentify(renderer.domElement, {
+    state:()=>({M,cam,compareOn,planeL,xray}),layers,isReal,status,groundAt,selectPipe,disposeSel
+  });
+
   // A cased plan overlay, drawn above roofs and vegetation. No guessed track elevations.
   const rideColors=['#ff9853','#43ddd9','#ffe068','#f1a5f8'];
   const rideMenu=$('rideMenu');
@@ -933,70 +904,6 @@ export function createViewer() {
     toggle.checked=false;
     toggle.dispatchEvent(new Event('change'));
   };
-  function pickBuilding() {
-    if(!layers.buildings) return;
-    const targets=[M.bld,...M.structs||[],...M.details||[]].filter(o=>o?.visible);
-    const hit=ray.intersectObjects(targets,true).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
-    if(!hit) return;
-    if(hit.object===M.bld) {
-      const B=M.ctx.buildings,i=M.bldWho[hit.face.a],info=B.info?.[i];
-      const kind=String(info?.kind || 'Structure').replaceAll('_',' ');
-      return [hit.point,info?.name || 'Unnamed '+kind.toLowerCase(),
-        [info?.name && kind,info?.address && 'Parcel · '+info.address,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar',info?.nameSource && 'Name · '+info.nameSource,isReal() && B.meshes?.[i]?.roof && 'Illustrative roof · Edmonton 2025 lidar'].filter(Boolean).join(' · ')];
-    }
-    let root=hit.object;
-    while(root.parent && !targets.includes(root)) root=root.parent;
-    const st=root.userData;
-    return [hit.point,st.name || KIND_NAME[st.kind] || 'Structure',
-      [st.h && fmt(st.h,1)+' m ('+st.from+')',st.profile||st.key||st.wheelKey?'Illustrative landmark':st.src].filter(Boolean).join(' · ')];
-  }
-  let downAt = null;
-  renderer.domElement.addEventListener('pointerdown',e=>{downAt=e.isPrimary && !e.button?[e.clientX,e.clientY]:null;});
-  renderer.domElement.addEventListener('pointerup', e => {
-    if (!downAt || Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5 || !M?.ctx) return;
-    downAt=null;
-    const r=renderer.domElement.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
-    ray.camera=cam;
-    card.hidden=true;
-    if(identify.classList.contains('on') && M.power?.marks?.visible) {
-      const mark=ray.intersectObject(M.power.marks)[0];
-      if(mark) {
-        const c=M.power.cross[mark.instanceId];
-        return describe(mark.point,c.name || 'Watercourse',[c.line.name || 'Power line',c.line.v && c.line.v/1000+' kV','Overhead crossing'].filter(Boolean).join(' · '));
-      }
-    }
-    if(M.rides?.models) {
-      const models=M.rides.models.children.filter(o=>o.visible);
-      const hit=ray.intersectObjects(models,true)[0];
-      if(hit) {
-        const st=hit.object.parent.userData;
-        return describe(hit.point,st.name,'Illustrative 3D track · Height and banking estimated · OSM way '+st.id);
-      }
-    }
-    if(M.rides?.ink.visible) {
-      const hit=ray.intersectObject(M.rides.ink)[0];
-      const owner=M.rides.owners[hit?.faceIndex];
-      if(owner) {
-        const {route,part}=owner;
-        const type=part.tunnel?'Tunnel':'Track';
-        return describe(hit.pointOnLine || hit.point,route.name,
-          `${type} · ${fmt(route.distance)} m of mapped route in frame · Height unknown · OSM way ${part.id}`);
-      }
-    }
-    const building=pickBuilding();
-    if(building) return describe(...building);
-    const pipe=M.pipes?.line.visible && ray.intersectObject(M.pipes.line)[0];
-    if(pipe && pipe.faceIndex!=null) return selectPipe(M.pipes.segKey[pipe.faceIndex]);
-    if(M.sel) disposeSel();
-    if(!identify.classList.contains('on')) return;
-    const hit=ray.intersectObject(M.mesh)[0];
-    if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
-    const {x,z}=hit.point;
-    const feature=groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers);
-    describe(hit.point,...(feature || ['Terrain',fmt(groundAt(x,z)+M.g.zmin,1)+' m elevation']));
-  });
-
   // Imagery colour at a model point (nearest grid vertex), or null before the imagery is in.
   function imgAt(x, z) {
     const g = M.g, img = M.imageryData, uv1 = M.uv1; if (!img || !uv1) return null;
@@ -1005,7 +912,6 @@ export function createViewer() {
     const k = j * g.nx + i, px = Math.min(img.width - 1, Math.max(0, Math.floor(uv1[2 * k] * img.width))), py = Math.min(img.height - 1, Math.max(0, Math.floor((1 - uv1[2 * k + 1]) * img.height)));
     const o = (py * img.width + px) * 4; return [img.data[o], img.data[o + 1], img.data[o + 2]];
   }
-  const exg = c => (2 * c[1] - c[0] - c[2]) / (c[0] + c[1] + c[2] + 1);
   // Shade: dark with no green lead over blue (building shadow on roads, lots and roofs). Canopy: green, or dark and still
   // green-leaning (conifer crowns); never bright, never shade.
   const shade = c => { const br = (c[0] + c[1] + c[2]) / 3; return br < 30 || (br < 95 && c[1] - c[2] < 6); };

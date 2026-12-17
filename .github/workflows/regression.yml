@@ -1,0 +1,16 @@
+name: Viewer regression checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check syntax and run offline regression tests
+        run: |
+          for file in *.js; do node --check "$file"; done
+          node --test tests/*.mjs
