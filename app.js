@@ -1,9 +1,9 @@
-import * as TC from './terrain-core.js?v=1.1.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.1.0';
-import { bindPipes } from './map-tools.js?v=1.1.0';
-import { createViewer } from './viewer3d.js?v=1.1.0';
+import * as TC from './terrain-core.js?v=1.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=1.2.0';
+import { bindPipes } from './map-tools.js?v=1.2.0';
+import { createViewer } from './viewer3d.js?v=1.2.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=1.1.0';
+import { ChunkedSource } from './chunked-source.js?v=1.2.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -352,6 +352,7 @@ $('fastSrc').onchange = () => { try { localStorage.setItem('terraform.fastSource
 async function build({ maxCells: forceCells, keepView = false } = {}) {
   if (building) return;
   const f = frame;
+  V.diagnostics.record('build');
   building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
 
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
@@ -383,6 +384,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
+    V.diagnostics.record('terrain');
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     setupCompare(g, f); setupHigh(g, maxCells);
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
@@ -390,6 +392,7 @@ async function build({ maxCells: forceCells, keepView = false } = {}) {
     setMode('3d');
   } catch (err) {
     console.error(err);
+    V.diagnostics.record('build failed');
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
   } finally { building = false; $('buildBtn').disabled = false; $('hiBtn').disabled = false; }

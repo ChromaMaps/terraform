@@ -304,3 +304,9 @@ body:not(.mode3d) #rideKey {display:none}
 @media(max-width:650px) {
  body:has(#rideKey:not([hidden]) #trackOption:not([hidden])) #realNote {bottom:calc(209px + env(safe-area-inset-bottom))}
 }
+
+#morePanel {max-height:calc(100dvh - 155px);overflow:auto}
+#performancePanel {grid-column:1/-1;font-size:13px;padding:6px 10px;border-top:1px solid #ffffff30}
+#performancePanel summary {cursor:pointer;padding:6px 0}
+#performancePanel output {display:block;white-space:pre-line;font:12px/1.65 system-ui;font-variant-numeric:tabular-nums}
+#performancePanel button.gb {color:#b4eddb;padding:0}

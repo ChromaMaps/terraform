@@ -1,15 +1,16 @@
-import {motionIndices,renderBudget} from './render-budget.js?v=1.1.0';
-import {buildingGeometry} from './building-mesh.js?v=1.1.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.1.0';
-import {paintLayers} from './terrain-paint.js?v=1.1.0';
-import { coasters, removeKit } from './structures.js?v=1.1.0';
-import { profile } from './profiles.js?v=1.1.0';
-import { projectRoutes } from './rides.js?v=1.1.0';
-import {makeBridges} from './bridge-mesh.js?v=1.1.0';
-import {collectTrees} from './tree-placement.js?v=1.1.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.1.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.1.0';
-import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.1.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.2.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.2.0';
+import {buildingGeometry} from './building-mesh.js?v=1.2.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.2.0';
+import {paintLayers} from './terrain-paint.js?v=1.2.0';
+import { coasters, removeKit } from './structures.js?v=1.2.0';
+import { profile } from './profiles.js?v=1.2.0';
+import { projectRoutes } from './rides.js?v=1.2.0';
+import {makeBridges} from './bridge-mesh.js?v=1.2.0';
+import {collectTrees} from './tree-placement.js?v=1.2.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.2.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.2.0';
+import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.2.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -20,22 +21,29 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.1.0';
-import { $, fmt, work } from './app-shared.js?v=1.1.0';
+import * as TC from './terrain-core.js?v=1.2.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.2.0';
 
 export function createViewer() {
   return (() => {
   const el = $('view3d');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const diagnostics = attachDiagnostics(renderer, VERSION, () => ({
+    grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
+  }));
+  hooks.workerFailed = () => diagnostics.record('worker failed');
   let inMotion=false, interacting=false, lost=false;
   const budget=()=>renderBudget(el.clientWidth || innerWidth,el.clientHeight || innerHeight,devicePixelRatio,navigator.hardwareConcurrency,renderer.capabilities.maxTextureSize);
   renderer.setPixelRatio(budget().still);
   renderer.domElement.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
+    diagnostics.record('graphics lost');
+    diagnostics.frame(false);
     lost=true;
     status('3D graphics paused. Waiting for the browser to restore the display…');
   });
   renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    diagnostics.record('graphics restored');
     lost=false;
     renderer.shadowMap.autoUpdate=false;
     sun.shadow.map?.dispose();
@@ -1370,6 +1378,7 @@ export function createViewer() {
     previousFrame=now;
     const moving=!!M && !compareOn && !M.preview && (moved || cameraDirty) && (interacting || inMotion);
     if (!moved && !dirty && !cameraDirty && moving===inMotion) return;
+    diagnostics.frame(moving, now);
     if(inMotion!==moving) {
       if(!moving) dirty=true;
       inMotion=moving;
@@ -1533,6 +1542,6 @@ export function createViewer() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|possible building links|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
-  return { setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { diagnostics, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

@@ -116,3 +116,22 @@ test('comparison reuses connectivity only across identical coverage',()=>{
     assert.deepEqual(cmp.index??meshArrays(g).index,full.index);
   }
 });
+
+import {monitor} from '../diagnostics.js';
+test('performance counters exclude pauses and bound event history',()=>{
+  let now=0;
+  const log=monitor(()=>now);
+  log.record('build');
+  now=60;
+  log.record('terrain');
+  for(let i=0;i<130;i++) log.frame(true,i*15);
+  log.frame(false,2000);
+  log.frame(true,50000);
+  for(let i=0;i<30;i++) log.record('graphics lost');
+  const s=log.snapshot();
+  assert.deepEqual([s.builds,s.terrainMs,s.losses,s.events.length,s.samples,s.p95Ms],[1,60,30,24,120,15]);
+  log.record('build');
+  log.record('build failed');
+  assert.equal(log.snapshot().p95Ms,null);
+  assert.equal(log.snapshot().failures,1);
+});
