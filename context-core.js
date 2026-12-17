@@ -1,6 +1,7 @@
-import { intersectsOsaka, liveRoutes } from './rides.js?v=0.8.2';
-import { supportRuns } from './infrastructure.js?v=0.8.2';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.8.2';
+import { plateauBuildings } from './plateau.js?v=0.9.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=0.9.0';
+import { supportRuns } from './infrastructure.js?v=0.9.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=0.9.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -11,8 +12,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=0.8.2';
-import { ChunkedSource } from './chunked-source.js?v=0.8.2';
+import { toUTM, gridCorners } from './terrain-core.js?v=0.9.0';
+import { ChunkedSource } from './chunked-source.js?v=0.9.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -200,7 +201,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=0.8.2',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=0.9.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -367,12 +368,12 @@ function alignFootprint(g, dsm, ring, { maxShift = 3 } = {}) {
 
 export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const [tiles, city] = await Promise.all([
+  const [tiles, city, plateau] = await Promise.all([
     Promise.all(tileRange(g, 14).map(async ([z,x,y]) => {
       const [vt, osm] = await Promise.all([overtureTile(z,x,y), openFreeMapTile(z,x,y)]);
       return { vt, osm, z, x, y };
     })),
-    cityRoofs(gridCorners(area(g)), loc)
+    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g)
   ]);
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
@@ -397,13 +398,15 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
     properties: { height, '@geometry_source':'Local GeoJSON' },
     toGeoJSON:()=>({ geometry:{type:'Polygon', coordinates:[ring]} })
   }));
+  const plateauIndex=new Footprints();
   const batches = [
+    {layer:{length:plateau.length,feature:i=>plateau[i]},cityMesh:true},
     ...tiles.map(t => ({ ...t, layer:t.vt?.layers.building })),
     ...tiles.map(t => ({ ...t, layer:t.osm?.layers.building, fallback:true })),
     { layer: { length:city.features.length, feature:i=>city.features[i] }, municipal:true },
     { layer: { length:local.length, feature:i=>local[i] }, imported:true }
   ];
-  for (const { layer, fallback, municipal, imported, z, x, y } of batches) {
+  for (const { layer, fallback, municipal, imported, cityMesh, z, x, y } of batches) {
     if (!layer) continue;
     for (let k = 0; k < layer.length; k++) {
       const f = layer.feature(k), p = { ...f.properties };
@@ -413,10 +416,10 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         p.height = p.render_height;
       }
       if (p.id && seen.has(p.id)) continue; if (p.id) seen.add(p.id);
-      const gj = f.toGeoJSON(x, y, z);
-      const polys = gj.geometry.type === 'Polygon' ? [gj.geometry.coordinates] : gj.geometry.type === 'MultiPolygon' ? gj.geometry.coordinates : [];
+      const gj = cityMesh ? null : f.toGeoJSON(x, y, z);
+      const polys = cityMesh ? [[f.ring]] : gj.geometry.type === 'Polygon' ? [gj.geometry.coordinates] : gj.geometry.type === 'MultiPolygon' ? gj.geometry.coordinates : [];
       for (const poly of polys) {
-        let ring = poly[0].map(([lon, lat]) => loc(lon, lat));
+        let ring = cityMesh ? f.ring : poly[0].map(([lon, lat]) => loc(lon, lat));
         if (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
         if (ring.length < 3) continue;
         let cxs = 0, czs = 0; for (const [a, b] of ring) { cxs += a; czs += b; } cxs /= ring.length; czs /= ring.length;
@@ -424,14 +427,17 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         // slivers and broken shapes: tiny, or thinner than 2.5 m on average (2 × area / perimeter)
         const area = polyArea(ring), per = polyPerim(ring);
         if (area < 18 || 2 * area / per < 1.25) { stats.dropped++; continue; }
+        if (!cityMesh && plateau.length && plateauIndex.match(ring)) continue;
         if ((fallback || municipal || imported) && index.match(ring)) continue;
+        // The fountain sculpture is mapped as a circular building in some sources.
+        if(!cityMesh && sites.some(l=>l.key==='globe' && Math.hypot(cxs-l.x,czs-l.z)<4 && area<220)) continue;
         const site = sites.find(l => (l.id && p.id === l.id) ||
           (l.key==='eiffel' && (inside(ring,l.x,l.z) || (/tour eiffel|eiffel tower/i.test(p['@name'] || p.name) && Math.hypot(cxs-l.x,czs-l.z)<85))) ||
           (l.key==='glass' && Math.hypot(cxs-l.x,czs-l.z)<40) ||
-          (!p.id && inside(ring,l.x,l.z)));
+          (l.key!=='globe' && !p.id && inside(ring,l.x,l.z)));
         const key = site?.key;
         let sh = null;
-        if (dsm && fit) {                                            // footprint onto the building the lidar shows
+        if (!cityMesh && dsm && fit) {                                            // footprint onto the building the lidar shows
           sh = alignFootprint(g, dsm, ring);
           if (sh) { ring = ring.map(([a, b]) => [a + sh[0], b + sh[1]]); cxs += sh[0]; czs += sh[1]; stats.shifted++; stats.shiftSum = (stats.shiftSum || 0) + Math.hypot(sh[0], sh[1]); }
         }
@@ -450,7 +456,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         for (const [a, b] of ring) { const c = cellOf(a, b); if (c >= 0) covered[c] = 1; }
         let h = NaN, src = 'default';
         const top = pct(roof, 0.75);
-        if (top >= 2.2 && top < 250) { h = top; src = 'lidar'; }
+        if (!cityMesh && top >= 2.2 && top < 250) { h = top; src = 'lidar'; }
         if (!(h > 0) && !municipal && (fallback || !p.height)) {
           const roof = city.roofs.match(ring);
           if (roof && Math.abs(polyArea(roof.ring)/area - 1) < .35) {
@@ -473,6 +479,12 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         const info = {storey:pitch>=2.6 && pitch<=5.5 ? pitch : 0, name: typeof name==='string' ? name : '', kind:p.class || p.subtype || 'Building',
           source:sname==='Other' ? 'Overture' : sname, height:h, basis:src==='lidar'?'lidar':src==='source' && p.height && !fallback?'mapped':'estimate'};
         const emit = obj => out.push({ ...obj, style, landmark:key, info });
+        if(cityMesh) {
+          plateauIndex.add(ring);
+          stats.plateau=(stats.plateau||0)+1;
+          emit({type:5,ring,base,height:h,mesh:f.mesh,P:[]});
+          continue;
+        }
         // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.
         const parts = !fallback && p.id ? partsOf.get(p.id) : null;
         if (parts?.length) {
@@ -576,7 +588,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
   const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
   let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, params2, stats, sites, info:out.map(b=>b.info || null),
+  return { pts, starts, base, height, type, params, params2, stats, sites, meshes:out.map(b=>b.mesh || null), info:out.map(b=>b.info || null),
     styles: Uint8Array.from(out, b => b.style || 0), landmark: out.map(b => b.landmark || null) };
 }
 

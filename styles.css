@@ -299,3 +299,8 @@ body:not(.mode3d) #rideKey {display:none}
   body:has(#rideKey:not([hidden])) #realNote {bottom:calc(182px + env(safe-area-inset-bottom))}
   body:has(#featureCard:not([hidden]),#layersPnl:not(.hidden),#morePanel:not(.hidden)) #rideKey {display:none}
 }
+#trackOption:not([hidden]) {display:flex;align-items:center;gap:6px;padding-top:8px;font-weight:500;font-size:13px;cursor:pointer}
+#track3d {accent-color:#70dfc2;margin:0;width:16px;height:16px}
+@media(max-width:650px) {
+ body:has(#rideKey:not([hidden]) #trackOption:not([hidden])) #realNote {bottom:calc(209px + env(safe-area-inset-bottom))}
+}

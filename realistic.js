@@ -81,7 +81,7 @@ export function buildingMaterial() {
     sh.fragmentShader = vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=facadeUV;
-      float pixel=length(fwidth(p)), detail=1.-smoothstep(.24,1.35,pixel);
+      float pixel=length(fwidth(p)), detail=1.-smoothstep(.19,.98,pixel);
       float glass=0.;
       if(upFace>.34) {
         vec2 q=localPos.xz;
@@ -93,7 +93,7 @@ export function buildingMaterial() {
       } else {
         bool curtain=kind==2. || kind==4. || kind==5.;
         float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
-        vec2 size=vec2(curtain?4.8:kind==1.?5.6:4.4,pitch);
+        vec2 size=vec2(curtain?6.4:kind==1.?6.2:5.5,pitch);
         vec2 cell=fract(p/size);
         // Several bays share the same soft reflection. Avoid a noisy checkerboard.
         float rnd=mix(.45,grain(p/vec2(22.,16.)),detail);
@@ -169,7 +169,16 @@ export function landmarkDetail(site) {
     if (!batches.has(color)) batches.set(color,[]);
     batches.get(color).push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
   };
-  if (site.key === 'glass') {
+  if(site.key==='globe') {
+    // Entrance fountain and globe at OSM sculpture node 4934746243.
+    add(new THREE.CylinderGeometry(6,6.5,.9,40),0,.3,0,0x958772);
+    add(new THREE.CylinderGeometry(5.7,5.7,.2,40),0,.82,0,0x3595ab);
+    add(new THREE.CylinderGeometry(1.5,2,2.5,20),0,1.6,0,0x647787);
+    add(new THREE.SphereGeometry(4.7,48,32),0,7,0,0x126593);
+    for(let i=0;i<10;i++) add(new THREE.TorusGeometry(4.72,.055,5,48).rotateY(i*Math.PI/10),0,7,0,0xbcd2d5);
+    for(let i=-3;i<=3;i++) add(new THREE.TorusGeometry(Math.sqrt(4.72**2-(i*1.15)**2),.06,5,48).rotateX(Math.PI/2),0,7+i*1.15,0,0xbcd2d5);
+    add(new THREE.TorusGeometry(4.98,.42,10,60).rotateX(Math.PI/2).rotateZ(.22),0,7,0,0xd6af63);
+  } else if (site.key === 'glass') {
     // Four glazed pyramids around the conservatory's central spine.
     add(new THREE.BoxGeometry(27,5,27),0,2,0,0xb5b6ae);
     for (const [x,z,w,h] of [[0,-27,30,22],[0,27,30,22],[-27,0,22,17],[27,0,22,17]]) {

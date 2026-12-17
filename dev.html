@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=0.8.2">
+<link rel="stylesheet" href="./styles.css?v=0.9.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v0.8</small>
+    <span>Terraform</span><small>dev · v0.9</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -98,7 +98,8 @@
   <select id="rideMenu" aria-label="Filter coaster routes"></select>
   <button id="fitRide" aria-label="Fit visible routes in plan view" title="Fit visible routes in plan view">Fit</button>
   <button id="hideRides" title="Hide routes" aria-label="Hide coaster routes">×</button>
-  <small>Plan overlay · Heights unknown · Dashes mark tunnels</small>
+  <label id="trackOption" hidden><input type="checkbox" id="track3d"> 3D track · illustrative</label>
+  <small id="trackNote">Plan overlay · Heights unknown · Dashes mark tunnels</small>
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </div>
 <div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><div id="info3d" class="hidden"></div></div>
@@ -214,12 +215,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
-import * as TC from './terrain-core.js?v=0.8.2';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.8.2';
-import { bindPipes } from './map-tools.js?v=0.8.2';
-import { createViewer } from './viewer3d.js?v=0.8.2';
+import * as TC from './terrain-core.js?v=0.9.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=0.9.0';
+import { bindPipes } from './map-tools.js?v=0.9.0';
+import { createViewer } from './viewer3d.js?v=0.9.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=0.8.2';
+import { ChunkedSource } from './chunked-source.js?v=0.9.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -460,6 +461,13 @@ $('q').addEventListener('keydown', async e => {
   if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
   if (e.key !== 'Enter') return;
   const q = $('q').value.trim(); if (!q) return;
+  if (/^golden gate bridge$/i.test(q)) {
+    $('results').classList.add('hidden');
+    setFrame({lat:37.81976,lon:-122.47856,width:2200,height:2200,shape:'rect'});
+    if(document.body.classList.contains('mode3d')) setMode('map');
+    fitFrame();
+    return;
+  }
   if (/^(usj|universal studios japan)$/i.test(q)) {
     $('results').classList.add('hidden');
     setFrame({lat:34.6662,lon:135.433,width:920,height:920,shape:'rect'});

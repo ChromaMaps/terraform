@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'golden': '37.81976,-122.47856,2200,2200',
     'usj': '34.6662,135.433,920,920',
     'osaka': '34.656203,135.430971,410,410',
     'london': '51.50334,-0.11968,430,430',
@@ -68,6 +69,18 @@ def check_scene(browser, url, name):
             page.screenshot(path=Path(directory) / f'{name}-{mode}.png')
         assert page.evaluate('baseline.every((v,i) => Object.is(v,terraform.grid.z[i]))')
         if mode == 'realistic':
+            if name == 'usj':
+                assert page.evaluate('terraform.viewer.model.ctx.buildings.stats.plateau > 300')
+                page.check('#track3d')
+                assert page.evaluate('terraform.viewer.model.rides.models.children.length === 21')
+                page.select_option('#rideMenu', '0')
+                assert page.evaluate('terraform.viewer.model.rides.models.children.filter(o=>o.visible).length === 3')
+                page.select_option('#rideMenu', '')
+                page.uncheck('#track3d')
+                assert page.evaluate('terraform.viewer.model.rides.ink.visible')
+                page.check('#track3d')
+            if name == 'golden':
+                assert page.evaluate('terraform.viewer.model.suspension.visible')
             if name == 'paris':
                 page.mouse.click(530, 355)
                 page.locator('#featureCard').wait_for()
@@ -89,6 +102,10 @@ def check_scene(browser, url, name):
                 page.locator('#cmpBtn').click()
                 page.locator('#cmpBtn').click()
                 page.locator('#moreBtn').click()
+    if name == 'golden':
+        assert page.evaluate('!terraform.viewer.model.suspension.visible')
+    if name == 'usj':
+        assert page.evaluate('!terraform.viewer.model.rides.models.children.some(o=>o.visible)')
     assert not errors, errors
     print(name, 'passed')
     page.close()

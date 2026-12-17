@@ -1,8 +1,10 @@
-import { projectRoutes } from './rides.js?v=0.8.2';
-import { skywalk } from './infrastructure.js?v=0.8.2';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=0.8.2';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.8.2';
-import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.8.2';
+import { coasters, removeKit, goldenFrame } from './structures.js?v=0.9.0';
+import { profile } from './profiles.js?v=0.9.0';
+import { projectRoutes } from './rides.js?v=0.9.0';
+import { skywalk } from './infrastructure.js?v=0.9.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=0.9.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=0.9.0';
+import { waterAt, groundFeature, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=0.9.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -13,8 +15,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=0.8.2';
-import { $, fmt, work } from './app-shared.js?v=0.8.2';
+import * as TC from './terrain-core.js?v=0.9.0';
+import { $, fmt, work } from './app-shared.js?v=0.9.0';
 
 export function createViewer() {
   return (() => {
@@ -82,7 +84,7 @@ export function createViewer() {
     M.grid.traverse(o => { o.geometry?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     M.bld?.geometry.dispose(); for (const st of M.treeSets || []) { (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
-    disposePipes(); disposePower(); disposeRails(); clearRides();
+    disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.suspension); M.suspension=null;
     disposeDetails();
     surface.cover.value?.dispose(); surface.cover.value = null;
     surface.aerial.value = null; surface.usePhoto.value = false;
@@ -203,6 +205,7 @@ export function createViewer() {
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
       if (!$('clearFootprints').hidden) $('fileStatus').textContent=`${fmt(b.stats?.imported || 0)} footprints added in this frame. Files stay local to this tab.`;
+      if(b.stats?.plateau) $('info3d').innerHTML+=`<br>${b.stats.plateau} buildings · © Osaka City 2025 via <a href="https://www.geospatial.jp/ckan/dataset/plateau-27100-osaka-shi-2025" target="_blank" rel="noopener">MLIT PLATEAU</a> · converted · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>`;
       if (b.stats?.city || b.stats?.cityHeights) $('info3d').innerHTML += `<br>Edmonton rooflines (2019) · ${b.stats.city || 0} added, ${b.stats.cityHeights || 0} matched heights`;
       applyLook();
       if (M === model && layers.trees) loadTrees();
@@ -623,7 +626,7 @@ export function createViewer() {
   const linePts = (L, i) => { const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]); return pts; };
   function syncTransport() {
     for(const b of M.bridges || []) b.visible=b===M.railBridge?layers.rails:layers.roads;
-    if(M.railings) M.railings.visible=isReal() && layers.roads;
+    bridgeDetailVisibility();
     for(const b of M.rails || []) b.visible=layers.rails && (layers.tunnels || ![tunnelMat,tunnelRailMat].includes(b.material));
   }
   function makeRails() {
@@ -719,6 +722,16 @@ export function createViewer() {
       if (key==='glass' && isReal()) continue;
       cur = b;
       const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
+      if(t===5) {
+        const {x,z,p,f}=B.meshes[b];
+        for(const i of f) {
+          const k=i*3;
+          idx.push(who.length);
+          pos.push(x+p[k]/100,0,z-p[k+1]/100);
+          base.push(bb); top.push(p[k+2]/100); who.push(b);
+        }
+        continue;
+      }
       if (t === 2) {                                                // tank: cylinder with a shallow cone roof
         const [cx, cz, r] = P, n = 40;
         for (let i = 0; i < n; i++) {
@@ -974,10 +987,22 @@ export function createViewer() {
   // Deck height: the lidar surface where it shows the deck (raised 1.5–60 m, median-filtered and smoothed), otherwise
   // a straight line between the ground at the two ends; never less than 1 m above the ground under it.
   // Built inside the terrain group, so it follows the vertical exaggeration.
-  const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.8 }), railBridgeMat = new THREE.MeshStandardMaterial({ color: 0x8c949a, roughness: 0.7, metalness: 0.2 });
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.8 }), railBridgeMat = new THREE.MeshStandardMaterial({ color: 0x8c949a, roughness: 0.7, metalness: 0.2, side:THREE.DoubleSide });
+  const skyGlassMat=new THREE.MeshStandardMaterial({color:0x588796,roughness:.2,transparent:true,opacity:.74,side:THREE.DoubleSide});
+  function bridgeDetailVisibility(){
+    for(const obj of [M.skyGlass,M.railings,M.suspension]) if(obj) obj.visible=isReal() && layers.roads;
+  }
   function makeBridges() {
     const L = M.ctx?.lines; if (!L?.lb) return;
     const g = M.g, segs = [];
+    const golden=goldenFrame(g,(lon,lat)=>{
+      const [e,n]=TC.toUTM(g.zone,lon,lat);
+      return V3(e-g.x0-g.nx*g.cell/2,0,g.y0-g.ny*g.cell/2-n);
+    },groundAt);
+    if(golden?.obj.children.length) {
+      M.suspension=golden.obj; group.add(M.suspension);
+      $('info3d').innerHTML+='<br>Golden Gate Bridge · estimated deck profile, towers and cables';
+    }
     for (let i = 0; i < L.lk.length; i++) if (L.lb[i] === 1) {
       const pts = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) pts.push([L.lp[2 * q], L.lp[2 * q + 1]]);
       const {path,level}=L.lprops?.[i] || {};
@@ -996,7 +1021,7 @@ export function createViewer() {
     }
     const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };
     let walkways=0;
-    const out = { trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
+    const out = { glass:{pos:[],idx:[]}, trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
     M.railDecks = [];                                               // deck profiles, for the track on rail bridges
     for (const sg of segs) {
       const link=sg.path && skywalk(M.ctx.buildings,sg.pts);
@@ -1021,7 +1046,10 @@ export function createViewer() {
       h = gnd.map((_, k) => { let a = anchors[0], b = anchors[anchors.length - 1]; for (const an of anchors) { if (an[0] <= k) a = an; if (an[0] >= k) { b = an; break; } } return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]); });
       h = h.map((_, k) => { const w = h.slice(Math.max(0, k - 3), k + 4); return w.reduce((s, v) => s + v, 0) / w.length; });
       h = h.map((v, k) => Math.max(v, gnd[k] + 1));
-      if(link && gnd.every(v=>link.deck-v>2.5)) {
+      const suspension=golden && on.some(p=>golden.contains(...p));
+      if(suspension) h=h.map((y,i)=>golden.contains(...on[i]) && !Number.isFinite(med[i])?golden.height(...on[i],y):y);
+      const enclosed=link && !suspension && gnd.every(v=>link.deck-v>2.5);
+      if(enclosed) {
         // A raised measured deck takes precedence over an estimated storey.
         const samples=med.slice(Math.floor(n*.25),Math.ceil(n*.75)).filter(Number.isFinite).sort((a,b)=>a-b);
         const level=samples[Math.floor(samples.length/2)];
@@ -1041,29 +1069,44 @@ export function createViewer() {
         quad(d, c, b, a);                                             // deck top
         quad([a[0], a[1] - T, a[2]], [b[0], b[1] - T, b[2]], [c[0], c[1] - T, c[2]], [d[0], d[1] - T, d[2]]);   // underside
         quad([a[0], a[1] - T, a[2]], a, b, [b[0], b[1] - T, b[2]]); quad(c, d, [d[0], d[1] - T, d[2]], [c[0], c[1] - T, c[2]]);   // sides
-        if (!sg.rail) {
+        if(!sg.rail) {
+          const panel=(buf,points)=>{
+            const q=buf.pos.length/3;
+            for(const p of points) buf.pos.push(...p);
+            buf.idx.push(q,q+1,q+2,q,q+2,q+3);
+          };
+          const lift=(p,dy)=>[p[0],p[1]+dy,p[2]];
+          if(enclosed) panel(out.trim,[a,b,c,d].map(p=>lift(p,2.8)));
           for (const [u,v] of [[a,b],[c,d]]) {
+            if(enclosed) {
+              panel(out.glass,[lift(u,.86),lift(v,.86),lift(v,2.8),lift(u,2.8)]);
+              if(k%2===0) {
+                const edge=u.map((value,j)=>value+.07*(v[j]-value));
+                panel(out.trim,[u,edge,lift(edge,2.82),lift(u,2.82)]);
+              }
+            }
+            if(!suspension) panel(out.trim,[lift(u,-.85),lift(v,-.85),lift(v,-1.42),lift(u,-1.42)]);
             const q=out.trim.pos.length/3;
             out.trim.pos.push(...u,...v,v[0],v[1]+.86,v[2],u[0],u[1]+.86,u[2]);
             out.trim.idx.push(q,q+1,q+2,q,q+2,q+3);
           }
-          if (!link && (k===0 || k===n-2)) {
+          if (!enclosed && !suspension && (k===0 || k===n-2)) {
             const j=k===0 ? 0 : n-1;
             box(...on[j],gnd[j]-.5,h[j]-.2,hw*.85);
           }
         }
         run += L2;
-        if (!link && run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
+        if (!enclosed && !suspension && run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
       }
       count++;
     }
     const mk = (o, mat) => { if (!o.pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); geo.setIndex(o.idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.visible = layers.roads; group.add(m); return m; };
+    M.skyGlass=mk(out.glass,skyGlassMat);
     M.railings = mk(out.trim, railBridgeMat);
     M.railBridge=mk(out.rail,railBridgeMat);
-    M.bridges=[M.railings,mk(out.road,bridgeMat),M.railBridge].filter(Boolean);
+    M.bridges=[M.skyGlass,M.railings,mk(out.road,bridgeMat),M.railBridge].filter(Boolean);
     syncTransport();
-    if (M.railings) M.railings.visible = isReal() && layers.roads;
     if(walkways) $('info3d').innerHTML+=`<br>${walkways} possible building links · estimated deck levels`;
     if (count) $('info3d').innerHTML += `<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`;
     dirty = true;
@@ -1235,6 +1278,7 @@ export function createViewer() {
     $('rideLayer').hidden=$('rideKey').hidden=true;
     rideMenu.replaceChildren();
     if(!M?.rides) return;
+    removeKit(M.rides.models);
     const {ink,edge}=M.rides;
     group.remove(ink,edge);
     ink.geometry.dispose();
@@ -1242,13 +1286,33 @@ export function createViewer() {
     edge.material.dispose();
     M.rides=null;
   }
+  function rideVisibility() {
+    if(!M?.rides) return;
+    const r=M.rides, selected=rideMenu.value;
+    const show=layers.rides && !compareOn;
+    const eligible=r.routes.filter((route,i)=>selected==='' || i===+selected);
+    const ids=new Set(eligible.flatMap(route=>route.parts.map(part=>part.id)));
+    const available=isReal() && M.ctx.structs.tracks.ways.some(w=>ids.has(w.id) && profile(w));
+    $('trackOption').hidden=!available;
+    const use3d=available && $('track3d').checked;
+    if(use3d && show && r.scale!==ex) {
+      removeKit(r.models);
+      r.models=coasters(M.ctx,groundAt,ex);
+      things.add(r.models);
+      r.scale=ex;
+    }
+    if(r.models) for(const o of r.models.children) o.visible=show && use3d && ids.has(o.userData.id);
+    $('rideKey').hidden=!show;
+    r.edge.visible=r.ink.visible=show && !use3d;
+    $('trackNote').textContent=use3d?'Estimated heights and banking · Outdoor sections only':'Plan overlay · Heights unknown · Dashes mark tunnels';
+    dirty=true;
+  }
+  $('track3d').onchange=()=>{card.hidden=true;rideVisibility();};
   function syncRides() {
     if(!M?.rides) return;
     const {ink,edge,routes}=M.rides;
     const selected=rideMenu.value;
-    const show=layers.rides && !compareOn;
-    $('rideKey').hidden=!show;
-    edge.visible=ink.visible=show;
+    rideVisibility();
     const positions=[],colors=[],owners=[];
     for(const [i,route] of routes.entries()) {
       if(selected!=='' && i!==+selected) continue;
@@ -1353,6 +1417,14 @@ export function createViewer() {
         return describe(mark.point,c.name || 'Watercourse',[c.line.name || 'Power line',c.line.v && c.line.v/1000+' kV','Overhead crossing'].filter(Boolean).join(' · '));
       }
     }
+    if(M.rides?.models) {
+      const models=M.rides.models.children.filter(o=>o.visible);
+      const hit=ray.intersectObjects(models,true)[0];
+      if(hit) {
+        const st=hit.object.parent.userData;
+        return describe(hit.point,st.name,'Illustrative 3D track · Height and banking estimated · OSM way '+st.id);
+      }
+    }
     if(M.rides?.ink.visible) {
       const hit=ray.intersectObject(M.rides.ink)[0];
       const owner=M.rides.owners[hit?.faceIndex];
@@ -1413,6 +1485,7 @@ export function createViewer() {
   const crownBase = t => t.conifer ? t.h * 0.06 : t.h < 6 ? t.h * 0.12 : t.h * 0.25;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
   function placeThings() {
+    if(M?.rides && M.rides.scale!==ex) rideVisibility();
     if (!M) return;
     if (M.bld) {
       const p = M.bld.geometry.attributes.position;
@@ -1589,7 +1662,7 @@ export function createViewer() {
     // Preserve the schematic underground track in the analytical looks only.
     tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
-    if (M.railings) M.railings.visible = isReal() && layers.roads;
+    bridgeDetailVisibility();
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
     M.mesh.castShadow = key !== 'hillshade';
     applyClipping(); dirty = true;
@@ -1627,10 +1700,7 @@ export function createViewer() {
     const W = M.m.width, sx = -W / 2 + split * W;
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
-    if(M.rides) {
-      M.rides.ink.visible=M.rides.edge.visible=layers.rides && !on;
-      $('rideKey').hidden=!M.rides.ink.visible;
-    }
+    rideVisibility();
     for (const k of ['model', 'imagery', 'hillshade']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
     mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
@@ -1876,7 +1946,7 @@ export function createViewer() {
   function reloadContext() {
     if (!M || M.preview) return;
     disposeDetails();
-    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides();
+    M.bld && things.remove(M.bld); M.bld?.geometry.dispose(); M.bld = null; disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.suspension); M.suspension=null;
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = null;
     for (const st of M.treeSets || []) { things.remove(st.inst); (st.simple || st.inst.geometry).dispose(); st.rich?.dispose(); st.inst.dispose(); }
     M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
