@@ -1,3 +1,4 @@
+import {RequestCache} from './request-cache.js?v=1.1.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -8,10 +9,10 @@
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=1.0.0';
+import { Cog } from './cog-lite.js?v=1.1.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 5000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -79,7 +80,7 @@ function frameBounds(f, pad = 0) {
 // ---------- data access ----------
 // cog-lite reads only the index entries and tiles a window needs (see cog-lite.js for why).
 // geotiff.js 3 is the fallback for any file cog-lite cannot read.
-const cogCache = new Map();          // href -> Promise<reader>
+const cogCache = new RequestCache(16);          // href -> Promise<reader>
 function openCog(href) {
   if (!cogCache.has(href)) cogCache.set(href, Cog.open(href).then(c => ({
     nodata: c.nodata, epsg: c.epsg, read: async (cell, box, prog = {}) => {
@@ -95,8 +96,8 @@ function openCog(href) {
     const tiff = await fromUrl(href), base = await tiff.getImage(0), [ox, oy] = base.getOrigin();
     const baseRes = base.getResolution()[0], baseW = base.getWidth(), nodata = base.getGDALNoData();
     return { nodata, read: async (cell, box) => {
-      let i = 0, img = base;
-      for (let k = 1; baseRes * 2 ** k <= cell * 1.01; k++) { try { img = await tiff.getImage(k); i = k; } catch { break; } }
+      let img = base;
+      for (let k = 1; baseRes * 2 ** k <= cell * 1.01; k++) { try { img = await tiff.getImage(k); } catch { break; } }
       const res = baseRes * baseW / img.getWidth();
       const x0 = Math.max(0, Math.floor((box[0] - ox) / res)), x1 = Math.min(img.getWidth(), Math.ceil((box[2] - ox) / res));
       const y0 = Math.max(0, Math.floor((oy - box[3]) / res)), y1 = Math.min(img.getHeight(), Math.ceil((oy - box[1]) / res));
@@ -105,16 +106,15 @@ function openCog(href) {
       const data = Float32Array.from(d, v => v === nodata || v < -1e30 ? NaN : v);
       return { data, w: x1 - x0, h: y1 - y0, res, wx: ox + x0 * res, wy: oy - y0 * res };
     } };
-  }).catch(err => { cogCache.delete(href); throw err; }));
+  }));
   return cogCache.get(href);
 }
 
 // STAC search: HRDEM DTM COGs overlapping a lon/lat bbox, with each tile's thumbnail and EPSG:3979 bounds.
-// STAC answers are kept for the page's life: coverage, preview and full build ask the same question.
-const stacCache = new Map();
+// Recent STAC answers are reused: coverage, preview and full build ask the same question.
+const stacCache = new RequestCache(48);
 function stac(url) {
-  if (!stacCache.has(url)) stacCache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`Elevation catalogue answered HTTP ${r.status}`); return r.json(); })
-    .catch(err => { stacCache.delete(url); throw err; }));
+  if (!stacCache.has(url)) stacCache.set(url, fetch(url,{signal:AbortSignal.timeout(15000)}).then(r => { if (!r.ok) throw new Error(`Elevation catalogue answered HTTP ${r.status}`); return r.json(); }));
   return stacCache.get(url);
 }
 export async function findTiles(collection, ll) {
@@ -140,14 +140,15 @@ export async function findProjects(ll) {
 
 // Each tile ships a 600 px PNG where no-data is transparent (about 0.8 km a pixel on a 500 km tile).
 // Reading it takes one request, against about 15 in a row to open the COG cold.
-const thumbCache = new Map();
+const thumbCache = new RequestCache(48);
 function thumbMask(tile) {
   if (!tile.thumb || !tile.bounds) return Promise.resolve(null);
   if (!thumbCache.has(tile.thumb)) thumbCache.set(tile.thumb, (async () => {
-    const bmp = await createImageBitmap(await (await fetch(tile.thumb)).blob());
+    const bmp = await createImageBitmap(await (await fetch(tile.thumb,{signal:AbortSignal.timeout(12000)})).blob());
     const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
     const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
     const d = g.getImageData(0, 0, bmp.width, bmp.height).data, w = bmp.width, h = bmp.height;
+    bmp.close();
     const [x0, y0, x1, y1] = tile.bounds;
     const px = (x, y) => [Math.floor((x - x0) / (x1 - x0) * w), Math.floor((y1 - y) / (y1 - y0) * h)];
     const on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4 + 3] > 10;
@@ -155,7 +156,7 @@ function thumbMask(tile) {
       has: (x, y) => { const [i, j] = px(x, y); return on(i, j); },
       near: (x, y) => { const [i, j] = px(x, y); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (on(i + a, j + b)) return true; return false; },
     };
-  })().catch(err => { thumbCache.delete(tile.thumb); throw err; }));
+  })());
   return thumbCache.get(tile.thumb);
 }
 
@@ -283,7 +284,7 @@ async function readProjected(hrefs, f, nx, ny, cell, z, prog) {
 // Open terrain tiles (Terrarium RGB in 512 px WebP, Web Mercator). In Canada, zoom 13 and up come from NRCan's
 // HRDEM (the same lidar), about 10x smaller to download than the COGs. Zoom 12 and below is Copernicus 30 m.
 export const MAPTERHORN = 'https://tiles.mapterhorn.com';
-const mtCache = new Map();
+const mtCache = new RequestCache(48);
 async function mapterhornTile(z, x, y, prog, aws=false) {
   const path = `${z}/${x}/${y}`;
   const key = aws ? 'aws/'+path : path;
@@ -308,7 +309,7 @@ async function mapterhornTile(z, x, y, prog, aws=false) {
 export const mercRes = (lat, z) => 156543.034 * Math.cos(lat * Math.PI / 180) / 2 ** z / 2;
 function mapterhornZoom(lat, cell, maxZ = 15) { let z = 10; while (z < maxZ && mercRes(lat, z) > cell * 1.05) z++; return z; }   // z15 is the finest in Canada
 // Finest Mapterhorn zoom with a tile at this point: 12 (Copernicus 30 m, everywhere) up to 17 (national lidar, e.g. Switzerland).
-const mtMax = new Map();
+const mtMax = new RequestCache(64);
 export function mapterhornMaxZoom(lon, lat) {
   const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
   if (!mtMax.has(key)) mtMax.set(key, (async () => {
@@ -582,51 +583,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-// ---------- 3D mesh ----------
-// Vertex arrays for a three.js model of the grid, in metres: x east, y up (height above zmin), z south.
-// Quads with a missing corner are left out (circle edges, gaps). Walls drop from every outer edge to the base.
-export function meshArrays(g, { baseDepth, z = g.z } = {}) {
-  const { nx, ny, cell, zmin, zmax } = g;
-  const relief = zmax - zmin, base = -(baseDepth ?? Math.max(8, relief * 0.22));
-  const N = nx * ny, cx = (nx - 1) / 2, cz = (ny - 1) / 2;
-  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2);
-  const ok = k => !Number.isNaN(z[k]);
-  const h = (i, j) => { const k = j * nx + i; return ok(k) ? z[k] - zmin : NaN; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, c = h(i, j), y = Number.isNaN(c) ? 0 : c;
-    pos[3 * k] = (i - cx) * cell; pos[3 * k + 1] = y; pos[3 * k + 2] = (j - cz) * cell;
-    uv[2 * k] = nx > 1 ? i / (nx - 1) : 0; uv[2 * k + 1] = ny > 1 ? 1 - j / (ny - 1) : 0;
-    // Central differences, falling back to one side at edges and gaps.
-    let il = i > 0 ? i - 1 : i, ir = i < nx - 1 ? i + 1 : i, ju = j > 0 ? j - 1 : j, jd = j < ny - 1 ? j + 1 : j;
-    let hl = h(il, j), hr = h(ir, j), hu = h(i, ju), hd = h(i, jd);
-    if (Number.isNaN(hl)) { hl = y; il = i; } if (Number.isNaN(hr)) { hr = y; ir = i; }
-    if (Number.isNaN(hu)) { hu = y; ju = j; } if (Number.isNaN(hd)) { hd = y; jd = j; }
-    const dx = ir > il ? (hr - hl) / ((ir - il) * cell) : 0, dz = jd > ju ? (hd - hu) / ((jd - ju) * cell) : 0;
-    const len = Math.hypot(dx, 1, dz);
-    nor[3 * k] = -dx / len; nor[3 * k + 1] = 1 / len; nor[3 * k + 2] = -dz / len;
-  }
-  const quad = (i, j) => i >= 0 && j >= 0 && i < nx - 1 && j < ny - 1 &&
-    ok(j * nx + i) && ok(j * nx + i + 1) && ok((j + 1) * nx + i) && ok((j + 1) * nx + i + 1);
-  let nq = 0; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) if (quad(i, j)) nq++;
-  const index = new Uint32Array(nq * 6); let p = 0;
-  const wp = [], wn = [];
-  const wall = (ka, kb, nxv, nzv) => {                               // two top vertices, outward normal
-    const ax = pos[3 * ka], ay = pos[3 * ka + 1], az = pos[3 * ka + 2], bx = pos[3 * kb], by = pos[3 * kb + 1], bz = pos[3 * kb + 2];
-    wp.push(ax, ay, az, bx, by, bz, bx, base, bz, ax, ay, az, bx, base, bz, ax, base, az);
-    for (let t = 0; t < 6; t++) wn.push(nxv, 0, nzv);
-  };
-  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    if (!quad(i, j)) continue;
-    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-    index[p++] = a; index[p++] = c; index[p++] = b; index[p++] = b; index[p++] = c; index[p++] = d;
-    if (!quad(i, j - 1)) wall(b, a, 0, -1);
-    if (!quad(i, j + 1)) wall(c, d, 0, 1);
-    if (!quad(i - 1, j)) wall(a, c, -1, 0);
-    if (!quad(i + 1, j)) wall(d, b, 1, 0);
-  }
-  return { pos, nor, uv, index, wallPos: new Float32Array(wp), wallNor: new Float32Array(wn), base, relief,
-    width: (nx - 1) * cell, depth: (ny - 1) * cell };
-}
+export {meshArrays} from './terrain-mesh.js?v=1.1.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

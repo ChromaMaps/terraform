@@ -53,3 +53,20 @@ export function skywalk(B,points,layer=1) {
   if(matches.some(({i})=>deck+2.6>B.base[i]+B.height[i])) return;
   return {start:a.point,end:b.point,deck,ceiling:Math.min(...matches.map(({i})=>B.base[i]+B.height[i]))-2.6};
 }
+
+// Sorted samples include both abutments. At duplicate endpoints the first
+// sample fixes that vertex and the last sample starts the next interval.
+export function deckHeights(anchors,count) {
+  const out=new Array(count);
+  let i=0;
+  for(let k=0;k<count;k++) {
+    while(anchors[i][0]<k) i++;
+    const [end,b]=anchors[i];
+    if(end===k) out[k]=b;
+    else {
+      const [start,a]=anchors[i-1];
+      out[k]=a+(b-a)*(k-start)/(end-start);
+    }
+  }
+  return out;
+}

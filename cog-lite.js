@@ -1,3 +1,4 @@
+import {readRange} from './read-range.js?v=1.1.0';
 // cog-lite — a small reader for the Cloud Optimized GeoTIFFs that NRCan publishes (CanElevation:
 // HRDEM Mosaic, MRDEM-30). Reads only what a window needs:
 //   - the header and image directories (one or two 64 KB blocks),
@@ -20,13 +21,8 @@ const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8,
 async function fetchRange(url, start, len, onBytes, tries = 3) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + len - 1}` } });
-      if (r.status !== 206 && r.status !== 200) throw new Error(`HTTP ${r.status}`);
-      if (r.status === 200) return (await r.arrayBuffer()).slice(start, start + len);
-      if (!onBytes || !r.body) return await r.arrayBuffer();
-      const out = new Uint8Array(len), reader = r.body.getReader(); let got = 0;
-      for (;;) { const { done, value } = await reader.read(); if (done) break; out.set(value.subarray(0, Math.min(value.length, len - got)), got); got += value.length; onBytes(value.length); }
-      return out.buffer;
+      const r = await fetch(url, { signal:AbortSignal.timeout(20000), headers: { Range: `bytes=${start}-${start + len - 1}` } });
+      return await readRange(r,start,len,{onBytes,allowEOF:!onBytes});
     } catch (err) { if (i >= tries - 1) throw err; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
   }
 }
@@ -332,15 +328,22 @@ function getPool() {
   try {
     const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
     if (typeof Worker === 'undefined' || n < 2) return pool = false;
-    const url = new URL('./decode-worker.js?v=1.0.0', import.meta.url);
-    pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
+    const url = new URL('./decode-worker.js?v=1.1.0', import.meta.url);
+    const active=pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
     for (let i = 0; i < n; i++) {
       const w = new Worker(url, { type: 'module' });
-      w.onmessage = ({ data }) => { const j = pool.jobs.get(data.id); if (!j) return; pool.jobs.delete(data.id); data.ok ? j.resolve(data.px) : j.reject(new Error(data.error)); };
-      w.onerror = e => { e.preventDefault?.(); const jobs = pool.jobs; pool.ws.forEach(x => x.terminate()); pool = false; for (const j of jobs.values()) j.reject(new Error('Decode thread failed')); };
+      w.onmessage = ({ data }) => { const j = active.jobs.get(data.id); if (!j) return; active.jobs.delete(data.id); data.ok ? j.resolve(data.px) : j.reject(new Error(data.error)); };
+      w.onerror=w.onmessageerror=e=>{
+        e.preventDefault?.();
+        if(pool!==active) return;
+        active.ws.forEach(worker=>worker.terminate());
+        pool=false;
+        for(const job of active.jobs.values()) job.reject(new Error('Decode thread failed'));
+        active.jobs.clear();
+      };
       pool.ws.push(w);
     }
-  } catch { pool = false; }
+  } catch { pool?.ws?.forEach(w=>w.terminate()); pool = false; }
   return pool;
 }
 async function decodePooled(job) {
@@ -350,7 +353,8 @@ async function decodePooled(job) {
     const src = job.src.slice();                                    // own copy, transferred to the thread
     return await new Promise((resolve, reject) => {
       const id = ++P.id; P.jobs.set(id, { resolve, reject });
-      P.ws[P.next++ % P.ws.length].postMessage({ id, job: { ...job, src } }, [src.buffer]);
+      try { P.ws[P.next++ % P.ws.length].postMessage({ id, job: { ...job, src } }, [src.buffer]); }
+      catch(err) { P.jobs.delete(id); reject(err); }
     });
   } catch { return decodeTile(job); }
 }

@@ -6,12 +6,14 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
+**v1.1.0** reduces work during camera movement, shares comparison geometry and handles graphics and worker failures. See the [performance audit and reproduction steps](docs/audit-v1.1.md).
+
+**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.1.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.1.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.1.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
 
 **v0.9.0** adds Osaka City roof geometry, an optional 3D coaster view, an entrance globe, enclosed skywalks and a Golden Gate suspension model.
 
-- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
-- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
+- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=1.1.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
+- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.1.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
 
 See [sources and limitations](docs/data-sources.md#osaka-and-bridge-models-v090).
 
@@ -54,8 +56,12 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | Path | What it is |
 | --- | --- |
 | `index.html` | Stable app (placeholder until Phase 1) |
-| `dev.html` | Working build: page, map, framing, build wiring |
-| `viewer3d.js` | 3D viewer (three.js) |
+| `dev.html` | Working page markup |
+| `app.js` | Map, framing and build wiring |
+| `viewer3d.js` | 3D viewer, scene lifecycle and controls (three.js) |
+| `*-mesh.js` | Terrain, building, landmark and bridge geometry |
+| `render-budget.js`, `tree-placement.js`, `terrain-paint.js` | Motion detail, canopy and surface drawing |
+| `read-range.js`, `request-cache.js` | Streamed file reads and bounded request caches |
 | `styles.css` | Styles |
 | `app-shared.js` | Shared helpers and the build-worker client |
 | `site-store.js` | Saved sites on the device (IndexedDB): recent builds and Save for field |

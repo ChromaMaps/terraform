@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 — Viewer performance and recovery
+
+- Reduce terrain, tree and pixel work during orbit, then restore the detailed model at rest.
+- Share compatible comparison buffers, defer unused textures and limit tile caching.
+- Recover from graphics context restoration and allow retry after worker failures.
+- Split scene construction and page logic into reviewable modules. See the [audit](docs/audit-v1.1.md).
+
 ## v1.0.0 — Alberta downtown pilots
 
 - Combine the [0.10–0.15 milestones](docs/alberta.md) in the dev viewer. Load 38 downtown building tiles and eight Edmonton relative surface tiles on demand.

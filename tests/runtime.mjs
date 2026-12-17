@@ -1,0 +1,118 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readRange} from '../read-range.js';
+import {ChunkedSource} from '../chunked-source.js';
+import {RequestCache} from '../request-cache.js';
+import {motionIndices,renderBudget} from '../render-budget.js';
+import {deckHeights} from '../infrastructure.js';
+import {paintLayers} from '../terrain-paint.js';
+
+test('a slow rejected tile cannot evict a newer replacement',async()=>{
+  const cache=new RequestCache(2);
+  let fail;
+  const old=new Promise((_,reject)=>{fail=reject;});
+  const value=Promise.resolve(1);
+  cache.set('a',old).set('b',value);
+  cache.get('a');
+  cache.set('c',value);
+  assert.equal(cache.has('b'),false);
+  cache.set('a',value);
+  fail(Error('offline'));
+  await assert.rejects(old);
+  assert.equal(cache.get('a'),value);
+  cache.set('a',Promise.resolve(null));
+  await Promise.resolve();
+  assert.equal(cache.has('a'),false);
+});
+
+test('moving terrain reaches all frame edges without altering the source',()=>{
+  const nx=530,ny=481,z=new Float32Array(nx*ny);
+  const idx=motionIndices({nx,ny,z});
+  assert.equal(idx[0],0);
+  assert.equal(idx.at(-1),z.length-1);
+  assert.ok(idx.length<z.length*1.6);
+  assert.ok(z.every(v=>v===0));
+  z[nx+1]=NaN;
+  const gap=motionIndices({nx,ny,z});
+  assert.ok(!gap.includes(0));
+  assert.ok(!gap.includes(nx+1));
+  assert.equal(motionIndices({nx:32,ny:32,z}),null);
+});
+
+test('backing buffers use a bounded pixel count',()=>{
+  const b=renderBudget(3840,2160,3,8,8192);
+  assert.ok(b.moving<b.still && 3840*2160*b.still**2<=5000001);
+  assert.equal(renderBudget(390,844,3,8,4096).texture,2048);
+  assert.equal(renderBudget(1280,800,1,4,1024).texture,1024);
+});
+
+test('streamed 200 response stops after the requested window',async()=>{
+  let cancelled=false;
+  const stream=new ReadableStream({
+    pull(c){c.enqueue(Uint8Array.of(1,2,3));},
+    cancel(){cancelled=true;}
+  });
+  const b=await readRange(new Response(stream),2,3);
+  assert.deepEqual([...new Uint8Array(b)],[3,1,2]);
+  assert.ok(cancelled);
+  await assert.rejects(readRange(new Response('a',{status:206}),2,8),/Incomplete/);
+  await assert.rejects(readRange(new Response('abcd',{status:206,headers:{'Content-Range':'bytes 0-3/10'}}),6,4),/offset/);
+});
+
+test('pipeline split archive joins partial responses in order',async t=>{
+  const data={a:'abcd',b:'efgh'};
+  const src=new ChunkedSource('test',Object.keys(data).map(url=>({url,size:4})));
+  t.mock.method(globalThis,'fetch',async (url,{headers})=>{
+    const [start,end]=headers.Range.slice(6).split('-').map(Number);
+    return new Response(data[url].slice(start,end+1),{status:206});
+  });
+  assert.equal(new TextDecoder().decode((await src.getBytes(2,5)).data),'cdefg');
+  assert.equal((await src.getBytes(0,0)).data.byteLength,0);
+});
+
+test('one-pass bridge interpolation preserves duplicates at ends',()=>{
+  assert.deepEqual(deckHeights([[0,1],[0,4],[2,8],[4,6],[4,1]],5),[1,6,8,7,6]);
+});
+
+test('polygon rings remain grouped for even-odd courtyard fill',()=>{
+  const calls=[];
+  const ctx={getTransform:()=>({a:1}),moveTo:x=>calls.push(x),lineTo(){},beginPath(){},closePath(){},fill:r=>calls.push(r),setLineDash(){}};
+  paintLayers(ctx,{water:true},{rpoly:[0,0,1],pk:[10,10],rs:[0,1,2,3],pp:[3,0,4,0,5,0],lk:[]});
+  assert.deepEqual(calls,[3,4,'evenodd',5,'evenodd']);
+});
+
+test('failed build workers reject outstanding jobs and can be recreated',async t=>{
+  const previous=globalThis.Worker;
+  t.after(()=>{if(previous) globalThis.Worker=previous;else delete globalThis.Worker;});
+  const workers=[];
+  globalThis.Worker=class {
+    constructor(){workers.push(this);}
+    terminate(){this.stopped=true;}
+    postMessage(msg){this.job=msg;}
+  };
+  t.mock.method(console,'error',()=>{});
+  const {work}=await import('../app-shared.js');
+  const a=work('build',{}),b=work('coverage',{});
+  workers[0].onerror(Error('worker failed'));
+  await Promise.all([assert.rejects(a,/Rebuild/),assert.rejects(b,/Rebuild/)]);
+  assert.ok(workers[0].stopped);
+  const c=work('build',{});
+  workers[1].onmessage({data:{id:workers[1].job.id,ok:true,result:42}});
+  assert.equal(await c,42);
+});
+
+import {meshArrays} from '../terrain-mesh.js';
+test('comparison reuses connectivity only across identical coverage',()=>{
+  const g={nx:3,ny:3,cell:1,zmin:0,zmax:5,z:new Float32Array([NaN,1,2,3,2,2,3,4,5])};
+  const z=g.z.map(v=>v+1);
+  for(const gap of [0,8]){
+    z[0]=1;
+    z[gap]=NaN;
+    const full=meshArrays(g,{z}), cmp=meshArrays(g,{z,comparison:true});
+    assert.deepEqual(cmp.pos,full.pos);
+    assert.deepEqual(cmp.nor,full.nor);
+    assert.equal(cmp.uv,null);
+    assert.equal(cmp.index===null,gap===0);
+    assert.deepEqual(cmp.index??meshArrays(g).index,full.index);
+  }
+});

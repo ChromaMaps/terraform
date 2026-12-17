@@ -1,8 +1,9 @@
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=1.0.0';
-import { plateauBuildings } from './plateau.js?v=1.0.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=1.0.0';
-import { supportRuns } from './infrastructure.js?v=1.0.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=1.0.0';
+import {RequestCache} from './request-cache.js?v=1.1.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=1.1.0';
+import { plateauBuildings } from './plateau.js?v=1.1.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=1.1.0';
+import { supportRuns } from './infrastructure.js?v=1.1.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=1.1.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -13,8 +14,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=1.0.0';
-import { ChunkedSource } from './chunked-source.js?v=1.0.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=1.1.0';
+import { ChunkedSource } from './chunked-source.js?v=1.1.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -38,11 +39,11 @@ let pipelinesTiles = null, builtIn = null;
 export function setPipelinesFile(file) { pipelinesTiles = file ? new PMTiles(new FileSource(file)) : null; return !!file; }
 function pipelinesSource() {
   if (pipelinesTiles) return Promise.resolve(pipelinesTiles);
-  return builtIn ??= (async () => { const p = new PMTiles(await ChunkedSource.open(PIPELINES_MANIFEST)); await p.getHeader(); return p; })().catch(() => null);
+  return builtIn ??= (async () => { const p = new PMTiles(await ChunkedSource.open(PIPELINES_MANIFEST)); await p.getHeader(); return p; })().catch(() => { builtIn=null; return null; });
 }
 
 let overture = null;
-const tileCache = new Map();
+const tileCache = new RequestCache(96);
 
 // Model-space converter for a grid.
 function localizer(g) {
@@ -56,8 +57,8 @@ function localizer(g) {
 // Area to fetch for: the frame itself when known, so a prefetch at Build start (frame only) asks for exactly
 // the tiles and queries the context step asks for later.
 const area = g => g.frame ? { x0: g.frame.xmin, y0: g.frame.ymax, nx: g.frame.width, ny: g.frame.height, cell: 1, zone: g.frame.zone } : g;
-const memo = new Map();
-const once = (key, make) => { if (!memo.has(key)) memo.set(key, make().catch(err => { memo.delete(key); throw err; })); return memo.get(key); };
+const memo = new RequestCache(16);
+const once = (key, make) => { if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
 
 function tileRange(g, z) {
   const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]), n = 2 ** z;
@@ -71,8 +72,11 @@ function tileRange(g, z) {
 async function openFreeMapTile(z, x, y) {
   const key = `ofm/${z}/${x}/${y}`;
   if (!tileCache.has(key)) tileCache.set(key, (async () => {
-    if (!openFreeMapTile.tpl) openFreeMapTile.tpl = (await (await fetch(OPENFREEMAP)).json()).tiles[0];
-    const r = await fetch(openFreeMapTile.tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+    openFreeMapTile.tpl ??= await once('ofm-template',async()=>{
+      const response=await fetch(OPENFREEMAP,{signal:AbortSignal.timeout(8000)});
+      return (await response.json()).tiles[0];
+    });
+    const r = await fetch(openFreeMapTile.tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y),{signal:AbortSignal.timeout(10000)});
     if (!r.ok) return null;
     return new VectorTile(new Pbf(new Uint8Array(await r.arrayBuffer())));
   })().catch(() => null));
@@ -202,7 +206,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=1.0.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=1.1.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -616,7 +620,7 @@ function abCutlines(g) {
   return once(`cut/${env}`, async () => {
   const out = []; let offset = 0;
   for (let page = 0; page < 10; page++) {                          // the service returns pages of up to 2000
-    const j = await fetch(`${AB_CUTLINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE_DESC&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&f=geojson`)
+    const j = await fetch(`${AB_CUTLINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE_DESC&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&f=geojson`,{signal:AbortSignal.timeout(12000)})
       .then(r => r.json()).catch(() => ({}));
     const f = j.features || []; out.push(...f); offset += f.length;
     if (!j.exceededTransferLimit && !(j.properties && j.properties.exceededTransferLimit)) break;
@@ -646,7 +650,7 @@ function abHydro(g) {
   const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
   if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return Promise.resolve([]);   // Alberta only
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
-  const q = id => fetch(`${AB_HYDRO}/${id}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE,NAME&returnGeometry=true&geometryPrecision=6&f=geojson`)
+  const q = id => fetch(`${AB_HYDRO}/${id}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE,NAME&returnGeometry=true&geometryPrecision=6&f=geojson`,{signal:AbortSignal.timeout(12000)})
     .then(r => r.json()).then(j => (j.features || []).map(f => ({ ...f, layer: id }))).catch(() => []);
   return once(`hydro/${env}`, async () => (await Promise.all([72, 77, 107, 108].map(q))).flat());
 }
@@ -724,4 +728,3 @@ export async function linesAndWater(g) {
   };
   return { ...pack(), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, cutlines: cuts.length, pipelines: pipes.length } };
 }
-
