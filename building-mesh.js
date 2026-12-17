@@ -117,12 +117,23 @@ export function buildingGeometry(B,hidden,structures,realistic) {
   geo.setIndex(new THREE.BufferAttribute(new Index(idx),1));
 
   geo.setAttribute('rcol', new THREE.BufferAttribute(new Float32Array(pos.length).fill(1), 3));
+  // One byte per vertex. Keep finishes stable during movement and layer changes.
+  const finish=new Uint8Array(who.length);
+  const tones=Uint8Array.from(B.base,(_,b)=>{
+    const id=String(B.info?.[b]?.name || B.info?.[b]?.address ||
+      [Math.round(B.pts[2*B.starts[b]]),Math.round(B.pts[2*B.starts[b]+1])]);
+    let hash=0;
+    for (let j=0;j<id.length;j++) hash=Math.imul(hash^id.charCodeAt(j),16777619);
+    return (hash^(hash>>>8))&255;
+  });
   const details = new Float32Array(3*who.length);
   for (let i=0; i<who.length; i++) {
+    finish[i]=tones[who[i]];
     details[3*i]=top[i];
     details[3*i+1]=B.type[who[i]]===2 ? 9 : B.styles?.[who[i]] || 0;
     details[3*i+2]=B.info?.[who[i]]?.storey || 0;
   }
+  geo.setAttribute('finishTone',new THREE.BufferAttribute(finish,1,true));
   geo.setAttribute('details',new THREE.BufferAttribute(details,3));
   return {geo,proxies,base:new Float32Array(base),top:new Float32Array(top),who:new Uint32Array(who)};
 }

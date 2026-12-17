@@ -6,18 +6,22 @@ Frame a site anywhere in Canada (up to about 5 km across), and Terraform builds 
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**v1.3.0** groups downtown buildings into spatial cells, simplifies small distant structures during movement and restores detailed geometry at rest. Try [downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#53.5445,-113.495,1250,1250,rect).
+**v1.5.0** adds varied wall finishes, roof seams and optional sky reflections. Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#53.54592,-113.4968,640,640,rect), then select **Realistic → Layers → Lighting & shadows**. Try Morning, Midday and Late afternoon. Glazing, surface finishes and daylight are illustrative. Reflections approximate sky colour and viewing angle. They do not reproduce nearby buildings.
+
+**v1.4.0** separates identification and roof sampling, filters accidental taps after a drag and records display settings in local diagnostics.
+
+**v1.3.0** groups downtown buildings into spatial cells, simplifies small distant structures during movement and restores detailed geometry at rest. Try [downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#53.5445,-113.495,1250,1250,rect).
 
 **v1.2.0** adds local build and graphics diagnostics. After building, open **… → Performance → Save diagnostics**. See [testing and interpretation](docs/performance.md).
 
 **v1.1.0** reduces work during camera movement, shares comparison geometry and handles graphics and worker failures. See the [performance audit and reproduction steps](docs/audit-v1.1.md).
 
-**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
+**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
 
 **v0.9.0** adds Osaka City roof geometry, an optional 3D coaster view, an entrance globe, enclosed skywalks and a Golden Gate suspension model.
 
-- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
-- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.3.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
+- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
+- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.5.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
 
 See [sources and limitations](docs/data-sources.md#osaka-and-bridge-models-v090).
 
@@ -62,6 +66,8 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | `index.html` | Stable app (placeholder until Phase 1) |
 | `dev.html` | Working page markup |
 | `app.js` | Map, framing and build wiring |
+| `viewer-identify.js`, `pointer-tap.js` | Feature identification and tap filtering |
+| `roof-colour.js`, `facade-material.js`, `lighting.js` | Imagery sampling, material shader and lighting presets |
 | `viewer3d.js` | 3D viewer, scene lifecycle and controls (three.js) |
 | `*-mesh.js` | Terrain, building, landmark and bridge geometry |
 | `render-budget.js`, `tree-placement.js`, `terrain-paint.js` | Motion detail, canopy and surface drawing |

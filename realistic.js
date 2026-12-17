@@ -2,16 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const noise = `
-float rand2(vec2 p) {
-  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-  a+=dot(a,a.yzx+33.33);
-  return fract((a.x+a.y)*a.z);
-}
-float grain(vec2 p) {
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(rand2(i),rand2(i+vec2(1,0)),f.x),mix(rand2(i+vec2(0,1)),rand2(i+1.),f.x),f.y);
-}`;
+import {noise} from './surface-noise.js?v=1.5.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -70,111 +61,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export function buildingMaterial() {
-  const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
-  material.onBeforeCompile = sh => {
-    const vary = 'varying vec3 rc, localPos; varying vec2 facadeUV; varying float upFace; flat varying float kind, storey;';
-    sh.vertexShader = vary + 'attribute vec3 rcol; attribute vec3 details;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      rc=rcol; localPos=position; kind=details.y; storey=details.z; upFace=abs(normal.y);
-      facadeUV=vec2(dot(position.xz,vec2(normal.z,-normal.x)),details.x);`);
-    sh.fragmentShader = vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 p=facadeUV;
-      float pixel=length(fwidth(p)), detail=1.-smoothstep(.19,.98,pixel);
-      float glass=0.;
-      if(upFace>.34) {
-        vec2 q=localPos.xz;
-        float panel=step(.95,fract(q.x*.64));
-        vec3 roof=dot(rc,vec3(.333))>.96?vec3(.32,.29,.265):rc;
-        if(kind==8. && upFace<.99) roof=vec3(.11,.29,.24);
-        if(kind==7.) roof=vec3(.48,.52,.56);
-        diffuseColor.rgb=roof*(.94+.09*grain(q*.6)-panel*.12*detail);
-      } else {
-        bool curtain=kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.);
-        float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
-        vec2 size=vec2(curtain?6.4:kind==1.?6.2:5.5,pitch);
-        vec2 cell=fract(p/size);
-        // Several bays share the same soft reflection. Avoid a noisy checkerboard.
-        float rnd=mix(.45,grain(p/vec2(22.,16.)),detail);
-        vec3 wall=mix(vec3(.49,.405,.32),vec3(.76,.74,.68),.55);
-        vec3 pane=mix(vec3(.088,.153,.19),vec3(.31,.44,.52),.1+.42*rnd+.36*abs(normalize(vViewPosition).y));
-        vec2 aa=clamp(fwidth(p/size),vec2(.009),vec2(.22));
-        vec2 aperture=1.-smoothstep(vec2(.27,.255)-aa,vec2(.27,.255)+aa,abs(cell-.5));
-        float opening=aperture.x*aperture.y;
-        if(curtain) {
-          opening=smoothstep(.018-aa.x,.018+aa.x,min(cell.x,1.-cell.x))*smoothstep(.05-aa.y,.05+aa.y,min(cell.y,1.-cell.y));
-          wall=vec3(.22,.25,.27);
-          if(kind==4.) {
-            float crossbar=min(abs(fract(p.x/18.+p.y/36.)-.5),abs(fract(p.x/18.-p.y/36.)-.5));
-            opening*=smoothstep(.012,.035,crossbar);
-          }
-          if(kind==5.) pane*=vec3(.8,1.08,1.04);
-          // ICE District curtain walls share broad reflections across many bays.
-          if(kind==10.) {
-            pane*=vec3(.76,1.04,1.16);
-            float rib=1.-smoothstep(.01,.04,abs(fract(p.x/12.)-.5));
-            wall=vec3(.47,.51,.52);
-            opening*=1.-.62*rib;
-          }
-          if(kind==11.) {
-            pane*=vec3(1.18,1.06,.96);
-            wall=vec3(.48,.42,.33);
-            opening*=smoothstep(.05,.13,cell.y);
-          }
-          if(kind==12.) {
-            pane*=vec3(.73,.88,.99);
-            wall=vec3(.62,.64,.64);
-            opening*=smoothstep(.03,.12,min(cell.x,1.-cell.x));
-          }
-        } else if(kind==13.) {
-          wall=vec3(.71,.67,.57)*(.96+.04*grain(p*.08));
-          opening=1.-smoothstep(2.8,3.1,abs(p.y-4.));
-        } else if(kind==1.) {
-          wall=mix(vec3(.39,.365,.33),vec3(.58,.56,.52),grain(vec2(p.x*.04,0.)));
-          wall*=1.-.12*detail*(1.-smoothstep(.04,.15,cell.y));
-        } else if(kind==3.) {
-          opening=step(.76,cell.y)*step(.35,cell.x);
-          wall=vec3(.36,.39,.4)*(.8+.2*sin(p.x*12.)*detail);
-        } else if(kind==6.) {
-          vec2 hex=p/vec2(3.,2.);
-          hex.x+=mod(floor(hex.y),2.)*.5;
-          vec2 a=abs(fract(hex)-.5);
-          opening=1.-smoothstep(.38,.45,max(a.x,a.y*.85+a.x*.43));
-          wall=vec3(.86,.84,.77);
-        } else if(kind==7.) {
-          opening=1.-smoothstep(2.2,2.6,abs(p.y-10.-sin(p.x*.035)*2.2));
-          pane=vec3(.055,.12,.18);
-          wall=vec3(.52,.56,.59);
-        } else if(kind==8.) {
-          wall=vec3(.71,.566,.39)*(.87+.13*cos(p.x*2.)*detail);
-        } else if(kind==9.) { opening=0.; wall=vec3(.68); }
-        glass=mix(curtain?.83:kind==9.?0.:.28,opening,detail);
-        if(kind==7. || kind==13.) glass=opening;
-        if (curtain) {
-          // Broad glass and spandrel bands stay legible after mullions fade.
-          if(kind==10. || kind==11. || kind==12.) {
-            float scale=kind==10.?42.:kind==11.?30.:36.;
-            float zone=abs(fract((p.y-22.)/scale)-.5);
-            pane*=.80+.19*smoothstep(0.,.12,zone);
-            pane+=.045*smoothstep(.28,.5,abs(fract(p.x/28.)-.5));
-            if(kind==10.) pane*=mix(vec3(.8,.97,1.),vec3(1.18,1.08,1.0),smoothstep(125.,131.,p.y));
-          }
-          float band=cos(cell.y*6.283185)*.5+.5;
-          pane*=.88+.22*smoothstep(0.,150.,p.y)+.055*band*detail;
-          if (kind==4.) {
-            vec2 diag=abs(fract(p.x/18.+vec2(p.y,-p.y)/36.)-.5);
-            glass*=smoothstep(.005,.06,min(diag.x,diag.y));
-            wall=vec3(.51,.56,.61);
-          }
-        }
-        diffuseColor.rgb=mix(wall,pane,glass)*mix(.64,1.,smoothstep(0.,2.,p.y));
-      }`).replace('#include <roughnessmap_fragment>',`
-        #include <roughnessmap_fragment>
-        roughnessFactor=mix(.78,.25,glass);`);
-  };
-  return material;
-}
+export {buildingMaterial} from './facade-material.js?v=1.5.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {

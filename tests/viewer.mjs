@@ -26,3 +26,17 @@ test('roof sampling ignores trees and preserves neutral imagery',()=>{
   const colour=roofColourOf(B,0,(x)=>x===5?[0,200,0]:[100,100,100]);
   assert.deepEqual(colour,Array(3).fill(Math.pow((100*1.12+8)/255,2.2)));
 });
+
+import {daylight} from '../lighting.js';
+test('shadow bias scales with model size and shadow resolution',()=>{
+  const small=daylight('warm',640,2048);
+  assert.equal(small.normalBias*2,daylight('warm',1280,2048).normalBias);
+  assert.equal(small.normalBias,daylight('warm',1280,4096).normalBias);
+  assert.equal(daylight('warm',5000,1024).normalBias,1.5);
+  assert.equal(daylight(null,640,2048).normalBias,1.5);
+});
+test('daylight changes sky and direct light without affecting model lighting',()=>{
+  const light=['low','high','warm'].map(p=>daylight(p,1000,2048));
+  for(const key of ['sky','sun','angle','haze']) assert.equal(new Set(light.map(l=>l[key])).size,3);
+  assert.equal(daylight(null,640,1024).sun,0xfff6ea);
+});

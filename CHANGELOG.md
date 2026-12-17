@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.5.0 — Realistic materials and lighting
+
+- Vary building finishes and group distant facade detail into broad bands. Fade roof seams as the camera pulls away.
+- Add optional view-dependent sky reflections, tune direct and ambient light for each daylight preset and scale shadow offsets to model size.
+- Exercise the ICE District scene with `python tests/materials-browser.py "$URL"` to check identification, daylight changes, reflection controls and geometry preservation.
+
+## v1.4.0 — Identification and regression checks
+
+- Separate 3D picking, gesture handling and roof sampling into smaller modules.
+- Reject cancelled touches and drags that return to their starting point.
+- Include the active view and lighting settings in the local diagnostic report. Run offline checks on pushes and pull requests.
+
 ## v1.3.0 — Downtown rendering
 
 - Combine visible building cells into one moving draw. Distant detailed meshes can use their footprint and height during motion. Preserve exact picking and comparison geometry.

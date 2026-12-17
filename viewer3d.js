@@ -1,19 +1,20 @@
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.4.0';
-import {roofColourOf,exg} from './roof-colour.js?v=1.4.0';
-import {buildingBatches} from './building-batches.js?v=1.4.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.4.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.4.0';
-import {buildingGeometry} from './building-mesh.js?v=1.4.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.4.0';
-import {paintLayers} from './terrain-paint.js?v=1.4.0';
-import { coasters, removeKit } from './structures.js?v=1.4.0';
-import { profile } from './profiles.js?v=1.4.0';
-import { projectRoutes } from './rides.js?v=1.4.0';
-import {makeBridges} from './bridge-mesh.js?v=1.4.0';
-import {collectTrees} from './tree-placement.js?v=1.4.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.4.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.4.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.4.0';
+import {daylight} from './lighting.js?v=1.5.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.5.0';
+import {roofColourOf,exg} from './roof-colour.js?v=1.5.0';
+import {buildingBatches} from './building-batches.js?v=1.5.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.5.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.5.0';
+import {buildingGeometry} from './building-mesh.js?v=1.5.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.5.0';
+import {paintLayers} from './terrain-paint.js?v=1.5.0';
+import { coasters, removeKit } from './structures.js?v=1.5.0';
+import { profile } from './profiles.js?v=1.5.0';
+import { projectRoutes } from './rides.js?v=1.5.0';
+import {makeBridges} from './bridge-mesh.js?v=1.5.0';
+import {collectTrees} from './tree-placement.js?v=1.5.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.5.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.5.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.5.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -24,15 +25,15 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.4.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.4.0';
+import * as TC from './terrain-core.js?v=1.5.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.5.0';
 
 export function createViewer() {
   return (() => {
   const el = $('view3d');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   const diagnostics = attachDiagnostics(renderer, VERSION, () => ({
-    view:look, shadows:$('shadows').value, daylight:$('daylight').value,
+    reflections:$('reflections').checked, view:look, shadows:$('shadows').value, daylight:$('daylight').value,
     compare:compareOn, buildingBatches:!!M?.batches,
     lastOrbit: M?.orbitStats,
     grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
@@ -69,7 +70,8 @@ export function createViewer() {
   const labelR = new CSS2DRenderer(); labelR.domElement.className = 'labels'; el.appendChild(labelR.domElement);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xeef3f6, 0x5f6b72, 0.75));
+  const skyLight=new THREE.HemisphereLight(0xeef3f6, 0x5f6b72, 0.75);
+  scene.add(skyLight);
   const sun = new THREE.DirectionalLight(0xfff6ea, 2.6);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 1.5;
   scene.add(sun, sun.target);
@@ -161,18 +163,26 @@ export function createViewer() {
     if (!M) return;
     const real = isReal(), preset = $('daylight').value, quality = $('shadows').value;
     const S = Math.max(M.m.width, M.m.depth);
-    const alt = (real ? { low:22, high:67, warm:31 }[preset] : 38) * Math.PI / 180;
     const az = (real ? +$('azimuth').value : 315) * Math.PI / 180;
-    sun.color.setHex(real ? { low:0xffdfb2, high:0xfff9ef, warm:0xffe1b9 }[preset] : 0xfff6ea);
-    sun.intensity = real ? 2.25 : 2.6;
     sun.castShadow = !real || quality !== 'off';
     const resolution=Math.min(renderer.capabilities.maxTextureSize,
       real && quality==='high' ? 4096 : quality==='low' || lightweight || M.preview ? 1024 : 2048);
+    const light=daylight(real ? preset : null,S,resolution);
+    const alt=light.angle*Math.PI/180;
+    sun.color.setHex(light.sun);
+    sun.intensity=light.intensity;
+    skyLight.color.setHex(light.sky);
+    skyLight.groundColor.setHex(light.ground);
+    skyLight.intensity=light.fill;
+    sun.shadow.bias=light.bias;
+    sun.shadow.normalBias=light.normalBias;
+    facadeMat.userData.reflectSky.value=$('reflections').checked;
+    facadeMat.userData.horizon.value.setHex(light.haze ?? 0xffffff);
     if (sun.shadow.mapSize.x !== resolution) {
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       sun.shadow.mapSize.set(resolution,resolution);
     }
-    scene.fog = real ? new THREE.FogExp2(0xc5d7e1,.19 / Math.max(S,800)) : null;
+    scene.fog = real ? new THREE.FogExp2(light.haze,.078 / Math.max(S,800)) : null;
     el.classList.toggle('real',real);
     dirty = true;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
@@ -1411,7 +1421,7 @@ export function createViewer() {
       }
     }
   }
-  for (const id of ['azimuth','shadows']) $(id).onchange=placeSun;
+  for (const id of ['azimuth','shadows','reflections']) $(id).onchange=placeSun;
   $('daylight').onchange=()=>{
     $('azimuth').value = $('daylight').value==='low' ? '135' : '225';
     placeSun();

@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=1.4.0">
+<link rel="stylesheet" href="./styles.css?v=1.5.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v1.4</small>
+    <span>Terraform</span><small>dev · v1.5</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -114,6 +114,7 @@
     <summary>Lighting &amp; shadows</summary>
     <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
     <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
+    <label>Sky reflections <input id="reflections" type="checkbox" checked></label>
     <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
   </details>
 
@@ -217,4 +218,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=1.4.0"></script>
+<script type="module" src="./app.js?v=1.5.0"></script>
