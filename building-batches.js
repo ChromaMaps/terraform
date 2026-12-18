@@ -28,16 +28,29 @@ export function buildingBatches(full, who) {
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(matrix);
     // Discard off-screen cells only. In-view buildings always use their original triangles.
-    let count=0,culled=0;
+    let changed=false,culled=0;
     for(const cell of cells.values()) {
-      if(!frustum.intersectsBox(cell.box)) {culled+=cell.parts.length;continue;}
+      const visible=frustum.intersectsBox(cell.box);
+      if(visible!==cell.visible) changed=true;
+      cell.visible=visible;
+      if(!visible) culled+=cell.parts.length;
+    }
+    // An unchanged visibility mask needs neither a CPU copy nor a GPU upload.
+    if(!changed) return moving;
+    let count=0;
+    for(const cell of cells.values()) {
+      if(!cell.visible) continue;
       for(const src of cell.parts) {
         output.set(src,count);
         count+=src.length;
       }
     }
     moving.setDrawRange(0,count);
-    moving.index.needsUpdate=true;
+    if(count) {
+      moving.index.clearUpdateRanges();
+      moving.index.addUpdateRange(0,count);
+      moving.index.needsUpdate=true;
+    }
     moving.boundingSphere=full.boundingSphere;
     moving.userData={cells:cells.size, simplified:0, culled, triangles:count/3, full:index.length/3};
     return moving;

@@ -40,3 +40,14 @@ test('daylight changes sky and direct light without affecting model lighting',()
   for(const key of ['sky','sun','angle','haze']) assert.equal(new Set(light.map(l=>l[key])).size,3);
   assert.equal(daylight(null,640,1024).sun,0xfff6ea);
 });
+
+import {motionScale} from '../render-budget.js';
+test('slow motion scales down once and returns to full resolution at rest',()=>{
+  const p={still:1.5,moving:.8};
+  assert.equal(motionScale(p,true,1,1.5),.8);
+  const reduced=motionScale(p,true,2,.8);
+  assert.ok(Math.abs(reduced-.6)<1e-6);
+  assert.equal(motionScale(p,true,0,reduced),reduced);
+  assert.equal(motionScale(p,false,0,reduced),1.5);
+  assert.equal(motionScale({...p,moving:.4},true,5,.4),.4);
+});

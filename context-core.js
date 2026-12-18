@@ -1,11 +1,11 @@
-import {newYork} from './world-buildings.js?v=2.1.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=2.1.0';
-import {RequestCache} from './request-cache.js?v=2.1.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.1.0';
-import { plateauBuildings } from './plateau.js?v=2.1.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=2.1.0';
-import { supportRuns } from './infrastructure.js?v=2.1.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.1.0';
+import {newYork} from './world-buildings.js?v=2.2.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=2.2.0';
+import {RequestCache} from './request-cache.js?v=2.2.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.2.0';
+import { plateauBuildings } from './plateau.js?v=2.2.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=2.2.0';
+import { supportRuns } from './infrastructure.js?v=2.2.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.2.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -16,8 +16,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=2.1.0';
-import { ChunkedSource } from './chunked-source.js?v=2.1.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=2.2.0';
+import { ChunkedSource } from './chunked-source.js?v=2.2.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -208,7 +208,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.1.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.2.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -383,9 +383,11 @@ async function alternateBuildings(z,x,y) {
   return tileCache.get(key);
 }
 
-export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null } = {}) {
-  const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const [tiles, city, plateau, alberta, inventory, nyc] = await Promise.all([
+// Footprints and municipal models depend on the extent only. Start the
+// downloads while elevation is pending, then place them on the final grid.
+export async function buildingSources(g) {
+  const loc=localizer(g);
+  return Promise.all([
     Promise.all(tileRange(g, 14).map(async ([z,x,y]) => {
       const [vt, osm] = await Promise.all([overtureTile(z,x,y), openFreeMapTile(z,x,y)]);
       const alternate=!osm?.layers.building && !vt?.layers.building ? await alternateBuildings(z,x,y) : null;
@@ -393,6 +395,11 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
     })),
     cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc), newYork(g,gridCorners(g))
   ]);
+}
+
+export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null, sources = null } = {}) {
+  const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
+  const [tiles, city, plateau, alberta, inventory, nyc] = await (sources || buildingSources(g));
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
   // building parts (towers, spires, domes, wings with their own heights and roofs), by building

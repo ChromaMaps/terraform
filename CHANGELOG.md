@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0 — Manual exploration and rendering performance
+
+- Remove Auto-load, automatic region changes at edges and zoom-triggered neighbourhood requests. Explore opens one neighbourhood. Use Load here to move it.
+- Start building source downloads alongside terrain work. Preserve the cached site path.
+- Reuse unchanged visibility buffers, locator draws, tree bounds and instance placement. Hide trees without replacing the loaded buildings.
+- Skip idle camera updates and reuse shadows when the scene stays the same. Lower moving resolution after consecutive slow frames and restore still resolution when movement ends.
+
 ## v2.1.0 — Explore
 
 - Add a separate Explore tab with a north-up map. Keep the original map selection when exploring another area.

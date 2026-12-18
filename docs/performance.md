@@ -12,7 +12,9 @@ Build a model, orbit it for several seconds, and open **… → Performance**. *
 
 ## Rendering choices
 
-The viewer keeps full-resolution terrain and buildings available for identification. When a dense scene moves, it tests 160 m cells against the camera view. Each cell includes the complete bounds of its buildings. A single indexed draw gathers the visible cells. A surveyed city mesh can temporarily use a flat extrusion of its mapped footprint if its projected bounding diagonal is below 96 rendering pixels and the extrusion uses fewer than half as many triangles. Marked landmarks keep their detailed geometry. These substitutions can briefly flatten roof steps. They never change saved data. Perspective uses camera distance and orthographic uses zoom. Comparison and settled rendering use the original indices.
+The viewer keeps full-resolution terrain and buildings available for identification. When a dense scene moves, it tests 160 m cells against the camera view. Each cell includes the complete bounds of its buildings. Only a change in visible cells requires rewriting the building index buffer. Visible buildings keep their original triangles. Picking, comparison and settled rendering use the original indices.
+
+After two consecutive moving frame intervals over 50 ms, Terraform reduces the moving pixel ratio by up to 25% for the rest of that movement. The normal still ratio returns when the view settles. This trades temporary image sharpness for fewer shaded pixels. Movement alone does not invalidate cached shadows. Changes to scene objects, lighting or tree detail still refresh shadows.
 
 ## Repeatable checks
 

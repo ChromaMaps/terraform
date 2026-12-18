@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     print('Loaded',p.evaluate('terraform.viewer.model.cityStats'))
     assert p.evaluate("""()=>{
       window.m=terraform.viewer.model;window.first=m.bld;
-      return document.body.classList.contains('exploring') && !autoLoad.checked && !locator.hidden;
+      return document.body.classList.contains('exploring') && !document.querySelector("#autoLoad") && !locator.hidden;
     }""")
     click('[data-look=realistic]')
     render()
@@ -38,9 +38,8 @@ with sync_playwright() as pw:
     p.set_viewport_size({'width':390,'height':844})
     render()
     if len(sys.argv)>2: p.screenshot(path=sys.argv[2]+'/phone21.png')
-    click('#autoLoad')
     click('[data-mode="3d"]')
-    assert p.evaluate("!autoLoad.checked && locator.hidden && m===terraform.viewer.model")
+    assert p.evaluate("locator.hidden && m===terraform.viewer.model")
     click('[data-mode=map]')
     assert p.input_value('#wNum')=='640'
     assert not errors,errors

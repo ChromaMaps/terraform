@@ -1,4 +1,4 @@
-"""Exercise the regional Paris landmark, terrain switch and automatic frame crossing."""
+"""Exercise the regional Paris landmark, terrain switch and manual navigation at the edge."""
 import shutil
 import sys
 from playwright.sync_api import sync_playwright
@@ -25,16 +25,16 @@ with sync_playwright() as pw:
     click('#fineTerrain')
     p.wait_for_function('m.cityFine===false && !m.patchMesh')
     click("[data-mode=explore]")
-    click("#autoLoad")
+    assert not p.locator("#autoLoad").count()
+    p.evaluate("window.pinned=m.bld;true")
     for i in range(4):
         click('[data-step="1,0"]')
     p.mouse.move(680,340)
     p.mouse.down(button='right')
     p.mouse.move(285,340,steps=2)
     p.mouse.up(button='right')
-    p.wait_for_function('terraform.viewer.model!==m && !!terraform.viewer.model.ctx')
-    p.wait_for_function('!!terraform.viewer.model.cityActive')
-    assert p.evaluate("terraform.grid.frame.lon>2.32 && !terraform.viewer.model.patchMesh && !m.patchMesh && !m.cityActive")
+    p.wait_for_timeout(1000)
+    assert p.evaluate("terraform.viewer.model===m && m.cityWanted.key==='0,0' && m.bld===pinned")
     assert not errors,errors
-    print('Continued east',p.evaluate('[location.hash,terraform.viewer.model.cityStats]'))
+    print('Paris stayed pinned at the edge')
     browser.close()

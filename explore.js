@@ -1,12 +1,5 @@
-import {neighbourhood,SIDE} from './city-stream.js?v=2.1.0';
-import {paintLayers} from './terrain-paint.js?v=2.1.0';
-
-// A zoom or orbit alone must never clear a loaded neighbourhood. Only an
-// explicit request or enabled following can replace the selected area.
-export function selectedArea(grid,x,z,span,wanted,follow,loadHere) {
-  if(wanted && !follow && !loadHere) return wanted;
-  return neighbourhood(grid,x,z,loadHere?960:span,loadHere?null:wanted) || wanted;
-}
+import {SIDE} from './city-stream.js?v=2.2.0';
+import {paintLayers} from './terrain-paint.js?v=2.2.0';
 
 export function mapPosition(width,depth,x,z) {
   const size=Math.max(width,depth);
@@ -19,7 +12,7 @@ export function locator(canvas,move) {
   const ctx=canvas.getContext('2d'), size=canvas.width;
   const base=document.createElement('canvas');
   base.width=base.height=size;
-  let current=null, span=0;
+  let current=null, span=0, last;
   canvas.onclick=e=>{
     if(!span) return;
     const r=canvas.getBoundingClientRect();
@@ -34,8 +27,12 @@ export function locator(canvas,move) {
     ctx.strokeRect(size/2+area.x*size/span-side/2,size/2+area.z*size/span-side/2,side,side);
   }
   return (model,target)=>{
-    if(!model) {current=null;span=0;return;}
+    if(!model) {current=null;last=null;span=0;return;}
     const {width,depth}=model.m, lines=model.ctx?.lines;
+    const x=target.x,z=target.z,active=model.cityActive,wanted=model.cityWanted?.key;
+    if(last && current===lines && last.x===x && last.z===z &&
+       last.active===active && last.wanted===wanted) return;
+    last={x,z,active,wanted};
     span=Math.max(width,depth);
     if(current!==lines) {
       current=lines;

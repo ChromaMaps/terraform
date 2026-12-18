@@ -1,24 +1,20 @@
 # Explore a neighbourhood
 
-[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.1.0&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
+[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.2.0&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
 
 1. The square on the mini map shows the detailed area. The dot marks the centre of your view.
 2. Tap the mini map or right-drag the scene to move. On a touchscreen, pan with two fingers. Zoom freely. Buildings and roofs stay in place.
 3. Select **Load here** to move the detailed area. A dashed square marks the requested area. Click a building to see available names, addresses and heights.
 4. Switch to **3D** to hide Explore. **Overview** releases the detailed area. **Map** returns to your original frame.
 
-## Optional automatic loading
-
-Turn on **Auto-load** to replace the neighbourhood as you pan. Leaving Explore switches this off. Near the outer 13% of the region, releasing a pan can request another region centred at the camera target. Desktop arrows move 512 m and can also trigger this at an edge. The old scene stays visible during terrain loading. Buildings may take a few seconds to return after the new terrain appears. Each move can use data and recent-site storage.
-
 ## How it works
 
-1. A frame over 5 km on either axis starts with regional terrain. Once the final context is ready, approaching a visible span of 1,450 m requests a 1,536 m square around the camera target. Above 1,900 m the current neighbourhood stays pinned even when Auto-load is on. The span is estimated at the target, so an oblique view can show ground beyond the loaded square.
-2. With Auto-load, centres normally move in 512 m steps. A 340 m margin around each centre reduces swaps when panning back and forth. A 180 ms delay coalesces target changes. Only one request runs at once. Superseded requests may finish but cannot install their results.
+1. Explore opens a single 1,536 m square of detail. A regular 3D build over 5 km on either axis starts with regional terrain. Select **Zoom to city** for the first neighbourhood. Pan, zoom and arrow movements leave the selection unchanged, including at the edge of the region.
+2. **Load here** snaps to a 512 m grid and keeps the square within the terrain where possible. To go farther, search for another place in Explore. A 180 ms delay combines rapid requests. Only one neighbourhood request runs at once. Superseded requests cannot install their results.
 3. The worker uses a 4 m working grid for placement and masking. It samples the finer local terrain where available and otherwise interpolates the original regional triangles. It reads nearby building records, roads and water masks, plus the Edmonton relative surface where available. Up to two eligible neighbourhoods are cached in worker memory per regional grid. No city packets are saved to the recent-site store.
 4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, switching to Map or returning to overview clears the active objects.
 
-Returning to the active area before a pending swap completes cancels the swap and keeps the current objects. The cache favours the two most recently used eligible areas. If loading a replacement fails, the previous area stays visible with a warning and a retry control. A successful swap can still show a change at the loaded boundary.
+Selecting **Load here** over the active area before a pending swap completes cancels the swap and keeps the current objects. The cache favours the two most recently used eligible areas. If loading a replacement fails, the previous area stays visible with a warning and a retry control. A successful swap can still show a change at the loaded boundary.
 
 The viewer waits up to 450 ms during an ongoing drag before triangulating replacement buildings. Tree colour, estimated canopy variation and selection under the density cap use projected cell coordinates. A tree in the overlap keeps its variation when the grid moves. Changes to coverage, canopy detection and the number of competing trees can still affect which trees appear.
 

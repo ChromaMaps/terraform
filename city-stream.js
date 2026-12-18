@@ -1,15 +1,14 @@
 // All offsets are east/south metres in the *existing* regional UTM grid.
-// Leave overlap between requests and use different enter/exit thresholds.
+// Snap explicit requests to overlapping squares within the terrain.
 export const SIDE=1536, STRIDE=512;
-export function neighbourhood(g,x,z,span,previous) {
-  if(![x,z,span].every(Number.isFinite) || span>(previous?1900:1450)) return null;
+export function neighbourhood(g,x,z) {
+  if(!Number.isFinite(x) || !Number.isFinite(z)) return null;
   const halfW=(g.nx-1)*g.cell/2, halfD=(g.ny-1)*g.cell/2;
   if(Math.abs(x)>halfW || Math.abs(z)>halfD ||
      (g.frame.shape==='circle' && Math.hypot(x,z)>halfW)) return null;
   const axis=(v,half)=>Math.sign(v)*Math.min(Math.abs(Math.round(v/STRIDE)*STRIDE),
     Math.max(0,Math.floor((half-SIDE/2)/4)*4));
   const cx=axis(x,halfW), cz=axis(z,halfD);
-  if(previous && Math.abs(previous.x-x)<340 && Math.abs(previous.z-z)<340) return previous;
   return {x:cx,z:cz,key:cx+','+cz};
 }
 

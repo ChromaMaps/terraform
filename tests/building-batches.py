@@ -35,6 +35,10 @@ with sync_playwright() as pw:
       ortho.zoom=5;
       ortho.updateProjectionMatrix();
       const near=batches.select(ortho,600).drawRange.count;
+      const version=batches.select(ortho).index.version;
+      if(batches.select(ortho).index.version!==version) throw Error('Redundant upload');
+      view(800,300);
+      if(batches.select(camera).index.version===version) throw Error('Stale visibility mask');
       const views=[view(0,30),view(0,300),view(800,300),view(0,1800),view(0,-100)];
       batches.dispose();
       return [views,far,near,original.every((v,i)=>geo.index.array[i]===v),

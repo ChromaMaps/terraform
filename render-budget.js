@@ -65,3 +65,11 @@ export function overviewIndices({nx,ny,z},fullCount) {
   }
   return n===count ? out : null;
 }
+
+// Reduce only the moving framebuffer after sustained slow frames. Hold the
+// smaller size until the camera settles to avoid repeated buffer allocations.
+export function motionScale(pixels,moving,slowFrames,current) {
+  if(!moving) return pixels.still;
+  if(slowFrames<2) return Math.min(current,pixels.moving);
+  return Math.min(pixels.moving,Math.max(.5,pixels.moving*.75));
+}

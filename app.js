@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=2.1.0';
-import * as TC from './terrain-core.js?v=2.1.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.1.0';
-import { bindPipes } from './map-tools.js?v=2.1.0';
-import { createViewer } from './viewer3d.js?v=2.1.0';
+import {regional,regionPlan} from './regional.js?v=2.2.0';
+import * as TC from './terrain-core.js?v=2.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.2.0';
+import { bindPipes } from './map-tools.js?v=2.2.0';
+import { createViewer } from './viewer3d.js?v=2.2.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=2.1.0';
+import { ChunkedSource } from './chunked-source.js?v=2.2.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -348,7 +348,7 @@ function stepUI(id, state, detail) {
   li.classList.remove('run', 'done', 'err'); li.classList.add(state);
   if (detail != null) li.querySelector('small').textContent = detail;
   if (document.body.classList.contains('mode3d') && building) {
-    const what = building.recenter?'Loading adjacent region':building?.hi ? 'Building at High detail' : 'Preview shown';
+    const what = building?.hi ? 'Building at High detail' : 'Preview shown';
     if (id === 'read' && state === 'run') V.status(`${what} · reading terrain… ${detail || ''}`);
     if (id === 'mesh' && state === 'run') V.status(`${what} · building the model…`);
   }
@@ -366,7 +366,7 @@ $('buildBtn').onclick = () => build();
 try { $('fastSrc').checked = localStorage.getItem('terraform.fastSource') !== '0'; } catch { $('fastSrc').checked = true; }
 $('fastSrc').onchange = () => { try { localStorage.setItem('terraform.fastSource', $('fastSrc').checked ? '1' : '0'); } catch {} };
 // keepView: rebuild from the 3D view (High detail) without the preview, keeping the camera.
-async function build({ maxCells: forceCells, keepView = false, recenter=false, explore=false, target=null } = {}) {
+async function build({ maxCells: forceCells, keepView = false, explore=false, target=null } = {}) {
   if (building) return;
   const f = target || frame;
   const exploreMode=explore || (keepView && isExploring());
@@ -377,9 +377,9 @@ async function build({ maxCells: forceCells, keepView = false, recenter=false, e
     if(V.model) V.status('Opening Explore…');
   }
   V.diagnostics.record('build');
-  building = f; f.recenter=recenter; f.hi = recenter?!!V.model.g.frame.hi:keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
+  building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
 
-  $('buildPnl').classList.toggle('hidden',recenter); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
+  $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `${fmt(f.width)} m across` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
   document.querySelectorAll('#steps li:not(.later)').forEach(li => { li.className = ''; li.querySelector('small').textContent = ''; });
   let current = 'find';
@@ -387,8 +387,8 @@ async function build({ maxCells: forceCells, keepView = false, recenter=false, e
     const coverage = lastCov && lastCov.key === frameKey(f) ? lastCov.c : undefined;
     const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
-    if (keepView) V.status(recenter?'Loading adjacent region…':'Building at High detail…');
-    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, preview: !keepView && !explore, recenter, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    if (keepView) V.status('Building at High detail…');
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, preview: !keepView && !explore, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.diagnostics.record('preview');
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
@@ -396,8 +396,6 @@ async function build({ maxCells: forceCells, keepView = false, recenter=false, e
       const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
       previewShown = true; setMode('3d');
     });
-    // A pending edge request must not take the user back into Explore.
-    if(recenter && (!isExploring() || !$('autoLoad').checked)) return;
     window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z);
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + 30 m` : g.source;
@@ -410,7 +408,7 @@ async function build({ maxCells: forceCells, keepView = false, recenter=false, e
     const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
-    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, recenter, savedImagery });
+    V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
     V.diagnostics.record('terrain');
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     setupCompare(g, f); setupHigh(g, maxCells);
@@ -479,15 +477,6 @@ function exploreAt(lat,lon) {
   return build({explore:true,target});
 }
 hooks.exploreAt=exploreAt;
-hooks.advance=async(lat,lon)=>{
-  if(building || !V.model) return;
-  const previous=V.model.g.frame;
-  const target=TC.makeFrame({...previous,lat,lon});
-  await build({target,keepView:true,recenter:true,maxCells:previous.hi?HIGH_CELLS():maxCellsFor()});
-  if(isExploring() && $('autoLoad').checked && V.model.g.frame===previous) {
-    V.status('Could not extend the region. Try moving again.',4000);
-  }
-};
 $('focusSite').onclick=()=>{
   if (!V.model || building) return;
   const {lat,lon}=V.focusPoint();

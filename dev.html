@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=2.1.0">
+<link rel="stylesheet" href="./styles.css?v=2.2.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v2.1</small>
+    <span>Terraform</span><small>dev · v2.2</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -51,7 +51,7 @@
     <input id="hRange" type="range" min="500" max="20000" step="50" aria-label="Height in metres">
   </div>
 
-  <p class="hint" id="regionalHint" hidden>Regional view · terrain, imagery, roads and water. Zoom in after building to load nearby buildings and trees.</p>
+  <p class="hint" id="regionalHint" hidden>Regional view · terrain, imagery, roads and water. Choose Zoom to city after building to load nearby buildings and trees.</p>
   <h4>Detail</h4>
   <div class="seg full" role="group" aria-label="Model detail">
     <button type="button" data-detail="standard" class="on" title="Up to about 1000 cells across">Standard</button>
@@ -109,7 +109,7 @@
   <div id="locatorBody">
     <div id="locatorMap"><canvas id="miniMap" width="360" height="360" aria-label="North-up map. Click to pan or use the direction buttons."></canvas><b>N ↑</b></div>
     <div id="mapLegend"><span>Loaded area</span><span>View centre</span></div>
-    <div id="exploreActions"><label><input id="autoLoad" type="checkbox"> Auto-load</label><button type="button" id="loadHere">Load here</button></div>
+    <div id="exploreActions"><button type="button" id="loadHere">Load here</button></div>
     <small id="exploreHint">Pan or click the map, then load here.</small>
   </div>
 </section><div id="info3d" class="hidden"></div></div>
@@ -240,4 +240,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=2.1.0"></script>
+<script type="module" src="./app.js?v=2.2.0"></script>

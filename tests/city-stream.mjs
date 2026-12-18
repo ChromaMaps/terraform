@@ -4,15 +4,14 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {neighbourhood,cityGrid,placeCity,cityQueue,cityExclusions} from '../city-stream.js';
 
 const region={nx:301,ny:301,cell:20,frame:{shape:'rect'}};
-test('zoom hysteresis and pan overlap respect terrain boundaries',()=>{
-  assert.equal(neighbourhood(region,0,0,1451),null);
-  const first=neighbourhood(region,0,0,1450);
-  assert.equal(neighbourhood(region,330,0,1800,first),first);
-  assert.equal(neighbourhood(region,341,0,1800,first).key,'512,0');
-  assert.equal(neighbourhood(region,341,0,1901,first),null);
-  assert.equal(neighbourhood(region,2999,0,800).x,2232);
-  assert.equal(neighbourhood(region,3001,0,800),null);
-  assert.equal(neighbourhood({...region,frame:{shape:'circle'}},2200,2200,800),null);
+test('manual neighbourhoods snap to the grid and stop at terrain boundaries',()=>{
+  assert.equal(neighbourhood(region,0,0).key,'0,0');
+  assert.equal(neighbourhood(region,255,0).key,'0,0');
+  assert.equal(neighbourhood(region,257,0).key,'512,0');
+  assert.equal(neighbourhood(region,NaN,0),null);
+  assert.equal(neighbourhood(region,2999,0).x,2232);
+  assert.equal(neighbourhood(region,3001,0),null);
+  assert.equal(neighbourhood({...region,frame:{shape:'circle'}},2200,2200),null);
 });
 
 test('working grid follows both terrain triangles, keeps holes and leaves the parent unchanged',()=>{
