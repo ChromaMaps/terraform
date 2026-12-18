@@ -59,11 +59,29 @@ export function buildingGeometry(B,hidden,structures,realistic) {
       const mesh=B.meshes[b],{x,z}=mesh;
       const roof=realistic && mesh.roof;
       const solids=roof ? (roof.replace?[roof]:[mesh,roof]) : [mesh];
-      for(const {p,f} of solids) for(const i of f) {
-        const k=i*3;
-        idx.push(who.length);
-        pos.push(x+p[k]/100,0,z-p[k+1]/100);
-        base.push(bb); top.push(p[k+2]/100); who.push(b);
+      // Share adjacent coplanar corners within a solid only. A crease,
+      // reversed face or separate roof still gets its own flat normals.
+      for(const {p,f} of solids) {
+        const last=new Int32Array(p.length/3).fill(-1);
+        const planes=new Float64Array(p.length);
+        for(let t=0;t<f.length;t+=3) {
+          const a=f[t]*3,second=f[t+1]*3,c=f[t+2]*3;
+          const ux=p[second]-p[a],uy=p[second+1]-p[a+1],uz=p[second+2]-p[a+2];
+          const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+          const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+          const scale=Math.max(Math.abs(nx),Math.abs(ny),Math.abs(nz)) || 1;
+          const dx=nx/scale,dy=ny/scale,dz=nz/scale;
+          for(let q=t;q<t+3;q++) {
+            const i=f[q],k=i*3;
+            if(last[i]<0 || planes[k]!==dx || planes[k+1]!==dy || planes[k+2]!==dz) {
+              planes[k]=dx; planes[k+1]=dy; planes[k+2]=dz;
+              last[i]=who.length;
+              pos.push(x+p[k]/100,0,z-p[k+1]/100);
+              base.push(bb); top.push(p[k+2]/100); who.push(b);
+            }
+            idx.push(last[i]);
+          }
+        }
       }
       continue;
     }
@@ -108,7 +126,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
   const Index=who.length>65535 ? Uint32Array : Uint16Array;
   geo.setIndex(new THREE.BufferAttribute(new Index(idx),1));
 
-  geo.setAttribute('rcol', new THREE.BufferAttribute(new Float32Array(pos.length).fill(1), 3));
+  geo.setAttribute('rcol', new THREE.BufferAttribute(new Uint16Array(pos.length).fill(65535), 3, true));
   // One byte per vertex. Keep finishes stable during movement and layer changes.
   const finish=new Uint8Array(who.length);
   const tones=Uint8Array.from(B.base,(_,b)=>{
@@ -127,5 +145,5 @@ export function buildingGeometry(B,hidden,structures,realistic) {
   }
   geo.setAttribute('finishTone',new THREE.BufferAttribute(finish,1,true));
   geo.setAttribute('details',new THREE.BufferAttribute(details,3));
-  return {geo,base:new Float32Array(base),top:new Float32Array(top),who:new Uint32Array(who)};
+  return {geo,base:new Float32Array(base),top:new Float32Array(top),who:B.base.length<=65536?new Uint16Array(who):new Uint32Array(who)};
 }

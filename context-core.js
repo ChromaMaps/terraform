@@ -1,11 +1,11 @@
-import {newYork} from './world-buildings.js?v=2.2.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=2.2.0';
-import {RequestCache} from './request-cache.js?v=2.2.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.2.0';
-import { plateauBuildings } from './plateau.js?v=2.2.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=2.2.0';
-import { supportRuns } from './infrastructure.js?v=2.2.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.2.0';
+import {newYork} from './world-buildings.js?v=2.3.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=2.3.0';
+import {RequestCache} from './request-cache.js?v=2.3.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.3.0';
+import { plateauBuildings } from './plateau.js?v=2.3.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=2.3.0';
+import { supportRuns } from './infrastructure.js?v=2.3.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.3.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -16,8 +16,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=2.2.0';
-import { ChunkedSource } from './chunked-source.js?v=2.2.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=2.3.0';
+import { ChunkedSource } from './chunked-source.js?v=2.3.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -208,7 +208,7 @@ export async function structures(g, { dsm } = {}) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.2.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.3.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     (async () => {                                                   // Overture base: infrastructure
       for (const [z, x, y] of tileRange(g, 13)) {
@@ -661,8 +661,11 @@ async function pipelineLines(g) {
   const src = await pipelinesSource(); if (!src) return [];
   const h = await src.getHeader(), z = Math.min(14, h.maxZoom);
   const out = [];
-  for (const [zz, x, y] of tileRange(g, z)) {
-    const r = await src.getZxy(zz, x, y).catch(() => null); if (!r) continue;
+  const tiles=await mapLimited(tileRange(g,z),4,async ([zz,x,y])=>({
+    zz,x,y,r:await src.getZxy(zz,x,y).catch(()=>null)
+  }));
+  for (const {zz,x,y,r} of tiles) {
+    if(!r) continue;
     const vt = new VectorTile(new Pbf(new Uint8Array(r.data)));
     for (const layer of Object.values(vt.layers)) for (let k = 0; k < layer.length; k++) {
       const f = layer.feature(k); if (f.type !== 2) continue;      // lines only

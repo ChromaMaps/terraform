@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=2.2.0';
+import {noise} from './surface-noise.js?v=2.3.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
   const { z,nx,ny,cell } = g;
-  const ao = new Float32Array(z.length).fill(1);
+  const ao = new Uint8Array(z.length).fill(255);
   for (let y=1; y<ny-1; y++) for (let x=1; x<nx-1; x++) {
     const i = y*nx+x;
     let sum = 0;
@@ -15,9 +15,9 @@ export function terrainShade(g) {
       const d = z[i-r]+z[i+r]+z[i-r*nx]+z[i+r*nx]-4*z[i];
       if (d>0) sum += Math.min(.1, .09*d/(cell*r));
     }
-    ao[i] -= sum;
+    ao[i]=Math.round(255*(1-sum));
   }
-  return new THREE.BufferAttribute(ao,1);
+  return new THREE.BufferAttribute(ao,1,true);
 }
 
 export function groundMaterial() {
@@ -35,16 +35,17 @@ export function groundMaterial() {
         vec4 layer=texture2D(cover,groundUV);
         vec4 orthoPhoto=texture2D(aerial,photoUV);
         vec2 p=site.xz;
-        float patches=grain(p*.095), fine=grain(p*1.9);
+        float patches=grain(p*.095);
         float rock=smoothstep(.08,.34,slope+.06*(patches-.5));
         vec3 soil=mix(vec3(.19,.119,.073),vec3(.145,.214,.081),smoothstep(.18,.47,patches));
         soil=mix(soil,vec3(.235,.218,.196),rock);
         if(usePhoto && orthoPhoto.a>.5) soil=mix(soil,orthoPhoto.rgb,.85);
         float wet=step(layer.r+.09,layer.b)*step(layer.g+.015,layer.b)*layer.a;
         float nearMix=1.-smoothstep(300.,1400.,length(vViewPosition));
+        float fine=nearMix>0. || wet>0. ? grain(p*1.9) : .5;
         vec3 baseColour=mix(soil,layer.rgb,layer.a);
         baseColour*=sky*(.87+.17*patches+.15*(fine-.5)*nearMix);
-        float waves=grain(vec2(p.x*1.4,p.y*.34)+patches*3.);
+        float waves=wet>0. ? grain(vec2(p.x*1.4,p.y*.34)+patches*3.) : .5;
         float fresnel=pow(1.-abs(dot(normalize(cameraPosition-site),vec3(0.,1.,0.))),3.);
         vec3 river=mix(vec3(.027,.125,.146),vec3(.33,.56,.68),.14+.68*fresnel+.14*waves);
         diffuseColor.rgb=mix(baseColour,river,wet);`)
@@ -61,7 +62,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=2.2.0';
+export {buildingMaterial} from './facade-material.js?v=2.3.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {

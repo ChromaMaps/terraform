@@ -1,18 +1,31 @@
 // Local, bounded counters. No URLs, coordinates, stack traces or provider payloads.
+// Count distinct backing buffers in the primary terrain mesh packet.
+export function meshBytes(mesh) {
+  const buffers=new Set();
+  let bytes=0;
+  for(const a of Object.values(mesh || {})) {
+    if(!ArrayBuffer.isView(a) || buffers.has(a.buffer)) continue;
+    bytes+=a.buffer.byteLength;
+    buffers.add(a.buffer);
+  }
+  return bytes;
+}
+
 export function monitor(clock = () => performance.now()) {
   const events = [], intervals = [];
-  let started, previous, builds = 0, failures = 0, losses = 0, terrainMs = null;
+  let started, previous, builds = 0, failures = 0, losses = 0, terrainMs = null, contextMs = null;
   function record(kind) {
     if (kind === 'build') {
       started = clock();
       intervals.length = 0;
       previous = undefined;
-      terrainMs = null;
+      terrainMs = contextMs = null;
     }
     if (kind === 'terrain') {
       builds++;
       terrainMs = Math.round(clock() - started);
     }
+    if (kind === 'context' && started!=null && contextMs==null) contextMs=Math.round(clock()-started);
     if (kind === 'build failed') failures++;
     if (kind === 'graphics lost') losses++;
     events.push({kind, ms: Math.round(clock())});
@@ -27,7 +40,7 @@ export function monitor(clock = () => performance.now()) {
   }
   function snapshot() {
     const sorted = [...intervals].sort((a,b) => a-b);
-    return {builds, failures, losses, terrainMs, samples: sorted.length,
+    return {builds, failures, losses, terrainMs, contextMs, samples: sorted.length,
       p95Ms: sorted[Math.ceil(sorted.length * .95)-1] ?? null, events: events.slice()};
   }
   return {record, frame, snapshot};
@@ -64,9 +77,11 @@ export function attachDiagnostics(renderer, version, sceneStats) {
     const s = snapshot();
     panel.querySelector('output').textContent = [
       `Builds ${s.builds} · Failed ${s.failures} · GL losses ${s.losses}`,
-      `Terrain ${s.terrainMs ?? '–'} ms · Orbit p95 ${s.p95Ms ?? '–'} ms`,
+      `Terrain ${s.terrainMs ?? '–'} ms · Layers ${s.contextMs ?? '–'} ms`,
+      `Orbit p95 ${s.p95Ms ?? '–'} ms`,
       `${s.triangles.toLocaleString()} triangles · ${s.calls} draws`,
       `${s.geometries} geometries · ${s.textures} textures`,
+      `Terrain buffers ${(s.terrainBytes/1048576).toFixed(1)} MiB`,
       s.heapMiB == null ? 'JS heap unavailable' : `JS heap ≈ ${s.heapMiB} MiB`
     ].join('\n');
   }

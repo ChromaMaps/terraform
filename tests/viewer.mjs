@@ -51,3 +51,11 @@ test('slow motion scales down once and returns to full resolution at rest',()=>{
   assert.equal(motionScale(p,false,0,reduced),1.5);
   assert.equal(motionScale({...p,moving:.4},true,5,.4),.4);
 });
+
+test('prolonged stalls trim moving pixels without oscillating or reducing still detail',()=>{
+  const p={still:2,moving:.8};
+  const low=motionScale(p,true,2,.8,2);
+  assert.equal(low,.5);
+  assert.equal(motionScale(p,true,3,low,0),low);
+  assert.equal(motionScale(p,false,0,low,0),2);
+});

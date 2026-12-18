@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=2.2.0';
-import * as TC from './terrain-core.js?v=2.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.2.0';
-import { bindPipes } from './map-tools.js?v=2.2.0';
-import { createViewer } from './viewer3d.js?v=2.2.0';
+import {regional,regionPlan} from './regional.js?v=2.3.0';
+import * as TC from './terrain-core.js?v=2.3.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.3.0';
+import { bindPipes } from './map-tools.js?v=2.3.0';
+import { createViewer } from './viewer3d.js?v=2.3.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=2.2.0';
+import { ChunkedSource } from './chunked-source.js?v=2.3.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -328,7 +328,20 @@ document.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => {
 });
 
 // Hillshade with a gentle height tint, as an image the size of the grid.
-function hillshadeCanvas(g, hs, z, cv = document.createElement('canvas')) {
+function hillshadeCanvas(g, hs, z) {
+  // Most models never display Hillshade or Change. Allocate their canvases on demand.
+  let canvas;
+  return () => {
+    if(!canvas) {
+      canvas=paintHillshade(g,hs,z);
+      hs=null;
+    }
+    return canvas;
+  };
+}
+
+function paintHillshade(g,hs,z) {
+  const cv=document.createElement('canvas');
   cv.width = g.nx; cv.height = g.ny;
   const ctx = cv.getContext('2d'), im = ctx.createImageData(g.nx, g.ny);
   for (let k = 0; k < hs.length; k++) {
@@ -388,7 +401,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
     if (keepView) V.status('Building at High detail…');
-    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, preview: !keepView && !explore, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, surface:V.requestedSurface(), preview: !keepView && !explore, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.diagnostics.record('preview');
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });

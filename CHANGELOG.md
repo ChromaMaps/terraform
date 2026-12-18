@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.3.0 — Terrain and downtown performance
+
+- Overlap surface, building and map layer downloads with ground loading. Keep surface placement tied to the final terrain mask. Reuse saved elevation buffers.
+- Speed up Horn hillshade and regular grid construction. Create hillshade canvases on demand. Prepare first-drag indices and terrain bounds in the worker.
+- Pack rendering attributes and reuse coplanar vertices of surveyed buildings while keeping creases, triangle ownership and elevation precision.
+- Reduce moving resolution further on sustained stalls. Add initial layer timing and primary terrain buffer size to Performance and diagnostics exports.
+
 ## v2.2.0 — Manual exploration and rendering performance
 
 - Remove Auto-load, automatic region changes at edges and zoom-triggered neighbourhood requests. Explore opens one neighbourhood. Use Load here to move it.

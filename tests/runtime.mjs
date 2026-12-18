@@ -117,7 +117,21 @@ test('comparison reuses connectivity only across identical coverage',()=>{
   }
 });
 
-import {monitor} from '../diagnostics.js';
+import {monitor,meshBytes} from '../diagnostics.js';
+test('mesh memory counts shared storage once and first layer timing resets per build',()=>{
+  const a=new Float32Array(24);
+  assert.equal(meshBytes({a,uv:a.subarray(3),index:new Uint16Array(6),bounds:{}}),108);
+  let now=0;
+  const log=monitor(()=>now);
+  log.record('build');
+  now=100;
+  log.record('context');
+  now=200;
+  log.record('context');
+  assert.equal(log.snapshot().contextMs,100);
+  log.record('build');
+  assert.equal(log.snapshot().contextMs,null);
+});
 test('performance counters exclude pauses and bound event history',()=>{
   let now=0;
   const log=monitor(()=>now);

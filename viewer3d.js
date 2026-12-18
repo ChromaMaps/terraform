@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=2.2.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.2.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.2.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.2.0';
-import {regional} from './regional.js?v=2.2.0';
-import {daylight} from './lighting.js?v=2.2.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.2.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.2.0';
-import {buildingBatches} from './building-batches.js?v=2.2.0';
-import {attachDiagnostics} from './diagnostics.js?v=2.2.0';
-import {motionIndices,renderBudget,motionScale} from './render-budget.js?v=2.2.0';
-import {buildingGeometry} from './building-mesh.js?v=2.2.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.2.0';
-import {paintLayers} from './terrain-paint.js?v=2.2.0';
-import { coasters, removeKit } from './structures.js?v=2.2.0';
-import { profile } from './profiles.js?v=2.2.0';
-import { projectRoutes } from './rides.js?v=2.2.0';
-import {makeBridges} from './bridge-mesh.js?v=2.2.0';
-import {collectTrees} from './tree-placement.js?v=2.2.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.2.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.2.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.2.0';
+import {locator} from './explore.js?v=2.3.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.3.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.3.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.3.0';
+import {regional} from './regional.js?v=2.3.0';
+import {daylight} from './lighting.js?v=2.3.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.3.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.3.0';
+import {buildingBatches} from './building-batches.js?v=2.3.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.3.0';
+import {renderBudget,motionScale} from './render-budget.js?v=2.3.0';
+import {buildingGeometry} from './building-mesh.js?v=2.3.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.3.0';
+import {paintLayers} from './terrain-paint.js?v=2.3.0';
+import { coasters, removeKit } from './structures.js?v=2.3.0';
+import { profile } from './profiles.js?v=2.3.0';
+import { projectRoutes } from './rides.js?v=2.3.0';
+import {makeBridges} from './bridge-mesh.js?v=2.3.0';
+import {collectTrees} from './tree-placement.js?v=2.3.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.3.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.3.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.3.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.2.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.2.0';
+import * as TC from './terrain-core.js?v=2.3.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.3.0';
 
 export function createViewer() {
   return (() => {
@@ -40,7 +40,7 @@ export function createViewer() {
   const diagnostics = attachDiagnostics(renderer, VERSION, () => ({
     reflections:$('reflections').checked, view:look, shadows:$('shadows').value, daylight:$('daylight').value,
     compare:compareOn, buildingBatches:!!M?.batches,
-    lastOrbit: M?.orbitStats, city:M?.cityStats,
+    terrainBytes:meshBytes(M?.m),lastOrbit: M?.orbitStats, city:M?.cityStats,
     regional:M ? regional(M.g.frame) : false, cache:M?.g.fromStore || 'network',
     grid: M ? [M.g.nx,M.g.ny] : null, buildings: M?.ctx?.buildings?.base?.length ?? 0
   }));
@@ -230,12 +230,14 @@ export function createViewer() {
   const terrainGeo = m => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
-    geo.setAttribute('uv', m.uv ? new THREE.BufferAttribute(m.uv, 2) : M.mesh.geometry.attributes.uv);
+    geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3, m.nor instanceof Int16Array));
+    geo.setAttribute('uv', m.uv ? new THREE.BufferAttribute(m.uv, 2, m.uv instanceof Uint16Array) : M.mesh.geometry.attributes.uv);
     geo.setIndex(m.index ? new THREE.BufferAttribute(m.index, 1) : M.mesh.geometry.index);
-    geo.computeBoundingSphere(); return geo;
+    if(m.bounds) geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,m.bounds.y,0),m.bounds.r);
+    else geo.computeBoundingSphere();
+    return geo;
   };
-  const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.channel = channel; return t; };
+  const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy()); t.channel = channel; return t; };
 
   function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false, savedImagery = null } = {}) {
     const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
@@ -296,12 +298,13 @@ export function createViewer() {
   }
 
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
+  const requestedSurface=()=>layers.buildings || layers.trees ? (fineSurface()?1:2) : 0;
   async function loadContext() {
     const model = M, revision = (M.revision || 0) + 1;
     const wide=regional(model.g.frame);
     M.revision = revision; status(wide?'Loading regional roads and water…':'Loading buildings, roads and water…');
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
-    const surface = !wide && (layers.buildings || layers.trees) ? (fineSurface() ? 1 : 2) : 0;
+    const surface = wide ? 0 : requestedSurface();
     try {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model || revision !== M.revision) return;
@@ -311,6 +314,7 @@ export function createViewer() {
         paintOverlay(); composeTextures(); applyLook();
         const w=ctx.lines.stats;
         $('info3d').innerHTML+='<br>Regional · '+fmt(w.lines)+' lines · '+fmt(w.polys)+' areas · OpenStreetMap'+(ctx.lines.partial?' (partial coverage)':'');
+        diagnostics.record('context');
         status(null);
         return;
       }
@@ -332,6 +336,7 @@ export function createViewer() {
       if(b.stats?.plateau) $('info3d').innerHTML+=plateauCredit(b.stats.plateau);
       if (b.stats?.city || b.stats?.cityHeights) $('info3d').innerHTML += `<br>Edmonton rooflines (2019) · ${b.stats.city || 0} added, ${b.stats.cityHeights || 0} matched heights`;
       applyLook();
+      diagnostics.record('context');
       if (M === model && layers.trees) loadTrees();
     } catch (err) { if(M!==model || revision!==M.revision) return; console.error(err); status('Could not load buildings, roads and water', 4000); }
   }
@@ -371,9 +376,9 @@ export function createViewer() {
         mats30.model.needsUpdate=true;
       }
     }
-    if(key==='hillshade' && !mats.hillshade.map) draw(M.hsCanvas,mats.hillshade);
+    if(key==='hillshade' && !mats.hillshade.map) draw(M.hsCanvas(),mats.hillshade);
     if(compareOn && (key==='hillshade'||key==='change') && M.hs30Canvas && !mats30.hillshade.map)
-      draw(M.hs30Canvas,mats30.hillshade);
+      draw(M.hs30Canvas(),mats30.hillshade);
   }
   function paintSurface() {
     const geo = M.mesh.geometry;
@@ -644,11 +649,14 @@ export function createViewer() {
   const roofColour = () => { try { return localStorage.getItem('terraform.roofColour') !== '0'; } catch { return true; } };
   function paintRoofs() {
     const B = M?.ctx?.buildings, a = M?.bld?.geometry.attributes.rcol; if (!B || !a) return;
-    const on = roofColour() && M.imageryData, cache = new Map();
+    const on=roofColour() && !!M.imageryData;
+    if(!!a.painted===on) return;
+    a.painted=on;
+    const cache=new Map();
     for (let i = 0; i < M.bldWho.length; i++) {
       let c = null;
       if (on) { const b = M.bldWho[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b, imgAt)); c = cache.get(b); }
-      a.array[3 * i] = c ? c[0] : 1; a.array[3 * i + 1] = c ? c[1] : 1; a.array[3 * i + 2] = c ? c[2] : 1;
+      a.setXYZ(i,c?c[0]:1,c?c[1]:1,c?c[2]:1);
     }
     a.needsUpdate = true; dirty = true;
   }
@@ -1197,7 +1205,7 @@ export function createViewer() {
   function changeCanvas() {
     const { g } = M, z2 = M.cmpZ, st = stableStats(), off = chg.fix && st.n >= 500 ? st.med : 0, thr = chg.thr ?? autoThr(st);
     const cv = document.createElement('canvas'); cv.width = g.nx; cv.height = g.ny;
-    const c = cv.getContext('2d'); c.drawImage(M.hsCanvas, 0, 0, g.nx, g.ny);
+    const c = cv.getContext('2d'); c.drawImage(M.hsCanvas(), 0, 0, g.nx, g.ny);
     const im = c.getImageData(0, 0, g.nx, g.ny), d = im.data;
     for (let k = 0; k < g.z.length; k++) {
       const dz = g.z[k] - z2[k] - off; if (!(dz === dz) || Math.abs(dz) < thr) continue;
@@ -1369,7 +1377,7 @@ export function createViewer() {
   // Both display meshes share the survey attributes. Picking and analysis use the full index.
   function movingGeometry() {
     if(M.motionGeo===undefined) {
-      const indices=motionIndices(M.g);
+      const indices=M.m.motion;
       M.motionGeo=indices ? new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(indices,1)) : null;
     }
     if(M.motionGeo) {
@@ -1379,7 +1387,7 @@ export function createViewer() {
     }
     return M.motionGeo;
   }
-  let previousFrame=0,slowFrames=0,shadowPending=false,damping=false;
+  let previousFrame=0,slowFrames=0,shadowPending=false,damping=false,verySlow=0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
@@ -1394,7 +1402,8 @@ export function createViewer() {
     if (!moved && !dirty && !cameraDirty && moving===inMotion) return;
     diagnostics.frame(moving, now);
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
-    const ratio=motionScale(pixels,moving,slowFrames,renderer.getPixelRatio());
+    verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
+    const ratio=motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
     if(renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
     inMotion=moving;
     if (M) updateDetail();
@@ -1872,6 +1881,6 @@ export function createViewer() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|possible building links|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
-  return { diagnostics, setExplore, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { diagnostics, requestedSurface, setExplore, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

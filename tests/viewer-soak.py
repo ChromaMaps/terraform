@@ -27,6 +27,7 @@ with sync_playwright() as pw:
           return diagnostics.snapshot();
         }""")
         samples.append(s)
+        assert s["terrainBytes"]>0 and s["contextMs"]>=s["terrainMs"]
         print({k:v for k,v in s.items() if k!='events'}, flush=True)
         assert not (errors or s['failures'] or s['losses']), errors
     for key in ['geometries','textures']:

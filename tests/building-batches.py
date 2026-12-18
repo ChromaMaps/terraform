@@ -19,6 +19,13 @@ with sync_playwright() as pw:
         meshes:xs.map(x=>({x,z:0,p:[0,0,0,500,0,0,0,500,1000],
           f:Array(40).fill([0,1,2]).flat()}))};
       const {geo,who,top}=buildingGeometry(b,null,null,true);
+      if(who.length!==6 || geo.index.count!==240) throw Error('Coplanar reuse failed');
+      const crease=buildingGeometry({...b,meshes:xs.map(x=>({x,z:0,
+        p:[0,0,0,500,0,0,0,500,0,0,0,500],f:[0,1,2,0,1,3]}))},null,null,true);
+      if(crease.who.length!==12) throw Error('Sharp edge was merged');
+      const colour=geo.attributes.rcol;
+      colour.setXYZ(0,.3,.8,.2);
+      if(Math.abs(colour.getY(0)-.8)>.00001) throw Error('Roof colour precision');
       const pos=geo.attributes.position;
       top.forEach((y,i)=>pos.setY(i,y));
       const original=geo.index.array.slice();

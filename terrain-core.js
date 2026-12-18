@@ -1,5 +1,5 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited} from './regional.js?v=2.2.0';
-import {RequestCache} from './request-cache.js?v=2.2.0';
+import {regional,regionPlan,japan,gsiHeight,mapLimited} from './regional.js?v=2.3.0';
+import {RequestCache} from './request-cache.js?v=2.3.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -10,10 +10,10 @@ import {RequestCache} from './request-cache.js?v=2.2.0';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=2.2.0';
+import { Cog } from './cog-lite.js?v=2.3.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -450,7 +450,7 @@ export async function overviewGrid(f,{maxCells=1024,preview=false,onStep=()=>{}}
   throw Error('Regional terrain is unavailable. Try again or choose a smaller frame.');
 }
 
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast' } = {}) {
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast', onLayout } = {}) {
   if(regional(f)) return overviewGrid(f,{maxCells,onStep});
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
@@ -478,6 +478,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : useGSI ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
+  onLayout?.({nx,ny,cell,zone:f.zone,x0:f.xmin,y0:f.ymax,frame:f,tiles:tiles.map(t=>t.href)});
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
   const prog = progress(d => step('read', 'run', d));
@@ -571,11 +572,17 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 //     `cell` sets the level read: 2 m by default (a quarter of the 1 m download; crowns and roofs still show),
 //     or the grid's own cell for full detail. Sampled onto the grid's cells either way.
 //   buildZ30 — the 30 m national model (MRDEM-30), for the before / after comparison.
-export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () => {} } = {}) {
+export async function surfaceWindows(g,cell,onStep=()=>{}) {
+  const {lcc}=frameBounds(g.frame,cell*2);
+  const prog=progress(d=>onStep('surface','run',d));
+  const reads=g.tiles.map(h=>readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'),lcc,cell,prog).catch(()=>null));
+  return (await Promise.all(reads)).filter(Boolean);
+}
+
+export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep, windows } = {}) {
   if (!g.tiles?.length) return null;
-  const f = g.frame, xy = g.xy || (g.xy = cellCentres(f, g.nx, g.ny, g.cell)), { lcc } = frameBounds(f, cell * 2);
-  const prog = progress(d => onStep('surface', 'run', d));
-  const s = (await Promise.all(g.tiles.map(h => readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'), lcc, cell, prog).catch(() => null)))).filter(Boolean);
+  const xy=g.xy || (g.xy=cellCentres(g.frame,g.nx,g.ny,g.cell));
+  const s=await (windows ?? surfaceWindows(g,cell,onStep));
   if (!s.length) return null;
   const dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s);
   for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
@@ -613,22 +620,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-// Horn hillshade, 0..1 (NaN outside data). Azimuth and altitude in degrees.
-export function hillshade(g, { azimuth = 315, altitude = 45, exaggeration = 1, z = g.z } = {}) {
-  const { nx, ny, cell } = g, out = new Float32Array(nx * ny).fill(NaN);
-  const az = (360 - azimuth + 90) * Math.PI / 180, alt = altitude * Math.PI / 180;
-  const at = (i, j) => { i = Math.min(nx - 1, Math.max(0, i)); j = Math.min(ny - 1, Math.max(0, j)); return z[j * nx + i]; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i; if (Number.isNaN(z[k])) continue;
-    const c = z[k], v = (a, b) => { const t = at(a, b); return Number.isNaN(t) ? c : t; };
-    const a = v(i - 1, j - 1), b = v(i, j - 1), cc = v(i + 1, j - 1), d = v(i - 1, j), e = v(i + 1, j), ff = v(i - 1, j + 1), gg = v(i, j + 1), h = v(i + 1, j + 1);
-    const dzdx = exaggeration * ((cc + 2 * e + h) - (a + 2 * d + ff)) / (8 * cell);
-    const dzdy = exaggeration * ((ff + 2 * gg + h) - (a + 2 * b + cc)) / (8 * cell);
-    const slope = Math.atan(Math.hypot(dzdx, dzdy)), aspect = Math.atan2(dzdy, -dzdx);
-    out[k] = Math.max(0, Math.sin(alt) * Math.cos(slope) + Math.cos(alt) * Math.sin(slope) * Math.cos(az - aspect));
-  }
-  return out;
-}
+export {hillshade} from './terrain-mesh.js?v=2.3.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -636,7 +628,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=2.2.0';
+export {meshArrays} from './terrain-mesh.js?v=2.3.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected
