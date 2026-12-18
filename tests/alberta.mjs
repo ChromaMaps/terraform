@@ -24,7 +24,7 @@ test('downtown city packets have bounded, finite triangle indices and offsets',(
       }
     }
   }
-  assert.deepEqual(counts,{11:792,12:668});
+  assert.deepEqual(counts,{11:2664,12:2320});
 });
 
 test('only nearby packets load, failed requests do not remove global fallback',async t=>{
@@ -75,4 +75,23 @@ test('a second pedway level fits both buildings or falls back to the first',()=>
   assert.equal(skywalk(b,points,2).deck,8.7);
   b.height[1]=9;
   assert.equal(skywalk(b,points,2).deck,5.3);
+});
+
+test('expanded downtown extracts load at most four municipal tiles at once',async t=>{
+  let active=0,peak=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setTimeout(resolve,1));
+    active--;
+    return local(url);
+  });
+  for(const [zone,total] of [[11,2664],[12,2320]]) {
+    const tiles=blocks.filter(b=>b[0]===zone);
+    const x0=Math.min(...tiles.map(b=>b[1]))*512;
+    const y0=(1+Math.max(...tiles.map(b=>b[2])))*512;
+    const list=await municipalMeshes({zone,x0,y0,cell:1,nx:5000,ny:5000});
+    assert.equal(list.length,total);
+    assert.ok(!list.incomplete);
+  }
+  assert.equal(peak,4);
 });

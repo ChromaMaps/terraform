@@ -39,3 +39,33 @@ test('recent site eviction respects pins, byte budget and newest oversized site'
   assert.deepEqual(evictions(rows,24),[8,7,6,5,4,3,2,1]);
   assert.deepEqual(evictions(rows,1),[9,8,7,6,5,4,3,2,1]);
 });
+
+import {overviewIndices} from '../render-budget.js';
+import {meshArrays} from '../terrain-mesh.js';
+test('regional display simplifies slopes with complete seams and upward faces',()=>{
+  const nx=17,ny=9,z=Float32Array.from({length:nx*ny},(_,i)=>i%nx+Math.floor(i/nx));
+  const idx=overviewIndices({nx,ny,z},16*8*6);
+  assert.equal(idx.length,64*3);
+  let area=0;
+  for(let i=0;i<idx.length;i+=3) {
+    const [a,b,c]=idx.slice(i,i+3);
+    const dx=k=>k%nx-a%nx,dy=k=>Math.floor(k/nx)-Math.floor(a/nx);
+    const cross=dy(b)*dx(c)-dx(b)*dy(c);
+    assert.ok(cross>0);
+    area+=cross/2;
+  }
+  assert.equal(area,128);
+  for(let j=0;j<ny;j++) assert.ok(idx.includes(j*nx+8));
+});
+
+test('rough blocks and holes retain their original triangles',()=>{
+  const g={nx:25,ny:9,cell:20,zmin:0,zmax:40,z:new Float32Array(225)};
+  g.z[28]=40;
+  g.z[37]=NaN;
+  const before=g.z.slice(),full=meshArrays(g).index;
+  const idx=overviewIndices(g,full.length);
+  assert.ok(idx.includes(28) && !idx.includes(37));
+  assert.equal(full.length-idx.length,288);
+  assert.deepEqual(g.z,before);
+  assert.equal(overviewIndices({nx:4,ny:4,z:new Float32Array(16)},54),null);
+});

@@ -27,3 +27,41 @@ export function motionIndices({nx,ny,z}) {
   }
   return n?idx.subarray(0,n):null;
 }
+
+// A flat 8x8 block can share a fan of 32 triangles instead of 128.
+// Keep every perimeter sample so adjacent full-resolution blocks meet exactly.
+// Bounding residuals against one plane limits the surface difference to 2 m.
+export function overviewIndices({nx,ny,z},fullCount) {
+  const side=8, simple=new Set();
+  let count=fullCount;
+  for(let y=0;y+side<ny;y+=side) {
+    block: for(let x=0;x+side<nx;x+=side) {
+      const k=y*nx+x, h=z[k], dx=(z[k+side]-h)/side, dy=(z[k+side*nx]-h)/side;
+      for(let j=0;j<=side;j++) for(let i=0;i<=side;i++)
+        if(!(Math.abs(z[k+j*nx+i]-h-dx*i-dy*j)<=1)) continue block;
+      simple.add(k);
+      count-=3*(2*side*side-4*side);
+    }
+  }
+  if(count>=fullCount*.85) return null;
+  const out=new Uint32Array(count);
+  let n=0;
+  function tri(a,b,c) {out[n++]=a;out[n++]=b;out[n++]=c;}
+  for(let y=0;y<ny-1;y+=side) for(let x=0;x<nx-1;x+=side) {
+    const k=y*nx+x;
+    if(simple.has(k)) {
+      const mid=k+side/2*(nx+1);
+      for(let i=0;i<side;i++) {
+        const top=k+i, bottom=top+side*nx, left=k+i*nx, right=left+side;
+        tri(mid,top+1,top); tri(mid,bottom,bottom+1);
+        tri(mid,left,left+nx); tri(mid,right+nx,right);
+      }
+    } else {
+      for(let j=y;j<Math.min(y+side,ny-1);j++) for(let i=x;i<Math.min(x+side,nx-1);i++) {
+        const a=j*nx+i,b=a+1,c=a+nx,d=c+1;
+        if(Number.isFinite(z[a]+z[b]+z[c]+z[d])) {tri(a,c,b);tri(b,c,d);}
+      }
+    }
+  }
+  return n===count ? out : null;
+}

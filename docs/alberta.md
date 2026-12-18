@@ -12,14 +12,20 @@ The v1.0 dev build combines the Edmonton and Calgary milestones in one release. 
 | 0.15 | Try [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#51.046,-114.063,750,750,rect) | Triangulated city multipatches including The Bow, Brookfield Place and the Central Library area |
 | 1.0 | Open a frame outside both pilots | The worker checks projected tile bounds before requesting model data. Optional requests have timeouts. Partial municipal responses do not permanently replace a complete cached site |
 
+## Expanded downtown coverage in v1.8
+
+Each extraction window now spans 2.6 km east to west and 2.4 km north to south in city coordinates. This adds 1,652 Edmonton and 1,872 Calgary records. The release retains the earlier 1,460 records including their original simplified outlines and roof details. Repacking from scratch can change ring ordering and simplified boundaries. The source editions and survey coverage are unchanged.
+
+The 71 municipal tiles are requested only where they overlap the frame. Up to four tile requests run at once per extraction. Records can contain multiple structures. Counts refer to the municipal files and may differ from visible building totals after merging overlapping sources and applying display budgets.
+
 ## Sources and credits
 
 Contains information licensed under the [Open Government Licence – Edmonton](https://data.edmonton.ca/stories/s/Open-Government-Licence-Edmonton/msh8-if28/).
 
-- [Edmonton 3D Buildings](https://data.edmonton.ca/d/78sz-qcfr) uses 2019 LiDAR and outlines. We extracted 668 solids and groups from the city geodatabase. Some records combine neighbouring structures. The arena and hotel were separated by connected components. The city geometry takes priority in this area and can predate demolition or construction.
+- [Edmonton 3D Buildings](https://data.edmonton.ca/d/78sz-qcfr) uses 2019 LiDAR and outlines. We extracted 2,320 solids and groups from the city geodatabase. Some records combine neighbouring structures. The arena and hotel were separated by connected components. The city geometry takes priority in this area and can predate demolition or construction.
 - The [2025 full feature](https://data.edmonton.ca/d/sz3i-y5ze) and [bare earth](https://data.edmonton.ca/d/i85g-8mg6) GeoTIFFs have 20 cm pixels. We paired tiles from the [city grid](https://data.edmonton.ca/d/v59u-75mc) numbered 027–029 in rows 045 and 046, plus 027_043 and 031_043 near the Legislature and Muttart. The stored samples are median-resampled 1 m surface heights above local ground. Trees, mechanical equipment and other objects can influence these samples. They supplement the DSM without replacing terrain or establishing an absolute elevation datum.
 - The city [tree inventory](https://data.edmonton.ca/d/eecg-fc54) and [parcel addresses](https://data.edmonton.ca/d/ut27-nrpn) are read for the selected frame, capped at 6,000 results per query. A parcel address does not establish a tenant or entrance. A tree's mapped position and species category guide rendering. Height comes from canopy sampling or an estimate based on trunk diameter.
-- Contains information licensed under the [Open Government Licence – City of Calgary](https://data.calgary.ca/stories/s/Open-Calgary-Terms-of-Use/u45n-7awa/). [Calgary 3D Buildings](https://data.calgary.ca/d/cchr-krqg) supplied 792 converted multipatch records. January 2023 is the layer edition. Individual capture dates can be earlier.
+- Contains information licensed under the [Open Government Licence – City of Calgary](https://data.calgary.ca/stories/s/Open-Calgary-Terms-of-Use/u45n-7awa/). [Calgary 3D Buildings](https://data.calgary.ca/d/cchr-krqg) supplied 2,664 converted multipatch records. January 2023 is the layer edition. Individual capture dates can be earlier.
 - [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The separate data/ab/lrt.json extract includes surface Metro and Valley Line sections and platform rings around MacEwan, 102 Street and Churchill. Each retains its way ID. Walterdale uses the endpoints of [way 175326660](https://www.openstreetmap.org/way/175326660). Landmark names were checked against mapped buildings. The model is for visualization only.
 
 ## Rebuilding the pilot data

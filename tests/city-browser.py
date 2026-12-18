@@ -21,12 +21,13 @@ with sync_playwright() as pw:
       return !m.ctx.buildings?.base && m.g.nx===300
     }""")
     print('Overview ready')
+    print('Terrain indices',p.evaluate('[m.useOverview,m.m.overview?.length,m.m.index.length]'))
     click('[data-view=plan]')
     p.evaluate('new Promise(r=>requestAnimationFrame(()=>r(true)))')
     click('#cityZoom')
     p.wait_for_function('!!m.cityActive || m.cityFailed')
     print(p.evaluate('[m.cityStats,m.cityActive,cityState.textContent]'))
-    assert p.evaluate('!!m.bld && m.cityStats.trees>0')
+    assert p.evaluate('!m.useOverview && !!m.bld && m.cityStats.trees>0')
     coords=p.evaluate("""()=>{
       window.first=m.bld; window.released=false;
       first.geometry.addEventListener('dispose',()=>window.released=true);

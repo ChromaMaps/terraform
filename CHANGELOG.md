@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0 — Regional rendering and Alberta coverage
+
+- Retain the active neighbourhood on a failed update or a quick pan back. Prepare incoming building geometry before replacing the previous scene.
+- Simplify flatter patches for regional overviews and restore full terrain detail at close range. Preserve original elevations and gaps.
+- Join curved bridge deck sections, orient deck faces outward and align estimated abutments, crossheads and paired columns with spans. Keep dedicated landmark spans and enclosed pedways free of generic piers.
+- Add 3,524 municipal records from the existing Edmonton and Calgary editions, cap concurrent tile reads and refresh saved context.
+
 ## v1.7.0 — Nearby city detail
 
 - Zoom into a regional model to load buildings and vegetation around the camera. Click a building for available source details.

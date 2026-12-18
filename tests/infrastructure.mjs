@@ -31,3 +31,13 @@ test('observation wheels have distinct mapped axes and nominal cabin layouts',()
     assert.notDeepEqual(w.center,w.end);
   }
 });
+
+import {bridgeOffsets} from '../infrastructure.js';
+test('curved decks share corners with bounded offsets at sharp bends',()=>{
+  const [start,corner,end]=bridgeOffsets([[0,0],[20,0],[20,15]],4);
+  assert.deepEqual(start,[-0,4]);
+  assert.ok(Math.abs(corner[0]+4)<1e-8 && Math.abs(corner[1]-4)<1e-8);
+  assert.deepEqual(end,[-4,0]);
+  const turn=bridgeOffsets([[0,0],[0,0],[3,0],[0,.02],[3,0]],5);
+  assert.ok(turn.every(v=>Math.hypot(...v)<=8.00001));
+});

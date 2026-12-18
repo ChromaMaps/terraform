@@ -70,3 +70,20 @@ export function deckHeights(anchors,count) {
   }
   return out;
 }
+
+// Shared cross-sections close deck seams at bends. Limit the miter at hairpins.
+export function bridgeOffsets(points,halfWidth) {
+  const normals=[];
+  for(let i=1;i<points.length;i++) {
+    const dx=points[i][0]-points[i-1][0],dz=points[i][1]-points[i-1][1];
+    const length=Math.hypot(dx,dz);
+    normals.push(length>1e-6?[-dz/length,dx/length]:null);
+  }
+  return points.map((_,i)=>{
+    const a=normals[i-1] || normals[i] || [0,1], b=normals[i] || a;
+    const x=a[0]+b[0],z=a[1]+b[1],len=Math.hypot(x,z);
+    if(len<1e-6) return [a[0]*halfWidth,a[1]*halfWidth];
+    const scale=halfWidth*Math.min(1.6,2/len)/len;
+    return [x*scale,z*scale];
+  });
+}

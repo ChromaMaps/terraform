@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {V3} from './landmark-mesh.js?v=1.7.0';
-import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=1.7.0';
-import {skywalk,deckHeights} from './infrastructure.js?v=1.7.0';
-import * as TC from './terrain-core.js?v=1.7.0';
+import {V3} from './landmark-mesh.js?v=1.8.0';
+import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=1.8.0';
+import {skywalk,deckHeights,bridgeOffsets} from './infrastructure.js?v=1.8.0';
+import * as TC from './terrain-core.js?v=1.8.0';
 
 // ---------- bridges: decks and piers for OpenStreetMap road and rail bridges ----------
 // Lidar ground models remove bridges, so roads would dip into the river. Pieces cut at tile edges are joined first.
@@ -60,6 +60,8 @@ export function makeBridges(M,group,groundAt,report) {
       for (let q = 0; q < n; q++) P.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]);
     }
     P.push(sg.pts[sg.pts.length - 1]);
+    for(let i=P.length-1;i>0;i--)
+      if(Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])<.01) P.splice(i,1);
     const first=P.findIndex(([x,z])=>Number.isFinite(groundAt(x,z)));
     if(first<0) continue;
     const on=[];
@@ -93,14 +95,32 @@ export function makeBridges(M,group,groundAt,report) {
     // deck: a ribbon with sides, 1 m deep; piers every 30 m where the deck is 4 m or more up
     const o = sg.rail ? out.rail : out.road, hw = Math.max(2, sg.w / 2 + (sg.rail ? 0.5 : 1)), T = 1;
     const quad = (a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
-    const box = (x, z, y0, y1, r) => { const c = [[-r, -r], [r, -r], [r, r], [-r, r]]; for (let e = 0; e < 4; e++) { const [a1, b1] = c[e], [a2, b2] = c[(e + 1) % 4]; quad([x + a1, y0, z + b1], [x + a2, y0, z + b2], [x + a2, y1, z + b2], [x + a1, y1, z + b1]); } };
+    const offsets=bridgeOffsets(on,hw);
+    const edge=(i,sign)=>[on[i][0]+sign*offsets[i][0],h[i],on[i][1]+sign*offsets[i][1]];
+    // Local axes follow the deck. Crossheads support the deck above slender columns.
+    const box=(i,offset,y0,y1,width,depth)=>{
+      if(!(y1>y0)) return;
+      const [u,v]=offsets[i],len=Math.hypot(u,v),x=u/len,z=v/len;
+      const corners=[[-width,-depth],[width,-depth],[width,depth],[-width,depth]];
+      const ring=y=>corners.map(([a,b])=>[on[i][0]+x*(a+offset)+z*b,y,on[i][1]+z*(a+offset)-x*b]);
+      const lo=ring(y0),hi=ring(y1);
+      quad(...hi); quad(...lo.slice().reverse());
+      for(let j=0;j<4;j++) {
+        const next=(j+1)%4;
+        quad(lo[j],lo[next],hi[next],hi[j]);
+      }
+    };
     let run = 0;
     for (let k = 0; k < n - 1; k++) {
-      const [x0, z0] = on[k], [x1, z1] = on[k + 1], L2 = Math.hypot(x1 - x0, z1 - z0) || 1, px = -(z1 - z0) / L2 * hw, pz = (x1 - x0) / L2 * hw;
-      const a = [x0 + px, h[k], z0 + pz], b = [x1 + px, h[k + 1], z1 + pz], c = [x1 - px, h[k + 1], z1 - pz], d = [x0 - px, h[k], z0 - pz];
-      quad(d, c, b, a);                                             // deck top
-      quad([a[0], a[1] - T, a[2]], [b[0], b[1] - T, b[2]], [c[0], c[1] - T, c[2]], [d[0], d[1] - T, d[2]]);   // underside
-      quad([a[0], a[1] - T, a[2]], a, b, [b[0], b[1] - T, b[2]]); quad(c, d, [d[0], d[1] - T, d[2]], [c[0], c[1] - T, c[2]]);   // sides
+      const L2=Math.hypot(on[k+1][0]-on[k][0],on[k+1][1]-on[k][1]);
+      const a=edge(k,1),b=edge(k+1,1),c=edge(k+1,-1),d=edge(k,-1);
+      const lower=p=>[p[0],p[1]-T,p[2]];
+      quad(a,b,c,d);
+      quad(...[d,c,b,a].map(lower));
+      quad(lower(a),lower(b),b,a);
+      quad(lower(c),lower(d),d,c);
+      if(k===0) quad(lower(d),lower(a),a,d);
+      if(k===n-2) quad(lower(b),lower(c),c,b);
       if(!sg.rail) {
         const panel=(buf,points)=>{
           const q=buf.pos.length/3;
@@ -124,11 +144,20 @@ export function makeBridges(M,group,groundAt,report) {
         }
         if (!enclosed && !suspension && (k===0 || k===n-2)) {
           const j=k===0 ? 0 : n-1;
-          box(...on[j],gnd[j]-.5,h[j]-.2,hw*.85);
+          box(j,0,gnd[j]-.5,h[j]-.2,hw*.94,.65);
         }
       }
-      run += L2;
-      if (!enclosed && !suspension && run >= 30 && h[k] - gnd[k] >= 4) { run = 0; box(x0, z0, gnd[k] - 0.5, h[k] - T, 0.8); }
+      if (!enclosed && !suspension && run>=30 && h[k]-gnd[k]>=4 && k<n-3) {
+        run=0;
+        const top=h[k]-T;
+        box(k,0,top-.8,top,hw*.88,1);
+        for(const offset of hw>=5?[-hw*.54,hw*.54]:[0]) {
+          const [u,v]=offsets[k],t=offset/Math.hypot(u,v);
+          const ground=groundAt(on[k][0]+u*t,on[k][1]+v*t);
+          box(k,offset,(Number.isFinite(ground)?ground:gnd[k])-.6,top-.8,.65,.72);
+        }
+      }
+      run+=L2;
     }
     count++;
   }
@@ -140,6 +169,6 @@ export function makeBridges(M,group,groundAt,report) {
   M.bridges=[M.skyGlass,M.railings,mk(out.road,bridgeMat),M.railBridge].filter(Boolean);
 
   if(walkways) report(`<br>${walkways} possible building links · estimated deck levels`);
-  if(count) report(`<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', decks from lidar surface' : ''})`);
+  if(count) report(`<br>${count} bridge${count > 1 ? 's' : ''} (OpenStreetMap${g.dsm ? ', lidar-assisted' : ''}) · estimated supports`);
 
 }

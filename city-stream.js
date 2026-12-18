@@ -49,7 +49,7 @@ export function placeCity(B,{x,z}) {
 
 // Queue only the latest settled target. A late response may warm the worker cache
 // but cannot replace a newer neighbourhood or restore an unloaded layer.
-export function cityQueue(load,apply,fail,delay=320) {
+export function cityQueue(load,apply,fail,delay=180) {
   let wanted=null, running=false, timer, ready=false;
   async function drain() {
     if(running || !wanted || !ready) return;

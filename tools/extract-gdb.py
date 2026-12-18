@@ -17,7 +17,7 @@ for key, zone, lon, lat in [
         return r
 
     x, y, _ = osr.CoordinateTransformation(sr(4326), s).TransformPoint(lon, lat)
-    l.SetSpatialFilterRect(x - 850, y - 800, x + 850, y + 800)
+    l.SetSpatialFilterRect(x - 1300, y - 1200, x + 1300, y + 1200)
     tr = osr.CoordinateTransformation(s, sr(32600 + zone))
     out = {}
 

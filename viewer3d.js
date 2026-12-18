@@ -1,22 +1,22 @@
-import {SIDE,neighbourhood,cityQueue,placeCity,cityExclusions} from './city-stream.js?v=1.7.0';
-import {regional} from './regional.js?v=1.7.0';
-import {daylight} from './lighting.js?v=1.7.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.7.0';
-import {roofColourOf,exg} from './roof-colour.js?v=1.7.0';
-import {buildingBatches} from './building-batches.js?v=1.7.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.7.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.7.0';
-import {buildingGeometry} from './building-mesh.js?v=1.7.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.7.0';
-import {paintLayers} from './terrain-paint.js?v=1.7.0';
-import { coasters, removeKit } from './structures.js?v=1.7.0';
-import { profile } from './profiles.js?v=1.7.0';
-import { projectRoutes } from './rides.js?v=1.7.0';
-import {makeBridges} from './bridge-mesh.js?v=1.7.0';
-import {collectTrees} from './tree-placement.js?v=1.7.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.7.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.7.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.7.0';
+import {SIDE,neighbourhood,cityQueue,placeCity,cityExclusions} from './city-stream.js?v=1.8.0';
+import {regional} from './regional.js?v=1.8.0';
+import {daylight} from './lighting.js?v=1.8.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.8.0';
+import {roofColourOf,exg} from './roof-colour.js?v=1.8.0';
+import {buildingBatches} from './building-batches.js?v=1.8.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.8.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.8.0';
+import {buildingGeometry} from './building-mesh.js?v=1.8.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.8.0';
+import {paintLayers} from './terrain-paint.js?v=1.8.0';
+import { coasters, removeKit } from './structures.js?v=1.8.0';
+import { profile } from './profiles.js?v=1.8.0';
+import { projectRoutes } from './rides.js?v=1.8.0';
+import {makeBridges} from './bridge-mesh.js?v=1.8.0';
+import {collectTrees} from './tree-placement.js?v=1.8.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.8.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.8.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.8.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -27,8 +27,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.7.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.7.0';
+import * as TC from './terrain-core.js?v=1.8.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.8.0';
 
 export function createViewer() {
   return (() => {
@@ -123,6 +123,7 @@ export function createViewer() {
     if (!M) return;
     stopCity();
     M.motionGeo?.dispose();
+    M.overviewGeo?.dispose();
     M.abort.abort();
     for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
     $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true;
@@ -588,9 +589,9 @@ export function createViewer() {
     M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.proxies=M.orbitStats=null;
   }
 
-  function makeBuildings() {
+  function makeBuildings(prepared) {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
-    const {geo,base,top,who,proxies}=buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
+    const {geo,base,top,who,proxies}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.proxies=proxies;
     M.bldBase=base; M.bldTop=top; M.bldWho=who;
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
@@ -1325,8 +1326,7 @@ export function createViewer() {
   new ResizeObserver(resize).observe(el);
 
   const compass = $('compass').querySelector('svg');
-  // Only draw the lighter terrain during interaction. Picking, analysis,
-  // stored grids, comparison and the final frame always use the original mesh.
+  // Both display meshes share the survey attributes. Picking and analysis use the full index.
   function movingGeometry() {
     if(M.motionGeo===undefined) {
       const indices=motionIndices(M.g);
@@ -1359,7 +1359,15 @@ export function createViewer() {
     cameraDirty = false;
     renderer.shadowMap.needsUpdate = !moving && dirty;
     const full=M?.mesh.geometry;
-    const reduced=moving && movingGeometry();
+    let reduced;
+    if(M?.m.overview && M.useOverview) {
+      M.overviewGeo ??= new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(M.m.overview,1));
+      M.overviewGeo.attributes=full.attributes;
+      M.overviewGeo.boundingSphere=full.boundingSphere;
+      reduced=M.overviewGeo;
+    }
+    if(moving && !M.cityActive && (!reduced || reduced.index.count>390000))
+      reduced=movingGeometry() || reduced;
     if(reduced) M.mesh.geometry=reduced;
     const buildings=moving && M.bld?.visible && M.bld.geometry.index.count>3000 && M.bld.geometry;
     if (buildings) {
@@ -1450,12 +1458,16 @@ export function createViewer() {
       if(!current() || M!==model) return;
       const hidden=cityExclusions(buildings,lightweight);
       placeCity(buildings,ticket);
+      // Prepare the incoming mesh while the previous neighbourhood is still usable.
+      const prepared=layers.buildings && buildings.base.length
+        ? buildingGeometry(buildings,hidden,M.ctx.structs?.list,isReal()) : null;
       clearNeighbourhood();
       M.cityActive=ticket.key;
+      M.cityTrees=ticket.trees;
       M.ctx.buildings=buildings;
       M.greenChecked=true;
       M.hideB=hidden;
-      if(layers.buildings) makeBuildings();
+      if(prepared) makeBuildings(prepared);
       if(keep.length) installTrees(keep);
       const count=buildings.base.length-M.hideB.size;
       M.cityStats={buildings:count,trees:keep.length,mapped,partial:!!(lines?.partial || buildings.retryCity || !lines)};
@@ -1472,9 +1484,8 @@ export function createViewer() {
     },
     error=>{
       console.warn('Nearby detail unavailable',error);
-      clearNeighbourhood();
       diagnostics.record('city unavailable');
-      $('cityState').textContent='Detail unavailable';
+      $('cityState').textContent=M.cityActive?'Update failed · previous area shown':'Detail unavailable';
       $('cityZoom').textContent='Retry';
       M.cityFailed=true;
     });
@@ -1508,13 +1519,18 @@ export function createViewer() {
     M.cityFailed=false;
     M.cityWanted={x:next.x,z:next.z,key:next.key,trees:layers.trees};
     $('cityZoom').textContent='Overview';
-    $('cityState').textContent='Loading nearby detail…';
+    if(M.cityActive===next.key && M.cityTrees===layers.trees) {
+      cityRequest(null);
+      $('cityState').textContent=citySummary();
+      return;
+    }
+    $('cityState').textContent=M.cityActive?'Updating nearby detail…':'Loading nearby detail…';
     diagnostics.record('city requested');
     cityRequest({...M.cityWanted,model:M});
   }
   $('cityZoom').onclick=()=>{
     if(!M || !regional(M.g.frame)) return;
-    if(M.cityFailed) { stopCity(); dirty=true; return; }
+    if(M.cityFailed) { M.cityFailed=false; M.cityWanted=null; dirty=true; return; }
     if(M.cityWanted) { setView(view); return; }
     if(!layers.buildings && !layers.trees) { $('layersBtn').click(); return; }
     const back=cam.position.clone().sub(ctl.target).normalize();
@@ -1540,7 +1556,9 @@ export function createViewer() {
   function updateDetail() {
     const range = cam===persp ? cam.position.distanceTo(ctl.target) : 2*halfH/cam.zoom;
     const extent=cam===persp?2*range*Math.tan(cam.fov*Math.PI/360):range;
-    followCity(extent*Math.max(1,aspect()));
+    const span=extent*Math.max(1,aspect());
+    M.useOverview=!!M.m.overview && span>(M.useOverview?2100:2500);
+    followCity(span);
     const near = isReal() && range < (M.near ? 1750 : 1600);
     M.near = near;
     for (const st of M.treeSets || []) {
@@ -1617,7 +1635,7 @@ export function createViewer() {
     if (cb.dataset.layer==='buildings' && layers.buildings && M.cityActive && !M.bld) makeBuildings();
     if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
     if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
-    if(M.cityActive) $('cityState').textContent=citySummary();
+    if(M.cityActive && !M.cityFailed) $('cityState').textContent=citySummary();
     card.hidden=true;
     syncTransport();
     if(M.pipes?.crossMesh) M.pipes.crossMesh.visible=layers.crossings;
