@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=2.4.0';
+import {noise} from './surface-noise.js?v=2.5.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -7,20 +7,23 @@ export function buildingMaterial() {
   uniforms.pixelScale={value:1};
   uniforms.reflectSky={value:true};
   uniforms.horizon={value:new THREE.Color(0xe6ddd2)};
+  uniforms.arenaOrigin={value:new THREE.Vector2()};
   material.onBeforeCompile = sh => {
     sh.uniforms.pixelScale=uniforms.pixelScale;
     sh.uniforms.reflectSky=uniforms.reflectSky;
     sh.uniforms.horizon=uniforms.horizon;
-    const vary = 'varying vec3 rc, localPos; varying vec2 facadeUV; varying float upFace; flat varying float kind, storey, tone;';
+    sh.uniforms.arenaOrigin=uniforms.arenaOrigin;
+    const vary = 'varying vec3 rc, localPos, surfNormal; varying vec2 facadeUV; flat varying float kind, storey, tone;';
     sh.vertexShader = vary + 'attribute float finishTone; attribute vec3 rcol; attribute vec3 details;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      tone=finishTone; rc=rcol; localPos=position; kind=details.y; storey=details.z; upFace=abs(normal.y);
+      tone=finishTone; rc=rcol; localPos=position; surfNormal=normal; kind=details.y; storey=details.z;
       facadeUV=vec2(dot(position.xz,vec2(normal.z,-normal.x)),details.x);`);
-    sh.fragmentShader = 'uniform float pixelScale; uniform bool reflectSky; uniform vec3 horizon;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
+    sh.fragmentShader = 'uniform float pixelScale; uniform bool reflectSky; uniform vec3 horizon; uniform vec2 arenaOrigin;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=facadeUV;
+      float upFace=abs(surfNormal.y);
       float pixel=length(fwidth(p))*pixelScale, detail=1.-smoothstep(.22,1.65,pixel);
-      float glass=0.;
+      float glass=0., arenaMetal=0., arenaRough=-1.;
       // In metres, with derivative filtering before a panel becomes subpixel.
       vec2 roofGrid=vec2(dot(localPos.xz,vec2(.9973,.073)),dot(localPos.xz,vec2(-.073,.9973)))/2.6;
       vec2 gridAA=clamp(fwidth(roofGrid),vec2(.012),vec2(.45));
@@ -35,15 +38,38 @@ export function buildingMaterial() {
         float wear=grain(q*.13+tone*10.);
         vec3 roof=dot(rc,vec3(.333))>.96 ? mix(vec3(.18,.19,.205),vec3(.44,.41,.37),tone) : rc;
         if(kind==8. && sloped) roof=vec3(.11,.29,.24);
-        if(kind==7.) roof=vec3(.44,.49,.54);
-        if(kind==14. && sloped && p.y>18.) {
-          vec2 bar=1.-smoothstep(vec2(.0),gridAA+.018,abs(fract(roofGrid+.5)-.5));
-          float frame=max(bar.x,bar.y)*(1.-smoothstep(.17,.45,max(gridAA.x,gridAA.y)));
-          glass=.86*(1.-frame);
-          roof=mix(vec3(.085,.225,.265),vec3(.66,.70,.69),frame);
+        if(kind==7.) {
+          vec2 ap=vec2(localPos.x-arenaOrigin.x,arenaOrigin.y-localPos.z);
+          if(surfNormal.y<-.34) {
+            // Ford Hall elevated bridge soffit over 104 Avenue.
+            float ribY=abs(fract(ap.y/3.5+.5)-.5);
+            float ribAA=clamp(fwidth(ap.y/3.5)*pixelScale,.01,.4);
+            float rib=(1.-smoothstep(.02,.04+ribAA,ribY))*(1.-smoothstep(.18,.42,ribAA));
+            float glow=1.-smoothstep(.08,.18,abs(fract(ap.x/11.+.5)-.5));
+            diffuseColor.rgb=mix(vec3(.45,.48,.51),vec3(.33,.36,.39),rib*.55)+vec3(.11,.10,.07)*glow*.35;
+            arenaMetal=.18; arenaRough=.56;
+          } else {
+            // Sweeping stainless-steel & silver-membrane arena dome and Ford Hall shell.
+            vec2 ribs=vec2(ap.x/6.5,ap.y/11.);
+            vec2 rAA=clamp(fwidth(ribs)*pixelScale,vec2(.008),vec2(.42));
+            vec2 rLine=(1.-smoothstep(vec2(.012),vec2(.028)+rAA,abs(fract(ribs+.5)-.5)))*(1.-smoothstep(.15,.44,rAA));
+            float crown=smoothstep(34.,44.2,p.y);
+            float rimShade=smoothstep(.96,.72,surfNormal.y);
+            vec3 silver=mix(vec3(.61,.65,.69),vec3(.74,.77,.80),crown*.65+.22*wear);
+            silver=mix(silver,vec3(.53,.57,.62),rimShade*.35);
+            diffuseColor.rgb=silver*(1.-.09*rLine.x-.06*rLine.y);
+            arenaMetal=.32; arenaRough=mix(.44,.34,crown);
+          }
+        } else {
+          if(kind==14. && sloped && p.y>18.) {
+            vec2 bar=1.-smoothstep(vec2(.0),gridAA+.018,abs(fract(roofGrid+.5)-.5));
+            float frame=max(bar.x,bar.y)*(1.-smoothstep(.17,.45,max(gridAA.x,gridAA.y)));
+            glass=.86*(1.-frame);
+            roof=mix(vec3(.085,.225,.265),vec3(.66,.70,.69),frame);
+          }
+          if(kind==15. && sloped) roof=vec3(.47,.52,.55);
+          diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
         }
-        if(kind==15. && sloped) roof=vec3(.47,.52,.55);
-        diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
       } else {
         bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.);
         float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
@@ -114,9 +140,54 @@ export function buildingMaterial() {
           opening=1.-smoothstep(.38,.45,max(a.x,a.y*.85+a.x*.43));
           wall=vec3(.86,.84,.77);
         } else if(kind==7.) {
-          opening=1.-smoothstep(2.2,2.6,abs(p.y-10.-sin(p.x*.035)*2.2));
-          pane=vec3(.055,.12,.18);
-          wall=vec3(.52,.56,.59);
+          // Rogers Place: continuous curved unpainted stainless steel & cold-bent glazing.
+          // Uses arena-local coordinates so cladding and glass never break at facet corners.
+          vec2 ap=vec2(localPos.x-arenaOrigin.x,arenaOrigin.y-localPos.z);
+          float ford=1.-smoothstep(70.,82.,ap.y);
+          // Point atan branch cut due east into the Community Arena junction so public curves stay seamless.
+          float bowlArc=atan(ap.y-142.,85.-ap.x)*78.;
+          float fordArc=ap.y+(ap.x-136.)*.55;
+          float arc=mix(bowlArc,fordArc,ford);
+          float sheen=grain(vec2(arc*.035,p.y*.05));
+          vec3 silver=mix(vec3(.64,.68,.72),vec3(.77,.80,.84),.35+.45*smoothstep(4.,34.,p.y)+.18*(sheen-.5));
+          // Continuous horizontal stainless-steel courses and subtle vertical panel seams.
+          float hCourse=p.y/2.6, vJoint=arc/6.5, apStep=length(fwidth(ap))*pixelScale;
+          float hAA=clamp(fwidth(hCourse)*pixelScale,.01,.44), vAA=clamp(apStep/6.5,.01,.44);
+          float hSeam=(1.-smoothstep(.018,.045+hAA,abs(fract(hCourse)-.5)))*(1.-smoothstep(.18,.44,hAA));
+          float vSeam=(1.-smoothstep(.012,.03+vAA,abs(fract(vJoint)-.5)))*(1.-smoothstep(.16,.42,vAA));
+          wall=silver*(1.-.11*hSeam-.06*vSeam);
+          // Dark architectural plinth at street level.
+          float plinth=1.-smoothstep(1.8,2.4,p.y);
+          wall=mix(wall,vec3(.23,.26,.29),plinth*(1.-ford*.5));
+          // Continuous glazing bands: Ford Hall Winter Garden + public arena concourses.
+          float fhRoof=19.2+clamp(ap.y,0.,78.)*.215;
+          float bridgeSpan=smoothstep(50.5,52.8,ap.y)*(1.-smoothstep(68.5,71.0,ap.y));
+          float fhBot=mix(1.3,8.1,bridgeSpan);
+          float fhTop=fhRoof-3.4;
+          float fhGlass=smoothstep(fhBot-.3,fhBot+.3,p.y)*(1.-smoothstep(fhTop-.4,fhTop+.4,p.y));
+          // Main arena public concourses (SW/W plaza & 104 Ave/104 St) + N MacEwan entrance.
+          float swPublic=smoothstep(134.,96.,ap.x)*smoothstep(192.,154.,ap.y);
+          float lowerTop=11.4+smoothstep(60.,106.,ap.x)*smoothstep(104.,78.,ap.y)*2.8;
+          float arenaLow=smoothstep(2.3,2.9,p.y)*(1.-smoothstep(lowerTop-.4,lowerTop+.4,p.y))*swPublic;
+          float upperBand=smoothstep(21.0,21.6,p.y)*(1.-smoothstep(25.2,25.8,p.y))
+            *smoothstep(116.,82.,ap.x)*smoothstep(186.,148.,ap.y);
+          float northEntry=smoothstep(188.,202.,ap.y)*smoothstep(24.,48.,ap.x)*smoothstep(140.,116.,ap.x)
+            *smoothstep(2.3,2.9,p.y)*(1.-smoothstep(8.8,9.4,p.y));
+          float band=clamp(mix(max(max(arenaLow,upperBand),northEntry),fhGlass,ford),0.,1.);
+          // Sleek structural mullions (subtle lines on continuous glass, never boxy grids).
+          float mX=arc/7.5, mY=p.y/5.6;
+          float mxAA=clamp(apStep/7.5,.008,.40), myAA=clamp(fwidth(mY)*pixelScale,.008,.40);
+          float mullX=(1.-smoothstep(.012,.028+mxAA,abs(fract(mX)-.5)))*(1.-smoothstep(.14,.36,mxAA));
+          float mullY=(1.-smoothstep(.010,.024+myAA,abs(fract(mY)-.5)))*(1.-smoothstep(.14,.36,myAA))*ford;
+          float frame=max(mullX*.55,mullY*.45);
+          opening=band*(1.-frame*.62);
+          // Subtle recessed shadow reveal bordering glazing bands.
+          float reveal=(band>0.01 && band<0.99) ? .18 : 0.;
+          wall*=1.-reveal;
+          pane=mix(vec3(.045,.11,.175),vec3(.19,.32,.43),.14+.34*rnd+.38*abs(normalize(vViewPosition).y));
+          pane=mix(pane,vec3(.56,.61,.65),frame*.38);
+          arenaMetal=mix(.44,.08,opening);
+          arenaRough=mix(.35,.15,opening);
         } else if(kind==8.) {
           wall=vec3(.71,.566,.39)*(.87+.13*cos(p.x*2.)*detail);
         } else if(kind==9.) { opening=0.; wall=vec3(.68); }
@@ -166,12 +237,15 @@ export function buildingMaterial() {
           wall*=1.-.19*belt;
           pane*=1.-.25*belt;
         }
-        diffuseColor.rgb=mix(wall,pane,glass)*mix(.56,1.,smoothstep(0.,4.,p.y));
+        diffuseColor.rgb=mix(wall,pane,glass)*mix(kind==7.?.76:.56,1.,smoothstep(0.,4.,p.y));
       }`).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(.84,.23,glass);`).replace('#include <opaque_fragment>',`
+        roughnessFactor=arenaRough>=0. ? arenaRough : mix(.84,.23,glass);`).replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        metalnessFactor=max(metalnessFactor,arenaMetal);`).replace('#include <opaque_fragment>',`
         // A procedural environment sampled by world reflection direction.
-        if (reflectSky && glass>.01) {
+        float sheenRef=kind==7. ? max(glass,arenaMetal*.42) : glass;
+        if (reflectSky && sheenRef>.01) {
           vec3 eye=isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
           vec3 rayDir=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
           float rim=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.);
@@ -179,7 +253,8 @@ export function buildingMaterial() {
           vec3 skyTint=mix(vec3(.075,.19,.31),horizon,1.-smoothstep(-.35,.62,rayDir.y));
           float streak=grain(rayDir.xz*4.+vec2(localPos.x+localPos.z,localPos.y)*vec2(.012,.018));
           vec3 reflected=mix(vec3(.032,.065,.093),skyTint,skyMix)*(.37+.47*streak);
-          outgoingLight=mix(outgoingLight,reflected,glass*(.13+.44*rim));
+          float amt=glass>.01 ? glass*(.13+.44*rim) : arenaMetal*(.09+.24*rim);
+          outgoingLight=mix(outgoingLight,reflected,amt);
         }
         #include <opaque_fragment>`);
   };

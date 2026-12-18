@@ -18,6 +18,10 @@ The viewer keeps full-resolution terrain and buildings available for identificat
 
 After two consecutive moving frame intervals over 50 ms, Terraform reduces the moving pixel ratio by up to 25%. Two consecutive intervals above 100 ms allow a reduction of up to 37.5% from the initial moving ratio. The smaller size holds for the rest of the movement. The normal still ratio returns when the view settles. This trades temporary image sharpness for fewer shaded pixels. Movement alone does not invalidate cached shadows. Changes to scene objects, lighting or tree detail still refresh shadows.
 
+## v2.5 Rogers Place measurements
+
+In paired Chromium software WebGL checks at 920 × 680 on Windows, rebuilding Rogers Place (`edm-28755-1`) with dihedral normal smoothing cut arena Realistic triangles from 3,316 to 975 (679 GPU vertices) with no extra draw calls or textures. In the 640 m ICE District scene (57 buildings), building triangles fell from 8,805 to 6,464, sustained moving triangles fell from 67,580 to 65,228 at 22 draw calls, and median orbit frame time over 16 samples moved from 82.0 to 79.5 ms. In the 1,250 m downtown Edmonton scene (283 buildings, 1,267 trees), building triangles fell from 25,264 to 22,923, sustained moving triangles fell from 138,949 to 136,608 at 25 draw calls, and median orbit frame times were 123.0 ms (v2.4) and 129.0 ms (v2.5) within software-rendered run variance. Physical mobile devices remain to be measured.
+
 ## v2.4 rendering and measurements
 
 The preview skips shadows. Larger local models can initially draw with the existing motion mesh until layers arrive, interaction starts or a 1.2 second timer expires. Comparison terrain can finish in the background without redrawing the primary scene.

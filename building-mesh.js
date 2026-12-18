@@ -61,25 +61,41 @@ export function buildingGeometry(B,hidden,structures,realistic) {
       const solids=roof ? (roof.replace?[roof]:[mesh,roof]) : [mesh];
       // Share adjacent coplanar corners within a solid only. A crease,
       // reversed face or separate roof still gets its own flat normals.
-      for(const {p,f} of solids) {
-        const last=new Int32Array(p.length/3).fill(-1);
-        const planes=new Float64Array(p.length);
+      // Smooth landmark roofs share vertices across gentle curves (< ~44°)
+      // while keeping hard creases at parapets and bridge soffits.
+      for(const {p,f,smooth} of solids) {
+        const last=smooth ? null : new Int32Array(p.length/3).fill(-1);
+        const planes=smooth ? null : new Float64Array(p.length);
+        const groups=smooth ? Array.from({length:p.length/3},()=>[]) : null;
         for(let t=0;t<f.length;t+=3) {
           const a=f[t]*3,second=f[t+1]*3,c=f[t+2]*3;
           const ux=p[second]-p[a],uy=p[second+1]-p[a+1],uz=p[second+2]-p[a+2];
           const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
           const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-          const scale=Math.max(Math.abs(nx),Math.abs(ny),Math.abs(nz)) || 1;
+          const scale=(smooth ? Math.hypot(nx,ny,nz) : Math.max(Math.abs(nx),Math.abs(ny),Math.abs(nz))) || 1;
           const dx=nx/scale,dy=ny/scale,dz=nz/scale;
           for(let q=t;q<t+3;q++) {
             const i=f[q],k=i*3;
-            if(last[i]<0 || planes[k]!==dx || planes[k+1]!==dy || planes[k+2]!==dz) {
-              planes[k]=dx; planes[k+1]=dy; planes[k+2]=dz;
-              last[i]=who.length;
-              pos.push(x+p[k]/100,0,z-p[k+1]/100);
-              base.push(bb); top.push(p[k+2]/100); who.push(b);
+            let v;
+            if(smooth) {
+              const found=groups[i].find(g=>g[1]*dx+g[2]*dy+g[3]*dz>.72);
+              if(found) v=found[0];
+              else {
+                v=who.length;
+                groups[i].push([v,dx,dy,dz]);
+                pos.push(x+p[k]/100,0,z-p[k+1]/100);
+                base.push(bb); top.push(p[k+2]/100); who.push(b);
+              }
+            } else {
+              if(last[i]<0 || planes[k]!==dx || planes[k+1]!==dy || planes[k+2]!==dz) {
+                planes[k]=dx; planes[k+1]=dy; planes[k+2]=dz;
+                last[i]=who.length;
+                pos.push(x+p[k]/100,0,z-p[k+1]/100);
+                base.push(bb); top.push(p[k+2]/100); who.push(b);
+              }
+              v=last[i];
             }
-            idx.push(last[i]);
+            idx.push(v);
           }
         }
       }

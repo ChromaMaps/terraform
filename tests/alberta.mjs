@@ -95,3 +95,39 @@ test('expanded downtown extracts load at most four municipal tiles at once',asyn
   }
   assert.equal(peak,4);
 });
+
+test('Rogers Place Realistic roof preserves surveyed dome, Ford Hall sweep and bridge passage',()=>{
+  const tile=JSON.parse(raw('edm-653-11593.json'));
+  const arena=tile['edm-28755-1'];
+  assert.ok(arena && arena.roof?.replace && arena.roof?.smooth);
+  // Original 2019 solid remains intact for Model view.
+  const origZs=[];
+  for(let i=2;i<arena.p.length;i+=3) origZs.push(arena.p[i]/100);
+  assert.equal(Math.min(...origZs),0);
+  assert.equal(Math.max(...origZs),46);
+  const {p,f}=arena.roof;
+  let up=0,down=0,wall=0,arenaMin=Infinity,arenaMax=-Infinity,fordMin=Infinity,fordMax=-Infinity;
+  for(let t=0;t<f.length;t+=3) {
+    const a=f[t]*3,b=f[t+1]*3,c=f[t+2]*3;
+    const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+    const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const len=Math.hypot(nx,ny,nz)||1,nzn=nz/len;
+    if(nzn>0.34) {
+      up++;
+      for(const k of [a,b,c]) {
+        const y=p[k+1]/100,z=p[k+2]/100;
+        if(y>=82) { arenaMin=Math.min(arenaMin,z); arenaMax=Math.max(arenaMax,z); }
+        else { fordMin=Math.min(fordMin,z); fordMax=Math.max(fordMax,z); }
+      }
+    } else if(nzn<-0.34) {
+      down++;
+      // Bridge soffit over 104 Avenue sits at ~6.8 m clearance.
+      for(const k of [a,b,c]) assert.ok(p[k+2]/100>=6.0 && p[k+2]/100<=8.0);
+    } else wall++;
+  }
+  assert.ok(up>400 && wall>150 && down>=4);
+  assert.ok(arenaMin>=34 && arenaMax>=43 && arenaMax<=46, `arena range ${arenaMin}..${arenaMax}`);
+  assert.ok(fordMin>=18 && fordMin<=22 && fordMax>=34, `ford range ${fordMin}..${fordMax}`);
+  assert.ok(f.length/3<1500, 'arena mesh stays compact for mobile');
+});

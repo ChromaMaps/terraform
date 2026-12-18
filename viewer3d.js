@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=2.4.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.4.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.4.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.4.0';
-import {regional} from './regional.js?v=2.4.0';
-import {daylight} from './lighting.js?v=2.4.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.4.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.4.0';
-import {buildingBatches} from './building-batches.js?v=2.4.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.4.0';
-import {renderBudget,motionScale} from './render-budget.js?v=2.4.0';
-import {buildingGeometry} from './building-mesh.js?v=2.4.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.4.0';
-import {paintLayers} from './terrain-paint.js?v=2.4.0';
-import { coasters, removeKit } from './structures.js?v=2.4.0';
-import { profile } from './profiles.js?v=2.4.0';
-import { projectRoutes } from './rides.js?v=2.4.0';
-import {makeBridges} from './bridge-mesh.js?v=2.4.0';
-import {collectTrees} from './tree-placement.js?v=2.4.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.4.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.4.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.4.0';
+import {locator} from './explore.js?v=2.5.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.5.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.5.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.5.0';
+import {regional} from './regional.js?v=2.5.0';
+import {daylight} from './lighting.js?v=2.5.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.5.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.5.0';
+import {buildingBatches} from './building-batches.js?v=2.5.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.5.0';
+import {renderBudget,motionScale} from './render-budget.js?v=2.5.0';
+import {buildingGeometry} from './building-mesh.js?v=2.5.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.5.0';
+import {paintLayers} from './terrain-paint.js?v=2.5.0';
+import { coasters, removeKit } from './structures.js?v=2.5.0';
+import { profile } from './profiles.js?v=2.5.0';
+import { projectRoutes } from './rides.js?v=2.5.0';
+import {makeBridges} from './bridge-mesh.js?v=2.5.0';
+import {collectTrees} from './tree-placement.js?v=2.5.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.5.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.5.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.5.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.4.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.4.0';
+import * as TC from './terrain-core.js?v=2.5.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.5.0';
 
 export function createViewer() {
   return (() => {
@@ -682,6 +682,18 @@ export function createViewer() {
 
   function makeBuildings(prepared) {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
+    const arenaIdx=B.landmark?.indexOf('arena') ?? -1;
+    if (arenaIdx>=0) {
+      const am=B.meshes?.[arenaIdx];
+      if (am) facadeMat.userData.arenaOrigin.value.set(am.x,am.z);
+      else {
+        let minX=Infinity,maxZ=-Infinity;
+        for(let j=B.starts[arenaIdx];j<B.starts[arenaIdx+1];j++) {
+          minX=Math.min(minX,B.pts[2*j]); maxZ=Math.max(maxZ,B.pts[2*j+1]);
+        }
+        if(Number.isFinite(minX)) facadeMat.userData.arenaOrigin.value.set(minX,maxZ);
+      }
+    }
     const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.bldBase=base; M.bldTop=top; M.bldWho=who;
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;

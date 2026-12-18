@@ -12,6 +12,10 @@ The v1.0 dev build combines the Edmonton and Calgary milestones in one release. 
 | 0.15 | Try [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#51.046,-114.063,750,750,rect) | Triangulated city multipatches including The Bow, Brookfield Place and the Central Library area |
 | 1.0 | Open a frame outside both pilots | The worker checks projected tile bounds before requesting model data. Optional requests have timeouts. Partial municipal responses do not permanently replace a complete cached site |
 
+## Rogers Place in v2.5
+
+In Realistic view, Rogers Place (`edm-28755-1`) replaces the earlier 2025-only roof mesh with a smooth composite shell built on the measured 2019 City of Edmonton footprint (Open Government Licence – Edmonton) using [NRCan HRDEM 1 m](https://open.canada.ca/data/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b) (`3_4-mosaic-1m` / `AB-Edmonton-1m`, 2018-05-12, Open Government Licence – Canada) cross-checked against the 2025 Edmonton surface tiles (`ff_028_045/046`, Open Government Licence – Edmonton). Cross-checking removes a ~10,896 m² western roof dropout crater in the 2025 surface while preserving the surveyed 35–44.6 m arena dome and the 19.5–36 m sweep down Ford Hall. The 6.8 m Ford Hall underpass opening follows [OpenStreetMap way 465818888](https://www.openstreetmap.org/way/465818888) (`104 Avenue NW`, `tunnel=building_passage`, ODbL 1.0). Curved stainless-steel cladding, continuous concourse and Winter Garden glazing, and the bridge soffit are architectural estimates and are labelled in the Realistic identification card. Model view retains the untouched 2019 Edmonton solid.
+
 ## Edmonton in v1.9
 
 The Realistic view uses four additional material treatments on the existing 2019 City of Edmonton meshes. City Hall uses framed glazing on upper slopes. The gallery has brushed metal bands, the museum has pale masonry panels and Bell Tower has bronze-tinted glazing. These are visual estimates. The viewer preserves the source vertices, and the building card distinguishes estimated finishes from mapped dimensions.

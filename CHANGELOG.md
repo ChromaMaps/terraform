@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.5.0 — Rogers Place silhouette, silver cladding and Ford Hall glazing
+
+- Reconstruct the Realistic Rogers Place roof (`edm-28755-1`) from NRCan HRDEM 1 m lidar cross-checked against the 2025 Edmonton surface, removing a western roof dropout crater while preserving the surveyed 35–44.6 m dome, the 19.5–36 m Ford Hall sweep and the untouched 2019 solid in Model view.
+- Add dihedral normal smoothing for curved landmark shells while keeping crisp parapet and soffit creases, reducing the Rogers Place Realistic mesh from 3,316 to 975 triangles with zero extra draw calls.
+- Open the illustrative 6.8 m Ford Hall bridge passage over 104 Avenue (`OSM way 465818888`) and replace the broken per-facet arena stripe with continuous arena-local brushed stainless-steel panels, standing-seam roof shading and continuous concourse and Winter Garden glazing (with an automatic fallback when municipal tiles are absent).
+- Label the Realistic Rogers Place roof, glazing and bridge sources in the identification card, bump saved context version (`CTX_VERSION = 25`), and add offline and Chromium arena regression checks.
+
 ## v2.4.0 — Faster wide orbits and initial rendering
 
 - Retry the pinned MapLibre script from a second host if its initial download fails. Show a reload prompt if both fail.
