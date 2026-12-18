@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=2.5.0';
+import {noise} from './surface-noise.js?v=2.5.1';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -62,13 +62,20 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=2.5.0';
+export {buildingMaterial} from './facade-material.js?v=2.5.1';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
   const pieces = [];
   for (let i=0;i<5;i++) {
-    const g = conifer ? new THREE.ConeGeometry(1-i*.15,.4,9).toNonIndexed() : new THREE.IcosahedronGeometry(i===4?.69:.56,1);
+    const g = conifer ? new THREE.ConeGeometry(1-i*.15,.4,7,1,true).toNonIndexed() : new THREE.IcosahedronGeometry(i===4?.69:.56,0);
+    if (!conifer) {
+      const p=g.attributes.position, n=g.attributes.normal;
+      for (let j=0;j<p.count;j++) {
+        const x=p.getX(j), y=p.getY(j), z=p.getZ(j), L=Math.hypot(x,y,z)||1;
+        n.setXYZ(j,x/L,y/L,z/L);
+      }
+    }
     const a=i*1.5708+.3;
     if (conifer) { g.rotateY(i*.7); g.translate(0,.2+.15*i,0); }
     else if (i===4) g.translate(0,1.31,0);
@@ -174,10 +181,10 @@ export function fittings(B, hide, inside) {
 
 // Instance transform scales X/Z by trunk radius and Y by branching height.
 export function branchGeometry() {
-  const trunk = new THREE.CylinderGeometry(.72,1,1,6).translate(0,.5,0);
+  const trunk = new THREE.CylinderGeometry(.72,1,1,5,1,true).translate(0,.5,0);
   const pieces = [trunk.toNonIndexed()];
   for (let i=0;i<4;i++) {
-    const limb = new THREE.CylinderGeometry(.16,.42,1,4).toNonIndexed();
+    const limb = new THREE.CylinderGeometry(.16,.42,1,4,1,true).toNonIndexed();
     const pos=limb.getAttribute('position'), angle=i*2.4;
     for (let j=0;j<pos.count;j++) {
       const t=pos.getY(j)+.5;

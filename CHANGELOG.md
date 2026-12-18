@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.5.1 — Stable trees during pan and zoom
+
+- Keep Realistic tree crowns and trunks fixed during panning, orbiting and zooming instead of morphing them to low-poly motion cones and icosahedra.
+- Reduce Realistic conifer, leafy crown and branch triangle counts with smooth per-lobe normals so continuous rendering stays responsive.
+
 ## v2.5.0 — Rogers Place silhouette, silver cladding and Ford Hall glazing
 
 - Reconstruct the Realistic Rogers Place roof (`edm-28755-1`) from NRCan HRDEM 1 m lidar cross-checked against the 2025 Edmonton surface, removing a western roof dropout crater while preserving the surveyed 35–44.6 m dome, the 19.5–36 m Ford Hall sweep and the untouched 2019 solid in Model view.

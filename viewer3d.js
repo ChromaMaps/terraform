@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=2.5.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.5.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.5.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.5.0';
-import {regional} from './regional.js?v=2.5.0';
-import {daylight} from './lighting.js?v=2.5.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.5.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.5.0';
-import {buildingBatches} from './building-batches.js?v=2.5.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.5.0';
-import {renderBudget,motionScale} from './render-budget.js?v=2.5.0';
-import {buildingGeometry} from './building-mesh.js?v=2.5.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.5.0';
-import {paintLayers} from './terrain-paint.js?v=2.5.0';
-import { coasters, removeKit } from './structures.js?v=2.5.0';
-import { profile } from './profiles.js?v=2.5.0';
-import { projectRoutes } from './rides.js?v=2.5.0';
-import {makeBridges} from './bridge-mesh.js?v=2.5.0';
-import {collectTrees} from './tree-placement.js?v=2.5.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.5.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.5.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.5.0';
+import {locator} from './explore.js?v=2.5.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.5.1';
+import {bridgeOffsets} from './infrastructure.js?v=2.5.1';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.5.1';
+import {regional} from './regional.js?v=2.5.1';
+import {daylight} from './lighting.js?v=2.5.1';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.5.1';
+import {roofColourOf,exg} from './roof-colour.js?v=2.5.1';
+import {buildingBatches} from './building-batches.js?v=2.5.1';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.5.1';
+import {renderBudget,motionScale} from './render-budget.js?v=2.5.1';
+import {buildingGeometry} from './building-mesh.js?v=2.5.1';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.5.1';
+import {paintLayers} from './terrain-paint.js?v=2.5.1';
+import { coasters, removeKit } from './structures.js?v=2.5.1';
+import { profile } from './profiles.js?v=2.5.1';
+import { projectRoutes } from './rides.js?v=2.5.1';
+import {makeBridges} from './bridge-mesh.js?v=2.5.1';
+import {collectTrees} from './tree-placement.js?v=2.5.1';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.5.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.5.1';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.5.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.5.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.5.0';
+import * as TC from './terrain-core.js?v=2.5.1';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.5.1';
 
 export function createViewer() {
   return (() => {
@@ -1585,7 +1585,6 @@ export function createViewer() {
       things.remove(st.inst);
       (st.simple || st.inst.geometry).dispose();
       st.rich?.dispose();
-      st.motion?.dispose();
       st.inst.dispose();
     }
     M.treeSets=null;
@@ -1807,19 +1806,13 @@ export function createViewer() {
         loaded?'Buildings stay put as you zoom.':'Pan or tap the map, then load here.';
       if($('exploreHint').textContent!==hint) $('exploreHint').textContent=hint;
     }
-    const near = isReal() && range < (M.near ? 1750 : 1600);
-    M.near = near;
+    // Keep tree silhouettes stable through panning, orbiting and zooming.
     for (const st of M.treeSets || []) {
       if(!st.inst.visible) continue;
       st.simple ??= st.inst.geometry;
       const limit = lightweight ? (st.conifer ? 2200 : 700) : (st.conifer ? 16000 : 5000);
-      const high = !inMotion && near && st.list.length < (M.cityActive ? Math.min(limit,700) : limit);
-      if (inMotion && !st.motion) {
-        st.motion=st.trunk ? new THREE.CylinderGeometry(.7,1,1,3,1,true)
-          : st.conifer ? new THREE.ConeGeometry(1,1,5,1,true) : new THREE.IcosahedronGeometry(1,0);
-        st.motion.translate(0,st.trunk || st.conifer ? .5 : 1,0);
-      }
-      const geo = inMotion ? st.motion : high ? st.rich ??= (st.trunk ? branchGeometry() : crownGeometry(st.conifer)) : st.simple;
+      const high = isReal() && st.list.length < (M.cityActive ? Math.min(limit,700) : limit);
+      const geo = high ? st.rich ??= (st.trunk ? branchGeometry() : crownGeometry(st.conifer)) : st.simple;
       if (geo!==st.inst.geometry) {
         st.inst.geometry=geo;
         if(st.bounds.has(geo)) st.inst.boundingSphere.copy(st.bounds.get(geo));
@@ -1827,8 +1820,8 @@ export function createViewer() {
           st.inst.computeBoundingSphere();
           st.bounds.set(geo,st.inst.boundingSphere.clone());
         }
+        dirty=true;
       }
-      if(!inMotion && st.shadowGeo!==geo) {st.shadowGeo=geo;dirty=true;}
     }
     const B=M.ctx?.buildings;
     if (isReal() && B?.sites && !M.details) {

@@ -82,14 +82,18 @@ with sync_playwright() as pw:
     assert 'Estimated façade' in card_body and 'Illustrative roof' in card_body and 'NRCan HRDEM 1 m' in card_body, card_body
     page.click('#closeFeature')
 
-    # 4. Verify Zoom stability (building mesh and geometry stay identical)
-    for _ in range(4):
-        page.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
+    # 4. Verify Zoom & pan stability (building and tree geometries stay identical, including mid-motion)
+    page.evaluate('window.treeGeosBefore = m.treeSets.map(t => t.inst.geometry);')
+    page.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
+    page.mouse.wheel(0, -140)
+    page.evaluate('new Promise(requestAnimationFrame)')
+    assert page.evaluate('m.treeSets.every((t, i) => t.inst.geometry === treeGeosBefore[i])'), 'Trees morphed during zoom'
+    for _ in range(3):
         page.mouse.wheel(0, -140)
         page.wait_for_timeout(30)
     page.evaluate('next()')
-    assert page.evaluate('m.bld === bldBefore && m.bld.geometry === geoBefore')
-    print('Zoom stability passed', flush=True)
+    assert page.evaluate('m.bld === bldBefore && m.bld.geometry === geoBefore && m.treeSets.every((t, i) => t.inst.geometry === treeGeosBefore[i])')
+    print('Zoom & tree stability passed', flush=True)
 
     # 5. Verify Layer toggles (Buildings, Trees, Reflections, Roof colour)
     page.click('#layersBtn')
