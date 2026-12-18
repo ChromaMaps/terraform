@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.4.0 — Faster wide orbits and initial rendering
+
+- Retry the pinned MapLibre script from a second host if its initial download fails. Show a reload prompt if both fail.
+- Start infrastructure and attraction requests alongside terrain. Process them in map order and retain final surface-based placement.
+- Defer shadows during startup, skip hidden comparison redraws and avoid building canopy false positives twice.
+- Use a smaller terrain index for eligible wide orbits and render just the tops of distant rail sleepers during movement. Keep the building triangles and original survey data.
+- Keep the moving resolution through wheel bursts and restore full resolution when the view settles.
+
 ## v2.3.0 — Terrain and downtown performance
 
 - Overlap surface, building and map layer downloads with ground loading. Keep surface placement tied to the final terrain mask. Reuse saved elevation buffers.

@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=2.3.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.3.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.3.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.3.0';
-import {regional} from './regional.js?v=2.3.0';
-import {daylight} from './lighting.js?v=2.3.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.3.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.3.0';
-import {buildingBatches} from './building-batches.js?v=2.3.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.3.0';
-import {renderBudget,motionScale} from './render-budget.js?v=2.3.0';
-import {buildingGeometry} from './building-mesh.js?v=2.3.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.3.0';
-import {paintLayers} from './terrain-paint.js?v=2.3.0';
-import { coasters, removeKit } from './structures.js?v=2.3.0';
-import { profile } from './profiles.js?v=2.3.0';
-import { projectRoutes } from './rides.js?v=2.3.0';
-import {makeBridges} from './bridge-mesh.js?v=2.3.0';
-import {collectTrees} from './tree-placement.js?v=2.3.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.3.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.3.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.3.0';
+import {locator} from './explore.js?v=2.4.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.4.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.4.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.4.0';
+import {regional} from './regional.js?v=2.4.0';
+import {daylight} from './lighting.js?v=2.4.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.4.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.4.0';
+import {buildingBatches} from './building-batches.js?v=2.4.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.4.0';
+import {renderBudget,motionScale} from './render-budget.js?v=2.4.0';
+import {buildingGeometry} from './building-mesh.js?v=2.4.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.4.0';
+import {paintLayers} from './terrain-paint.js?v=2.4.0';
+import { coasters, removeKit } from './structures.js?v=2.4.0';
+import { profile } from './profiles.js?v=2.4.0';
+import { projectRoutes } from './rides.js?v=2.4.0';
+import {makeBridges} from './bridge-mesh.js?v=2.4.0';
+import {collectTrees} from './tree-placement.js?v=2.4.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.4.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.4.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.4.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.3.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.3.0';
+import * as TC from './terrain-core.js?v=2.4.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.4.0';
 
 export function createViewer() {
   return (() => {
@@ -93,6 +93,14 @@ export function createViewer() {
       interacting=false;
     });
   }
+  // OrbitControls fires both start and end synchronously for each wheel tick.
+  // Hold the motion budget through the burst without drawing idle frames.
+  let wheelPending=false,wheelUntil=0;
+  renderer.domElement.addEventListener('wheel',event=>{
+    if(!ctl.enabled || !ctl.enableZoom || !event.deltaY) return;
+    wheelPending=true;
+    wheelUntil=performance.now()+150;
+  },{passive:true});
   ctlO.enabled = false;
   let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
 
@@ -154,7 +162,11 @@ export function createViewer() {
     if (!M) return;
     stopCity();
     drawLocator(null);
+    clearTimeout(M.finishTimer);
+    wheelPending=false;
+    wheelUntil=0;
     M.motionGeo?.dispose();
+    M.wideGeo?.dispose();
     M.overviewGeo?.dispose();
     M.abort.abort();
     for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
@@ -255,6 +267,13 @@ export function createViewer() {
     if (m30) { mesh30 = new THREE.Mesh(terrainGeo(m30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false; group.add(mesh30); }
     let extrasDone; const extrasReady = new Promise(r => extrasDone = r);
     M = { abort:new AbortController(), mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone, savedImagery };
+    // Draw a lightweight terrain pass while local layers are on their way.
+    // A slow or failed source must never strand a model at preview quality.
+    if(!preview && m.motion && !regional(g.frame)) {
+      const model=M;
+      M.starting=true;
+      M.finishTimer=setTimeout(()=>{if(M===model) finishStartup();},1200);
+    }
     composeTextures();
     group.scale.y = ex; placeSun();
     if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
@@ -299,6 +318,12 @@ export function createViewer() {
 
   // ---------- roads, water, streams painted on the terrain; buildings as blocks ----------
   const requestedSurface=()=>layers.buildings || layers.trees ? (fineSurface()?1:2) : 0;
+  function finishStartup() {
+    if(!M?.starting) return;
+    clearTimeout(M.finishTimer);
+    M.starting=false;
+    dirty=true;
+  }
   async function loadContext() {
     const model = M, revision = (M.revision || 0) + 1;
     const wide=regional(model.g.frame);
@@ -308,6 +333,7 @@ export function createViewer() {
     try {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model || revision !== M.revision) return;
+      finishStartup();
       M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       if (wide) {
         M.ctx=ctx;
@@ -318,7 +344,7 @@ export function createViewer() {
         status(null);
         return;
       }
-      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); makeBuildings(); hideGreenStructures(); makePipes();
+      M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); hideGreenStructures(); makeBuildings(); makePipes();
       makeBridges(M,group,groundAt,html=>{ $('info3d').innerHTML+=html; });
       syncTransport();
       makeStructures(); makePower(); makeRails(); makeRides();
@@ -361,7 +387,10 @@ export function createViewer() {
     const k=Math.min(2,budget().texture/Math.max(g.nx,g.ny));
     const W=ov?.w || Math.ceil(g.nx*k), H=ov?.h || Math.ceil(g.ny*k);
     const draw = (base, into) => {
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+      const blank=!base && !ov && !(layers.water && g.ponds?.count);
+      const cv=document.createElement('canvas');
+      cv.width=blank?1:W; cv.height=blank?1:H;
+      const c=cv.getContext('2d');
       if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#ebeef0'; c.fillRect(0, 0, W, H); }
       if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
       if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
@@ -608,6 +637,10 @@ export function createViewer() {
     if (sl.length) {
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.15, 2.6), sleeperMat, sl.length / 4);
       for (let n = 0; n < sl.length / 4; n++) { tmpP.set(sl[4 * n], sl[4 * n + 1], sl[4 * n + 2]); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, sl[4 * n + 3]); tmpS.set(1, 1, 1); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); }
+      // During a wide orbit the sides of each sleeper are subpixel.
+      // Its top retains the exact position, dimensions, colour and orientation.
+      M.sleepers=im;
+      M.sleeperTop=new THREE.PlaneGeometry(.25,2.6).rotateX(-Math.PI/2).translate(0,.075,0);
       tmpQ.identity(); im.receiveShadow = true; im.visible = layers.roads; group.add(im); parts.push(im);
     }
     M.rails = parts;
@@ -617,7 +650,18 @@ export function createViewer() {
     $('info3d').innerHTML += km + kmBridge >= 0.05 ? `<br>Railway track: ${fmt(km + kmBridge, 1)} km${more.length ? ` (${more.join('; ')})` : ''} (OpenStreetMap)` : `<br>Railway track: ${fmt(kmTunnel, 1)} km, all in tunnels, visible through ground in Model (OpenStreetMap)`;
     dirty = true;
   }
-  function disposeRails() { for (const m of M?.rails || []) { group.remove(m); m.geometry.dispose(); m.dispose?.(); } if (M) M.rails = null; }
+  function disposeRails() {
+    if(M) {
+      M.sleeperTop?.dispose();
+      M.sleepers=M.sleeperTop=null;
+    }
+    for(const m of M?.rails || []) {
+      group.remove(m);
+      m.geometry.dispose();
+      m.dispose?.();
+    }
+    if(M) M.rails=null;
+  }
 
   function makeStructures() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
@@ -1134,7 +1178,7 @@ export function createViewer() {
       const tex = canvasTex(cv, 1);
       mats.imagery.map = tex; mats.imagery.needsUpdate = true; mats30.imagery.map = tex; mats30.imagery.needsUpdate = true;
       status(null);
-      applyLook(); dirty = true;
+      if(isReal() || look==='imagery') applyLook();
       hideGreenStructures(); paintRoofs();
     })();
     return M.imagery;
@@ -1155,8 +1199,9 @@ export function createViewer() {
     $('cmpBtn').disabled = false; document.querySelector('[data-look="change"]').disabled = !c.z;
     mats30.hillshade.map?.dispose();
     mats30.hillshade.map=null;
-    applyLook();
-    if (open) setCompare(true); else applyClipping();
+    // The comparison arriving in the background leaves the visible scene alone.
+    if(!open && !compareOn && look!=='change') return true;
+    if(open) setCompare(true); else applyLook();
     return true;
   }
   // ---------- Change: main model minus the comparison model (newer minus older), on the hillshade ----------
@@ -1303,9 +1348,8 @@ export function createViewer() {
   function setCompare(on) {
     $('cmpBtn').disabled = !M?.mesh30;
     compareOn = on && !!M?.mesh30;
-    if(compareOn) ensureTextures();
     $('cmpBtn').classList.toggle('on', compareOn); $('cmpBar').classList.toggle('hidden', !compareOn);
-    applyClipping();
+    if(compareOn) applyLook(); else applyClipping();
   }
 
   function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return w / Math.max(1, h); }   // el is 0 × 0 while hidden
@@ -1374,36 +1418,37 @@ export function createViewer() {
   new ResizeObserver(resize).observe(el);
 
   const compass = $('compass').querySelector('svg');
-  // Both display meshes share the survey attributes. Picking and analysis use the full index.
-  function movingGeometry() {
-    if(M.motionGeo===undefined) {
-      const indices=M.m.motion;
-      M.motionGeo=indices ? new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(indices,1)) : null;
-    }
-    if(M.motionGeo) {
-      // Attributes may arrive after the first orbit (imagery, occlusion).
-      M.motionGeo.attributes=M.mesh.geometry.attributes;
-      M.motionGeo.boundingSphere=M.mesh.geometry.boundingSphere;
-    }
-    return M.motionGeo;
+  // Motion meshes share the survey attributes. Picking and analysis use the full index.
+  function movingGeometry(wide) {
+    const key=wide?'wideGeo':'motionGeo';
+    const indices=wide?M.m.wideMotion:M.m.motion;
+    if(!indices) return null;
+    const geo=M[key] ??= new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(indices,1));
+    geo.attributes=M.mesh.geometry.attributes;
+    geo.boundingSphere=M.mesh.geometry.boundingSphere;
+    return geo;
   }
   let previousFrame=0,slowFrames=0,shadowPending=false,damping=false,verySlow=0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
-    if(!dirty && !cameraDirty && !inMotion && !damping && !interacting) return;
+    if(!dirty && !cameraDirty && !inMotion && !damping && !interacting && !wheelPending) return;
+    const wheelActive=wheelPending || now<wheelUntil;
+    wheelPending=false;
     const elapsed=now-previousFrame;
     // Bound the damping tail on devices that miss frames.
     ctl.dampingFactor=interacting ? .12 : 1-Math.pow(.92,Math.max(1,Math.min(96,(now-previousFrame)/16.67)));
     const moved = ctl.update();
     damping=moved;
     previousFrame=now;
-    const moving=!!M && !compareOn && !M.preview && (moved || cameraDirty) && (interacting || inMotion);
+    if(M?.starting && (interacting || wheelActive || compareOn || look!=='model')) finishStartup();
+    const startup=M?.starting || M?.preview;
+    const moving=!!M && !compareOn && !M.preview && (wheelActive || ((moved || cameraDirty) && (interacting || inMotion)));
     if (!moved && !dirty && !cameraDirty && moving===inMotion) return;
     diagnostics.frame(moving, now);
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
     verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
-    const ratio=motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
+    const ratio=startup?pixels.moving:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
     if(renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
     inMotion=moving;
     if (M) updateDetail();
@@ -1411,8 +1456,8 @@ export function createViewer() {
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
     // Preserve scene invalidations during drags. Orbit alone doesn't change sunlight.
     shadowPending ||= dirty;
-    renderer.shadowMap.needsUpdate = !moving && shadowPending;
-    if(!moving) shadowPending=false;
+    renderer.shadowMap.needsUpdate = !moving && !startup && shadowPending;
+    if(!moving && !startup) shadowPending=false;
     const full=M?.mesh.geometry;
     let reduced;
     if(M?.m.overview && M.useOverview) {
@@ -1421,8 +1466,8 @@ export function createViewer() {
       M.overviewGeo.boundingSphere=full.boundingSphere;
       reduced=M.overviewGeo;
     }
-    if(moving && !M.cityActive && (!reduced || reduced.index.count>390000))
-      reduced=movingGeometry() || reduced;
+    if((moving || startup) && !M.cityActive && (!reduced || reduced.index.count>390000))
+      reduced=movingGeometry(moving && M.m.wideMotion && M.m.wideError*ex<=M.metresPerPixel*1.5) || reduced;
     if(reduced) M.mesh.geometry=reduced;
     const buildings=moving && M.bld?.visible && M.bld.geometry.index.count>3000 && M.bld.geometry;
     if (buildings) {
@@ -1430,8 +1475,15 @@ export function createViewer() {
       M.bld.geometry=M.batches.select(cam);
       M.orbitStats=M.bld.geometry.userData;
     }
+    const sleepers=moving && M.sleepers?.visible && M.metresPerPixel>.75 ? M.sleepers : null;
+    const boxes=sleepers?.geometry;
+    if(sleepers) sleepers.geometry=M.sleeperTop;
+    const cast=sun.castShadow;
+    if(startup) sun.castShadow=false;
     try { renderer.render(scene,cam); }
     finally {
+      sun.castShadow=cast;
+      if(sleepers) sleepers.geometry=boxes;
       if(reduced) M.mesh.geometry=full;
       if(buildings) M.bld.geometry=buildings;
     }
@@ -1727,6 +1779,7 @@ export function createViewer() {
     const range = cam===persp ? cam.position.distanceTo(ctl.target) : 2*halfH/cam.zoom;
     const extent=cam===persp?2*range*Math.tan(cam.fov*Math.PI/360):range;
     const span=extent*Math.max(1,persp.aspect);
+    M.metresPerPixel=extent/Math.max(1,renderer.domElement.height);
     updateCity();
     M.useOverview=!M.cityActive && !!M.m.overview && span>(M.useOverview?2100:2500);
     if(exploring && !$('locatorBody').hidden) {

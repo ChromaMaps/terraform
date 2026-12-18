@@ -37,6 +37,16 @@ with sync_playwright() as pw:
           document.querySelector('#cmpBtn').click(); await next();
           return shared && !m.mesh30.visible;
         }""")
+    # A single synchronous wheel event still gets a moving frame. No
+    # further input is needed for it to settle to the original resolution.
+    assert p.evaluate("""async()=>{
+      const c=document.querySelector('#view3d canvas');
+      window.stillWidth=c.width;
+      c.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,cancelable:true}));
+      await new Promise(requestAnimationFrame);
+      return c.width<stillWidth;
+    }""")
+    p.wait_for_function("document.querySelector('#view3d canvas').width===stillWidth")
     print('views passed',flush=True)
     p.evaluate("""()=>{
       window.lost=false;window.restored=false;

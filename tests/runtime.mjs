@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readRange} from '../read-range.js';
 import {ChunkedSource} from '../chunked-source.js';
 import {RequestCache} from '../request-cache.js';
-import {motionIndices,renderBudget} from '../render-budget.js';
+import {motionIndices,renderBudget,wideMotion} from '../render-budget.js';
 import {deckHeights} from '../infrastructure.js';
 import {paintLayers} from '../terrain-paint.js';
 
@@ -148,4 +148,22 @@ test('performance counters exclude pauses and bound event history',()=>{
   log.record('build failed');
   assert.equal(log.snapshot().p95Ms,null);
   assert.equal(log.snapshot().failures,1);
+});
+
+test('wide terrain uses fewer triangles while preserving edges and the source',()=>{
+  const nx=402,ny=324,cell=2;
+  const z=Float32Array.from({length:nx*ny},(_,k)=>Math.floor(k/nx)*.25+(k%nx)*.5);
+  const g={nx,ny,cell,z}, old=z.slice(), wide=wideMotion(g);
+  assert.ok(wide.index.length<motionIndices(g).length);
+  assert.equal(wide.index[0],0);
+  assert.equal(wide.index.at(-1),z.length-1);
+  assert.ok(wide.error<1e-6);
+  assert.deepEqual(z,old);
+  assert.equal(wideMotion({...g,cell:20}),null);
+  z[nx+1]+=2;
+  assert.ok(Math.abs(wideMotion(g).error-2)<1e-6);
+  z[nx+1]+=20;
+  assert.equal(wideMotion(g),null);
+  z[nx+1]=NaN;
+  assert.equal(wideMotion(g),null);
 });

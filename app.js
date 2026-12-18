@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=2.3.0';
-import * as TC from './terrain-core.js?v=2.3.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.3.0';
-import { bindPipes } from './map-tools.js?v=2.3.0';
-import { createViewer } from './viewer3d.js?v=2.3.0';
+import {regional,regionPlan} from './regional.js?v=2.4.0';
+import * as TC from './terrain-core.js?v=2.4.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.4.0';
+import { bindPipes } from './map-tools.js?v=2.4.0';
+import { createViewer } from './viewer3d.js?v=2.4.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=2.3.0';
+import { ChunkedSource } from './chunked-source.js?v=2.4.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -32,6 +32,22 @@ const style = {
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
+// Retry a failed MapLibre script download once before creating the map.
+if (!window.maplibregl) {
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+    script.crossOrigin = 'anonymous';
+    script.integrity = 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj';
+    script.onload = resolve;
+    script.onerror = () => {
+      $('buildBtn').disabled = true;
+      $('buildBtn').textContent = 'Map unavailable. Reload to retry.';
+      reject(new Error('MapLibre could not load'));
+    };
+    document.head.append(script);
+  });
+}
 const map = new maplibregl.Map({
   container: 'map',
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,

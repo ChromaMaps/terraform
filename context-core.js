@@ -1,11 +1,11 @@
-import {newYork} from './world-buildings.js?v=2.3.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=2.3.0';
-import {RequestCache} from './request-cache.js?v=2.3.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.3.0';
-import { plateauBuildings } from './plateau.js?v=2.3.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=2.3.0';
-import { supportRuns } from './infrastructure.js?v=2.3.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.3.0';
+import {newYork} from './world-buildings.js?v=2.4.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=2.4.0';
+import {RequestCache} from './request-cache.js?v=2.4.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.4.0';
+import { plateauBuildings } from './plateau.js?v=2.4.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=2.4.0';
+import { supportRuns } from './infrastructure.js?v=2.4.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.4.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -16,8 +16,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=2.3.0';
-import { ChunkedSource } from './chunked-source.js?v=2.3.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=2.4.0';
+import { ChunkedSource } from './chunked-source.js?v=2.4.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -169,7 +169,33 @@ function classify(t) {
   if (t.man_made === 'tower' && /observation|lookout|cooling|watchtower|monitoring/.test(t['tower:type'] || '')) return 'tower';
   return null;
 }
-export async function structures(g, { dsm } = {}) {
+// The map extent determines structure requests. Heights and support matching
+// still use the final grid, after the terrain and survey surface are ready.
+export async function structureSources(g) {
+  const osaka=intersectsOsaka(gridCorners(area(g)));
+  return Promise.all([
+    (async () => {                                                   // Overpass, best effort, 9 s
+      const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+      const bb = [Math.min(...lats),Math.min(...lons),Math.max(...lats),Math.max(...lons)]
+        .map((v,i)=>(i<2 ? Math.floor(v*10000) : Math.ceil(v*10000))/10000).join(',');
+      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)(${bb})["power"~"^(tower|pole|portal|terminal)$"];out skel;way["roller_coaster"="track"](${bb});out body geom 250;`;
+      for (const ep of OVERPASS) {
+        try {
+          const r = await fetch(ep+'?'+new URLSearchParams({data:q}),{signal:AbortSignal.timeout(9000)});
+          if (!r.ok) continue; const j = await r.json(); return j.elements || [];
+        } catch {}
+      }
+      return null;
+    })(),
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.4.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+      .then(r=>r.ok?r.json():null).catch(()=>null) : null,
+    mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
+      z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
+    }))
+  ]);
+}
+
+export async function structures(g, { dsm, sources } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2 + 10, D = (g.ny - 1) * g.cell / 2 + 10, found = [], ovPower = [], ovSup = [], power = [];
   // Power line as model points: supports (towers or poles) inside the model, with the height for the voltage.
   const W0 = W - 10, D0 = D - 10;
@@ -192,49 +218,29 @@ export async function structures(g, { dsm } = {}) {
     if (found.some(f => Math.hypot(f.x - x, f.z - z) < 8 && (f.kind === kind || kind === 'wheel'))) return;
     found.push({ kind, x, z, tags, axis, src });
   };
-  const osaka=intersectsOsaka(gridCorners(area(g)));
-  const [ovp,localTracks] = await Promise.all([
-    (async () => {                                                   // Overpass, best effort, 9 s
-      const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]);
-      const bb = [Math.min(...lats),Math.min(...lons),Math.max(...lats),Math.max(...lons)]
-        .map((v,i)=>(i<2 ? Math.floor(v*10000) : Math.ceil(v*10000))/10000).join(',');
-      const q = `[out:json][timeout:8];(nwr["attraction"="big_wheel"](${bb});nwr["man_made"~"^(chimney|water_tower|mast|tower)$"](${bb});nwr["generator:source"="wind"](${bb}););out tags geom 600;way["power"~"^(line|minor_line)$"](${bb})->.pl;.pl out body geom 600;node(w.pl)(${bb})["power"~"^(tower|pole|portal|terminal)$"];out skel;way["roller_coaster"="track"](${bb});out body geom 250;`;
-      for (const ep of OVERPASS) {
-        try {
-          const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
-          const r = await fetch(ep+'?'+new URLSearchParams({data:q}),{signal:ctl.signal}); clearTimeout(t);
-          if (!r.ok) continue; const j = await r.json(); return j.elements || [];
-        } catch {}
+  const [ovp,localTracks,tiles]=await (sources || structureSources(g));
+  for(const {z,x,y,L} of tiles) {
+    if(!L) continue;
+    for (let k = 0; k < L.length; k++) {
+      const f = L.feature(k), p = f.properties;
+      if (p.subtype === 'power' && /line/.test(`${p.class}`) && f.type === 2) {   // power lines: vertices inside the tile are towers or poles
+        let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
+        const geo = f.loadGeometry(), gj = f.toGeoJSON(x, y, z).geometry, E = f.extent;
+        const lls = gj.type === 'LineString' ? [gj.coordinates] : gj.type === 'MultiLineString' ? gj.coordinates : [];
+        lls.forEach((cs, r) => ovPower.push({ tags: { power: /minor/.test(p.class) ? 'minor_line' : 'line', ...tags }, coords: cs,
+          real: (geo[r] || []).map(pt => pt.x > 0 && pt.y > 0 && pt.x < E && pt.y < E) }));
+        continue;
       }
-      return null;
-    })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.3.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
-      .then(r=>r.ok?r.json():null).catch(()=>null) : null,
-    (async () => {                                                   // Overture base: infrastructure
-      for (const [z, x, y] of tileRange(g, 13)) {
-        const vt = await baseTile(z, x, y).catch(() => null), L = vt?.layers.infrastructure; if (!L) continue;
-        for (let k = 0; k < L.length; k++) {
-          const f = L.feature(k), p = f.properties;
-          if (p.subtype === 'power' && /line/.test(`${p.class}`) && f.type === 2) {   // power lines: vertices inside the tile are towers or poles
-            let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
-            const geo = f.loadGeometry(), gj = f.toGeoJSON(x, y, z).geometry, E = f.extent;
-            const lls = gj.type === 'LineString' ? [gj.coordinates] : gj.type === 'MultiLineString' ? gj.coordinates : [];
-            lls.forEach((cs, r) => ovPower.push({ tags: { power: /minor/.test(p.class) ? 'minor_line' : 'line', ...tags }, coords: cs,
-              real: (geo[r] || []).map(pt => pt.x > 0 && pt.y > 0 && pt.x < E && pt.y < E) }));
-            continue;
-          }
-          if (/^power_(tower|pole)$/.test(`${p.class}`) && f.type === 1) {   // supports, to place towers only where they stand
-            const c = f.toGeoJSON(x, y, z).geometry.coordinates; ovSup.push(loc(c[0], c[1])); continue;
-          }
-          if (!/tower|mast|chimney|generator|water/.test(`${p.class}`)) continue;
-          let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
-          const kind = classify(tags) || (p.class === 'communication_tower' ? 'lattice' : null); if (!kind) continue;
-          const gj = f.toGeoJSON(x, y, z).geometry, pt = gj.type === 'Point' ? gj.coordinates : centroidLL(gj);
-          if (pt) add(kind, tags, pt[0], pt[1], null, 'Overture');
-        }
+      if (/^power_(tower|pole)$/.test(`${p.class}`) && f.type === 1) {   // supports, to place towers only where they stand
+        const c = f.toGeoJSON(x, y, z).geometry.coordinates; ovSup.push(loc(c[0], c[1])); continue;
       }
-    })(),
-  ]);
+      if (!/tower|mast|chimney|generator|water/.test(`${p.class}`)) continue;
+      let tags = {}; try { tags = JSON.parse(p.source_tags || '{}'); } catch {}
+      const kind = classify(tags) || (p.class === 'communication_tower' ? 'lattice' : null); if (!kind) continue;
+      const gj = f.toGeoJSON(x, y, z).geometry, pt = gj.type === 'Point' ? gj.coordinates : centroidLL(gj);
+      if (pt) add(kind, tags, pt[0], pt[1], null, 'Overture');
+    }
+  }
   // Supports: where a line has towers or poles mapped, only those vertices carry it; bends and junctions between them do not.
   // Omit unsupported runs rather than invent poles from geometry vertices.
   if (ovp) {

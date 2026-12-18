@@ -18,6 +18,14 @@ The viewer keeps full-resolution terrain and buildings available for identificat
 
 After two consecutive moving frame intervals over 50 ms, Terraform reduces the moving pixel ratio by up to 25%. Two consecutive intervals above 100 ms allow a reduction of up to 37.5% from the initial moving ratio. The smaller size holds for the rest of the movement. The normal still ratio returns when the view settles. This trades temporary image sharpness for fewer shaded pixels. Movement alone does not invalidate cached shadows. Changes to scene objects, lighting or tree detail still refresh shadows.
 
+## v2.4 rendering and measurements
+
+The preview skips shadows. Larger local models can initially draw with the existing motion mesh until layers arrive, interaction starts or a 1.2 second timer expires. Comparison terrain can finish in the background without redrawing the primary scene.
+
+For wide orbits the worker checks an additional terrain index against all original elevation samples. It rejects incomplete grids, spacing over 16 m and vertical differences over 12 m. The renderer also checks the maximum difference after vertical exaggeration against 1.5 framebuffer pixels at the camera target. The apparent difference can be larger nearer the camera. When one framebuffer pixel spans over 0.75 m there, rail sleepers draw their top faces during motion. The full terrain and sleepers return at rest. Buildings use the same triangles throughout.
+
+Two runs per version used Chromium with software WebGL at 920 × 680 in the 1,250 m downtown Edmonton site, alternating the order of v2.3 and v2.4. Each run sampled 16 Realistic orbit frames. With 283 buildings and 1,267 trees, v2.3 submitted 242,615 triangles per sustained moving frame and v2.4 submitted 138,949. Both kept 25,264 building triangles. Median frame times per run were 1,121 and 1,159 ms for v2.3 and 883 and 837 ms for v2.4. These are software-rendered timings. Physical devices will differ. Public data loading varied across runs and the overlap in timings does not support a fixed startup speedup.
+
 ## v2.3 measurements
 
 A local Node 24 comparison used nine alternating runs per version on a 1,024 × 1,024 rectangular grid with 2 m cells and no gaps. Each run combined Horn hillshade at 1.5× exaggeration with the base terrain mesh. Median compute time was 543 ms in v2.2 and 235 ms in v2.3. Mesh arrays alone fell from 56.52 to 46.52 MiB before motion indices. The maximum absolute difference across all hillshade samples was zero on this grid. Results vary by machine and terrain.
@@ -32,6 +40,7 @@ Serve the repository with range support. Set URL to the working dev.html. The Py
 node --test tests/*.mjs
 python tests/building-batches.py "$URL"
 python tests/viewer-soak.py "$URL" 20
+python tests/map-fallback.py "$URL"
 python tests/viewer-recovery.py "$URL"
 python tests/viewer-profile.py "$URL" downtown ice
 ```
@@ -43,6 +52,6 @@ The soak test rebuilds the same Walterdale frame in one phone-sized browser cont
 Physical iPhone Safari, Android Chrome and a laptop with integrated graphics remain to be measured. Use the same downtown Edmonton and Walterdale links in the README for each device. Record browser version, device model and orientation separately.
 
 1. Start in a fresh tab. Build, select Realistic, orbit for ten seconds and save the diagnostics.
-2. Zoom to street level, pan across several blocks, stop and identify the same building twice. Check the detailed roof returns and the same name appears. Repeat in Plan view.
+2. Zoom to street level, pan across several blocks, stop and identify the same building twice. Check the roof stays in place and the same name appears. Repeat in Plan view.
 3. Rotate the device, background the tab, return and switch comparison on and off where available. Verify the scene redraws and there are no persistent blanks.
 4. Rebuild the same frame repeatedly in that tab. Save reports after builds 3, 10 and 20. Compare settled resource counts, failure events and orbit p95. Investigate sustained growth or lost interactions before raising detail limits.

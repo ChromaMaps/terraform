@@ -37,9 +37,12 @@ with sync_playwright() as pw:
           const capture=canvas.setPointerCapture,release=canvas.releasePointerCapture;
           canvas.setPointerCapture=canvas.releasePointerCapture=()=>{};
           const original=m.bld?.geometry, width=canvas.width;
+          window.terrain=m.mesh.geometry;
+          window.sleepers=m.sleepers?.geometry;
+          window.blocks=original;
           event('pointerdown',350);
           const samples=[];
-          for(let i=1;i<=6;i++){
+          for(let i=1;i<=16;i++){
             window.tris=window.calls=0;
             let start=performance.now();event('pointermove',350+12*i);await frame();gl.finish();
             samples.push([Math.round(performance.now()-start),Math.round(tris),calls,canvas.width]);
@@ -48,11 +51,17 @@ with sync_playwright() as pw:
           canvas.setPointerCapture=capture;canvas.releasePointerCapture=release;
           if (original!==m.bld?.geometry) throw Error('Picking geometry changed');
           window.stillWidth=width;
-          return {orbit:m.orbitStats,grid:[m.g.nx,m.g.ny],trees:m.treeSets.reduce((s,t)=>s+(t.trunk?0:t.list.length),0),buildings:m.ctx.buildings.stats.total,samples}
+          const stats=terraform.viewer.diagnostics.snapshot();
+          return {terrainMs:stats.terrainMs,contextMs:stats.contextMs,orbit:m.orbitStats,grid:[m.g.nx,m.g.ny],trees:m.treeSets.reduce((s,t)=>s+(t.trunk?0:t.list.length),0),buildings:m.ctx.buildings.stats.total,samples}
         }""")
         print(site,json.dumps(result),flush=True)
         assert page.evaluate('base.every((v,i)=>Object.is(v,terraform.grid.z[i]))')
         page.wait_for_function("document.querySelector('#view3d canvas').width===stillWidth")
+        assert page.evaluate("""()=>{
+          const m=terraform.viewer.model;
+          return !m.starting && m.mesh.geometry===terrain && m.sleepers?.geometry===sleepers &&
+            m.bld?.geometry===blocks && !window.terraform.viewer.model.preview;
+        }""")
         if site=='downtown' and result.get('orbit'):
             assert result['orbit']['cells']>1
             assert result['orbit']['triangles']<=result['orbit']['full']
