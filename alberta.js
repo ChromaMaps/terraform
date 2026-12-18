@@ -1,15 +1,15 @@
 // City models use NAD83 UTM, in the same zones as the terrain grid.
 // Local file indices are compiled from the city extracts by tools/pack-buildings.py.
-import {mapLimited} from './regional.js?v=1.8.0';
-import {inside} from './building-data.js?v=1.8.0';
-import {blocks,surfaces} from './ab-index.js?v=1.8.0';
+import {mapLimited} from './regional.js?v=1.9.0';
+import {inside} from './building-data.js?v=1.9.0';
+import {blocks,surfaces} from './ab-index.js?v=1.9.0';
 
 const landmarks={
   'edm-28755-1':['Rogers Place','arena','stadium'],
   'edm-28755-3':['JW Marriott Edmonton ICE District & Residences','jw','hotel'],
   'edm-40212-0':['Stantec Tower','stantec','mixed use'],
   'edm-47527-0':['EPCOR Tower','epcor','office'],
-  'edm-30389-0':['Bell Tower','office','office'],
+  'edm-30389-0':['Bell Tower','bell','office'],
   'edm-47670-0':['Edmonton City Hall','hall','civic'],
   'edm-47629-0':['Art Gallery of Alberta','gallery','gallery'],
   'edm-47634-0':['Royal Alberta Museum','museum','museum'],
@@ -21,7 +21,7 @@ const intersects=(g,x,y,w,h)=>x<g.x0+g.nx*g.cell && x+w>=g.x0 && y>=g.y0-g.ny*g.
 export function cityBlocks(g) {
   return blocks.filter(([zone,x,y])=>zone===g.zone && intersects(g,x*512,(y+1)*512,512,512));
 }
-const file=name=>new URL('./data/ab/'+name+'?v=1.8.0',import.meta.url);
+const file=name=>new URL('./data/ab/'+name+'?v=1.9.0',import.meta.url);
 async function request(url) {
   const res=await fetch(url,{signal:AbortSignal.timeout(4500)});
   if(!res.ok) throw Error('City data unavailable');

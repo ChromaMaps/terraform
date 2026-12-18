@@ -87,3 +87,63 @@ export function bridgeOffsets(points,halfWidth) {
     return [x*scale,z*scale];
   });
 }
+
+// Only test mapped surface corridors. The margin includes the estimated
+// column footprint and a small allowance for vector tile quantisation.
+export function pierObstacles(lines) {
+  const bins=new Map(), cell=v=>Math.floor(v/32);
+  for(let i=0;i<lines.lk.length;i++) {
+    if(lines.lb[i] || ![1,4].includes(lines.lk[i])) continue;
+    const radius=lines.lw[i]/2+1.7;
+    for(let k=lines.ls[i]*2;k+3<lines.ls[i+1]*2;k+=2) {
+      const x=lines.lp[k],z=lines.lp[k+1],u=lines.lp[k+2],v=lines.lp[k+3];
+      const dx=u-x,dz=v-z,len2=dx*dx+dz*dz;
+      if(!len2) continue;
+      const segment={x,z,dx,dz,len2,r2:radius*radius};
+      // Bound the indexed area even for long diagonal streets.
+      const steps=Math.ceil(Math.sqrt(len2)/32);
+      for(let j=0;j<steps;j++) {
+        const ax=x+dx*j/steps, az=z+dz*j/steps,bx=ax+dx/steps,bz=az+dz/steps;
+        for(let a=cell(Math.min(ax,bx)-radius);a<=cell(Math.max(ax,bx)+radius);a++)
+          for(let b=cell(Math.min(az,bz)-radius);b<=cell(Math.max(az,bz)+radius);b++) {
+            const key=a+','+b;
+            if(!bins.has(key)) bins.set(key,[]);
+            const bin=bins.get(key);
+            if(bin.at(-1)!==segment) bin.push(segment);
+          }
+      }
+    }
+  }
+  return (u,v)=>bins.get(cell(u)+','+cell(v))?.some(({x,z,dx,dz,len2,r2})=>{
+    const t=Math.max(0,Math.min(1,((u-x)*dx+(v-z)*dz)/len2));
+    return (u-x-t*dx)**2+(v-z-t*dz)**2<=r2;
+  }) ?? false;
+}
+
+// Blend the estimated one-metre lip into a matching surface route. A clipped
+// span, surveyed approach or disconnected endpoint must keep its existing grade.
+export function deckApproaches(lines) {
+  const ends=new Set();
+  const key=(kind,x,z)=>kind+':'+Math.round(x*10)+','+Math.round(z*10);
+  for(let i=0;i<lines.lk.length;i++) {
+    if(lines.lb[i] || ![1,4].includes(lines.lk[i])) continue;
+    for(const k of [lines.ls[i],lines.ls[i+1]-1])
+      ends.add(key(lines.lk[i],lines.lp[2*k],lines.lp[2*k+1]));
+  }
+  return (points,heights,ground,measured,rail)=>{
+    const last=points.length-1, allowance=new Float32Array(points.length);
+    for(const start of [0,last]) {
+      if(!ends.has(key(rail?4:1,...points[start]))) continue;
+      const step=start===0?1:-1, length=rail?30:16;
+      let distance=0;
+      for(let i=start;i>=0 && i<=last;i+=step) {
+        if(Number.isFinite(measured[i]) || heights[i]-ground[i]>1.5) break;
+        if(i!==start) distance+=Math.hypot(points[i][0]-points[i-step][0],points[i][1]-points[i-step][1]);
+        if(distance>=length) break;
+        const t=distance/length;
+        allowance[i]=Math.max(allowance[i],1-t*t*(3-2*t));
+      }
+    }
+    return heights.map((v,i)=>v+(ground[i]+(rail?0:.06)-v)*allowance[i]);
+  };
+}

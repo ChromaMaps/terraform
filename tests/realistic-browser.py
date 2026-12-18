@@ -11,6 +11,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SITES = {
+    'civic': '53.5455,-113.4902,1050,900',
+    'river': '53.5326,-113.5108,1250,1250',
     'ice': '53.54592,-113.4968,640,640',
     'walterdale': '53.52838,-113.50171,530,530',
     'golden': '37.81976,-122.47856,2200,2200',
@@ -71,6 +73,18 @@ def check_scene(browser, url, name):
             page.screenshot(path=Path(directory) / f'{name}-{mode}.png')
         assert page.evaluate('baseline.every((v,i) => Object.is(v,terraform.grid.z[i]))')
         if mode == 'realistic':
+            if name == 'civic':
+                assert page.evaluate('''()=>{
+                  const b=terraform.viewer.model.ctx.buildings;
+                  return Object.entries({museum:13,hall:14,gallery:15,bell:16})
+                    .every(([key,style])=>b.styles[b.landmark.indexOf(key)]===style);
+                }''')
+            if name == 'river':
+                assert page.evaluate('''()=>{
+                  const m=terraform.viewer.model;
+                  return m.railDecks.length>0 && m.rails[0].geometry.attributes.normal.getY(0)>0 &&
+                    [...m.bridges,...m.rails].every(o=>o.geometry.attributes.position.array.every(Number.isFinite));
+                }''')
             if name == 'ice':
                 assert page.evaluate('''()=>{
                   const m=terraform.viewer.model,b=m.ctx.buildings;

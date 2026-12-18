@@ -43,3 +43,7 @@ test('local footprint imports accept valid geometry and ignore unsupported field
   assert.throws(()=>readFootprints({type:'FeatureCollection',features:[]}));
   assert.throws(()=>readFootprints({type:'FeatureCollection',features:[{geometry:{type:'Polygon',coordinates:[[[0,0],[1,1],[5,6],[0,0]]]}}]}));
 });
+
+test('Edmonton civic buildings and Bell Tower use distinct finishes',()=>{
+  assert.deepEqual(['museum','hall','gallery','bell'].map(key=>facade({},30,key)),[13,14,15,16]);
+});

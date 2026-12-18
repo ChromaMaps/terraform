@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=1.8.0';
+import {noise} from './surface-noise.js?v=1.9.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -19,6 +19,9 @@ export function buildingMaterial() {
       vec2 p=facadeUV;
       float pixel=length(fwidth(p)), detail=1.-smoothstep(.19,.98,pixel);
       float glass=0.;
+      // In metres, with derivative filtering before a panel becomes subpixel.
+      vec2 roofGrid=vec2(dot(localPos.xz,vec2(.9973,.073)),dot(localPos.xz,vec2(-.073,.9973)))/2.6;
+      vec2 gridAA=clamp(fwidth(roofGrid),vec2(.012),vec2(.45));
       if(upFace>.34) {
         vec2 q=localPos.xz;
         bool sloped=upFace<.975;
@@ -31,11 +34,18 @@ export function buildingMaterial() {
         vec3 roof=dot(rc,vec3(.333))>.96 ? mix(vec3(.18,.19,.205),vec3(.44,.41,.37),tone) : rc;
         if(kind==8. && sloped) roof=vec3(.11,.29,.24);
         if(kind==7.) roof=vec3(.44,.49,.54);
+        if(kind==14. && sloped && p.y>18.) {
+          vec2 bar=1.-smoothstep(vec2(.0),gridAA+.018,abs(fract(roofGrid+.5)-.5));
+          float frame=max(bar.x,bar.y)*(1.-smoothstep(.17,.45,max(gridAA.x,gridAA.y)));
+          glass=.86*(1.-frame);
+          roof=mix(vec3(.085,.225,.265),vec3(.66,.70,.69),frame);
+        }
+        if(kind==15. && sloped) roof=vec3(.47,.52,.55);
         diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
       } else {
-        bool curtain=kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.);
+        bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.);
         float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
-        vec2 size=vec2(curtain?6.4:kind==1.?6.2:5.5,pitch);
+        vec2 size=vec2(curtain?mix(7.2,10.,tone):kind==1.?7.4:5.5,pitch);
         vec2 cell=fract(p/size);
         // Several bays share the same soft reflection. Avoid a noisy checkerboard.
         float rnd=mix(.45,grain(p/vec2(22.,16.)),detail);
@@ -50,6 +60,11 @@ export function buildingMaterial() {
           if(kind==4.) {
             float crossbar=min(abs(fract(p.x/18.+p.y/36.)-.5),abs(fract(p.x/18.-p.y/36.)-.5));
             opening*=smoothstep(.012,.035,crossbar);
+          }
+          if(kind==16.) {
+            pane=vec3(.30,.25,.21)*(.82+.32*rnd);
+            wall=vec3(.43,.38,.31);
+            opening*=smoothstep(.05,.18,min(cell.x,1.-cell.x));
           }
           if(kind==5.) pane*=vec3(.8,1.08,1.04);
           // ICE District curtain walls share broad reflections across many bays.
@@ -72,6 +87,16 @@ export function buildingMaterial() {
         } else if(kind==13.) {
           wall=vec3(.71,.67,.57)*(.96+.04*grain(p*.08));
           opening=1.-smoothstep(2.8,3.1,abs(p.y-4.));
+          wall*=1.-.1*detail*(1.-smoothstep(.01,.055,abs(fract(p.x/4.)-.5)));
+        } else if(kind==14.) {
+          wall=vec3(.69,.65,.56);
+          pane=vec3(.075,.17,.19);
+          opening=smoothstep(.10,.19,min(cell.x,1.-cell.x))*smoothstep(.08,.17,min(cell.y,1.-cell.y));
+        } else if(kind==15.) {
+          float ribbon=sin(p.x*.096+p.y*.16);
+          wall=mix(vec3(.27,.33,.37),vec3(.65,.69,.71),.5+.5*ribbon);
+          pane=vec3(.07,.16,.21);
+          opening=1.-smoothstep(2.1,2.65,abs(p.y-6.-ribbon*2.));
         } else if(kind==1.) {
           wall=mix(vec3(.12,.185,.235),vec3(.58,.49,.39),tone);
           float bay=abs(fract(p.x/18.+tone)-.5);
@@ -93,13 +118,24 @@ export function buildingMaterial() {
         } else if(kind==8.) {
           wall=vec3(.71,.566,.39)*(.87+.13*cos(p.x*2.)*detail);
         } else if(kind==9.) { opening=0.; wall=vec3(.68); }
-        glass=mix(curtain?.89:kind==9.?0.:kind==1.?.44:.22,opening,detail);
+        glass=mix(curtain?.86:kind==9.?0.:kind==1.?.38:.22,opening,detail*detail);
         if(curtain) {
           pane*=vec3(.38,.62,.81);
           float wide=abs(fract(p.x/24.+tone)-.5);
           pane*=.72+.28*smoothstep(.035,.16,wide);
         }
-        if(kind==7. || kind==13.) glass=opening;
+        if(kind==7. || kind==13. || kind==15.) glass=opening;
+        // Recessed reveals, reduced contrast at a distance, and continuous
+        // storefronts rather than rows of tiny windows at street level.
+        if(kind==0. || kind==1. || curtain) {
+          float reveal=smoothstep(.22,.26,cell.y)*(1.-smoothstep(.26,.32,cell.y));
+          if(!curtain) wall*=1.-.24*detail*reveal*aperture.x;
+          if(curtain) {
+            float lobby=(1.-smoothstep(4.,5.2,p.y))*smoothstep(.3,.8,p.y);
+            glass=mix(glass,.94,lobby);
+            pane*=1.-.28*lobby;
+          }
+        }
         if (curtain) {
           // Broad glass and spandrel bands stay legible after mullions fade.
           if(kind==10. || kind==11. || kind==12.) {

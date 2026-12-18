@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=1.8.0';
-import { fromUTM } from './terrain-core.js?v=1.8.0';
-import { groundFeature } from './map-tools.js?v=1.8.0';
-import { trackTap } from './pointer-tap.js?v=1.8.0';
+import { $, fmt } from './app-shared.js?v=1.9.0';
+import { fromUTM } from './terrain-core.js?v=1.9.0';
+import { groundFeature } from './map-tools.js?v=1.9.0';
+import { trackTap } from './pointer-tap.js?v=1.9.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -35,7 +35,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
       const B=M.ctx.buildings,i=M.bldWho[hit.face.a],info=B.info?.[i];
       const kind=String(info?.kind || 'Structure').replaceAll('_',' ');
       return [hit.point,info?.name || 'Unnamed '+kind.toLowerCase(),
-        [info?.name && kind,info?.address && 'Parcel · '+info.address,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar',info?.nameSource && 'Name · '+info.nameSource,isReal() && B.meshes?.[i]?.roof && 'Illustrative roof · Edmonton 2025 lidar'].filter(Boolean).join(' · ')];
+        [info?.name && kind,info?.address && 'Parcel · '+info.address,fmt(info?.height || B.height[i],1)+' m ('+(info?.basis || 'lidar')+')',info?.source || 'Lidar',info?.nameSource && 'Name · '+info.nameSource,isReal() && B.styles?.[i]!==9 && B.type[i]!==2 && 'Estimated façade',isReal() && B.meshes?.[i]?.roof && 'Illustrative roof · Edmonton 2025 lidar'].filter(Boolean).join(' · ')];
     }
     let root=hit.object;
     while(root.parent && !targets.includes(root)) root=root.parent;

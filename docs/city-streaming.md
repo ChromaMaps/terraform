@@ -1,6 +1,6 @@
-# Nearby city detail in v1.8
+# Nearby city detail in v1.9
 
-Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.8.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Right-drag to pan and click a building for available names, addresses and height sources. Toggle **Buildings** and **Trees** in **Layers**. Choose **Overview** to return to the regional frame. **2 km detail area** opens the map around the current camera target for a separate build.
+Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Right-drag to pan and click a building for available names, addresses and height sources. Toggle **Buildings** and **Trees** in **Layers**. Choose **Overview** to return to the regional frame. **2 km detail area** opens the map around the current camera target for a separate build.
 
 ## How it works
 
@@ -10,6 +10,8 @@ Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release
 4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, leaving 3D or returning to overview clears the active objects.
 
 Returning to the active area before a pending swap completes cancels the swap and keeps the current objects. The cache favours the two most recently used eligible areas. If loading a replacement fails, the previous area stays visible with a warning and a retry control. A successful swap can still show a change at the loaded boundary.
+
+The viewer waits up to 450 ms during an ongoing drag before triangulating replacement buildings. Tree colour, estimated canopy variation and selection under the density cap use projected cell coordinates. A tree in the overlap keeps its variation when the grid moves. Changes to coverage, canopy detection and the number of competing trees can still affect which trees appear.
 
 ## Adaptive regional terrain
 

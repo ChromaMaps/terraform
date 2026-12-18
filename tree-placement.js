@@ -1,4 +1,5 @@
-import {paintLayers} from './terrain-paint.js?v=1.8.0';
+import {treeVariation} from './city-stream.js?v=1.9.0';
+import {paintLayers} from './terrain-paint.js?v=1.9.0';
 
 // Region growing and canopy scans can touch millions of cells. Yield between
 // slices so that map navigation and cancelling a superseded model stay usable.
@@ -45,7 +46,7 @@ export async function collectTrees(M,canopyColour,current) {
     const bd = tc.getImageData(0, 0, g.nx, g.ny).data; for (let i = 0; i < N; i++) block[i] = bd[4 * i + 3] > 40 ? 1 : 0;
   }
   if (g.ponds) for (let i = 0; i < N; i++) if (g.ponds.mask[i]) block[i] = 1;
-  const hash = k => { let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
+  const hash = M.streaming ? k=>treeVariation(g,k) : k => { let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
   const trees = []; let source = 'lidar';
   if (g.dsm) {
     // Structures in the lidar itself (tanks, roofs, stacks): raised and smooth, unlike canopy. Footprints from

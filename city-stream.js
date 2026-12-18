@@ -93,3 +93,31 @@ export function cityExclusions(B,small) {
   }
   return hide;
 }
+
+// A cell keeps the same colour and crown variation in overlapping UTM grids.
+export function treeVariation(grid,k) {
+  const east=Math.round(grid.x0+(k%grid.nx+.5)*grid.cell);
+  const north=Math.round(grid.y0-(Math.floor(k/grid.nx)+.5)*grid.cell);
+  let x=Math.imul(east,0x85ebca6b)^Math.imul(north,0xc2b2ae35);
+  x=Math.imul(x^(x>>>16),0x7feb352d);
+  x=Math.imul(x^(x>>>15),0x846ca68b);
+  return ((x^(x>>>16))>>>0)/4294967296;
+}
+
+// A separate rank avoids biasing species, size or palette towards low v.
+// Only sort the boundary bucket, even when a large forest fills the grid.
+export function cityTrees(trees,limit) {
+  if(trees.length<=limit) return trees;
+  const bins=Array.from({length:256},()=>[]);
+  const rank=t=>Math.imul(Math.floor(t.v*4294967296),0x9e3779b1)>>>0;
+  for(const t of trees) bins[rank(t)>>>24].push(t);
+  const chosen=[];
+  for(const bin of bins) {
+    if(chosen.length+bin.length>limit) bin.sort((a,b)=>rank(a)-rank(b));
+    for(const t of bin) {
+      if(chosen.length===limit) return chosen;
+      chosen.push(t);
+    }
+  }
+  return chosen;
+}

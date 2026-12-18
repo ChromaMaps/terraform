@@ -41,3 +41,26 @@ test('curved decks share corners with bounded offsets at sharp bends',()=>{
   const turn=bridgeOffsets([[0,0],[0,0],[3,0],[0,.02],[3,0]],5);
   assert.ok(turn.every(v=>Math.hypot(...v)<=8.00001));
 });
+
+import {pierObstacles,deckApproaches} from '../infrastructure.js';
+const corridors={lk:[1,4,4,1],lw:[8,3,3,7],lb:[0,0,2,1],ls:[0,2,4,6,8],
+  lp:[-96,-96,96,96, 0,0,-20,0, 0,30,100,30, 0,60,100,60]};
+test('pier footprint checks road and rail widths and skips tunnels and decks',()=>{
+  const blocked=pierObstacles(corridors);
+  assert.ok(blocked(-32,-36) && blocked(-10,3));
+  assert.ok(!blocked(-10,4) && !blocked(5,30) && !blocked(5,60));
+  assert.ok(!blocked(110,110));
+});
+test('estimated approach meets the connecting rail and protects measured or clipped spans',()=>{
+  const approach=deckApproaches(corridors);
+  const p=Array.from({length:20},(_,i)=>[2*i,0]);
+  const h=p.map(()=>11),g=p.map(()=>10),survey=p.map(()=>NaN);
+  const grade=approach(p,h,g,survey,true);
+  assert.equal(grade[0],10);
+  assert.ok(grade[6]>10 && grade[6]<11);
+  assert.equal(grade[15],11);
+  assert.deepEqual(approach(p,h,g,survey,false),h);
+  survey[0]=13;
+  assert.deepEqual(approach(p,h,g,survey,true),h);
+  assert.deepEqual(approach(p.slice(1),h.slice(1),g.slice(1),survey.slice(1),true),h.slice(1));
+});

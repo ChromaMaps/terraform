@@ -1,8 +1,8 @@
-import {overviewIndices} from './render-budget.js?v=1.8.0';
-import {cityGrid} from './city-stream.js?v=1.8.0';
-import {regional} from './regional.js?v=1.8.0';
-import {surveySurface} from './alberta.js?v=1.8.0';
-import { readFootprints } from './building-data.js?v=1.8.0';
+import {overviewIndices} from './render-budget.js?v=1.9.0';
+import {cityGrid} from './city-stream.js?v=1.9.0';
+import {regional} from './regional.js?v=1.9.0';
+import {surveySurface} from './alberta.js?v=1.9.0';
+import { readFootprints } from './building-data.js?v=1.9.0';
 let localFootprints=null;
 // Terraform build worker: coverage checks, grid builds, mesh arrays and context data, off the main thread.
 // One worker per page, so opened COGs, thumbnails and vector tiles stay cached between calls.
@@ -14,14 +14,14 @@ let localFootprints=null;
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=1.8.0';
-import * as SS from './site-store.js?v=1.8.0';
-import { cacheStats, clearCache } from './cog-lite.js?v=1.8.0';
+import * as TC from './terrain-core.js?v=1.9.0';
+import * as SS from './site-store.js?v=1.9.0';
+import { cacheStats, clearCache } from './cog-lite.js?v=1.9.0';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 // Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
-const CTX_VERSION = 22;
+const CTX_VERSION = 23;
 
 function meshPack(g) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g);
@@ -65,7 +65,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=1.8.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=1.9.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         const full = TC.buildGrid(frame, { ...opts, onStep });
         // Preview on the side: coarse cells read from the files' overviews, a few hundred KB.
         const span = Math.max(frame.width, frame.height);
@@ -121,7 +121,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       localFootprints=opts.file ? readFootprints(JSON.parse(await opts.file.text())) : null;
       send({ id, ok:true, result:localFootprints?.length || 0 });
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=1.8.0');
+      CC ??= await import('./context-core.js?v=1.9.0');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
@@ -136,7 +136,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         cache.set(key,packet);
       } else {
         const grid=cityGrid(parent,{x,z},TC.fromUTM);
-        CC ??= await import('./context-core.js?v=1.8.0');
+        CC ??= await import('./context-core.js?v=1.9.0');
         const [buildings,lines,surface]=await Promise.all([
           CC.buildings(grid,{fit:false}),
           CC.linesAndWater(grid,{maskOnly:true}).catch(()=>null),
@@ -159,7 +159,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         const grid=last;
         let lines=grid.saved?.regionalLines;
         if (!lines) {
-          CC ??= await import('./context-core.js?v=1.8.0');
+          CC ??= await import('./context-core.js?v=1.9.0');
           lines=await CC.linesAndWater(grid);
           if (last!==grid) throw Error('Replaced by a new build');
           if (!lines.partial) SS.patch(grid.key,{regionalLines:lines});
@@ -179,7 +179,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let result;
       if (sc && sc.survey===coverage && sc.v === CTX_VERSION && sc.cell === cell && sc.fit === fit && (!pipesLoaded || sc.pipes)) result = structuredClone(sc.data);   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=1.8.0');
+        CC ??= await import('./context-core.js?v=1.9.0');
         const [lines, buildings, structs] = await Promise.all([
           CC.linesAndWater(g).catch(err => ({ error: err.message })),
           CC.buildings(g, { dsm, surfaceCell: cell, fit, extra }).catch(err => ({ error: err.message })),

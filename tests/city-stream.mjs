@@ -74,3 +74,19 @@ test('only the latest settled request applies, including after cancellation and 
   await sleep(10);
   assert.deepEqual(events,['next','bad','retry']);
 });
+
+import {treeVariation,cityTrees} from '../city-stream.js';
+test('overlapping neighbourhoods keep tree variation and budget selection independent of input order',()=>{
+  const g={nx:384,x0:334000.125,y0:5936000.5,cell:4};
+  const adjacent={...g,x0:g.x0+512,y0:g.y0-512};
+  const trees=Array.from({length:5000},(_,i)=>{
+    const k=(i%200)+Math.floor(i/200)*384;
+    const v=treeVariation(adjacent,k);
+    assert.equal(v,treeVariation(g,k+128*(384+1)));
+    return {v};
+  });
+  const kept=cityTrees(trees,2000);
+  assert.equal(kept.length,2000);
+  assert.deepEqual(new Set(kept),new Set(cityTrees(trees.slice().reverse(),2000)));
+  assert.ok(kept.some(t=>t.v>.95) && kept.some(t=>t.v<.05));
+});

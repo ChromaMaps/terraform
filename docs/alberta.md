@@ -12,6 +12,12 @@ The v1.0 dev build combines the Edmonton and Calgary milestones in one release. 
 | 0.15 | Try [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.0.0#51.046,-114.063,750,750,rect) | Triangulated city multipatches including The Bow, Brookfield Place and the Central Library area |
 | 1.0 | Open a frame outside both pilots | The worker checks projected tile bounds before requesting model data. Optional requests have timeouts. Partial municipal responses do not permanently replace a complete cached site |
 
+## Edmonton in v1.9
+
+The Realistic view uses four additional material treatments on the existing 2019 City of Edmonton meshes. City Hall uses framed glazing on upper slopes. The gallery has brushed metal bands, the museum has pale masonry panels and Bell Tower has bronze-tinted glazing. These are visual estimates. The viewer preserves the source vertices, and the building card distinguishes estimated finishes from mapped dimensions.
+
+Bridge piers use a spatial index of mapped surface roads and railways to skip obstructed positions. Estimated approaches taper over up to 16 m for roads and 30 m for rail where endpoints match a surface route of the same type. The taper stops at measured elevations or a raised deck. These estimates do not establish actual support locations, clearances, structural feasibility or track grades.
+
 ## Expanded downtown coverage in v1.8
 
 Each extraction window now spans 2.6 km east to west and 2.4 km north to south in city coordinates. This adds 1,652 Edmonton and 1,872 Calgary records. The release retains the earlier 1,460 records including their original simplified outlines and roof details. Repacking from scratch can change ring ordering and simplified boundaries. The source editions and survey coverage are unchanged.

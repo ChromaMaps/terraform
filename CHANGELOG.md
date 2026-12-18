@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.0 — Edmonton landmarks and elevated routes
+
+- Give City Hall, the Art Gallery of Alberta, Royal Alberta Museum and Bell Tower separate illustrative materials on their existing municipal geometry. Reduce repetitive windows at a distance and label estimated façades in Realistic identification cards.
+- Join rail and ballast surfaces around bends, correct their visible faces and add raised edges to rail decks. Blend estimated approaches where mapped surface roads or rails connect. Skip potential pier positions that overlap surface routes.
+- Anchor regional tree variation and selection to map coordinates. Defer replacement geometry briefly during a drag so a reversal can keep the current scene.
+- Invalidate saved context for updated building styles. Preserve elevation grids and municipal solids.
+
 ## v1.8.0 — Regional rendering and Alberta coverage
 
 - Retain the active neighbourhood on a failed update or a quick pan back. Prepare incoming building geometry before replacing the previous scene.

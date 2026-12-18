@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import {V3} from './landmark-mesh.js?v=1.8.0';
-import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=1.8.0';
-import {skywalk,deckHeights,bridgeOffsets} from './infrastructure.js?v=1.8.0';
-import * as TC from './terrain-core.js?v=1.8.0';
+import {V3} from './landmark-mesh.js?v=1.9.0';
+import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=1.9.0';
+import {skywalk,deckHeights,bridgeOffsets,pierObstacles,deckApproaches} from './infrastructure.js?v=1.9.0';
+import * as TC from './terrain-core.js?v=1.9.0';
 
 // ---------- bridges: decks and piers for OpenStreetMap road and rail bridges ----------
 // Lidar ground models remove bridges, so roads would dip into the river. Pieces cut at tile edges are joined first.
 // Deck height: the lidar surface where it shows the deck (raised 1.5–60 m, median-filtered and smoothed), otherwise
-// a straight line between the ground at the two ends; never less than 1 m above the ground under it.
+// a straight line between the ground at the two ends; estimated approaches meet mapped surface routes.
 // Built inside the terrain group, so it follows the vertical exaggeration.
 const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.8 }), railBridgeMat = new THREE.MeshStandardMaterial({ color: 0x8c949a, roughness: 0.7, metalness: 0.2, side:THREE.DoubleSide });
 const skyGlassMat=new THREE.MeshStandardMaterial({color:0x588796,roughness:.2,transparent:true,opacity:.74,side:THREE.DoubleSide});
@@ -50,6 +50,8 @@ export function makeBridges(M,group,groundAt,report) {
   let walkways=0;
   const out = { glass:{pos:[],idx:[]}, trim:{ pos:[], idx:[] }, road: { pos: [], idx: [] }, rail: { pos: [], idx: [] } }; let count = 0;
   M.railDecks = [];                                               // deck profiles, for the track on rail bridges
+  const obstructed=segs.length && pierObstacles(L);
+  const approach=segs.length && deckApproaches(L);
   for (const sg of segs) {
     const link=sg.path && skywalk(M.ctx.buildings,sg.pts,sg.level);
     if(link) {sg.pts[0]=link.start; sg.pts[sg.pts.length-1]=link.end;}
@@ -91,6 +93,7 @@ export function makeBridges(M,group,groundAt,report) {
       else if(level<=link.ceiling && gnd.every(v=>level-v>2.5)) h.fill(level);
       walkways++;
     }
+    if(!suspension && !sg.path) h=approach(on,h,gnd,med,sg.rail);
     if (sg.rail) M.railDecks.push({ pts: on, h: h.slice() });
     // deck: a ribbon with sides, 1 m deep; piers every 30 m where the deck is 4 m or more up
     const o = sg.rail ? out.rail : out.road, hw = Math.max(2, sg.w / 2 + (sg.rail ? 0.5 : 1)), T = 1;
@@ -110,6 +113,11 @@ export function makeBridges(M,group,groundAt,report) {
         quad(lo[j],lo[next],hi[next],hi[j]);
       }
     };
+    const columns=hw>=5?[-hw*.54,hw*.54]:[0];
+    const supportPoint=(i,offset)=>{
+      const [u,v]=offsets[i],t=offset/Math.hypot(u,v);
+      return [on[i][0]+u*t,on[i][1]+v*t];
+    };
     let run = 0;
     for (let k = 0; k < n - 1; k++) {
       const L2=Math.hypot(on[k+1][0]-on[k][0],on[k+1][1]-on[k][1]);
@@ -121,7 +129,14 @@ export function makeBridges(M,group,groundAt,report) {
       quad(lower(c),lower(d),d,c);
       if(k===0) quad(lower(d),lower(a),a,d);
       if(k===n-2) quad(lower(b),lower(c),c,b);
-      if(!sg.rail) {
+      if(sg.rail) {
+        // Low edge beams on both sides of the ballast, batched with the rail deck.
+        for(const [u,v] of [[a,b],[c,d]]) {
+          const up=p=>[p[0],p[1]+.48,p[2]];
+          quad(u,v,up(v),up(u));
+          quad(lower(u),lower(v),[v[0],v[1]-1.45,v[2]],[u[0],u[1]-1.45,u[2]]);
+        }
+      } else {
         const panel=(buf,points)=>{
           const q=buf.pos.length/3;
           for(const p of points) buf.pos.push(...p);
@@ -147,13 +162,13 @@ export function makeBridges(M,group,groundAt,report) {
           box(j,0,gnd[j]-.5,h[j]-.2,hw*.94,.65);
         }
       }
-      if (!enclosed && !suspension && run>=30 && h[k]-gnd[k]>=4 && k<n-3) {
+      if (!enclosed && !suspension && run>=30 && h[k]-gnd[k]>=4 && k<n-3 &&
+          columns.every(offset=>!obstructed(...supportPoint(k,offset)))) {
         run=0;
         const top=h[k]-T;
         box(k,0,top-.8,top,hw*.88,1);
-        for(const offset of hw>=5?[-hw*.54,hw*.54]:[0]) {
-          const [u,v]=offsets[k],t=offset/Math.hypot(u,v);
-          const ground=groundAt(on[k][0]+u*t,on[k][1]+v*t);
+        for(const offset of columns) {
+          const ground=groundAt(...supportPoint(k,offset));
           box(k,offset,(Number.isFinite(ground)?ground:gnd[k])-.6,top-.8,.65,.72);
         }
       }

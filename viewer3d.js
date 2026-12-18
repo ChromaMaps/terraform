@@ -1,22 +1,23 @@
-import {SIDE,neighbourhood,cityQueue,placeCity,cityExclusions} from './city-stream.js?v=1.8.0';
-import {regional} from './regional.js?v=1.8.0';
-import {daylight} from './lighting.js?v=1.8.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.8.0';
-import {roofColourOf,exg} from './roof-colour.js?v=1.8.0';
-import {buildingBatches} from './building-batches.js?v=1.8.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.8.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.8.0';
-import {buildingGeometry} from './building-mesh.js?v=1.8.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.8.0';
-import {paintLayers} from './terrain-paint.js?v=1.8.0';
-import { coasters, removeKit } from './structures.js?v=1.8.0';
-import { profile } from './profiles.js?v=1.8.0';
-import { projectRoutes } from './rides.js?v=1.8.0';
-import {makeBridges} from './bridge-mesh.js?v=1.8.0';
-import {collectTrees} from './tree-placement.js?v=1.8.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.8.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.8.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.8.0';
+import {bridgeOffsets} from './infrastructure.js?v=1.9.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=1.9.0';
+import {regional} from './regional.js?v=1.9.0';
+import {daylight} from './lighting.js?v=1.9.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.9.0';
+import {roofColourOf,exg} from './roof-colour.js?v=1.9.0';
+import {buildingBatches} from './building-batches.js?v=1.9.0';
+import {attachDiagnostics} from './diagnostics.js?v=1.9.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=1.9.0';
+import {buildingGeometry} from './building-mesh.js?v=1.9.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.9.0';
+import {paintLayers} from './terrain-paint.js?v=1.9.0';
+import { coasters, removeKit } from './structures.js?v=1.9.0';
+import { profile } from './profiles.js?v=1.9.0';
+import { projectRoutes } from './rides.js?v=1.9.0';
+import {makeBridges} from './bridge-mesh.js?v=1.9.0';
+import {collectTrees} from './tree-placement.js?v=1.9.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.9.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.9.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.9.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -27,8 +28,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.8.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.8.0';
+import * as TC from './terrain-core.js?v=1.9.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.9.0';
 
 export function createViewer() {
   return (() => {
@@ -505,24 +506,27 @@ export function createViewer() {
   function makeRails() {
     const L = M.ctx?.lines; if (!L?.lk) return;
     const bed = { pos: [], idx: [] }, rails = { pos: [], idx: [] }, tun = { pos: [], idx: [] }, tunRails = [], sl = []; let km = 0, kmBridge = 0, kmTunnel = 0;
-    const quad = (o, a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...a, ...b, ...c, ...d); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const quad = (o, a, b, c, d) => { const q = o.pos.length / 3; o.pos.push(...d, ...c, ...b, ...a); o.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
     const G = 0.7175, BED = 0.3;                                      // half the standard gauge; ballast depth
     // one run of track: P points, Y base heights (ground or deck top), slopes = ballast shoulders down to the ground
     const track = (P, Y, slopes) => {
+      const offsets=bridgeOffsets(P,1);
       let run = 0, len0 = 0;
       for (let k = 0; k < P.length - 1; k++) {
         const [x0, z0] = P[k], [x1, z1] = P[k + 1], g0 = Y[k], g1 = Y[k + 1]; if (!(g0 === g0 && g1 === g1)) continue;
-        const len = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / len, nz = (x1 - x0) / len; len0 += len;
-        const at = (x, z, gv, off, y) => [x + nx * off, gv + y, z + nz * off];
-        quad(bed, at(x0, z0, g0, -1.5, BED), at(x1, z1, g1, -1.5, BED), at(x1, z1, g1, 1.5, BED), at(x0, z0, g0, 1.5, BED));   // ballast top, 3 m wide
+        const len = Math.hypot(x1-x0,z1-z0);
+        if(len<.001) continue;
+        len0+=len;
+        const at=(i,off,y)=>[P[i][0]+offsets[i][0]*off,Y[i]+y,P[i][1]+offsets[i][1]*off];
+        quad(bed, at(k, -1.5, BED), at(k+1, -1.5, BED), at(k+1, 1.5, BED), at(k, 1.5, BED));   // ballast top, 3 m wide
         const lo = slopes ? 0 : 0.05, out = slopes ? 2.2 : 1.5;        // shoulders to the ground at 2.2 m; on a deck, a low kerb
-        quad(bed, at(x0, z0, g0, out, lo), at(x0, z0, g0, 1.5, BED), at(x1, z1, g1, 1.5, BED), at(x1, z1, g1, out, lo));
-        quad(bed, at(x1, z1, g1, -out, lo), at(x1, z1, g1, -1.5, BED), at(x0, z0, g0, -1.5, BED), at(x0, z0, g0, -out, lo));
+        quad(bed, at(k, out, lo), at(k, 1.5, BED), at(k+1, 1.5, BED), at(k+1, out, lo));
+        quad(bed, at(k+1, -out, lo), at(k+1, -1.5, BED), at(k, -1.5, BED), at(k, -out, lo));
         for (const sx of [-G, G]) {                                   // rail: 7 cm head, 15 cm up from the sleepers
           const y0 = BED + 0.15, y1 = BED + 0.3;
-          quad(rails, at(x0, z0, g0, sx - 0.035, y1), at(x1, z1, g1, sx - 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x0, z0, g0, sx + 0.035, y1));
-          quad(rails, at(x0, z0, g0, sx + 0.035, y0), at(x0, z0, g0, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y1), at(x1, z1, g1, sx + 0.035, y0));
-          quad(rails, at(x1, z1, g1, sx - 0.035, y0), at(x1, z1, g1, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y1), at(x0, z0, g0, sx - 0.035, y0));
+          quad(rails, at(k, sx - 0.035, y1), at(k+1, sx - 0.035, y1), at(k+1, sx + 0.035, y1), at(k, sx + 0.035, y1));
+          quad(rails, at(k, sx + 0.035, y0), at(k, sx + 0.035, y1), at(k+1, sx + 0.035, y1), at(k+1, sx + 0.035, y0));
+          quad(rails, at(k+1, sx - 0.035, y0), at(k+1, sx - 0.035, y1), at(k, sx - 0.035, y1), at(k, sx - 0.035, y0));
         }
         for (run += len; run >= 0.65 && sl.length < 160000; run -= 0.65) {   // sleepers every 65 cm (40,000 at most)
           const t = Math.max(0, 1 - run / len), x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
@@ -1443,19 +1447,25 @@ export function createViewer() {
       if(ticket.trees && lines?.lp) {
         if(!grid.dsm) await model.imagery?.catch(()=>{});
         if(!current()) return;
-        const local={g:grid, m:{width:SIDE-4,depth:SIDE-4},ctx:{buildings,lines},
+        const local={streaming:true,g:grid, m:{width:SIDE-4,depth:SIDE-4},ctx:{buildings,lines},
           imageryData:model.imageryData, uv1:model.imgMeta && TC.mercatorUV(grid,model.imgMeta)};
         const result=await collectTrees(local,canopyColour,current);
         if(!current() || !result) return;
         const limit=lightweight?2000:4000;
-        const stride=Math.max(1,result.keep.length/limit);
-        for(let i=0;i<result.keep.length;i+=stride) {
-          const t=result.keep[Math.floor(i)];
+        for(const t of cityTrees(result.keep,limit)) {
           if(Number.isFinite(groundAt(x+t.x,z+t.z))) keep.push({...t,x:x+t.x,z:z+t.z});
         }
         mapped=result.mapped;
       }
       if(!current() || M!==model) return;
+      // Let a short drag finish before triangulating a replacement. A reversal
+      // can cancel this work without ever taking down the visible buildings.
+      if(M.cityActive && inMotion) {
+        const deadline=performance.now()+450;
+        while(current() && inMotion && performance.now()<deadline)
+          await new Promise(resolve=>setTimeout(resolve,35));
+        if(!current() || M!==model) return;
+      }
       const hidden=cityExclusions(buildings,lightweight);
       placeCity(buildings,ticket);
       // Prepare the incoming mesh while the previous neighbourhood is still usable.

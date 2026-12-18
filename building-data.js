@@ -98,7 +98,10 @@ export function facade(p, height, key) {
   if (key === 'stantec') return 10;
   if (key === 'jw') return 11;
   if (key === 'epcor') return 12;
-  if (key === 'museum' || key === 'gallery' || key === 'hall') return 13;
+  if (key === 'museum') return 13;
+  if (key === 'hall') return 14;
+  if (key === 'gallery') return 15;
+  if (key === 'bell') return 16;
   if (key === 'arena') return 7;
   if (key === 'leg') return 8;
   if (/warehouse|industrial|agricultural|barn|farm|garage|shed/.test(type)) return 3;
