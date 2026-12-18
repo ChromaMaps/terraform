@@ -22,7 +22,7 @@ function eiffel(h) {
     pieces.push(m.geometry.toNonIndexed().applyMatrix4(m.matrix));
     m.geometry.dispose();
   }
-  const profile=[[0,53,8],[22,45,7],[42,36,6],[57,30,5],[76,25,4],[96,21,4],[116,18,3],[145,13,2.6],[174,10,2],[205,8,1.8],[239,6,1.6],[276,5,1.4]];
+  const profile=[[0,54.5,8],[22,45,7],[42,36,6],[57.63,30,5],[76,25,4],[96,21,4],[115.73,18,3],[145,13,2.6],[174,10,2],[205,8,1.8],[239,6,1.6],[276.13,5,1.4]];
   for(const sx of [-1,1]) for(const sz of [-1,1]) {
     for(let i=1;i<profile.length;i++) {
       const [y,w,r]=profile[i-1], [Y,W,R]=profile[i];
@@ -30,7 +30,7 @@ function eiffel(h) {
       for(const a of [-1,1]) for(const b of [-1,1]) beam(point(0,a,b),point(1,a,b),r*.19);
       for(const [dx,dz] of [[1,0],[0,1]]) {
         for(const dir of [-1,1]) beam(point(0,dx*dir,dz*dir),point(1,-dx*dir,-dz*dir),r*.13);
-        if(y>=116 && (dx?sx:sz)>0) {
+        if(y>=115.7 && (dx?sx:sz)>0) {
           const mirror=v=>V3(dx?-v.x:v.x,v.y,dz?-v.z:v.z);
           beam(point(0),mirror(point(0)),.62);
           beam(point(0),mirror(point(1)),.52);
@@ -45,8 +45,27 @@ function eiffel(h) {
       if(sz>0) beam(V3(a.z,a.y,a.x),V3(b.z,b.y,b.x),1.25);
     }
   }
-  for(const [y,w,t] of [[57,72,6],[116,43,5],[276,18,8],[285,13,7]])
-    pieces.push(new THREE.BoxGeometry(w,t,w).toNonIndexed().translate(0,y,0));
+  // Observation floors are the tops of the platforms. The two lower
+  // decks have an open centre and a perimeter truss beneath the walkway.
+  const slab=(x,y,z,w,t,d)=>pieces.push(new THREE.BoxGeometry(w,t,d).toNonIndexed().translate(x,y,z));
+  for(const [y,width,depth,bays] of [[57.63,72,10,14],[115.73,43,8,10]]) {
+    const r=width/2;
+    for(const sign of [-1,1]) {
+      slab(0,y-.55,sign*(r-depth/2),width,1.1,depth);
+      slab(sign*(r-depth/2),y-.55,0,depth,1.1,width-depth*2);
+      for(const side of [0,1]) {
+        const at=(i,dy)=>side?V3(sign*r,y+dy,i*width/bays-r):V3(i*width/bays-r,y+dy,sign*r);
+        beam(at(0,-4),at(bays,-4),.38);
+        beam(at(0,1.3),at(bays,1.3),.12);
+        for(let i=0;i<bays;i++) {
+          beam(at(i,i%2?-4:-1),at(i+1,i%2?-1:-4),.26);
+          beam(at(i,-1),at(i,1.3),.13);
+        }
+      }
+    }
+  }
+  slab(0,274.13,0,18,4,18);
+  slab(0,281,0,13,10,13);
   beam(V3(0,285,0),V3(0,307,0),2.4);
   beam(V3(0,307,0),V3(0,330,0),.84);
   const mesh=new THREE.Mesh(mergeGeometries(pieces),iron);

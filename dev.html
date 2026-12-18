@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=1.9.0">
+<link rel="stylesheet" href="./styles.css?v=2.0.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -19,7 +19,7 @@
 <header id="top">
   <div class="brand">
     <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small>dev · v1.9</small>
+    <span>Terraform</span><small>dev · v2.0</small>
   </div>
   <div class="search">
     <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -104,6 +104,15 @@
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </div>
 <div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><span id="cityTools" hidden><button type="button" id="cityZoom">Zoom to city</button><span id="cityState" role="status"></span></span><div id="info3d" class="hidden"></div></div>
+<nav id="explorePad" hidden aria-label="Explore the model">
+  <button data-step="0,-1" aria-label="North" title="Move north">↑</button>
+  <button data-step="-1,0" aria-label="West" title="Move west">←</button>
+  <button id="home3d" aria-label="Fit model" title="Fit model">⌂</button>
+  <button data-step="1,0" aria-label="East" title="Move east">→</button>
+  <button data-step="0,1" aria-label="South" title="Move south">↓</button>
+  <button data-scale="1.5" aria-label="Zoom in" title="Zoom in">+</button>
+  <button data-scale="0.66666667" aria-label="Zoom out" title="Zoom out">−</button>
+</nav>
 <div id="compass" class="hidden" title="North">
   <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
 </div>
@@ -111,7 +120,9 @@
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
 <div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
   <h4 class="lh">Layers <button id="closeLayers" aria-label="Close layers">×</button></h4>
-  <p class="hint" id="regionalLayers" hidden>Zoom in for nearby buildings and trees. Heights and canopy may be estimated. Use a 2 km detail area for local terrain and infrastructure.</p>
+  <p class="hint" id="regionalLayers" hidden>Pan near an edge to continue. Heights and canopy may be estimated.</p>
+  <label id="followRow" hidden><input type="checkbox" id="followEdge" checked> Continue at edges</label>
+  <label id="fineRow" hidden><input type="checkbox" id="fineTerrain" checked> Local terrain <small>Auto</small></label>
   <details id="lightOptions" class="hidden">
     <summary>Lighting &amp; shadows</summary>
     <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
@@ -221,4 +232,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=1.9.0"></script>
+<script type="module" src="./app.js?v=2.0.0"></script>

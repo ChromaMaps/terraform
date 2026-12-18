@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.0 — Regional exploration
+
+- Keep the camera orientation and zoom when continuing into an adjacent regional frame. Add directional, zoom and home controls.
+- Load a finer Mapterhorn terrain patch on supported sites, blend the edges, and restore the original regional triangles on exit. Add local terrain and edge navigation switches.
+- Add a global VersaTiles fallback and NYC Building Footprints gap filling. Report source names in the viewer.
+- Show the Eiffel Tower, CN Tower and Calgary Tower in streamed neighbourhoods. Refine the Eiffel Tower footprint, observation platforms and bracing.
+
 ## v1.9.0 — Edmonton landmarks and elevated routes
 
 - Give City Hall, the Art Gallery of Alberta, Royal Alberta Museum and Bell Tower separate illustrative materials on their existing municipal geometry. Reduce repetitive windows at a distance and label estimated façades in Realistic identification cards.

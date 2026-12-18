@@ -6,30 +6,32 @@ Frame a site up to 20 km across. Sites up to 5 km per side use the detailed view
 
 Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by [LANDFORM](https://landform.ildar.space/).
 
-**v1.9.0** adds distinct Realistic finishes to [Edmonton's civic centre](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.5455,-113.4902,1050,900,rect). Select **Build model → Realistic** and click City Hall, the gallery, the museum or Bell Tower. Explore [the river crossing](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.5326,-113.5108,1250,1250,rect) for elevated roads and tracks. Nearby trees now use stable map coordinates as you pan.
+**v2.0.0** adds [regional exploration](docs/city-streaming.md). Build [Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.54592,-113.4968,6000,6000,rect) or [Paris](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#48.85826,2.29450,5200,5200,rect), then choose **Zoom to city**. Pan near an edge to continue into a new region. Use **Layers** to switch local terrain or edge navigation off. [Midtown Manhattan](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#40.7484,-73.9857,6000,6000,rect) adds NYC municipal gap filling.
 
-**v1.8.0** expands [Edmonton and Calgary coverage](docs/alberta.md), simplifies flatter terrain in regional overviews and keeps nearby detail visible during updates. Try [Walterdale](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.52838,-113.50171,650,650,rect) for curved decks or [central Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#51.046,-114.063,6000,6000,rect) for city streaming.
+**v1.9.0** adds distinct Realistic finishes to [Edmonton's civic centre](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.5455,-113.4902,1050,900,rect). Select **Build model → Realistic** and click City Hall, the gallery, the museum or Bell Tower. Explore [the river crossing](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.5326,-113.5108,1250,1250,rect) for elevated roads and tracks. Nearby trees now use stable map coordinates as you pan.
 
-**v1.7.0** adds [nearby city detail](docs/city-streaming.md). Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Pan to load buildings and trees, click a building to identify it, or return to **Overview**. For finer terrain and infrastructure, select **2 km detail area** at the current camera target.
+**v1.8.0** expands [Edmonton and Calgary coverage](docs/alberta.md), simplifies flatter terrain in regional overviews and keeps nearby detail visible during updates. Try [Walterdale](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.52838,-113.50171,650,650,rect) for curved decks or [central Calgary](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#51.046,-114.063,6000,6000,rect) for city streaming.
 
-**v1.6.0** adds [regional Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.5445,-113.495,20000,14000,rect), progressive terrain previews, bounded recent-site storage and [GSI Japan elevation coverage](docs/data-sources.md#regional-terrain-and-japan-v160).
+**v1.7.0** adds [nearby city detail](docs/city-streaming.md). Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Pan to load buildings and trees, click a building to identify it, or return to **Overview**. For finer terrain and infrastructure, select **2 km detail area** at the current camera target.
 
-**v1.5.0** adds varied wall finishes, roof seams and optional sky reflections. Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.54592,-113.4968,640,640,rect), then select **Realistic → Layers → Lighting & shadows**. Try Morning, Midday and Late afternoon. Glazing, surface finishes and daylight are illustrative. Reflections approximate sky colour and viewing angle. They do not reproduce nearby buildings.
+**v1.6.0** adds [regional Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.5445,-113.495,20000,14000,rect), progressive terrain previews, bounded recent-site storage and [GSI Japan elevation coverage](docs/data-sources.md#regional-terrain-and-japan-v160).
+
+**v1.5.0** adds varied wall finishes, roof seams and optional sky reflections. Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.54592,-113.4968,640,640,rect), then select **Realistic → Layers → Lighting & shadows**. Try Morning, Midday and Late afternoon. Glazing, surface finishes and daylight are illustrative. Reflections approximate sky colour and viewing angle. They do not reproduce nearby buildings.
 
 **v1.4.0** separates identification and roof sampling, filters accidental taps after a drag and records display settings in local diagnostics.
 
-**v1.3.0** groups downtown buildings into spatial cells, simplifies small distant structures during movement and restores detailed geometry at rest. Try [downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.5445,-113.495,1250,1250,rect).
+**v1.3.0** groups downtown buildings into spatial cells, simplifies small distant structures during movement and restores detailed geometry at rest. Try [downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.5445,-113.495,1250,1250,rect).
 
 **v1.2.0** adds local build and graphics diagnostics. After building, open **… → Performance → Save diagnostics**. See [testing and interpretation](docs/performance.md).
 
 **v1.1.0** reduces work during camera movement, shares comparison geometry and handles graphics and worker failures. See the [performance audit and reproduction steps](docs/audit-v1.1.md).
 
-**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
+**v1.0.0** adds [Edmonton and Calgary city models](docs/alberta.md). Build [ICE District](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.54592,-113.4968,640,640,rect), [Walterdale Bridge](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.52838,-113.50171,530,530,rect) or [downtown Calgary](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#51.046,-114.063,750,750,rect). Choose **Realistic** for the 2025 roof reconstructions, bridge arches and LRT details. Municipal coverage is limited to pilot areas.
 
 **v0.9.0** adds Osaka City roof geometry, an optional 3D coaster view, an entrance globe, enclosed skywalks and a Golden Gate suspension model.
 
-- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
-- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=1.9.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
+- [Universal Studios Japan](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#34.6662,135.433,920,920,rect) — choose **Build model → Realistic → 3D track**. Select a ride and click **Fit** for a north-up view. Track heights, banking, climbs and supports are illustrative. Turn off 3D track to see all mapped sections, including dashed tunnels, and click a route for its mapped distance. **Layers → Coaster routes** reopens the controls.
+- [Golden Gate Bridge](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#37.81976,-122.47856,2200,2200,rect) — build and choose **Realistic** for towers, trusses and cables. **Roads** controls bridge visibility.
 
 See [sources and limitations](docs/data-sources.md#osaka-and-bridge-models-v090).
 
@@ -85,6 +87,8 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | `styles.css` | Styles |
 | `app-shared.js` | Shared helpers and the build-worker client |
 | `site-store.js` | Saved sites on the device (IndexedDB): recent builds and Save for field |
+| `detail-terrain.js` | Local elevation mesh alignment, blending and cleanup |
+| `world-buildings.js` | New York municipal footprint validation and height conversion |
 | `city-stream.js` | Camera thresholds, terrain sampling, request queue and building budgets |
 | `regional.js` | Regional grid planning, tile queue and Japanese elevation decoding |
 | `terrain-core.js` | Shared terrain engine |

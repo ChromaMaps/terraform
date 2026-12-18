@@ -1,23 +1,24 @@
-import {bridgeOffsets} from './infrastructure.js?v=1.9.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=1.9.0';
-import {regional} from './regional.js?v=1.9.0';
-import {daylight} from './lighting.js?v=1.9.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=1.9.0';
-import {roofColourOf,exg} from './roof-colour.js?v=1.9.0';
-import {buildingBatches} from './building-batches.js?v=1.9.0';
-import {attachDiagnostics} from './diagnostics.js?v=1.9.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=1.9.0';
-import {buildingGeometry} from './building-mesh.js?v=1.9.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=1.9.0';
-import {paintLayers} from './terrain-paint.js?v=1.9.0';
-import { coasters, removeKit } from './structures.js?v=1.9.0';
-import { profile } from './profiles.js?v=1.9.0';
-import { projectRoutes } from './rides.js?v=1.9.0';
-import {makeBridges} from './bridge-mesh.js?v=1.9.0';
-import {collectTrees} from './tree-placement.js?v=1.9.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=1.9.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=1.9.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=1.9.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.0.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.0.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.0.0';
+import {regional} from './regional.js?v=2.0.0';
+import {daylight} from './lighting.js?v=2.0.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.0.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.0.0';
+import {buildingBatches} from './building-batches.js?v=2.0.0';
+import {attachDiagnostics} from './diagnostics.js?v=2.0.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=2.0.0';
+import {buildingGeometry} from './building-mesh.js?v=2.0.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.0.0';
+import {paintLayers} from './terrain-paint.js?v=2.0.0';
+import { coasters, removeKit } from './structures.js?v=2.0.0';
+import { profile } from './profiles.js?v=2.0.0';
+import { projectRoutes } from './rides.js?v=2.0.0';
+import {makeBridges} from './bridge-mesh.js?v=2.0.0';
+import {collectTrees} from './tree-placement.js?v=2.0.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.0.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.0.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.0.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -28,8 +29,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=1.9.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=1.9.0';
+import * as TC from './terrain-core.js?v=2.0.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.0.0';
 
 export function createViewer() {
   return (() => {
@@ -86,7 +87,21 @@ export function createViewer() {
   for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => cameraDirty = true); }
   for(const controls of [ctlP,ctlO]) {
     controls.addEventListener('start',()=>{interacting=true;});
-    controls.addEventListener('end',()=>{interacting=false;});
+    controls.addEventListener('end',()=>{
+      interacting=false;
+      if(!M?.cityWanted || !$('followEdge').checked) return;
+      const model=M;
+      clearTimeout(model.edgeTimer);
+      model.edgeTimer=setTimeout(()=>{
+        if(model!==M || interacting || el.classList.contains('hidden') || !$('followEdge').checked) return;
+        const {x,z}=ctl.target,g=model.g;
+        const ax=Math.abs(x)*2/model.m.width,az=Math.abs(z)*2/model.m.depth;
+        const fraction=g.frame.shape==='circle'?Math.hypot(ax,az):Math.max(ax,az);
+        if(fraction<.87 || fraction>1.5 || Math.hypot(x,z)<400) return;
+        const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+x,g.y0-g.ny*g.cell/2-z);
+        hooks.advance?.(lat,lon);
+      },420);
+    });
   }
   ctlO.enabled = false;
   let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
@@ -123,6 +138,7 @@ export function createViewer() {
   function dispose() {
     if (!M) return;
     stopCity();
+    clearTimeout(M.edgeTimer);
     M.motionGeo?.dispose();
     M.overviewGeo?.dispose();
     M.abort.abort();
@@ -206,7 +222,7 @@ export function createViewer() {
   };
   const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.channel = channel; return t; };
 
-  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false, savedImagery = null } = {}) {
+  function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false, recenter=false, savedImagery = null } = {}) {
     const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
     dispose();
     const mesh = new THREE.Mesh(terrainGeo(m), mats.model); mesh.castShadow = mesh.receiveShadow = true;
@@ -224,6 +240,11 @@ export function createViewer() {
     M = { abort:new AbortController(), mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone, savedImagery };
     composeTextures();
     group.scale.y = ex; placeSun();
+    if(cam0 && recenter) {
+      cam0.p.sub(cam0.t);
+      cam0.t.set(0,(groundAt(0,0)||0)*ex+30,0);
+      cam0.p.add(cam0.t);
+    }
     if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
     else setView(view);
     setLook(look); setCompare(compareOn);
@@ -234,6 +255,8 @@ export function createViewer() {
     $('regionalLayers').hidden=!wide;
     $('layersPnl').classList.toggle('regional',wide);
     $('cityTools').hidden=!wide || preview;
+    $('fineRow').hidden=$('followRow').hidden=!wide || preview;
+    $('explorePad').hidden=preview;
     $('cityZoom').textContent='Zoom to city';
     $('cityState').textContent='';
     ctlP.screenSpacePanning=!wide;
@@ -292,6 +315,7 @@ export function createViewer() {
       status(null);
       if (!$('clearFootprints').hidden) $('fileStatus').textContent=`${fmt(b.stats?.imported || 0)} footprints added in this frame. Files stay local to this tab.`;
       if(ctx.survey) $('info3d').innerHTML+='<br>Edmonton 2025 · 1 m relative surface · '+ctx.survey+' tiles';
+      $('info3d').innerHTML+=sourceCredits(b);
       if(b.stats?.municipal) $('info3d').innerHTML+='<br>'+b.stats.municipal+' 3D city models · '+(M.g.zone===12?'Edmonton 2019':'Calgary · Jan 2023 edition');
       if(b.stats?.addresses) $('info3d').innerHTML+='<br>'+b.stats.addresses+' Edmonton parcel address matches';
       if(b.stats?.plateau) $('info3d').innerHTML+=plateauCredit(b.stats.plateau);
@@ -371,6 +395,8 @@ export function createViewer() {
 
   // Ground height at a model point, interpolated between grid points as the terrain mesh is.
   function groundAt(x, z) {
+    const local=patchHeight(M.patch,x,z);
+    if(Number.isFinite(local)) return local-M.g.zmin;
     const { g } = M, fx = x / g.cell + (g.nx - 1) / 2, fz = z / g.cell + (g.ny - 1) / 2;
     if (fx < 0 || fz < 0 || fx > g.nx - 1 || fz > g.ny - 1) return NaN;
     const i = Math.min(g.nx - 2, Math.floor(fx)), j = Math.min(g.ny - 2, Math.floor(fz)), a = fx - i, b = fz - j, k = j * g.nx + i;
@@ -1196,6 +1222,7 @@ export function createViewer() {
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     bridgeDetailVisibility();
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
+    if(M.patchMesh) M.patchMesh.material=M.mesh.material;
     M.mesh.castShadow = key !== 'hillshade';
     applyClipping(); dirty = true;
   }
@@ -1414,11 +1441,48 @@ export function createViewer() {
     return `<br>${count} buildings · © Osaka City 2025 via <a href="https://www.geospatial.jp/ckan/dataset/plateau-27100-osaka-shi-2025" target="_blank" rel="noopener">MLIT PLATEAU</a> · converted · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>`;
   }
   // One shared queue prevents expensive city requests from piling up as the camera moves.
+  function installPatch(p) {
+    const g=M.g, m=TC.meshArrays(p);
+    for(let k=0;k<p.z.length;k++) {
+      const x=m.pos[3*k]+=p.x, z=m.pos[3*k+2]+=p.zOffset;
+      m.uv[2*k]=.5+x/M.m.width;
+      m.uv[2*k+1]=.5-z/M.m.depth;
+    }
+    const geo=terrainGeo(m);
+    const uv=M.imgMeta?new THREE.BufferAttribute(TC.mercatorUV(p,M.imgMeta),2):geo.attributes.uv;
+    geo.setAttribute('uv1',uv);
+    geo.setAttribute('aerialUV',uv);
+    geo.setAttribute('occlusion',terrainShade(p));
+    const index=M.mesh.geometry.index;
+    M.restoreTerrain=cutPatch(index.array,g,p,(offset,count)=>index.addUpdateRange(offset,count));
+    index.needsUpdate=true;
+    M.patch=p;
+    M.patchMesh=new THREE.Mesh(geo,M.mesh.material);
+    M.patchMesh.receiveShadow=M.patchMesh.castShadow=true;
+    group.add(M.patchMesh);
+  }
+  function sourceCredits(b) {
+    const sources=b.stats?.sources || {};
+    let html='';
+    if(sources['NYC Building Footprints']) html+='<br>'+sources['NYC Building Footprints']+' outlines · <a href="https://data.cityofnewyork.us/d/5zhs-2jue" target="_blank" rel="noopener">NYC Building Footprints</a>';
+    if(b.nycTruncated) html+=' · NYC result limit reached';
+    if(sources['OpenStreetMap via VersaTiles']) html+='<br>© OpenStreetMap contributors via VersaTiles';
+    return html;
+  }
   function clearNeighbourhood() {
     if(!M?.cityActive) return;
     disposeDetails();
     disposeBuildings();
     disposeTrees();
+    if(M.patchMesh) {
+      M.restoreTerrain();
+      M.mesh.geometry.index.needsUpdate=true;
+      group.remove(M.patchMesh);
+      M.patchMesh.geometry.dispose();
+      M.patchMesh=M.patch=M.restoreTerrain=null;
+    }
+    disposeStructures();
+    M.ctx.structs.list=[];
     M.ctx.buildings={};
     M.hideB=null;
     M.cityActive=null;
@@ -1439,8 +1503,8 @@ export function createViewer() {
     M.trees=null;
   }
   const cityRequest=cityQueue(
-    ({model,x,z})=>work('city',model.g.frame,{x,z}),
-    async ({grid,buildings,lines},ticket,current)=>{
+    ({model,x,z,fine})=>work('city',model.g.frame,{x,z,fine}),
+    async ({grid,buildings,lines,patch},ticket,current)=>{
       const {model,x,z}=ticket;
       // Local imagery coordinates keep the vegetation mask aligned with the parent map.
       let keep=[], mapped=0;
@@ -1469,21 +1533,36 @@ export function createViewer() {
       const hidden=cityExclusions(buildings,lightweight);
       placeCity(buildings,ticket);
       // Prepare the incoming mesh while the previous neighbourhood is still usable.
+      const heights={eiffel:330,cn:553.3,calgary:191};
+      const towers=(buildings.sites||[]).filter(s=>Object.hasOwn(heights,s.key) && Number.isFinite(groundAt(s.x,s.z)))
+        .map(s=>({...s,profile:s.key,kind:'tower',h:heights[s.key],from:'nominal'}));
       const prepared=layers.buildings && buildings.base.length
-        ? buildingGeometry(buildings,hidden,M.ctx.structs?.list,isReal()) : null;
+        ? buildingGeometry(buildings,hidden,towers,isReal()) : null;
       clearNeighbourhood();
       M.cityActive=ticket.key;
       M.cityTrees=ticket.trees;
+      M.cityFine=ticket.fine;
+      if(patch) installPatch(patch);
+      M.ctx.structs.list=towers;
+      M.structs=towers.map(st=>{
+        const o=structModel(st);
+        o.userData=st; o.visible=layers.buildings;
+        things.add(o);
+        return o;
+      });
+      if(towers.length) placeThings();
       M.ctx.buildings=buildings;
       M.greenChecked=true;
       M.hideB=hidden;
       if(prepared) makeBuildings(prepared);
       if(keep.length) installTrees(keep);
       const count=buildings.base.length-M.hideB.size;
-      M.cityStats={buildings:count,trees:keep.length,mapped,partial:!!(lines?.partial || buildings.retryCity || !lines)};
+      M.cityStats={terrainCell:patch?.cell||M.g.cell,towers:towers.length,buildings:count,trees:keep.length,mapped,partial:!!(buildings.nycTruncated || lines?.partial || buildings.retryCity || !lines)};
       const credits=document.createElement('span');
       credits.id='cityInfo';
       credits.innerHTML='<br>Nearby detail · OpenStreetMap and Overture · heights may be estimated';
+      credits.innerHTML+=sourceCredits(buildings);
+      if(patch) credits.innerHTML+='<br>Local terrain · Mapterhorn z'+patch.zoom+' · '+fmt(patch.cell,1)+' m grid · blended perimeter';
       if(buildings.stats?.municipal) credits.innerHTML+=M.g.zone===12?' · Edmonton 2019':' · Calgary 2023';
       if(buildings.stats?.plateau) credits.innerHTML+=plateauCredit(buildings.stats.plateau);
       if(keep.length) credits.innerHTML+='<br>Tree sizes estimated · '+(grid.dsm?'Edmonton 2025 surface':'imagery')+(mapped?' and city tree inventory':'');
@@ -1505,6 +1584,7 @@ export function createViewer() {
     const parts=[];
     if(layers.buildings) parts.push(fmt(s.buildings)+' buildings');
     if(layers.trees) parts.push(fmt(s.trees)+' trees');
+    parts.push(M.patch?fmt(s.terrainCell,1)+' m grid':'Regional terrain');
     if(s.partial) parts.push('partial coverage');
     return parts.join(' · ');
   }
@@ -1525,11 +1605,12 @@ export function createViewer() {
       $('cityState').textContent=enabled?'':'Enable buildings or trees in Layers';
       return;
     }
-    if(M.cityWanted?.key===next.key && M.cityWanted.trees===layers.trees) return;
+    const fine=$('fineTerrain').checked;
+    if(M.cityWanted?.key===next.key && M.cityWanted.trees===layers.trees && M.cityWanted.fine===fine) return;
     M.cityFailed=false;
-    M.cityWanted={x:next.x,z:next.z,key:next.key,trees:layers.trees};
+    M.cityWanted={x:next.x,z:next.z,key:next.key,trees:layers.trees,fine};
     $('cityZoom').textContent='Overview';
-    if(M.cityActive===next.key && M.cityTrees===layers.trees) {
+    if(M.cityActive===next.key && M.cityTrees===layers.trees && M.cityFine===fine) {
       cityRequest(null);
       $('cityState').textContent=citySummary();
       return;
@@ -1538,6 +1619,35 @@ export function createViewer() {
     diagnostics.record('city requested');
     cityRequest({...M.cityWanted,model:M});
   }
+  $('fineTerrain').onchange=()=>{dirty=true;};
+  $('home3d').onclick=()=>setView(view);
+  $('explorePad').onclick=e=>{
+    if(!M || M.preview) return;
+    const {step,scale}=e.target.dataset;
+    const delta=cam.position.clone().sub(ctl.target);
+    if(scale) {
+      if(cam===persp) cam.position.copy(ctl.target).addScaledVector(delta,1/Number(scale));
+      else {
+        cam.zoom=THREE.MathUtils.clamp(cam.zoom*Number(scale),.25,500);
+        cam.updateProjectionMatrix();
+      }
+    } else if(step) {
+      const [dx,dz]=step.split(',').map(Number);
+      const g=M.g,wide=regional(g.frame);
+      const distance=wide?512:Math.min(g.frame.width,g.frame.height)*.2;
+      const x=ctl.target.x+dx*distance,z=ctl.target.z+dz*distance;
+      const y=groundAt(x,z);
+      if(wide && $('followEdge').checked && (!Number.isFinite(y) || (M.cityWanted && !neighbourhood(g,x,z,960)))) {
+        const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+x,g.y0-g.ny*g.cell/2-z);
+        hooks.advance?.(lat,lon);
+        return;
+      }
+      if(!Number.isFinite(y)) return;
+      ctl.target.set(x,y*ex+Math.min(30,distance*.15),z);
+      cam.position.copy(ctl.target).add(delta);
+    } else return;
+    ctl.update(); dirty=true;
+  };
   $('cityZoom').onclick=()=>{
     if(!M || !regional(M.g.frame)) return;
     if(M.cityFailed) { M.cityFailed=false; M.cityWanted=null; dirty=true; return; }
@@ -1546,6 +1656,15 @@ export function createViewer() {
     const back=cam.position.clone().sub(ctl.target).normalize();
     if(!Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) ctl.target.set(0,0,0);
     ctl.target.y=groundAt(ctl.target.x,ctl.target.z)*ex+30;
+    if(cam===persp) {
+      const g=M.g;
+      const nearby=siteLandmarks((lon,lat)=>{
+        const [e,n]=TC.toUTM(g.zone,lon,lat);
+        return [e-g.x0-g.nx*g.cell/2-ctl.target.x,g.y0-g.ny*g.cell/2-n-ctl.target.z];
+      },150,150);
+      const tower=nearby.find(s=>['eiffel','cn','calgary'].includes(s.key));
+      if(tower) ctl.target.y+=({eiffel:330,cn:553.3,calgary:191}[tower.key])*.38;
+    }
     const span=960/Math.max(1,aspect());
     if(cam===persp) cam.position.copy(ctl.target).addScaledVector(back,span/(2*Math.tan(cam.fov*Math.PI/360)));
     else {

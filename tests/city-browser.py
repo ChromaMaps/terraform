@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     click('#buildBtn')
     p.wait_for_function('!!window.terraform?.viewer.model?.ctx')
     assert p.evaluate("""()=>{
-      window.m=terraform.viewer.model; window.original=m.g.z.slice();
+      window.m=terraform.viewer.model; window.original=m.g.z.slice(); window.oldIndex=m.m.index.slice();
       return !m.ctx.buildings?.base && m.g.nx===300
     }""")
     print('Overview ready')
@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     p.evaluate('new Promise(r=>requestAnimationFrame(()=>r(true)))')
     click('#cityZoom')
     p.wait_for_function('!m.cityActive && !m.cityWanted')
-    assert p.evaluate('!m.bld && !m.treeSets?.length && original.every((v,i)=>Object.is(v,m.g.z[i]))')
+    assert p.evaluate('!m.patchMesh && oldIndex.every((v,i)=>v===m.m.index[i]) && !m.bld && !m.treeSets?.length && original.every((v,i)=>Object.is(v,m.g.z[i]))')
     assert not errors
     print('Overview restored, terrain unchanged')
     browser.close()

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=1.9.0';
-import { fromUTM } from './terrain-core.js?v=1.9.0';
-import { groundFeature } from './map-tools.js?v=1.9.0';
-import { trackTap } from './pointer-tap.js?v=1.9.0';
+import { $, fmt } from './app-shared.js?v=2.0.0';
+import { fromUTM } from './terrain-core.js?v=2.0.0';
+import { groundFeature } from './map-tools.js?v=2.0.0';
+import { trackTap } from './pointer-tap.js?v=2.0.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -86,7 +86,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     if(pipe && pipe.faceIndex!=null) return selectPipe(M.pipes.segKey[pipe.faceIndex]);
     if(M.sel) disposeSel();
     if(!identify.classList.contains('on')) return;
-    const hit=ray.intersectObject(M.mesh)[0];
+    const hit=ray.intersectObjects(M.patchMesh?[M.patchMesh,M.mesh]:[M.mesh])[0];
     if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
     const {x,z}=hit.point;
     const feature=groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers);
