@@ -24,6 +24,8 @@ with sync_playwright() as pw:
     click('[data-look=realistic]')
     click('#fineTerrain')
     p.wait_for_function('m.cityFine===false && !m.patchMesh')
+    click("[data-mode=explore]")
+    click("#autoLoad")
     for i in range(4):
         click('[data-step="1,0"]')
     p.mouse.move(680,340)

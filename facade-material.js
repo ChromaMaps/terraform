@@ -1,12 +1,14 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=2.0.0';
+import {noise} from './surface-noise.js?v=2.1.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
   const uniforms=material.userData;
+  uniforms.pixelScale={value:1};
   uniforms.reflectSky={value:true};
   uniforms.horizon={value:new THREE.Color(0xe6ddd2)};
   material.onBeforeCompile = sh => {
+    sh.uniforms.pixelScale=uniforms.pixelScale;
     sh.uniforms.reflectSky=uniforms.reflectSky;
     sh.uniforms.horizon=uniforms.horizon;
     const vary = 'varying vec3 rc, localPos; varying vec2 facadeUV; varying float upFace; flat varying float kind, storey, tone;';
@@ -14,10 +16,10 @@ export function buildingMaterial() {
       #include <begin_vertex>
       tone=finishTone; rc=rcol; localPos=position; kind=details.y; storey=details.z; upFace=abs(normal.y);
       facadeUV=vec2(dot(position.xz,vec2(normal.z,-normal.x)),details.x);`);
-    sh.fragmentShader = 'uniform bool reflectSky; uniform vec3 horizon;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
+    sh.fragmentShader = 'uniform float pixelScale; uniform bool reflectSky; uniform vec3 horizon;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=facadeUV;
-      float pixel=length(fwidth(p)), detail=1.-smoothstep(.19,.98,pixel);
+      float pixel=length(fwidth(p))*pixelScale, detail=1.-smoothstep(.22,1.65,pixel);
       float glass=0.;
       // In metres, with derivative filtering before a panel becomes subpixel.
       vec2 roofGrid=vec2(dot(localPos.xz,vec2(.9973,.073)),dot(localPos.xz,vec2(-.073,.9973)))/2.6;
@@ -118,7 +120,7 @@ export function buildingMaterial() {
         } else if(kind==8.) {
           wall=vec3(.71,.566,.39)*(.87+.13*cos(p.x*2.)*detail);
         } else if(kind==9.) { opening=0.; wall=vec3(.68); }
-        glass=mix(curtain?.86:kind==9.?0.:kind==1.?.38:.22,opening,detail*detail);
+        glass=mix(curtain?.86:kind==9.?0.:kind==1.?.38:.22,opening,detail);
         if(curtain) {
           pane*=vec3(.38,.62,.81);
           float wide=abs(fract(p.x/24.+tone)-.5);
@@ -157,7 +159,7 @@ export function buildingMaterial() {
         // Fade even these bands once they would alias at city scale.
         if(curtain || kind==1.) {
           float block=p.y/(pitch*3.);
-          float softness=clamp(fwidth(block),.025,.45);
+          float softness=clamp(fwidth(block)*pixelScale,.025,.45);
           float belt=1.-smoothstep(.05,.11+softness,abs(fract(block+.5)-.5));
           belt*=1.-smoothstep(.24,.48,softness);
           glass*=1.-(curtain ? .31 : .58)*belt;

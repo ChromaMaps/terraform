@@ -1,24 +1,25 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.0.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.0.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.0.0';
-import {regional} from './regional.js?v=2.0.0';
-import {daylight} from './lighting.js?v=2.0.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.0.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.0.0';
-import {buildingBatches} from './building-batches.js?v=2.0.0';
-import {attachDiagnostics} from './diagnostics.js?v=2.0.0';
-import {motionIndices,renderBudget} from './render-budget.js?v=2.0.0';
-import {buildingGeometry} from './building-mesh.js?v=2.0.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.0.0';
-import {paintLayers} from './terrain-paint.js?v=2.0.0';
-import { coasters, removeKit } from './structures.js?v=2.0.0';
-import { profile } from './profiles.js?v=2.0.0';
-import { projectRoutes } from './rides.js?v=2.0.0';
-import {makeBridges} from './bridge-mesh.js?v=2.0.0';
-import {collectTrees} from './tree-placement.js?v=2.0.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.0.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.0.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.0.0';
+import {locator,selectedArea} from './explore.js?v=2.1.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.1.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.1.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.1.0';
+import {regional} from './regional.js?v=2.1.0';
+import {daylight} from './lighting.js?v=2.1.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.1.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.1.0';
+import {buildingBatches} from './building-batches.js?v=2.1.0';
+import {attachDiagnostics} from './diagnostics.js?v=2.1.0';
+import {motionIndices,renderBudget} from './render-budget.js?v=2.1.0';
+import {buildingGeometry} from './building-mesh.js?v=2.1.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.1.0';
+import {paintLayers} from './terrain-paint.js?v=2.1.0';
+import { coasters, removeKit } from './structures.js?v=2.1.0';
+import { profile } from './profiles.js?v=2.1.0';
+import { projectRoutes } from './rides.js?v=2.1.0';
+import {makeBridges} from './bridge-mesh.js?v=2.1.0';
+import {collectTrees} from './tree-placement.js?v=2.1.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.1.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.1.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.1.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -29,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.0.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.0.0';
+import * as TC from './terrain-core.js?v=2.1.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.1.0';
 
 export function createViewer() {
   return (() => {
@@ -89,11 +90,11 @@ export function createViewer() {
     controls.addEventListener('start',()=>{interacting=true;});
     controls.addEventListener('end',()=>{
       interacting=false;
-      if(!M?.cityWanted || !$('followEdge').checked) return;
+      if(!M?.cityWanted || !following()) return;
       const model=M;
       clearTimeout(model.edgeTimer);
       model.edgeTimer=setTimeout(()=>{
-        if(model!==M || interacting || el.classList.contains('hidden') || !$('followEdge').checked) return;
+        if(model!==M || interacting || el.classList.contains('hidden') || !following()) return;
         const {x,z}=ctl.target,g=model.g;
         const ax=Math.abs(x)*2/model.m.width,az=Math.abs(z)*2/model.m.depth;
         const fraction=g.frame.shape==='circle'?Math.hypot(ax,az):Math.max(ax,az);
@@ -132,13 +133,54 @@ export function createViewer() {
   };
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
-  let M = null;
+  let M = null,exploring=false;
+  function following() {return exploring && $('autoLoad').checked;}
+  const drawLocator=locator($('miniMap'),(x,z)=>{
+    const y=groundAt(x,z);
+    if(!Number.isFinite(y)) {status('Choose a point on the terrain',1800);return;}
+    const delta=cam.position.clone().sub(ctl.target);
+    ctl.target.set(x,y*ex+Math.min(30,M.m.width*.05),z);
+    cam.position.copy(ctl.target).add(delta);
+    ctl.update();dirty=true;
+  });
+  function pinLoadedArea() {
+    if(!M) return;
+    clearTimeout(M.edgeTimer);
+    if(!M.cityLoaded || M.cityLoaded.key===M.cityWanted?.key) return;
+    cityRequest(null);
+    M.cityWanted={...M.cityLoaded,trees:M.cityTrees,fine:M.cityFine};
+    M.cityFailed=false;
+    $('cityState').textContent=citySummary();
+    $('cityZoom').textContent='Overview';
+  }
+  function setExplore(active) {
+    if(!active && following()) pinLoadedArea();
+    exploring=active;
+    $('locator').hidden=!active;
+    if(!active) {
+      $('autoLoad').checked=false;
+      drawLocator(null);
+      if(M) clearTimeout(M.edgeTimer);
+    } else {
+      $('infoBtn').setAttribute('aria-expanded','false');
+      $('info3d').classList.add('hidden');
+    }
+    dirty=true;
+  }
+  $('autoLoad').onchange=()=>{if(!following()) pinLoadedArea();dirty=true;};
+  $('foldLocator').onclick=()=>{
+    const hidden=$('locatorBody').hidden=!$('locatorBody').hidden;
+    $('foldLocator').setAttribute('aria-expanded',String(!hidden));
+    $('foldLocator').querySelector('span').textContent=hidden?'+':'−';
+    dirty=true;
+  };
   const layers = { rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, water: true, rows: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
     stopCity();
     clearTimeout(M.edgeTimer);
+    drawLocator(null);
     M.motionGeo?.dispose();
     M.overviewGeo?.dispose();
     M.abort.abort();
@@ -255,7 +297,8 @@ export function createViewer() {
     $('regionalLayers').hidden=!wide;
     $('layersPnl').classList.toggle('regional',wide);
     $('cityTools').hidden=!wide || preview;
-    $('fineRow').hidden=$('followRow').hidden=!wide || preview;
+    $('fineRow').hidden=!wide || preview;
+    $('cityHere').hidden=true;
     $('explorePad').hidden=preview;
     $('cityZoom').textContent='Zoom to city';
     $('cityState').textContent='';
@@ -616,13 +659,12 @@ export function createViewer() {
     things.remove(M.bld);
     M.batches?.dispose();
     M.bld.geometry.dispose();
-    M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.proxies=M.orbitStats=null;
+    M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.orbitStats=null;
   }
 
   function makeBuildings(prepared) {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
-    const {geo,base,top,who,proxies}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
-    M.proxies=proxies;
+    const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.bldBase=base; M.bldTop=top; M.bldWho=who;
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
@@ -1018,18 +1060,7 @@ export function createViewer() {
       for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
       p.needsUpdate=true;
       // All vertices on a building move by the same amount when exaggeration changes.
-      if (!geo.attributes.normal) {
-        const exact=geo.index;
-        if (M.proxies.size) {
-          const all=new exact.array.constructor(exact.count+Array.from(M.proxies.values()).reduce((n,a)=>n+a.length,0));
-          all.set(exact.array);
-          let offset=exact.count;
-          for (const proxy of M.proxies.values()) { all.set(proxy,offset); offset+=proxy.length; }
-          geo.setIndex(new THREE.BufferAttribute(all,1));
-        }
-        geo.computeVertexNormals();
-        geo.setIndex(exact);
-      }
+      if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.computeBoundingSphere();
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
@@ -1388,6 +1419,8 @@ export function createViewer() {
     }
     if (M) updateDetail();
     cameraDirty = false;
+    // Keep window contrast tied to the still frame even when motion lowers the render resolution.
+    facadeMat.userData.pixelScale.value=renderer.getPixelRatio()/budget().still;
     renderer.shadowMap.needsUpdate = !moving && dirty;
     const full=M?.mesh.geometry;
     let reduced;
@@ -1402,8 +1435,8 @@ export function createViewer() {
     if(reduced) M.mesh.geometry=reduced;
     const buildings=moving && M.bld?.visible && M.bld.geometry.index.count>3000 && M.bld.geometry;
     if (buildings) {
-      M.batches ??= buildingBatches(buildings,M.bldWho,M.proxies);
-      M.bld.geometry=M.batches.select(cam,renderer.domElement.height);
+      M.batches ??= buildingBatches(buildings,M.bldWho);
+      M.bld.geometry=M.batches.select(cam);
       M.orbitStats=M.bld.geometry.userData;
     }
     try { renderer.render(scene,cam); }
@@ -1486,6 +1519,7 @@ export function createViewer() {
     M.ctx.buildings={};
     M.hideB=null;
     M.cityActive=null;
+    M.cityLoaded=null;
     M.cityStats=null;
     $('cityInfo')?.remove();
     card.hidden=true;
@@ -1540,6 +1574,7 @@ export function createViewer() {
         ? buildingGeometry(buildings,hidden,towers,isReal()) : null;
       clearNeighbourhood();
       M.cityActive=ticket.key;
+      M.cityLoaded={key:ticket.key,x,z};
       M.cityTrees=ticket.trees;
       M.cityFine=ticket.fine;
       if(patch) installPatch(patch);
@@ -1598,7 +1633,9 @@ export function createViewer() {
   function followCity(span) {
     if(!M.ctx || M.preview || !regional(M.g.frame)) return;
     const enabled=layers.trees || layers.buildings;
-    const next=enabled && neighbourhood(M.g,ctl.target.x,ctl.target.z,span,M.cityWanted);
+    const next=enabled && selectedArea(M.g,ctl.target.x,ctl.target.z,span,M.cityWanted,following(),M.loadHere);
+    M.loadHere=false;
+    $('cityHere').hidden=!next || next.key===neighbourhood(M.g,ctl.target.x,ctl.target.z,960)?.key;
     if(!next) {
       if(M.cityWanted) stopCity();
       $('cityZoom').textContent='Zoom to city';
@@ -1621,6 +1658,19 @@ export function createViewer() {
   }
   $('fineTerrain').onchange=()=>{dirty=true;};
   $('home3d').onclick=()=>setView(view);
+  $('cityHere').onclick=$('loadHere').onclick=()=>{
+    if(!M || M.preview) return;
+    if(!regional(M.g.frame) || !Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) {
+      const g=M.g;
+      const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+ctl.target.x,g.y0-g.ny*g.cell/2-ctl.target.z);
+      hooks.exploreAt?.(lat,lon);
+      return;
+    }
+    if(!layers.buildings && !layers.trees) { $('layersBtn').click(); return; }
+    M.loadHere=true;
+    if(M.cityFailed) M.cityWanted=null;
+    dirty=true;
+  };
   $('explorePad').onclick=e=>{
     if(!M || M.preview) return;
     const {step,scale}=e.target.dataset;
@@ -1637,7 +1687,7 @@ export function createViewer() {
       const distance=wide?512:Math.min(g.frame.width,g.frame.height)*.2;
       const x=ctl.target.x+dx*distance,z=ctl.target.z+dz*distance;
       const y=groundAt(x,z);
-      if(wide && $('followEdge').checked && (!Number.isFinite(y) || (M.cityWanted && !neighbourhood(g,x,z,960)))) {
+      if(wide && following() && (!Number.isFinite(y) || (M.cityWanted && !neighbourhood(g,x,z,960)))) {
         const [lon,lat]=TC.fromUTM(g.zone,g.x0+g.nx*g.cell/2+x,g.y0-g.ny*g.cell/2-z);
         hooks.advance?.(lat,lon);
         return;
@@ -1650,8 +1700,8 @@ export function createViewer() {
   };
   $('cityZoom').onclick=()=>{
     if(!M || !regional(M.g.frame)) return;
-    if(M.cityFailed) { M.cityFailed=false; M.cityWanted=null; dirty=true; return; }
-    if(M.cityWanted) { setView(view); return; }
+    if(M.cityFailed) { M.cityFailed=false; M.cityWanted=null; M.loadHere=true; dirty=true; return; }
+    if(M.cityWanted) { stopCity(); setView(view); return; }
     if(!layers.buildings && !layers.trees) { $('layersBtn').click(); return; }
     const back=cam.position.clone().sub(ctl.target).normalize();
     if(!Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) ctl.target.set(0,0,0);
@@ -1686,8 +1736,21 @@ export function createViewer() {
     const range = cam===persp ? cam.position.distanceTo(ctl.target) : 2*halfH/cam.zoom;
     const extent=cam===persp?2*range*Math.tan(cam.fov*Math.PI/360):range;
     const span=extent*Math.max(1,aspect());
-    M.useOverview=!!M.m.overview && span>(M.useOverview?2100:2500);
     followCity(span);
+    M.useOverview=!M.cityActive && !!M.m.overview && span>(M.useOverview?2100:2500);
+    if(exploring && !$('locatorBody').hidden) {
+      drawLocator(M,ctl.target);
+      const wide=regional(M.g.frame);
+      const here=wide && neighbourhood(M.g,ctl.target.x,ctl.target.z,960);
+      const loaded=here && M.cityActive===here.key;
+      $('autoLoad').disabled=!wide;
+      const label=wide?'Load here':'Explore nearby';
+      if($('loadHere').textContent!==label) $('loadHere').textContent=label;
+      $('loadHere').disabled=!M.ctx || !!(loaded && !M.cityFailed && M.cityWanted?.key===M.cityActive);
+      const hint=!wide?'This model is fixed. Explore nearby to open a wider area.':
+        following()?'New areas load as you pan.':loaded?'Buildings stay put as you zoom.':'Pan or tap the map, then load here.';
+      if($('exploreHint').textContent!==hint) $('exploreHint').textContent=hint;
+    }
     const near = isReal() && range < (M.near ? 1750 : 1600);
     M.near = near;
     for (const st of M.treeSets || []) {
@@ -1714,15 +1777,15 @@ export function createViewer() {
       }
       dirty=true;
     }
-    if (near && layers.buildings && B?.base && M.fittings===undefined) {
+    if (isReal() && layers.buildings && B?.base && M.fittings===undefined) {
       M.fittings=fittings(B,M.hideB,inside);
       if (M.fittings) things.add(M.fittings);
     }
     if (M.fittings) {
       const m=M.fittings;
       if (m.userData.scale!==ex) { m.userData.place(ex); m.userData.scale=ex; }
-      if (m.visible!==(near && layers.buildings)) dirty=true;
-      m.visible=near && layers.buildings;
+      if (m.visible!==(isReal() && layers.buildings)) dirty=true;
+      m.visible=isReal() && layers.buildings;
       m.material.clippingPlanes=compareOn ? [planeL] : null;
       m.castShadow=!compareOn;
     }
@@ -1817,6 +1880,6 @@ export function createViewer() {
     $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(l => !/buildings|roads and streams|trees from|bridge|possible building links|Edmonton rooflines|Power lines:|Structures:|pipelines \(/.test(l)).join('<br>');
     loadContext();
   }
-  return { diagnostics, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { diagnostics, setExplore, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.0 — Explore
+
+- Add a separate Explore tab with a north-up map. Keep the original map selection when exploring another area.
+- Pin the neighbourhood through camera moves. Use Load here to change it, or opt into Auto-load in Explore.
+- Keep building shapes and Realistic rooftop details during movement and zoom. Fade small window patterns with screen size.
+
 ## v2.0.0 — Regional exploration
 
 - Keep the camera orientation and zoom when continuing into an adjacent regional frame. Add directional, zoom and home controls.

@@ -18,11 +18,11 @@ with sync_playwright() as pw:
         pts:xs.flatMap(x=>[x-5,-5,x+5,-5,x+5,5,x-5,5]),
         meshes:xs.map(x=>({x,z:0,p:[0,0,0,500,0,0,0,500,1000],
           f:Array(40).fill([0,1,2]).flat()}))};
-      const {geo,who,top,proxies}=buildingGeometry(b,null,null,true);
+      const {geo,who,top}=buildingGeometry(b,null,null,true);
       const pos=geo.attributes.position;
       top.forEach((y,i)=>pos.setY(i,y));
       const original=geo.index.array.slice();
-      const batches=buildingBatches(geo,who,proxies);
+      const batches=buildingBatches(geo,who);
       const camera=new T.PerspectiveCamera(60,1,.1,3000);
       function view(x,z) {
         camera.position.set(x,5,z);
@@ -40,6 +40,6 @@ with sync_playwright() as pw:
       return [views,far,near,original.every((v,i)=>geo.index.array[i]===v),
         original.every((v,i)=>who[v]===Math.floor(i/120))];
     }""")
-    assert result == [[[40,0,1],[10,1,1],[40,0,1],[50,1,0],[0,0,2]],30,120,True,True],result
+    assert result == [[[40,0,1],[40,0,1],[40,0,1],[80,0,0],[0,0,2]],120,120,True,True],result
     print('Perspective, orthographic, landmark, picking and offscreen checks passed')
     browser.close()

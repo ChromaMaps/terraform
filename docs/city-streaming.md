@@ -1,17 +1,22 @@
-# Nearby city detail in v2.0
+# Explore a neighbourhood
 
-Build [central Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.0.0#53.54592,-113.4968,6000,6000,rect) and select **Zoom to city**. Right-drag to pan and click a building for available names, addresses and height sources. Toggle **Buildings** and **Trees** in **Layers**. Choose **Overview** to return to the regional frame. **2 km detail area** opens the map around the current camera target for a separate build.
+[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=2.1.0&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
 
-## Moving between regions
+1. The square on the mini map shows the detailed area. The dot marks the centre of your view.
+2. Tap the mini map or right-drag the scene to move. On a touchscreen, pan with two fingers. Zoom freely. Buildings and roofs stay in place.
+3. Select **Load here** to move the detailed area. A dashed square marks the requested area. Click a building to see available names, addresses and heights.
+4. Switch to **3D** to hide Explore. **Overview** releases the detailed area. **Map** returns to your original frame.
 
-Zoom in and right-drag, or pan with two fingers on a touchscreen. The desktop arrows move 512 m in geographic grid directions. The plus and minus controls adjust zoom, and Home fits the current frame. With **Layers → Continue at edges** enabled, releasing a pan near the outer 13% of the regional frame can request another frame centred at the camera target. An arrow step beyond the frame also requests the next region. The old model stays on screen while terrain loads. The URL updates, the regional terrain is rebuilt and local buildings can take a few seconds to return. The region is still bounded and each move may use data and recent-site storage.
+## Optional automatic loading
+
+Turn on **Auto-load** to replace the neighbourhood as you pan. Leaving Explore switches this off. Near the outer 13% of the region, releasing a pan can request another region centred at the camera target. Desktop arrows move 512 m and can also trigger this at an edge. The old scene stays visible during terrain loading. Buildings may take a few seconds to return after the new terrain appears. Each move can use data and recent-site storage.
 
 ## How it works
 
-1. A frame over 5 km on either axis starts with regional terrain. Once the final context is ready, approaching a visible span of 1,450 m requests a 1,536 m square around the camera target. Zooming back past 1,900 m clears the detail. The span is estimated at the target, so an oblique view can show ground beyond the loaded square.
-2. Centres normally move in 512 m steps. A 340 m margin around each centre reduces swaps when panning back and forth. A 180 ms delay coalesces target changes. Only one request runs at once. Superseded requests may finish but cannot install their results.
+1. A frame over 5 km on either axis starts with regional terrain. Once the final context is ready, approaching a visible span of 1,450 m requests a 1,536 m square around the camera target. Above 1,900 m the current neighbourhood stays pinned even when Auto-load is on. The span is estimated at the target, so an oblique view can show ground beyond the loaded square.
+2. With Auto-load, centres normally move in 512 m steps. A 340 m margin around each centre reduces swaps when panning back and forth. A 180 ms delay coalesces target changes. Only one request runs at once. Superseded requests may finish but cannot install their results.
 3. The worker uses a 4 m working grid for placement and masking. It samples the finer local terrain where available and otherwise interpolates the original regional triangles. It reads nearby building records, roads and water masks, plus the Edmonton relative surface where available. Up to two eligible neighbourhoods are cached in worker memory per regional grid. No city packets are saved to the recent-site store.
-4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, leaving 3D or returning to overview clears the active objects.
+4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, switching to Map or returning to overview clears the active objects.
 
 Returning to the active area before a pending swap completes cancels the swap and keeps the current objects. The cache favours the two most recently used eligible areas. If loading a replacement fails, the previous area stays visible with a warning and a retry control. A successful swap can still show a change at the loaded boundary.
 
