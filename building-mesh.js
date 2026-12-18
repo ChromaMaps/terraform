@@ -52,7 +52,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     if (hidden?.has(b)) continue;
     const key=B.landmark?.[b];
     if ((key==='cn' || key==='calgary' || key==='eiffel') && structures?.some(st=>st.profile===key)) continue;
-    if (key==='glass' && realistic) continue;
+    if ((key==='glass' || key==='commonwealth') && realistic) continue;
     cur = b;
     const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
     if(t===5) {

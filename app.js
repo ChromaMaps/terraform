@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=2.5.1';
-import * as TC from './terrain-core.js?v=2.5.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.5.1';
-import { bindPipes } from './map-tools.js?v=2.5.1';
-import { createViewer } from './viewer3d.js?v=2.5.1';
+import {regional,regionPlan} from './regional.js?v=2.6.0';
+import * as TC from './terrain-core.js?v=2.6.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.6.0';
+import { bindPipes } from './map-tools.js?v=2.6.0';
+import { createViewer } from './viewer3d.js?v=2.6.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=2.5.1';
+import { ChunkedSource } from './chunked-source.js?v=2.6.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -271,8 +271,12 @@ $('q').addEventListener('keydown', async e => {
     'eiffel tower':[48.85826,2.29450,800],
     'cn tower':[43.64256,-79.38709,800],
     'ice district':[53.54592,-113.4968,640],
-    'stantec tower':[53.54505,-113.49616,410],
+    'stantec tower':[53.54505,-113.49616,520],
     'rogers place':[53.54679,-113.49779,510],
+    'city hall':[53.54565,-113.49004,520],
+    'edmonton city hall':[53.54565,-113.49004,520],
+    'muttart conservatory':[53.53521,-113.47728,520],
+    'commonwealth stadium':[53.55965,-113.47625,650],
     'walterdale bridge':[53.52838,-113.50171,530],
     'downtown edmonton':[53.5445,-113.495,1250],
     'downtown calgary':[51.046,-114.063,1050]

@@ -131,3 +131,14 @@ test('Rogers Place Realistic roof preserves surveyed dome, Ford Hall sweep and b
   assert.ok(fordMin>=18 && fordMin<=22 && fordMax>=34, `ford range ${fordMin}..${fordMax}`);
   assert.ok(f.length/3<1500, 'arena mesh stays compact for mobile');
 });
+
+test('Stantec crown stays compact and Muttart municipal record is labelled',()=>{
+  const iceTile=JSON.parse(raw('edm-653-11593.json'));
+  const st=iceTile['edm-40212-0'];
+  assert.ok(st.roof && !st.roof.replace && st.roof.f.length/3<=60);
+  const rzs=[];
+  for(let i=2;i<st.roof.p.length;i+=3) rzs.push(st.roof.p[i]/100);
+  assert.ok(Math.min(...rzs)>=242 && Math.max(...rzs)>=249 && Math.max(...rzs)<=251);
+  const muttartTile=JSON.parse(raw('edm-655-11591.json'));
+  assert.ok(muttartTile['edm-266721-0']);
+});

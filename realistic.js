@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=2.5.1';
+import {noise} from './surface-noise.js?v=2.6.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -62,7 +62,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=2.5.1';
+export {buildingMaterial} from './facade-material.js?v=2.6.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -90,10 +90,12 @@ export function crownGeometry(conifer) {
 export function landmarkDetail(site) {
   const group = new THREE.Group();
   const batches = new Map();
-  const add = (geo, x, y, z, color) => {
-    if (!batches.has(color)) batches.set(color,[]);
-    batches.get(color).push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
+  const add = (geo, x, y, z, color, matOpts) => {
+    const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}` : String(color);
+    if (!batches.has(key)) batches.set(key, { color, matOpts, geos: [] });
+    batches.get(key).geos.push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
   };
+  const GLASS = { r: 0.18, m: 0.18 }, STEEL = { r: 0.34, m: 0.42 }, TURF = { r: 0.92, m: 0 };
   if(site.key==='globe') {
     // Entrance fountain and globe at OSM sculpture node 4934746243.
     add(new THREE.CylinderGeometry(6,6.5,.9,40),0,.3,0,0x958772);
@@ -104,14 +106,78 @@ export function landmarkDetail(site) {
     for(let i=-3;i<=3;i++) add(new THREE.TorusGeometry(Math.sqrt(4.72**2-(i*1.15)**2),.06,5,48).rotateX(Math.PI/2),0,7+i*1.15,0,0xbcd2d5);
     add(new THREE.TorusGeometry(4.98,.42,10,60).rotateX(Math.PI/2).rotateZ(.22),0,7,0,0xd6af63);
   } else if (site.key === 'glass') {
-    // Four glazed pyramids around the conservatory's central spine.
-    add(new THREE.BoxGeometry(27,5,27),0,2,0,0xb5b6ae);
-    for (const [x,z,w,h] of [[0,-27,30,22],[0,27,30,22],[-27,0,22,17],[27,0,22,17]]) {
-      add(new THREE.ConeGeometry(w*.707,h,4),x,h/2,z,0x568591);
-      for (let k=1;k<=8;k++) {
-        const r=.707*w*k/9;
-        add(new THREE.CylinderGeometry(r,r+.14,.14,4,true),x,h*(1-k/9),z,0xdde5dc);
+    // Muttart Conservatory: axis-aligned pyramids matched to NRCan 1 m lidar & 2019 footprint.
+    add(new THREE.BoxGeometry(24,4.4,24),0,2.2,0,0xc6c3b6);
+    add(new THREE.BoxGeometry(11,.5,11),0,4.65,0,0x3f7a88,GLASS);
+    // Connecting corridors between central pavilion and the four pyramids.
+    add(new THREE.BoxGeometry(7,3.8,44),0,1.9,0,0xbcb9ac);
+    add(new THREE.BoxGeometry(42,3.8,7),0,1.9,0,0xbcb9ac);
+    for (const [x,z,w,h] of [[0,-35,25.5,17.6],[0,35,25.5,17.6],[-32,0,19.5,13.5],[32,0,19.5,13.5]]) {
+      const r0 = w * 0.7071;
+      add(new THREE.BoxGeometry(w+1.2,1.1,w+1.2),x,.55,z,0xafa99b);
+      add(new THREE.ConeGeometry(r0,h,4).rotateY(Math.PI/4),x,h/2+.6,z,0x3c7686,GLASS);
+      for (let k=1;k<=7;k++) {
+        const rk=r0*k/8;
+        add(new THREE.CylinderGeometry(rk,rk+.10,.12,4,true).rotateY(Math.PI/4),x,.6+h*(1-k/8),z,0xd9e1dd,STEEL);
       }
+      // Four diagonal structural hip ribs along pyramid edges.
+      const ribLen = Math.hypot(w/2, w/2, h);
+      for (let c=0;c<4;c++) {
+        const sx = c%2 ? 1 : -1, sz = c<2 ? 1 : -1;
+        const rib = new THREE.CylinderGeometry(.14,.18,ribLen,4);
+        const dir = new THREE.Vector3(-sx*w/2, h, -sz*w/2).normalize();
+        rib.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir)));
+        add(rib, x + sx*w/4, .6 + h/2, z + sz*w/4, 0xd9e1dd, STEEL);
+      }
+    }
+  } else if (site.key === 'commonwealth') {
+    // Commonwealth Stadium: open-air CFL bowl & cantilevered canopies anchored to NRCan 1 m lidar.
+    const concrete = 0xbebcb3, darkWall = 0x5d646b, seats = 0x3b6346, gold = 0xc5a84b, canopy = 0xdce1e4, screen = 0x16222c;
+    // Sunken open-air playing field with end-zone / 10-yard stripes.
+    add(new THREE.BoxGeometry(66,.5,146),0,.25,0,0x35743b,TURF);
+    for (let z=-55;z<=55;z+=11) add(new THREE.BoxGeometry(62,.08,.45),0,.52,z,0xe6ebe4);
+    // Stepped lower seating bowl (West, East, South horseshoe).
+    for (let t=0;t<6;t++) {
+      const y=1.5+t*2.15, h=y+1.2, d=4.8, off=36.5+t*4.6;
+      add(new THREE.BoxGeometry(d,h,166),-off,h/2,-2,t%2?seats:concrete);
+      add(new THREE.BoxGeometry(d,h,166),off,h/2,-2,t%2?seats:concrete);
+      add(new THREE.BoxGeometry(off*2+d,h,d),0,h/2,76+t*4.5,t===5?gold:seats);
+    }
+    // Outer lower-bowl concourse & South end-zone facade.
+    add(new THREE.BoxGeometry(142,15.5,6),0,7.75,104,concrete);
+    add(new THREE.BoxGeometry(10,16,174),-68,8,-2,concrete);
+    add(new THREE.BoxGeometry(10,16,174),68,8,-2,concrete);
+    // Upper-deck grandstands (West & East) rising to ~28 m.
+    for (let t=0;t<5;t++) {
+      const y=16.5+t*2.4, h=y, off=67+t*5.4;
+      add(new THREE.BoxGeometry(5.6,h,162),-off,h/2,-2,t===0?gold:seats);
+      add(new THREE.BoxGeometry(5.6,h,162),off,h/2,-2,t===0?gold:seats);
+    }
+    // Exterior upper-deck facade shells & structural stair cores.
+    add(new THREE.BoxGeometry(5,28,166),-93,14,-2,concrete);
+    add(new THREE.BoxGeometry(5,28,166),93,14,-2,concrete);
+    add(new THREE.BoxGeometry(4,12,92),-95.5,21,-2,0x274c5e,GLASS); // West press box glazing
+    for (let z=-64;z<=64;z+=32) {
+      add(new THREE.BoxGeometry(6,29,7),-96,14.5,z,darkWall);
+      add(new THREE.BoxGeometry(6,29,7),96,14.5,z,darkWall);
+    }
+    // Iconic cantilevered white/silver steel canopies (East peaks ~41 m, West ~34 m).
+    add(new THREE.BoxGeometry(42,1.6,164).rotateZ(-.16),78,37.5,-2,canopy,STEEL);
+    add(new THREE.BoxGeometry(36,1.5,156).rotateZ(.12),-79,32.5,-2,canopy,STEEL);
+    // Sweeping roof truss ribs & cantilever supports.
+    for (let z=-70;z<=70;z+=20) {
+      add(new THREE.BoxGeometry(44,1.2,.9).rotateZ(-.16),78,38.8,z,0x8b959e,STEEL);
+      add(new THREE.BoxGeometry(38,1.1,.9).rotateZ(.12),-79,33.6,z,0x8b959e,STEEL);
+      add(new THREE.BoxGeometry(1.4,13,1.4),93,33,z,0x8b959e,STEEL);
+      add(new THREE.BoxGeometry(1.4,9,1.4),-93,29,z,0x8b959e,STEEL);
+    }
+    // North end-zone scoreboard & four stadium floodlight masts.
+    add(new THREE.BoxGeometry(34,13,2.5),0,17,-98,screen,GLASS);
+    add(new THREE.BoxGeometry(36,14.5,1.8),0,17,-99.5,darkWall);
+    for (const sx of [-11,11]) add(new THREE.BoxGeometry(2.2,11,2.2),sx,5.5,-99.5,darkWall);
+    for (const [lx,lz] of [[-76,-84],[76,-84],[-76,84],[76,84]]) {
+      add(new THREE.CylinderGeometry(.8,1.3,45,6),lx,22.5,lz,0x8b959e,STEEL);
+      add(new THREE.BoxGeometry(7,3.5,2),lx,45,lz,canopy,STEEL);
     }
   } else if (site.key === 'leg') {
     const stone=0xd6b988, copper=0x54857a;
@@ -125,8 +191,11 @@ export function landmarkDetail(site) {
     add(new THREE.CylinderGeometry(2,2.6,4,12),0,53,-16,stone);
     add(new THREE.ConeGeometry(2.5,5,12),0,57.5,-16,copper);
   } else return null;
-  for (const [color,geometries] of batches) {
-    const m=new THREE.Mesh(mergeGeometries(geometries),new THREE.MeshStandardMaterial({color, roughness:.46}));
+  for (const {color,matOpts,geos} of batches.values()) {
+    const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({
+      color, roughness:matOpts?.r ?? .46, metalness:matOpts?.m ?? 0
+    }));
+    geos.forEach(g=>g.dispose());
     m.castShadow=m.receiveShadow=true;
     group.add(m);
   }

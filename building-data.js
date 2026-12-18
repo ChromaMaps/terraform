@@ -82,7 +82,8 @@ export const landmarks = [
   ['library', 'Calgary Central Library', -114.05507, 51.04552, 'cf0da3d3-28b0-429d-a84a-b36b8bae3767'],
   ['leg', 'Alberta Legislature Building', -113.50663, 53.53355, 'df69d9c1-d3de-42e6-a364-5d6332e99692'],
   ['arena', 'Rogers Place', -113.49779, 53.54679, 'e16ef00c-ed50-46a4-8c21-d676cd8aa4da'],
-  ['glass', 'Muttart Conservatory', -113.47728, 53.53521, null]
+  ['glass', 'Muttart Conservatory', -113.47728, 53.53521, null],
+  ['commonwealth', 'Commonwealth Stadium', -113.47625, 53.55965, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.6.0 — Edmonton landmarks (Stantec Tower, City Hall, Muttart Conservatory, Commonwealth Stadium)
+
+- Rebuild Stantec Tower's Realistic crown (`edm-40212-0`) as a compact 35-triangle stepped parapet matching 2025 lidar heights (down from 666 triangles) and add the 125–131 m mechanical sky-break and bright crown glazing.
+- Refine Edmonton City Hall (`edm-47670-0`) with full-slope reflective turquoise pyramid glazing, Tyndall limestone colonnade walls, and solid limestone Friendship Tower masonry with top belfry louvers.
+- Align Muttart Conservatory's four Realistic pyramids north–south/east–west to NRCan HRDEM 1 m lidar and the 2019 Edmonton footprint (`edm-266721-0`), adding linkways, atrium skylight, steel hip ribs and reflective glass.
+- Add an illustrative Realistic model of Commonwealth Stadium anchored to NRCan HRDEM 1 m lidar (open green field, tiered horseshoe bowl, upper grandstands, cantilevered East/West canopies, press box, scoreboard and floodlights) while preserving the mapped footprint in Model view.
+- Add search presets for Edmonton City Hall, Muttart Conservatory and Commonwealth Stadium, bump `CTX_VERSION = 26`, and expand offline landmark tests.
+
 ## v2.5.1 — Stable trees during pan and zoom
 
 - Keep Realistic tree crowns and trunks fixed during panning, orbiting and zooming instead of morphing them to low-poly motion cones and icosahedra.

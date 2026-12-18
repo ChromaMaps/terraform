@@ -46,4 +46,5 @@ test('local footprint imports accept valid geometry and ignore unsupported field
 
 test('Edmonton civic buildings and Bell Tower use distinct finishes',()=>{
   assert.deepEqual(['museum','hall','gallery','bell'].map(key=>facade({},30,key)),[13,14,15,16]);
+  assert.equal(siteLandmarks((x,y)=>[(x+113.47625)*70000,(y-53.55965)*111000],250,250)[0]?.key,'commonwealth');
 });

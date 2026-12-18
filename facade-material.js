@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=2.5.1';
+import {noise} from './surface-noise.js?v=2.6.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -61,11 +61,14 @@ export function buildingMaterial() {
             arenaMetal=.32; arenaRough=mix(.44,.34,crown);
           }
         } else {
-          if(kind==14. && sloped && p.y>18.) {
-            vec2 bar=1.-smoothstep(vec2(.0),gridAA+.018,abs(fract(roofGrid+.5)-.5));
-            float frame=max(bar.x,bar.y)*(1.-smoothstep(.17,.45,max(gridAA.x,gridAA.y)));
-            glass=.86*(1.-frame);
-            roof=mix(vec3(.085,.225,.265),vec3(.66,.70,.69),frame);
+          if(kind==14. && sloped && p.y>12.5) {
+            vec2 cg=roofGrid*1.15;
+            vec2 cgAA=clamp(fwidth(cg)*pixelScale,vec2(.01),vec2(.44));
+            vec2 bar=1.-smoothstep(vec2(.008),vec2(.022)+cgAA,abs(fract(cg+.5)-.5));
+            float frame=max(bar.x,bar.y)*(1.-smoothstep(.16,.42,max(cgAA.x,cgAA.y)));
+            glass=.88*(1.-frame);
+            roof=mix(vec3(.07,.24,.28),vec3(.74,.78,.77),frame*.75);
+            arenaRough=mix(.16,.45,frame);
           }
           if(kind==15. && sloped) roof=vec3(.47,.52,.55);
           diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
@@ -97,10 +100,18 @@ export function buildingMaterial() {
           if(kind==5.) pane*=vec3(.8,1.08,1.04);
           // ICE District curtain walls share broad reflections across many bays.
           if(kind==10.) {
-            pane*=vec3(.76,1.04,1.16);
-            float rib=1.-smoothstep(.01,.04,abs(fract(p.x/12.)-.5));
-            wall=vec3(.47,.51,.52);
-            opening*=1.-.62*rib;
+            pane*=vec3(.74,1.04,1.18);
+            float fin=1.-smoothstep(.008,.032,abs(fract(p.x/9.)-.5));
+            wall=vec3(.52,.56,.58);
+            opening*=1.-.55*fin;
+            // Mechanical sky-break at 125-131 m separating office & Sky Residences, plus bright glass crown > 240 m.
+            float mech=smoothstep(124.5,125.5,p.y)*(1.-smoothstep(130.5,131.5,p.y));
+            float crown=smoothstep(239.5,241.,p.y);
+            opening=mix(opening,.18,mech);
+            wall=mix(wall,vec3(.20,.24,.27),mech);
+            pane=mix(pane,vec3(.42,.56,.66),crown*.55);
+            opening=mix(opening,.92,crown);
+            arenaRough=mix(.22,.14,crown);
           }
           if(kind==11.) {
             pane*=vec3(1.18,1.06,.96);
@@ -117,9 +128,15 @@ export function buildingMaterial() {
           opening=1.-smoothstep(2.8,3.1,abs(p.y-4.));
           wall*=1.-.1*detail*(1.-smoothstep(.01,.055,abs(fract(p.x/4.)-.5)));
         } else if(kind==14.) {
-          wall=vec3(.69,.65,.56);
-          pane=vec3(.075,.17,.19);
-          opening=smoothstep(.10,.19,min(cell.x,1.-cell.x))*smoothstep(.08,.17,min(cell.y,1.-cell.y));
+          // Edmonton City Hall: warm Tyndall limestone civic colonnade + Friendship Tower (solid > 22 m).
+          float stoneBand=1.-smoothstep(.012,.04,abs(fract(p.y/3.8)-.5));
+          wall=vec3(.74,.70,.61)*(.95+.05*grain(p*.09)-.07*detail*stoneBand);
+          pane=vec3(.065,.19,.22);
+          float tower=smoothstep(21.5,22.5,p.y);
+          float ribbon=smoothstep(.16,.24,cell.y)*(1.-smoothstep(.76,.84,cell.y))*smoothstep(.08,.14,min(cell.x,1.-cell.x));
+          float belfry=smoothstep(38.,39.,p.y)*(1.-smoothstep(43.,43.8,p.y))*smoothstep(.25,.35,abs(fract(p.x/2.2)-.5));
+          opening=mix(ribbon*(1.-smoothstep(19.5,21.,p.y)),belfry*.45,tower);
+          wall*=1.-.12*tower*(1.-smoothstep(.04,.12,abs(fract(p.x/2.6)-.5)));
         } else if(kind==15.) {
           float ribbon=sin(p.x*.096+p.y*.16);
           wall=mix(vec3(.27,.33,.37),vec3(.65,.69,.71),.5+.5*ribbon);
@@ -197,7 +214,7 @@ export function buildingMaterial() {
           float wide=abs(fract(p.x/24.+tone)-.5);
           pane*=.72+.28*smoothstep(.035,.16,wide);
         }
-        if(kind==7. || kind==13. || kind==15.) glass=opening;
+        if(kind==7. || kind==13. || kind==14. || kind==15.) glass=opening;
         // Recessed reveals, reduced contrast at a distance, and continuous
         // storefronts rather than rows of tiny windows at street level.
         if(kind==0. || kind==1. || curtain) {
