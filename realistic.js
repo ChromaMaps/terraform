@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.2.0';
+import {noise} from './surface-noise.js?v=4.3.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.2.0';
+export {buildingMaterial} from './facade-material.js?v=4.3.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -945,9 +945,6 @@ export function fittings(B, hide, inside) {
     }
     if (longest<10) continue;
     const h=B.height[i],base=B.base[i];
-    if ([-2,2].every(dx=>[-1,1].every(dz=>inside(pts,x+dx,z+dz)))) {
-      parts.push({base,x,z,y:h+.48,w:3.6,d:1.9,t:1,angle:0});
-    }
     if (B.styles[i]!==1) continue;
     const [a,b,u,v]=edge, sign=inside(pts,a-v*.25,b+u*.25) ? -1 : 1;
     for(let y=3.15;y<h-2;y+=3.15)

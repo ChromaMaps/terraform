@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.3.0 — Cleaner roofs, road style toggle, live search autocomplete & all-look lighting
+
+- Remove procedural rooftop HVAC boxes (`w: 3.6, d: 1.9, t: 1`) from `fittings()` in `realistic.js`.
+- Add **Roads → Style** option (`Match look`, `Model`, `Realistic`) in the Layers panel (`dev.html`, `terrain-paint.js`, `viewer3d.js`).
+- Make **Lighting & shadows** available across all looks (`Model`, `Realistic`, `Imagery`, `Hillshade`) with an **Apply in all looks** toggle so daylight preset, azimuth and shadow quality apply outside Realistic view.
+- Upgrade search (`app.js`): live accent-insensitive autocomplete dropdown across 43 built-in landmarks/cities/DSM sites, debounced (350 ms) Nominatim live suggestions with request cancellation, and full keyboard navigation (`ArrowDown`/`ArrowUp`/`Escape`/`Enter`).
+
 ## v4.2.0 — Phase 4 global landmarks & zoom texture anti-aliasing fix
 
 - Fix zoom-dependent ground & roof texture shimmering/faceting:

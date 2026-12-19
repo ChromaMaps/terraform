@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=4.2.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=4.2.0';
-import {bridgeOffsets} from './infrastructure.js?v=4.2.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=4.2.0';
-import {regional} from './regional.js?v=4.2.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=4.2.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=4.2.0';
-import {roofColourOf,exg} from './roof-colour.js?v=4.2.0';
-import {buildingBatches} from './building-batches.js?v=4.2.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=4.2.0';
-import {renderBudget,motionScale} from './render-budget.js?v=4.2.0';
-import {buildingGeometry} from './building-mesh.js?v=4.2.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=4.2.0';
-import {paintLayers} from './terrain-paint.js?v=4.2.0';
-import { coasters, removeKit } from './structures.js?v=4.2.0';
-import { profile } from './profiles.js?v=4.2.0';
-import { projectRoutes } from './rides.js?v=4.2.0';
-import {makeBridges} from './bridge-mesh.js?v=4.2.0';
-import {collectTrees} from './tree-placement.js?v=4.2.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=4.2.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=4.2.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=4.2.0';
+import {locator} from './explore.js?v=4.3.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=4.3.0';
+import {bridgeOffsets} from './infrastructure.js?v=4.3.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=4.3.0';
+import {regional} from './regional.js?v=4.3.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=4.3.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=4.3.0';
+import {roofColourOf,exg} from './roof-colour.js?v=4.3.0';
+import {buildingBatches} from './building-batches.js?v=4.3.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=4.3.0';
+import {renderBudget,motionScale} from './render-budget.js?v=4.3.0';
+import {buildingGeometry} from './building-mesh.js?v=4.3.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=4.3.0';
+import {paintLayers} from './terrain-paint.js?v=4.3.0';
+import { coasters, removeKit } from './structures.js?v=4.3.0';
+import { profile } from './profiles.js?v=4.3.0';
+import { projectRoutes } from './rides.js?v=4.3.0';
+import {makeBridges} from './bridge-mesh.js?v=4.3.0';
+import {collectTrees} from './tree-placement.js?v=4.3.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=4.3.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=4.3.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=4.3.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=4.2.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=4.2.0';
+import * as TC from './terrain-core.js?v=4.3.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=4.3.0';
 
 export function createViewer() {
   return (() => {
@@ -156,7 +156,7 @@ export function createViewer() {
     $('foldLocator').querySelector('span').textContent=hidden?'+':'−';
     dirty=true;
   };
-  const layers = { rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, water: true, rows: true, landuse: true, power: true };
+  const layers = { rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, roadStyle: 'auto', water: true, rows: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
@@ -210,13 +210,13 @@ export function createViewer() {
 
   function placeSun() {
     if (!M) return;
-    const real = isReal(), preset = $('daylight').value, quality = $('shadows').value;
+    const real = isReal(), useLight = real || $('allLookLight').checked, preset = $('daylight').value, quality = $('shadows').value;
     const S = Math.max(M.m.width, M.m.depth);
-    const az = (real ? +$('azimuth').value : 315) * Math.PI / 180;
-    sun.castShadow = !real || quality !== 'off';
+    const az = (useLight ? +$('azimuth').value : 315) * Math.PI / 180;
+    sun.castShadow = !useLight || quality !== 'off';
     const resolution=Math.min(renderer.capabilities.maxTextureSize,
-      real && quality==='high' ? 4096 : quality==='low' || lightweight || M.preview ? 1024 : 2048);
-    const light=daylight(real ? preset : null,S,resolution);
+      useLight && quality==='high' ? 4096 : quality==='low' || lightweight || M.preview ? 1024 : 2048);
+    const light=daylight(useLight ? preset : null,S,resolution);
     const alt=light.angle*Math.PI/180;
     sun.color.setHex(light.sun);
     sun.intensity=light.intensity;
@@ -1318,7 +1318,6 @@ export function createViewer() {
     }
     look = l;
     $('realNote').classList.toggle('hidden',!isReal());
-    $('lightOptions').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
       if (M.ctx?.buildings?.landmark?.some(k=>['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree'].includes(k)) || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
@@ -1873,7 +1872,8 @@ export function createViewer() {
       }
     }
   }
-  for (const id of ['azimuth','shadows','reflections']) $(id).onchange=placeSun;
+  for (const id of ['azimuth','shadows','reflections','allLookLight']) $(id).onchange=placeSun;
+  $('roadStyle').onchange=()=>{ layers.roadStyle=$('roadStyle').value; composeTextures(); dirty=true; };
   $('daylight').onchange=()=>{
     $('azimuth').value = $('daylight').value==='low' ? '135' : '225';
     placeSun();
@@ -1988,8 +1988,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=4.2.0'),
-        import('./share-view.js?v=4.2.0'),
+        import('./export-model.js?v=4.3.0'),
+        import('./share-view.js?v=4.3.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

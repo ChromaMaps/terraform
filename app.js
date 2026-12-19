@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=4.2.0';
-import * as TC from './terrain-core.js?v=4.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.2.0';
-import { bindPipes } from './map-tools.js?v=4.2.0';
-import { createViewer } from './viewer3d.js?v=4.2.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=4.2.0';
+import {regional,regionPlan} from './regional.js?v=4.3.0';
+import * as TC from './terrain-core.js?v=4.3.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.3.0';
+import { bindPipes } from './map-tools.js?v=4.3.0';
+import { createViewer } from './viewer3d.js?v=4.3.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=4.3.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=4.2.0';
+import { ChunkedSource } from './chunked-source.js?v=4.3.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -268,101 +268,143 @@ function goTo(lat, lon) {
   setFrame({ lat, lon });
   fitFrame();
 }
-$('q').addEventListener('keydown', async e => {
-  if (e.key === 'Escape') { $('results').classList.add('hidden'); return; }
-  if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
-  if (e.key !== 'Enter') return;
-  const q = $('q').value.trim(); if (!q) return;
-  const pilots={
-    'eiffel tower':[48.85826,2.29450,800],
-    'cn tower':[43.64256,-79.38709,800],
-    'ice district':[53.54592,-113.4968,640],
-    'stantec tower':[53.54505,-113.49616,520],
-    'rogers place':[53.54679,-113.49779,510],
-    'city hall':[53.54565,-113.49004,520],
-    'edmonton city hall':[53.54565,-113.49004,520],
-    'muttart conservatory':[53.53521,-113.47728,520],
-    'commonwealth stadium':[53.55965,-113.47625,650],
-    'walterdale bridge':[53.52838,-113.50171,530],
-    'downtown edmonton':[53.5445,-113.495,1250],
-    'downtown calgary':[51.046,-114.063,1050],
-    'telus sky':[51.04680,-114.06357,520],
-    'saddledome':[51.03741,-114.05196,550],
-    'scotiabank saddledome':[51.03741,-114.05196,550],
-    'peace bridge':[51.05391,-114.07891,520],
-    'rogers centre':[43.64166,-79.38920,650],
-    'canada place':[49.28895,-123.11105,650],
-    'bc place':[49.27669,-123.11201,620],
-    'cologne':[50.9413,6.9583,800],
-    'antwerp':[51.2213,4.4051,800],
-    'hanover':[52.3759,9.7320,800],
-    'olympic stadium':[45.55780,-73.55165,700],
-    'biosphere':[45.51409,-73.53143,520],
-    'oslo opera house':[59.90752,10.75268,550],
-    'atomium':[50.89517,4.34165,520],
-    'sky tower':[ -36.84846,174.76218,520],
-    'cologne cathedral':[50.94130,6.95814,520],
-    'lions gate bridge':[49.31504,-123.13895,950],
-    'louvre pyramid':[48.86099,2.33584,520],
-    'arc de triomphe':[48.87378,2.29504,520],
-    'notre-dame':[48.85294,2.35005,520],
-    'notre dame':[48.85294,2.35005,520],
-    'grossmunster':[47.37012,8.54391,520],
-    'new town hall hanover':[52.36722,9.73735,520],
-    'parliament hill':[45.42479,-75.69964,560],
-    'chateau frontenac':[46.81131,-71.20505,540],
-    'space needle':[47.62051,-122.34930,520],
-    'transamerica pyramid':[37.79519,-122.40279,540],
-    'sydney opera house':[-33.85720,151.21512,560],
-    'sydney harbour bridge':[-33.85212,151.21078,960],
-    'tokyo tower':[35.65845,139.74554,540],
-    'tokyo skytree':[35.71005,139.81071,620],
-    'prague':[50.0870,14.4210,800]
+const SEARCH_PRESETS = [
+  ['Eiffel Tower', 48.85826, 2.29450, 800, 'Paris · Landmark'],
+  ['CN Tower', 43.64256, -79.38709, 800, 'Toronto · Landmark'],
+  ['ICE District', 53.54592, -113.4968, 640, 'Edmonton · District'],
+  ['Stantec Tower', 53.54505, -113.49616, 520, 'Edmonton · Landmark'],
+  ['Rogers Place', 53.54679, -113.49779, 510, 'Edmonton · Arena'],
+  ['Edmonton City Hall', 53.54565, -113.49004, 520, 'Edmonton · Landmark'],
+  ['Muttart Conservatory', 53.53521, -113.47728, 520, 'Edmonton · Landmark'],
+  ['Commonwealth Stadium', 53.55965, -113.47625, 650, 'Edmonton · Stadium'],
+  ['Walterdale Bridge', 53.52838, -113.50171, 530, 'Edmonton · Bridge'],
+  ['Downtown Edmonton', 53.5445, -113.495, 1250, 'Alberta · City'],
+  ['Downtown Calgary', 51.046, -114.063, 1050, 'Alberta · City'],
+  ['TELUS Sky', 51.04680, -114.06357, 520, 'Calgary · Landmark'],
+  ['Scotiabank Saddledome', 51.03741, -114.05196, 550, 'Calgary · Arena'],
+  ['Peace Bridge', 51.05391, -114.07891, 520, 'Calgary · Bridge'],
+  ['Rogers Centre', 43.64166, -79.38920, 650, 'Toronto · Stadium'],
+  ['Canada Place', 49.28895, -123.11105, 650, 'Vancouver · Landmark'],
+  ['BC Place', 49.27669, -123.11201, 620, 'Vancouver · Stadium'],
+  ['Lions Gate Bridge', 49.31504, -123.13895, 950, 'Vancouver · Bridge'],
+  ['Olympic Stadium', 45.55780, -73.55165, 700, 'Montreal · Stadium'],
+  ['Biosphère', 45.51409, -73.53143, 520, 'Montreal · Landmark'],
+  ['Parliament Hill', 45.42479, -75.69964, 560, 'Ottawa · Landmark'],
+  ['Château Frontenac', 46.81131, -71.20505, 540, 'Quebec City · Landmark'],
+  ['Space Needle', 47.62051, -122.34930, 520, 'Seattle · Landmark'],
+  ['Transamerica Pyramid', 37.79519, -122.40279, 540, 'San Francisco · Landmark'],
+  ['Golden Gate Bridge', 37.81976, -122.47856, 2200, 'San Francisco · Bridge'],
+  ['Cologne', 50.9413, 6.9583, 800, 'Germany · DSM 1 m'],
+  ['Cologne Cathedral', 50.94130, 6.95814, 520, 'Germany · DSM 1 m'],
+  ['Antwerp', 51.2213, 4.4051, 800, 'Belgium · DSM 1 m'],
+  ['Hanover', 52.3759, 9.7320, 800, 'Germany · DSM 1 m'],
+  ['New Town Hall Hanover', 52.36722, 9.73735, 520, 'Germany · DSM 1 m'],
+  ['Prague', 50.0870, 14.4210, 800, 'Czechia · DSM 0.5 m'],
+  ['Oslo Opera House', 59.90752, 10.75268, 550, 'Norway · DSM 1 m'],
+  ['Atomium', 50.89517, 4.34165, 520, 'Brussels · DSM 1 m'],
+  ['Louvre Pyramid', 48.86099, 2.33584, 520, 'Paris · DSM 0.5 m'],
+  ['Arc de Triomphe', 48.87378, 2.29504, 520, 'Paris · DSM 0.5 m'],
+  ['Notre-Dame de Paris', 48.85294, 2.35005, 520, 'Paris · DSM 0.5 m'],
+  ['Grossmünster', 47.37012, 8.54391, 520, 'Zurich · DSM 0.5 m'],
+  ['Sky Tower', -36.84846, 174.76218, 520, 'Auckland · DSM 1 m'],
+  ['Sydney Opera House', -33.85720, 151.21512, 560, 'Sydney · Landmark'],
+  ['Sydney Harbour Bridge', -33.85212, 151.21078, 960, 'Sydney · Bridge'],
+  ['Tokyo Tower', 35.65845, 139.74554, 540, 'Tokyo · Landmark'],
+  ['Tokyo Skytree', 35.71005, 139.81071, 620, 'Tokyo · Landmark'],
+  ['Universal Studios Japan', 34.6662, 135.433, 920, 'Osaka · Theme park'],
+];
+const foldSearch = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const matchPresets = q => {
+  const f = foldSearch(q).replace(/^usj$/, 'universal studios japan');
+  const terms = f.split(/\s+/).filter(Boolean);
+  return SEARCH_PRESETS.filter(([name, , , , meta]) => {
+    const hay = foldSearch(name + ' ' + meta);
+    return terms.every(t => hay.includes(t));
+  }).sort((a, b) => foldSearch(a[0]).indexOf(terms[0]) - foldSearch(b[0]).indexOf(terms[0]) || a[0].length - b[0].length);
+};
+function jumpPreset([name, lat, lon, size]) {
+  $('q').value = name;
+  $('results').classList.add('hidden');
+  if (isExploring()) return exploreAt(lat, lon);
+  setFrame({ lat, lon, width: size, height: size, shape: 'rect' });
+  if (document.body.classList.contains('mode3d')) setMode('map');
+  fitFrame();
+  if (/universal studios/i.test(name)) toast('Universal Studios Japan · Build model to see coaster routes');
+}
+function wireResultKeys(b) {
+  b.onkeydown = ev => {
+    if (ev.key === 'ArrowDown') { b.nextElementSibling?.focus(); ev.preventDefault(); }
+    if (ev.key === 'ArrowUp') { (b.previousElementSibling || $('q')).focus(); ev.preventDefault(); }
+    if (ev.key === 'Escape') { $('results').classList.add('hidden'); $('q').focus(); }
   };
-  if(Object.hasOwn(pilots,q.toLowerCase())) {
-    const [lat,lon,size]=pilots[q.toLowerCase()];
-    $('results').classList.add('hidden');
-    if(isExploring()) return exploreAt(lat,lon);
-    setFrame({lat,lon,width:size,height:size,shape:'rect'});
-    if(document.body.classList.contains('mode3d')) setMode('map');
-    fitFrame();
-    return;
-  }
-  if (/^golden gate bridge$/i.test(q)) {
-    $('results').classList.add('hidden');
-    if(isExploring()) return exploreAt(37.81976,-122.47856);
-    setFrame({lat:37.81976,lon:-122.47856,width:2200,height:2200,shape:'rect'});
-    if(document.body.classList.contains('mode3d')) setMode('map');
-    fitFrame();
-    return;
-  }
-  if (/^(usj|universal studios japan)$/i.test(q)) {
-    $('results').classList.add('hidden');
-    if(isExploring()) return exploreAt(34.6662,135.433);
-    setFrame({lat:34.6662,lon:135.433,width:920,height:920,shape:'rect'});
-    if(document.body.classList.contains('mode3d')) setMode('map');
-    fitFrame();
-    toast('Universal Studios Japan · Build model to see coaster routes');
-    return;
-  }
-  const c = parseCoords(q);
-  if (c) { goTo(c.lat, c.lon); if(!isExploring()) toast(`Frame moved to ${c.label}`); return; }
+}
+let searchTimer = null, searchAbort = null;
+async function renderResults(q, fetchRemote) {
   const box = $('results');
-  box.innerHTML = '<small style="padding:8px 10px;display:block;color:#56636a">Searching…</small>'; box.classList.remove('hidden');
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
-    const list = await res.json();
+  const hits = q ? matchPresets(q).slice(0, 6) : SEARCH_PRESETS.slice(0, 6);
+  const drawList = (remote = [], msg = '') => {
     box.innerHTML = '';
-    if (!list.length) { box.innerHTML = '<small style="padding:8px 10px;display:block;color:#56636a">No places found. Try lat/long or UTM.</small>'; return; }
-    for (const r of list) {
+    for (const p of hits) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = `${p[0]}<small>${p[4]}</small>`;
+      b.onclick = () => jumpPreset(p);
+      wireResultKeys(b);
+      box.appendChild(b);
+    }
+    for (const r of remote) {
       const [name, ...rest] = r.display_name.split(', ');
       const b = document.createElement('button'); b.type = 'button';
       b.innerHTML = `${name}<small>${rest.slice(0, 3).join(', ')}</small>`;
       b.onclick = () => { $('q').value = name; goTo(+r.lat, +r.lon); };
-      b.onkeydown = ev => { if (ev.key === 'ArrowDown') { b.nextElementSibling?.focus(); ev.preventDefault(); } if (ev.key === 'ArrowUp') { (b.previousElementSibling || $('q')).focus(); ev.preventDefault(); } };
+      wireResultKeys(b);
       box.appendChild(b);
     }
-  } catch { box.innerHTML = '<small style="padding:8px 10px;display:block;color:#c2493d">Search is not answering. Try lat/long or UTM.</small>'; }
+    if (msg) {
+      const sm = document.createElement('small');
+      sm.style.cssText = 'padding:8px 10px;display:block;color:' + (/not answering/i.test(msg) ? '#c2493d' : '#56636a');
+      sm.textContent = msg;
+      box.appendChild(sm);
+    }
+    box.classList.remove('hidden');
+  };
+  if (!fetchRemote || q.length < 3 || parseCoords(q)) { drawList(); return; }
+  drawList([], hits.length ? '' : 'Searching…');
+  searchAbort?.abort();
+  const ac = searchAbort = new AbortController();
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=${Math.max(3, 6 - hits.length)}&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' }, signal: ac.signal });
+    const list = await res.json();
+    if (ac !== searchAbort) return;
+    drawList(list, !hits.length && !list.length ? 'No places found. Try lat/long or UTM.' : '');
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    drawList([], hits.length ? '' : 'Search is not answering. Try lat/long or UTM.');
+  }
+}
+$('q').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = $('q').value.trim();
+  renderResults(q, false);
+  if (q.length >= 3 && matchPresets(q).length < 5) searchTimer = setTimeout(() => renderResults(q, true), 350);
+});
+$('q').addEventListener('focus', () => {
+  if (!$('results').childElementCount) renderResults($('q').value.trim(), false);
+  else $('results').classList.remove('hidden');
+});
+$('q').addEventListener('keydown', async e => {
+  if (e.key === 'Escape') { $('results').classList.add('hidden'); return; }
+  if (e.key === 'ArrowDown') { $('results').querySelector('button')?.focus(); e.preventDefault(); return; }
+  if (e.key !== 'Enter') return;
+  clearTimeout(searchTimer);
+  const q = $('q').value.trim(); if (!q) return;
+  const f = foldSearch(q).replace(/^usj$/, 'universal studios japan');
+  const exact = SEARCH_PRESETS.find(([n]) => foldSearch(n) === f);
+  if (exact) { jumpPreset(exact); return; }
+  const c = parseCoords(q);
+  if (c) { goTo(c.lat, c.lon); if (!isExploring()) toast(`Frame moved to ${c.label}`); return; }
+  const hits = matchPresets(q);
+  if (hits.length === 1) { jumpPreset(hits[0]); return; }
+  await renderResults(q, true);
 });
 addEventListener('pointerdown', e => { if (!e.target.closest('.search')) $('results').classList.add('hidden'); });
 
