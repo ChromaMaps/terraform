@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.5.0';
+import {noise} from './surface-noise.js?v=3.6.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -88,7 +88,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.5.0';
+export {buildingMaterial} from './facade-material.js?v=3.6.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -325,6 +325,73 @@ export function landmarkDetail(site) {
     // Curved glass roof skylight capping the helical tube.
     const canopy = new THREE.CylinderGeometry(3.55, 3.55, L - 4, 12, 1, true, -Math.PI * 0.36, Math.PI * 0.72).rotateZ(Math.PI / 2).scale(1, 0.65, 1).translate(0, 3.65, 0);
     add(rot(canopy), 0, 0, 0, 0x3b6c7d, GLASS);
+  } else if (site.key === 'rogers_to') {
+    // Rogers Centre (Toronto): circular concrete stadium drum + 3-tier white retractable spherical dome.
+    const concrete = 0xc9c6be, darkWall = 0x5c636a, dome = 0xe9ecee, ribCol = 0xc5cdd2;
+    const R = 104, hWall = 33;
+    add(new THREE.CylinderGeometry(R, R * 0.96, hWall, 48), 0, hWall / 2, 0, concrete);
+    add(new THREE.CylinderGeometry(R + 1.2, R + 1.2, 5.5, 48, 1, true), 0, 14, 0, 0x264454, GLASS);
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * Math.PI * 2;
+      add(new THREE.BoxGeometry(3.4, hWall + 2, 2.2).rotateY(-a), Math.cos(a) * (R + 0.6), (hWall + 2) / 2, Math.sin(a) * (R + 0.6), darkWall);
+    }
+    // North Marriott hotel glass slab integrated into the stadium rim.
+    add(new THREE.BoxGeometry(66, 36, 18), 0, 18, -(R - 6), concrete);
+    add(new THREE.BoxGeometry(60, 26, 2), 0, 20, -(R + 3.2), 0x284e60, GLASS);
+    // Iconic white nested retractable dome shells rising to ~86 m.
+    const cap = new THREE.SphereGeometry(R * 0.99, 40, 14, 0, Math.PI * 2, 0, Math.PI * 0.44).scale(1, 0.56, 1);
+    add(cap, 0, hWall - 4, 0, dome);
+    // Stepped retractable roof arches & structural track ribs along the N-S axis.
+    for (const [zOff, sR, sY] of [[-26, 0.92, 0.52], [0, 1.01, 0.57], [28, 0.94, 0.53]]) {
+      add(new THREE.TorusGeometry(R * sR, 1.4, 6, 36, Math.PI).scale(1, sY, 1), 0, hWall - 2, zOff, ribCol, STEEL);
+    }
+  } else if (site.key === 'canada_place') {
+    // Canada Place (Vancouver): pier exhibition base + five iconic white tensile fabric sails into Burrard Inlet.
+    const pier = 0xbdbbb2, hall = 0xd6d4cc, sail = 0xf2f4f5, mastCol = 0xbac4ca;
+    const bearing = -0.80; // ~46 deg NE into Burrard Inlet (local -Z points NE toward harbour)
+    const rot = g => g.rotateY(bearing);
+    // Pier deck and exhibition hall podium aligned to the waterfront pier spine.
+    add(rot(new THREE.BoxGeometry(74, 10, 210).translate(0, 5, 0)), 0, 0, 0, pier);
+    add(rot(new THREE.BoxGeometry(62, 10, 185).translate(0, 14, -4)), 0, 0, 0, hall);
+    add(rot(new THREE.BoxGeometry(63.2, 4.8, 170).translate(0, 14, -4)), 0, 0, 0, 0x2a4e5e, GLASS);
+    // Five double-peaked white tensile fabric sails along the pier spine.
+    for (let i = 0; i < 5; i++) {
+      const z0 = -74 + i * 35;
+      add(rot(new THREE.ConeGeometry(20, 18, 4).rotateY(Math.PI / 4).scale(1.22, 1, 0.86).translate(0, 28, z0)), 0, 0, 0, sail);
+      add(rot(new THREE.CylinderGeometry(0.28, 0.45, 20, 6).translate(0, 28.5, z0)), 0, 0, 0, mastCol, STEEL);
+      for (const sx of [-23, 23]) {
+        add(rot(new THREE.CylinderGeometry(0.2, 0.3, 12, 5).translate(sx, 22.5, z0)), 0, 0, 0, mastCol, STEEL);
+      }
+    }
+  } else if (site.key === 'bc_place') {
+    // BC Place (Vancouver): elliptical bowl, 36 inclined white perimeter masts and cable-net retractable roof ring.
+    const concrete = 0xc9c8c2, roof = 0xedf0f1, mastCol = 0xe3e7ea, darkWall = 0x454e57;
+    const rx = 108, rz = 92, hWall = 30;
+    add(new THREE.CylinderGeometry(1, 0.94, hWall, 48).scale(rx, 1, rz), 0, hWall / 2, 0, concrete);
+    add(new THREE.CylinderGeometry(1, 1, 8, 48, 1, true).scale(rx + 1.2, 1, rz + 1.2), 0, 22, 0, 0x274d60, GLASS);
+    // Annular white PTFE roof ring + central retractable oculus skylight.
+    const roofOuter = new THREE.CylinderGeometry(0.98, 1.02, 4.5, 48).scale(rx, 1, rz);
+    add(roofOuter, 0, hWall + 2.2, 0, roof);
+    add(new THREE.CylinderGeometry(0.56, 0.58, 5.2, 36).scale(rx, 1, rz), 0, hWall + 2.8, 0, 0x355c6e, GLASS);
+    // 36 iconic inclined white steel masts (64 m) + radial tension cables meeting the inner cable ring.
+    const masts = 36;
+    for (let k = 0; k < masts; k++) {
+      const a = k / masts * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const bx = ca * (rx * 0.98), bz = sa * (rz * 0.98);
+      const tx = ca * (rx * 1.12), tz = sa * (rz * 1.12), ty = 64;
+      const dx = tx - bx, dy = ty - 6, dz = tz - bz, len = Math.hypot(dx, dy, dz);
+      const m = new THREE.CylinderGeometry(0.35, 0.65, len, 5);
+      const dir = new THREE.Vector3(dx, dy, dz).normalize();
+      m.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)));
+      add(m, (bx + tx) / 2, (6 + ty) / 2, (bz + tz) / 2, mastCol, STEEL);
+      // Tension cable from mast tip to roof inner ring.
+      const ix = ca * (rx * 0.56), iz = sa * (rz * 0.56), iy = hWall + 5;
+      const cdx = ix - tx, cdy = iy - ty, cdz = iz - tz, clen = Math.hypot(cdx, cdy, cdz);
+      const cab = new THREE.CylinderGeometry(0.14, 0.14, clen, 4);
+      const cdir = new THREE.Vector3(cdx, cdy, cdz).normalize();
+      cab.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), cdir)));
+      add(cab, (tx + ix) / 2, (ty + iy) / 2, (tz + iz) / 2, darkWall, STEEL);
+    }
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

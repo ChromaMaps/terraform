@@ -27,15 +27,19 @@ export function nzTopoSheets(e0,n0,e1,n1) {
 // Geographic guards for direct open government lidar DSMs (zero requests outside coverage).
 export const inCH=f=>f.lat>=45.8 && f.lat<=47.9 && f.lon>=5.9 && f.lon<=10.6;
 export const inNZ=f=>f.lat>=-47.5 && f.lat<=-34.0 && f.lon>=166.3 && f.lon<=179.0;
-export const inNL=f=>f.lat>=50.7 && f.lat<=53.6 && f.lon>=3.3 && f.lon<=7.3;
+export const inNL=f=>f.lat>=50.7 && f.lat<=53.6 && f.lon>=3.3 && f.lon<=7.3 && !(f.lat<51.38 && f.lon<5.55) && !(f.lat<51.85 && f.lon>6.2);
+export const inBE=f=>f.lat>=50.65 && f.lat<=51.55 && f.lon>=2.5 && f.lon<=5.95;
+export const inNRW=f=>f.lat>=50.3 && f.lat<=52.55 && f.lon>=5.85 && f.lon<=9.5;
 export const inFR=f=>f.lat>=41.3 && f.lat<=51.1 && f.lon>=-5.2 && f.lon<=9.6;
 export const inNO=f=>f.lat>=57.9 && f.lat<=71.2 && f.lon>=4.5 && f.lon<=31.2;
-// Ordered DSM provider keys for a frame; smaller national extents come before France so border sites try them first.
+// Ordered DSM provider keys for a frame; smaller national/state extents come before France so border sites try them first.
 export function dsmCandidates(f) {
   if(!f) return [];
   const out=[];
   if(inCH(f)) out.push('ch');
   if(inNL(f)) out.push('nl');
+  if(inBE(f)) out.push('be');
+  if(inNRW(f)) out.push('de_nrw');
   if(inFR(f)) out.push('fr');
   if(inNO(f)) out.push('no');
   if(inNZ(f)) out.push('nz');
@@ -44,11 +48,13 @@ export function dsmCandidates(f) {
 export const DSM_LABELS={
   ch:'swisstopo swissSURFACE3D',
   nl:'PDOK AHN 0.5 m DSM',
+  be:'Digitaal Vlaanderen DHMV II',
+  de_nrw:'Geobasis NRW DOM1',
   fr:'IGN LiDAR HD MNS',
   no:'Kartverket NHM DOM',
   nz:'LINZ 1 m DSM',
 };
-export const DSM_RES={ch:0.5,nl:0.5,fr:0.5,no:1,nz:1};
+export const DSM_RES={ch:0.5,nl:0.5,be:1,de_nrw:1,fr:0.5,no:1,nz:1};
 export function dsmCoverage(f,hasNRCan=false) {
   if(hasNRCan) return {dsm:'NRCan HRDEM',dsmRes:null};
   const c=dsmCandidates(f);
@@ -58,6 +64,10 @@ export function wcsDsmUrl(kind,box,w,h) {
   const [x0,y0,x1,y1]=box.map(v=>+v.toFixed(kind==='fr_hi'?6:1));
   if(kind==='nl')
     return `https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dsm_05m&subset=X(${x0},${x1})&subset=Y(${y0},${y1})&scaleSize=X(${w}),Y(${h})&format=image/tiff`;
+  if(kind==='be')
+    return `https://geo.api.vlaanderen.be/DHMV/wcs?service=WCS&version=1.0.0&request=GetCoverage&coverage=DHMVII_DSM_1m&crs=EPSG:31370&bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}&format=GeoTIFF`;
+  if(kind==='de_nrw')
+    return `https://www.wcs.nrw.de/geobasis/wcs_nw_dom?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=nw_dom&FORMAT=image/tiff&SUBSET=x(${x0},${x1})&SUBSET=y(${y0},${y1})&SCALESIZE=x(${w}),y(${h})`;
   if(kind==='fr')
     return `https://data.geopf.fr/wms-r/wms?service=WMS&version=1.3.0&request=GetMap&layers=IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&styles=&crs=EPSG:2154&bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}&format=image/geotiff`;
   if(kind==='fr_hi')

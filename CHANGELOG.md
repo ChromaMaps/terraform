@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.6.0 — Germany NRW & Belgium Flanders DSMs plus Toronto and Vancouver waterfront landmarks
+
+- Expand global open government lidar surface model (DSM) coverage to **8 countries/regions** (all zero API keys, parallel prefetched, shown with `+ DSM` in the coverage badge):
+  - **Germany (North Rhine-Westphalia)**: `Geobasis NRW DOM1` (`nw_dom`, 1 m WCS 2.0.1, EPSG:25832 / DHHN2016, `dl-de/zero-2-0`).
+  - **Belgium (Flanders & Brussels)**: `Digitaal Vlaanderen DHMV II` (`DHMVII_DSM_1m`, 1 m WCS 1.0.0, EPSG:31370 / TAW, Flemish Open Data).
+  - Refine NL/BE/DE border routing so Cologne, Düsseldorf, Antwerp, Ghent and Brussels resolve straight to their native DSM without extra failed requests.
+- Add three Canadian waterfront Realistic landmarks and search presets (`CTX_VERSION = 31`, mapped footprints preserved in Model view):
+  - **Rogers Centre (Toronto)**: 104 m circular concrete bowl, 24 perimeter piers, Marriott north glazing and 3-tier white spherical retractable dome beside CN Tower.
+  - **Canada Place (Vancouver)**: pier exhibition podium aligned to Burrard Inlet crowned by five white tensile fabric sails and steel masts.
+  - **BC Place (Vancouver)**: elliptical stadium bowl, 36 inclined white steel perimeter masts, radial tension cables and white PTFE retractable roof ring.
+
 ## v3.5.0 — Atmospheric depth, biome tree palettes and street/roof realism
 
 - Scale Realistic `FogExp2` aerial haze (`fogDensity()` in `lighting.js`) by site span and regional mode so wide 3–20 km valleys and mountain ranges gain soft horizon-matched atmospheric depth while tight urban frames remain crisp.

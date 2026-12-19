@@ -53,16 +53,22 @@ test('global DSM provider selection prioritizes national extents and avoids out-
   assert.deepEqual(dsmCandidates({lat:48.858,lon:2.294}),['fr']);           // Paris
   assert.deepEqual(dsmCandidates({lat:59.91,lon:10.75}),['no']);            // Oslo
   assert.deepEqual(dsmCandidates({lat:46.20,lon:6.14}),['ch','fr']);        // Geneva border: CH first, FR fallback
-  assert.deepEqual(dsmCandidates({lat:50.85,lon:5.69}),['nl','fr']);        // Maastricht border: NL first
+  assert.deepEqual(dsmCandidates({lat:50.85,lon:5.69}),['nl','be','fr']);   // Maastricht border: NL -> BE -> FR
+  assert.deepEqual(dsmCandidates({lat:50.94,lon:6.96}),['de_nrw','fr']);   // Cologne: NRW directly (skips NL)
+  assert.deepEqual(dsmCandidates({lat:51.22,lon:4.41}),['be']);            // Antwerp: Flanders directly (skips NL)
   assert.deepEqual(dsmCandidates({lat:-36.85,lon:174.76}),['nz']);          // Auckland
   assert.deepEqual(dsmCandidates({lat:53.54,lon:-113.49}),[]);              // Edmonton (uses NRCan HRDEM)
   assert.deepEqual(dsmCandidates({lat:35.68,lon:139.77}),[]);               // Tokyo (no open DSM)
   assert.match(wcsDsmUrl('nl',[121000,487000,121800,487800],400,400),/coverageId=dsm_05m.*scaleSize=X\(400\),Y\(400\)/);
+  assert.match(wcsDsmUrl('be',[152000,211700,152800,212500],400,400),/coverage=DHMVII_DSM_1m.*crs=EPSG:31370/);
+  assert.match(wcsDsmUrl('de_nrw',[356100,5644800,356900,5645600],400,400),/COVERAGEID=nw_dom.*SCALESIZE=x\(400\),y\(400\)/);
   assert.match(wcsDsmUrl('fr',[647800,6861800,648600,6862600],400,400),/IGNF_LIDAR-HD_MNS.*crs=EPSG:2154/);
   assert.match(wcsDsmUrl('fr_hi',[2.288,48.854,2.300,48.862],400,400),/bbox=48\.854,2\.288,48\.862,2\.3/);
   assert.match(wcsDsmUrl('no',[261600,6648000,262400,6648800],400,400),/coverage=nhm_dom_topo_25833.*crs=EPSG:25833/);
   assert.deepEqual(dsmCoverage({lat:53.54,lon:-113.49},true),{dsm:'NRCan HRDEM',dsmRes:null});
   assert.deepEqual(dsmCoverage({lat:47.37,lon:8.54},false),{dsm:'swisstopo swissSURFACE3D',dsmRes:0.5});
+  assert.deepEqual(dsmCoverage({lat:50.94,lon:6.96},false),{dsm:'Geobasis NRW DOM1',dsmRes:1});
+  assert.deepEqual(dsmCoverage({lat:51.22,lon:4.41},false),{dsm:'Digitaal Vlaanderen DHMV II',dsmRes:1});
   assert.deepEqual(dsmCoverage({lat:48.858,lon:2.294},false),{dsm:'IGN LiDAR HD MNS',dsmRes:0.5});
   assert.deepEqual(dsmCoverage({lat:-36.85,lon:174.76},false),{dsm:'LINZ 1 m DSM',dsmRes:1});
   assert.deepEqual(dsmCoverage({lat:35.68,lon:139.77},false),{dsm:'',dsmRes:null});
