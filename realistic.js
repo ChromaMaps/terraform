@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.9.0';
+import {noise} from './surface-noise.js?v=4.0.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -88,7 +88,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.9.0';
+export {buildingMaterial} from './facade-material.js?v=4.0.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -686,6 +686,99 @@ export function landmarkDetail(site) {
     add(new THREE.SphereGeometry(16.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.48, 1), 0, 60, 0, copper);
     add(new THREE.CylinderGeometry(3.2, 4.0, 9, 12), 0, 86.5, 0, stone);
     add(new THREE.ConeGeometry(3.4, 8, 12), 0, 94.5, 0, gold, STEEL);
+  } else if (site.key === 'parliament_ott') {
+    // Parliament Hill Centre Block, Peace Tower (92.2 m) & Library of Parliament (Ottawa).
+    const stone = 0xc5bba6, dark = 0x8f887a, copper = 0x4b7b6e, gold = 0xc9ab54, bearing = 0.25;
+    const rot = g => g.rotateY(bearing);
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Main Centre Block & copper pitched roof.
+    add(rot(new THREE.BoxGeometry(144, 24, 44).translate(0, 12, -22)), 0, 0, 0, stone);
+    add(rot(gable(144, 46, 13).rotateY(Math.PI / 2).translate(0, 24, -22)), 0, 0, 0, copper);
+    // Four corner turret pavilions.
+    for (const [cx, cz] of [[-70, -2], [70, -2], [-70, -42], [70, -42]]) {
+      add(rot(new THREE.BoxGeometry(14, 30, 14).translate(cx, 15, cz)), 0, 0, 0, stone);
+      add(rot(new THREE.ConeGeometry(10.5, 16, 4).rotateY(Math.PI / 4).translate(cx, 38, cz)), 0, 0, 0, copper);
+    }
+    // Soaring 92.2 m Peace Tower centred on the south facade (local origin).
+    add(rot(new THREE.BoxGeometry(15, 62, 15).translate(0, 31, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(15.6, 5.5, 15.6).translate(0, 52, 0)), 0, 0, 0, 0x26323a); // clock face band
+    add(rot(new THREE.ConeGeometry(10.2, 26, 4).rotateY(Math.PI / 4).translate(0, 75, 0)), 0, 0, 0, copper);
+    add(rot(new THREE.CylinderGeometry(0.18, 0.35, 10, 6).translate(0, 88, 0)), 0, 0, 0, gold, STEEL);
+    // Octagonal Library of Parliament behind Centre Block (-Z).
+    add(rot(new THREE.CylinderGeometry(17, 18, 22, 16).translate(0, 11, -60)), 0, 0, 0, stone);
+    add(rot(new THREE.ConeGeometry(18.5, 22, 16).translate(0, 33, -60)), 0, 0, 0, copper);
+    add(rot(new THREE.CylinderGeometry(2.2, 2.8, 7, 10).translate(0, 46, -60)), 0, 0, 0, dark);
+  } else if (site.key === 'frontenac') {
+    // Château Frontenac (Quebec City): châteauesque brick wings, turrets & 80 m copper-roofed tower.
+    const brick = 0xb89672, stone = 0xc9c2b2, copper = 0x4f7e71, bearing = -0.62;
+    const rot = g => g.rotateY(bearing);
+    // Lower wings framing the courtyard above Dufferin Terrace.
+    add(rot(new THREE.BoxGeometry(92, 26, 26).translate(0, 13, 0)), 0, 0, 0, brick);
+    add(rot(new THREE.BoxGeometry(94, 10, 28).translate(0, 31, 0)), 0, 0, 0, copper);
+    add(rot(new THREE.BoxGeometry(24, 24, 62).translate(-36, 12, -32)), 0, 0, 0, brick);
+    add(rot(new THREE.BoxGeometry(26, 9, 64).translate(-36, 28.5, -32)), 0, 0, 0, copper);
+    add(rot(new THREE.BoxGeometry(24, 24, 54).translate(36, 12, -28)), 0, 0, 0, brick);
+    add(rot(new THREE.BoxGeometry(26, 9, 56).translate(36, 28.5, -28)), 0, 0, 0, copper);
+    // Corner conical turrets.
+    for (const [cx, cz, ch] of [[-46, 12, 34], [46, 12, 34], [-46, -62, 32], [46, -54, 32]]) {
+      add(rot(new THREE.CylinderGeometry(7.2, 7.6, ch, 12).translate(cx, ch / 2, cz)), 0, 0, 0, stone);
+      add(rot(new THREE.ConeGeometry(8.2, 16, 12).translate(cx, ch + 8, cz)), 0, 0, 0, copper);
+    }
+    // Iconic central 80 m copper-roofed Château tower.
+    add(rot(new THREE.BoxGeometry(22, 60, 22).translate(0, 30, -18)), 0, 0, 0, brick);
+    add(rot(new THREE.BoxGeometry(23, 2.5, 23).translate(0, 60, -18)), 0, 0, 0, stone);
+    add(rot(new THREE.ConeGeometry(16, 22, 4).rotateY(Math.PI / 4).translate(0, 71, -18)), 0, 0, 0, copper);
+  } else if (site.key === 'space_needle') {
+    // Seattle Space Needle: 184 m iconic saucer tower with 3 pinched pairs of white steel legs.
+    const white = 0xeceded, steel = 0xc5ccd0, glass = 0x2c566a, gold = 0xcfa457;
+    add(new THREE.CylinderGeometry(14, 17, 5, 24), 0, 2.5, 0, white);
+    // Central elevator core shaft.
+    add(new THREE.CylinderGeometry(4.2, 4.8, 152, 12), 0, 76, 0, white, STEEL);
+    // Three curved-feeling pinched leg pairs (lower flare + upper flare meeting at waist y = 110 m).
+    const strut = (ax, ay, az, bx, by, bz, r) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r * 1.15, len, 6);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(g, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, white, STEEL);
+    };
+    for (let k = 0; k < 3; k++) {
+      const a = k * Math.PI * 2 / 3;
+      for (const da of [-0.14, 0.14]) {
+        const bx = Math.cos(a + da) * 18, bz = Math.sin(a + da) * 18;
+        const wx = Math.cos(a + da * 0.45) * 6.5, wz = Math.sin(a + da * 0.45) * 6.5;
+        const tx = Math.cos(a + da * 0.85) * 14, tz = Math.sin(a + da * 0.85) * 14;
+        strut(bx, 0, bz, wx, 110, wz, 1.35);
+        strut(wx, 110, wz, tx, 152, tz, 1.05);
+      }
+    }
+    // Iconic multi-tier flying-saucer observation/restaurant deck (152–164 m).
+    add(new THREE.CylinderGeometry(21, 14, 5.5, 32), 0, 154, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(21.4, 21.4, 4.5, 32), 0, 158.5, 0, glass, GLASS);
+    add(new THREE.CylinderGeometry(17.5, 22, 4.2, 32), 0, 162.5, 0, gold, STEEL);
+    add(new THREE.CylinderGeometry(10.5, 17, 3.2, 32), 0, 166, 0, white, STEEL);
+    // Needle spire reaching 184 m.
+    add(new THREE.CylinderGeometry(0.22, 1.3, 18, 8), 0, 175, 0, steel, STEEL);
+  } else if (site.key === 'transamerica') {
+    // San Francisco Transamerica Pyramid: 260 m tapered white quartz pyramid + side elevator wings.
+    const quartz = 0xe8e8e5, glass = 0x2a4f61, alu = 0xd6dcdf;
+    // Broad ground podium + main tapered 4-sided pyramid shaft rising to 260 m.
+    add(new THREE.BoxGeometry(56, 14, 56), 0, 7, 0, quartz);
+    add(new THREE.CylinderGeometry(2.6, 37.5, 246, 4).rotateY(Math.PI / 4), 0, 137, 0, quartz);
+    // Subtle dark recessed horizontal window bands along the lower/mid pyramid.
+    for (let y = 26; y <= 190; y += 16) {
+      const w = 52 * (1 - (y - 14) / 260);
+      add(new THREE.BoxGeometry(w, 4.2, w), 0, y, 0, glass, GLASS);
+    }
+    // Iconic east & west projecting elevator/stair wings flanking the upper shaft (96–215 m).
+    for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(9.5, 118, 12), sx * 19.5, 152, 0, quartz);
+    }
+    // Luminous brushed-aluminum crown spire capping the top 30 m.
+    add(new THREE.ConeGeometry(4.2, 30, 4).rotateY(Math.PI / 4), 0, 245, 0, alu, STEEL);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.0.0 — Phase 2 Canada capitals & Pacific Northwest landmarks
+
+- Add four North American Realistic landmarks and search presets (`CTX_VERSION = 35`, mapped footprints preserved in Model view):
+  - **Parliament Hill (Ottawa, HRDEM 1 m)**: Gothic Revival Centre Block, oxidized green-copper pitched roofs, corner turrets, octagonal Library of Parliament and 92.2 m Peace Tower with clock band and spire.
+  - **Château Frontenac (Quebec City, HRDEM 1 m)**: châteauesque brick wings, steep green-copper roofs, conical corner turrets and 80 m central tower above Dufferin Terrace.
+  - **Space Needle (Seattle)**: 184 m 1962 saucer tower with three pinched pairs of white steel legs, multi-tier flying-saucer observation/restaurant deck and spire; suppresses overlapping generic OSM tower/mast placeholders within 35 m.
+  - **Transamerica Pyramid (San Francisco, USGS 3DEP 1 m)**: 260 m tapered white quartz pyramid with projecting east/west elevator wings and luminous aluminum crown spire.
+
 ## v3.9.0 — Phase 1 European 0.5–1 m DSM landmarks (Paris, Zurich, Hanover)
 
 - Add five Realistic landmarks sitting directly on Terraform's live European 0.5–1 m open lidar DSMs (`CTX_VERSION = 34`, mapped footprints preserved in Model view):
