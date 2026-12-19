@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=3.0.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=3.0.0';
-import {bridgeOffsets} from './infrastructure.js?v=3.0.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=3.0.0';
-import {regional} from './regional.js?v=3.0.0';
-import {daylight} from './lighting.js?v=3.0.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=3.0.0';
-import {roofColourOf,exg} from './roof-colour.js?v=3.0.0';
-import {buildingBatches} from './building-batches.js?v=3.0.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=3.0.0';
-import {renderBudget,motionScale} from './render-budget.js?v=3.0.0';
-import {buildingGeometry} from './building-mesh.js?v=3.0.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=3.0.0';
-import {paintLayers} from './terrain-paint.js?v=3.0.0';
-import { coasters, removeKit } from './structures.js?v=3.0.0';
-import { profile } from './profiles.js?v=3.0.0';
-import { projectRoutes } from './rides.js?v=3.0.0';
-import {makeBridges} from './bridge-mesh.js?v=3.0.0';
-import {collectTrees} from './tree-placement.js?v=3.0.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=3.0.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=3.0.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=3.0.0';
+import {locator} from './explore.js?v=3.1.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=3.1.0';
+import {bridgeOffsets} from './infrastructure.js?v=3.1.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=3.1.0';
+import {regional} from './regional.js?v=3.1.0';
+import {daylight} from './lighting.js?v=3.1.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=3.1.0';
+import {roofColourOf,exg} from './roof-colour.js?v=3.1.0';
+import {buildingBatches} from './building-batches.js?v=3.1.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=3.1.0';
+import {renderBudget,motionScale} from './render-budget.js?v=3.1.0';
+import {buildingGeometry} from './building-mesh.js?v=3.1.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=3.1.0';
+import {paintLayers} from './terrain-paint.js?v=3.1.0';
+import { coasters, removeKit } from './structures.js?v=3.1.0';
+import { profile } from './profiles.js?v=3.1.0';
+import { projectRoutes } from './rides.js?v=3.1.0';
+import {makeBridges} from './bridge-mesh.js?v=3.1.0';
+import {collectTrees} from './tree-placement.js?v=3.1.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=3.1.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=3.1.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=3.1.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=3.0.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=3.0.0';
+import * as TC from './terrain-core.js?v=3.1.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=3.1.0';
 
 export function createViewer() {
   return (() => {
@@ -338,7 +338,7 @@ export function createViewer() {
       const ctx = await work('context', model.g.frame, { surface, fit: fitBuildings() });
       if (M !== model || revision !== M.revision) return;
       finishStartup();
-      M.g.dsm = ctx.dsm; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
+      M.g.dsm = ctx.dsm; M.g.surfaceProvider = ctx.surfaceProvider || ''; M.surfaceCell = ctx.surfaceCell; M.surfaceAsked = surface;
       if (wide) {
         M.ctx=ctx;
         paintOverlay(); composeTextures(); applyLook();

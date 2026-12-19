@@ -1,5 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets} from './regional.js?v=3.0.0';
-import {RequestCache} from './request-cache.js?v=3.0.0';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inFR,inNO,dsmCandidates,DSM_LABELS,wcsDsmUrl} from './regional.js?v=3.1.0';
+export {inCH,inNZ,inNL,inFR,inNO,dsmCandidates};
+import {RequestCache} from './request-cache.js?v=3.1.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -10,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=3.0.0';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=3.0.0';
+import { Cog } from './cog-lite.js?v=3.1.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -270,7 +271,10 @@ function crsDef(epsg) {
   if (epsg === 6350 || epsg === 5070) return '+proj=aea +lat_0=23 +lon_0=-96 +lat_1=29.5 +lat_2=45.5 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs';
   if (epsg === 4269 || epsg === 4326 || epsg === 4617 || epsg === 6318) return '+proj=longlat +ellps=GRS80 +no_defs';
   if (epsg === 2056) return '+proj=somerc +lat_0=46.95240555555556 +lon_0=7.439583333333333 +k_0=1 +x_0=2600000 +y_0=1200000 +ellps=bessel +towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs';
+  if (epsg === 2154) return '+proj=lcc +lat_0=46.5 +lon_0=3 +lat_1=49 +lat_2=44 +x_0=700000 +y_0=6600000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
   if (epsg === 2193) return '+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+  if (epsg === 25833) return '+proj=utm +zone=33 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+  if (epsg === 28992) return '+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs';
   if (epsg === 3979) return 'EPSG:3979';
   return null;
 }
@@ -295,13 +299,65 @@ async function readProjected(hrefs, f, nx, ny, cell, z, prog, { readCell = cell,
 
 // ---------- Global open lidar surface models (DSM) ----------
 // Switzerland: swisstopo swissSURFACE3D Raster (0.5 m COG, EPSG:2056, Open Government Data CH).
+// Netherlands: PDOK AHN 0.5 m DSM (WCS 2.0.1 GeoTIFF, EPSG:28992, CC0).
+// France: IGN Geoplateforme LiDAR HD MNS 0.5 m (WMS-R GeoTIFF, EPSG:2154, Licence Ouverte 2.0) + HIGHRES MNS fallback.
+// Norway: Kartverket NHM DOM 1 m (WCS 1.0.0 GeoTIFF, EPSG:25833, CC BY 4.0).
 // New Zealand: LINZ national 1 m LiDAR DSM mosaic (1 m LERC COG, EPSG:2193, CC BY 4.0).
-export const inCH = f => f.lat >= 45.8 && f.lat <= 47.9 && f.lon >= 5.9 && f.lon <= 10.6;
-export const inNZ = f => f.lat >= -47.5 && f.lat <= -34.0 && f.lon >= 166.3 && f.lon <= 179.0;
 export const SWISS_STAC = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items';
 export const LINZ_DSM = 'https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193';
-export const hasSurface = g => !!(g && (g.tiles?.length || (g.frame && (inCH(g.frame) || inNZ(g.frame)))));
-export const dsmProvider = g => g?.tiles?.length ? 'NRCan HRDEM' : g?.frame && inCH(g.frame) ? 'swisstopo swissSURFACE3D' : g?.frame && inNZ(g.frame) ? 'LINZ 1 m DSM' : '';
+export const hasSurface = g => !!(g && (g.tiles?.length || (g.frame && dsmCandidates(g.frame).length > 0)));
+export const dsmProvider = g => {
+  if (!g) return '';
+  if (g.surfaceProvider) return g.surfaceProvider;
+  if (g.tiles?.length) return 'NRCan HRDEM';
+  const c = dsmCandidates(g.frame);
+  return c.length ? DSM_LABELS[c[0]] : '';
+};
+
+// Fetch a single cropped float32 GeoTIFF from an open CORS WCS/WMS-R endpoint and sample onto the UTM grid.
+async function readCoverageGeoTiff(kind, epsg, f, nx, ny, cell, readCell, z, prog) {
+  const def = crsDef(epsg); if (!def) return 0;
+  const geo = def.includes('longlat');
+  const ring = frameRing({ ...f, shape: 'rect' }, 8).map(ll => geo ? ll : proj4('EPSG:4326', def, ll));
+  const pad = geo ? readCell * 2 / 111320 : readCell * 2;
+  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+  const box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+  const spanX = geo ? (box[2] - box[0]) * 111320 * Math.cos(f.lat * Math.PI / 180) : box[2] - box[0];
+  const spanY = geo ? (box[3] - box[1]) * 111320 : box[3] - box[1];
+  const w = Math.min(1500, Math.max(64, Math.ceil(spanX / readCell)));
+  const h = Math.min(1500, Math.max(64, Math.ceil(spanY / readCell)));
+  const url = wcsDsmUrl(kind, box, w, h); if (!url) return 0;
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok || !(r.headers.get('content-type') || '').includes('tiff')) return 0;
+  const buf = await r.arrayBuffer();
+  prog?.onBytes?.(buf.byteLength);
+  const { fromArrayBuffer } = await import('https://cdn.jsdelivr.net/npm/geotiff@3.0.5/+esm');
+  const tiff = await fromArrayBuffer(buf), img = await tiff.getImage(0);
+  const [raw] = await img.readRasters();
+  const rw = img.getWidth(), rh = img.getHeight(), nd = img.getGDALNoData();
+  const [wx, wy] = img.getOrigin(), [rx, ry] = img.getResolution();
+  const resX = Math.abs(rx), resY = Math.abs(ry);
+  const data = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const v = raw[i];
+    data[i] = Number.isFinite(v) && v !== nd && v > -500 && v < 9000 ? v : NaN;
+  }
+  const sampler = {
+    sample(x, y) {
+      const fx = (x - wx) / resX - 0.5, fy = (wy - y) / resY - 0.5;
+      const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+      if (i < -1 || j < -1 || i >= rw || j >= rh) return NaN;
+      const at = (a, b) => { a = Math.min(rw - 1, Math.max(0, a)); b = Math.min(rh - 1, Math.max(0, b)); return data[b * rw + a]; };
+      const v00 = at(i, j), v10 = at(i + 1, j), v01 = at(i, j + 1), v11 = at(i + 1, j + 1);
+      if (v00 === v00 && v10 === v10 && v01 === v01 && v11 === v11)
+        return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+      return at(Math.round(fx), Math.round(fy));
+    },
+  };
+  const P = proj4(utmDef(f.zone), def);
+  const xy = warpGrid(f, nx, ny, cell, (e, n) => P.forward([e, n]));
+  return sampleInto(z, xy, [sampler], true);
+}
 
 export async function findSwissDSM(ll) {
   const json = await stac(`${SWISS_STAC}?bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=16`);
@@ -647,16 +703,43 @@ export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () 
     if (!s.length) return null;
     const dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s);
     for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
+    g.surfaceProvider = 'NRCan HRDEM';
     return dsm;
   }
-  if (!g.frame || (!inCH(g.frame) && !inNZ(g.frame))) return null;
+  const cands = dsmCandidates(g.frame);
+  if (!cands.length) return null;
   const { ll } = frameBounds(g.frame, cell * 2);
-  const dsmTiles = await (inCH(g.frame) ? findSwissDSM(ll) : findNZDSM(ll)).catch(() => []);
-  if (!dsmTiles.length) return null;
   const dsm = new Float32Array(g.z.length).fill(NaN), prog = progress(d => onStep('surface', 'run', d));
-  const r = await readProjected(dsmTiles.map(t => t.href), g.frame, g.nx, g.ny, g.cell, dsm, prog, { readCell: cell, defaultEpsg: dsmTiles[0].epsg });
-  if (!r.filled) return null;
+  let totalFilled = 0, usedLabel = '';
+  for (const kind of cands) {
+    let filled = 0;
+    if (kind === 'ch' || kind === 'nz') {
+      const dsmTiles = await (kind === 'ch' ? findSwissDSM(ll) : findNZDSM(ll)).catch(() => []);
+      if (dsmTiles.length) {
+        const r = await readProjected(dsmTiles.map(t => t.href), g.frame, g.nx, g.ny, g.cell, dsm, prog, { readCell: cell, defaultEpsg: dsmTiles[0].epsg }).catch(() => ({ filled: 0 }));
+        filled = r.filled;
+      }
+    } else if (kind === 'nl') {
+      filled = await readCoverageGeoTiff('nl', 28992, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+    } else if (kind === 'fr') {
+      filled = await readCoverageGeoTiff('fr', 2154, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+      if (filled < g.z.length * 0.5) {
+        const fb = await readCoverageGeoTiff('fr_hi', 4326, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+        if (fb && !filled) usedLabel = 'IGN RGE MNS';
+        filled += fb;
+      }
+    } else if (kind === 'no') {
+      filled = await readCoverageGeoTiff('no', 25833, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+    }
+    if (filled > 0) {
+      totalFilled += filled;
+      if (!usedLabel) usedLabel = DSM_LABELS[kind];
+      if (totalFilled >= g.z.length * 0.85) break;
+    }
+  }
+  if (!totalFilled) return null;
   for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
+  g.surfaceProvider = usedLabel;
   return dsm;
 }
 export async function buildZ30(g) {
@@ -691,7 +774,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=3.0.0';
+export {hillshade} from './terrain-mesh.js?v=3.1.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -699,7 +782,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=3.0.0';
+export {meshArrays} from './terrain-mesh.js?v=3.1.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

@@ -122,19 +122,21 @@ OpenFreeMap supplies generalized roads, water and land-use polygons at zoom 11 o
 
 For detailed Japanese sites, the viewer probes the [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html) elevation tile cascade before falling back to coarser grids: **DEM1A** (1 m airborne laser survey, zoom 17, `dem1a_png`, when the site fits within the 64-tile budget), **DEM5A** (5 m airborne laser survey, zoom 15, `dem5a_png`), and **DEM10B** (10 m terrain grid, zoom 14, `dem_png`). Source credit **Geospatial Information Authority of Japan (GSI), processed by Terraform**. [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html). Tiles decode signed centimetres, exclude the no-data sentinel, and cascade partial coastal/edge coverage down through coarser GSI layers and Copernicus GLO-30. DEM10B is a terrain model and does not establish lidar survey coverage.
 
-## Global open lidar surface models (DSM, v3.0)
+## Global open lidar surface models (DSM, v3.0–v3.1)
 
-Outside Canada, Mapterhorn aggregates 151 national bare-earth DTM sources across 30+ countries (including Australia ELVIS, New Zealand LINZ, UK EA/DEFRA, France IGN RGE ALTI, Switzerland swisstopo swissALTI3D, Germany federal states, Netherlands AHN, Nordics, Italy, Spain, Austria, Poland, and others), while surface models (DSM, needed for real lidar building and canopy heights) must be queried directly from agencies that expose open CORS-enabled COGs:
+Outside Canada, Mapterhorn aggregates 151 national bare-earth DTM sources across 30+ countries (including Australia ELVIS, New Zealand LINZ, UK EA/DEFRA, France IGN RGE ALTI, Switzerland swisstopo swissALTI3D, Germany federal states, Netherlands AHN, Nordics, Italy, Spain, Austria, Poland, and others), while surface models (DSM, needed for real lidar building and canopy heights) are queried directly from open government agencies that expose CORS-enabled COGs or float32 GeoTIFF coverages:
 
 | Source | Country | Product | Resolution | Endpoint & Format | Licence |
 | --- | --- | --- | --- | --- | --- |
 | swisstopo | Switzerland | `swissSURFACE3D Raster` (DSM) | 0.5 m | STAC `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items`; LZW COG, EPSG:2056 (LN02) | Open Government Data (swisstopo) |
+| PDOK / Rijkswaterstaat | Netherlands | `AHN` (`dsm_05m`) | 0.5 m | WCS 2.0.1 `https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0`; float32 GeoTIFF, EPSG:28992 (NAP) | CC0 1.0 |
+| IGN Géoplateforme | France | `LiDAR HD MNS` (with `HIGHRES.MNS` fallback) | 0.5 m | WMS-R `https://data.geopf.fr/wms-r/wms`; float32 GeoTIFF, EPSG:2154 (IGN69) | Licence Ouverte 2.0 |
+| Kartverket | Norway | `NDH / NHM DOM` (`nhm_dom_topo_25833`) | 1 m | WCS 1.0.0 `https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833`; float32 GeoTIFF, EPSG:25833 (NN2000) | CC BY 4.0 |
 | LINZ | New Zealand | National LiDAR 1 m DSM | 1 m | S3 `https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193/`; LERC COG on NZTopo50 1:50k grid, EPSG:2193 (NZVD2016) | CC BY 4.0 (LINZ) |
 | GSI Japan | Japan | `DEM1A` (1 m) & `DEM5A` (5 m) airborne lidar DTM | 1 m, 5 m | `https://cyberjapandata.gsi.go.jp/xyz/{dem1a_png,dem5a_png}/{z}/{x}/{y}.png` (signed-cm RGB PNG) | GSI Content Terms of Use |
 
 Notes from the global audit (other open agencies checked for future expansion):
-- **United Kingdom (Environment Agency / DEFRA 1 m DSM)**: Open OGL v3.0, currently distributed as ZIP archives and WCS rather than browser-ready CORS COGs (requires a COG repackaging pipeline or proxy).
-- **Netherlands (AHN4/AHN5 0.5 m DSM)** & **France (IGN LiDAR HD DSM)**: Open CC0 / Licence Ouverte, published via GeoTIFF/WCS/STAC; candidate next additions once CORS/COG tile endpoints stabilize.
+- **England (Environment Agency / DEFRA 1 m DSM)**: Open OGL v3.0 WCS exists (`environment.data.gov.uk`), but imposes strict per-IP HTTP 429 rate limiting without CORS headers on errors, making direct browser queries unreliable without a COG mirror.
 - **USA (USGS 3DEP)**: Bare-earth 1 m DTM COGs are already active directly from `prd-tnm`; 3DEP DSMs are not uniformly published as a national COG mosaic.
 
 ## Additional building coverage in v2.0

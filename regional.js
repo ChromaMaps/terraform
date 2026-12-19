@@ -24,6 +24,42 @@ export function nzTopoSheets(e0,n0,e1,n1) {
   }
   return out;
 }
+// Geographic guards for direct open government lidar DSMs (zero requests outside coverage).
+export const inCH=f=>f.lat>=45.8 && f.lat<=47.9 && f.lon>=5.9 && f.lon<=10.6;
+export const inNZ=f=>f.lat>=-47.5 && f.lat<=-34.0 && f.lon>=166.3 && f.lon<=179.0;
+export const inNL=f=>f.lat>=50.7 && f.lat<=53.6 && f.lon>=3.3 && f.lon<=7.3;
+export const inFR=f=>f.lat>=41.3 && f.lat<=51.1 && f.lon>=-5.2 && f.lon<=9.6;
+export const inNO=f=>f.lat>=57.9 && f.lat<=71.2 && f.lon>=4.5 && f.lon<=31.2;
+// Ordered DSM provider keys for a frame; smaller national extents come before France so border sites try them first.
+export function dsmCandidates(f) {
+  if(!f) return [];
+  const out=[];
+  if(inCH(f)) out.push('ch');
+  if(inNL(f)) out.push('nl');
+  if(inFR(f)) out.push('fr');
+  if(inNO(f)) out.push('no');
+  if(inNZ(f)) out.push('nz');
+  return out;
+}
+export const DSM_LABELS={
+  ch:'swisstopo swissSURFACE3D',
+  nl:'PDOK AHN 0.5 m DSM',
+  fr:'IGN LiDAR HD MNS',
+  no:'Kartverket NHM DOM',
+  nz:'LINZ 1 m DSM',
+};
+export function wcsDsmUrl(kind,box,w,h) {
+  const [x0,y0,x1,y1]=box.map(v=>+v.toFixed(kind==='fr_hi'?6:1));
+  if(kind==='nl')
+    return `https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dsm_05m&subset=X(${x0},${x1})&subset=Y(${y0},${y1})&scaleSize=X(${w}),Y(${h})&format=image/tiff`;
+  if(kind==='fr')
+    return `https://data.geopf.fr/wms-r/wms?service=WMS&version=1.3.0&request=GetMap&layers=IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&styles=&crs=EPSG:2154&bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}&format=image/geotiff`;
+  if(kind==='fr_hi')
+    return `https://data.geopf.fr/wms-r/wms?service=WMS&version=1.3.0&request=GetMap&layers=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES.MNS&styles=&crs=EPSG:4326&bbox=${y0},${x0},${y1},${x1}&width=${w}&height=${h}&format=image/geotiff`;
+  if(kind==='no')
+    return `https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833?service=WCS&version=1.0.0&request=GetCoverage&coverage=nhm_dom_topo_25833&crs=EPSG:25833&bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}&format=GeoTIFF`;
+  return null;
+}
 export function regionPlan(f,maxCells,preview=false) {
   const span=Math.max(f.width,f.height);
   const limit=preview?160:Math.min(1600,maxCells);

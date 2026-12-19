@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {regional,regionPlan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets} from '../regional.js';
+import {regional,regionPlan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,dsmCandidates,wcsDsmUrl} from '../regional.js';
 import {evictions} from '../site-store.js';
 
 test('regional boundary keeps the original city mode through 5 km',()=>{
@@ -47,6 +47,20 @@ test('NZTopo50 sheet lookup matches Auckland, Wellington, Christchurch and skips
   assert.deepEqual(nzTopoSheets(1755500,5945500,1756500,5946500),['AZ31','AZ32','BA31','BA32']);
   // Out of NZ range
   assert.deepEqual(nzTopoSheets(0,0,1000,1000),[]);
+});
+test('global DSM provider selection prioritizes national extents and avoids out-of-bounds calls',()=>{
+  assert.deepEqual(dsmCandidates({lat:52.37,lon:4.89}),['nl']);             // Amsterdam
+  assert.deepEqual(dsmCandidates({lat:48.858,lon:2.294}),['fr']);           // Paris
+  assert.deepEqual(dsmCandidates({lat:59.91,lon:10.75}),['no']);            // Oslo
+  assert.deepEqual(dsmCandidates({lat:46.20,lon:6.14}),['ch','fr']);        // Geneva border: CH first, FR fallback
+  assert.deepEqual(dsmCandidates({lat:50.85,lon:5.69}),['nl','fr']);        // Maastricht border: NL first
+  assert.deepEqual(dsmCandidates({lat:-36.85,lon:174.76}),['nz']);          // Auckland
+  assert.deepEqual(dsmCandidates({lat:53.54,lon:-113.49}),[]);              // Edmonton (uses NRCan HRDEM)
+  assert.deepEqual(dsmCandidates({lat:35.68,lon:139.77}),[]);               // Tokyo (no open DSM)
+  assert.match(wcsDsmUrl('nl',[121000,487000,121800,487800],400,400),/coverageId=dsm_05m.*scaleSize=X\(400\),Y\(400\)/);
+  assert.match(wcsDsmUrl('fr',[647800,6861800,648600,6862600],400,400),/IGNF_LIDAR-HD_MNS.*crs=EPSG:2154/);
+  assert.match(wcsDsmUrl('fr_hi',[2.288,48.854,2.300,48.862],400,400),/bbox=48\.854,2\.288,48\.862,2\.3/);
+  assert.match(wcsDsmUrl('no',[261600,6648000,262400,6648800],400,400),/coverage=nhm_dom_topo_25833.*crs=EPSG:25833/);
 });
 test('tile queue preserves result order while limiting concurrent work',async()=>{
   let active=0,peak=0;

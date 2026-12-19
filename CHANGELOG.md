@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.1.0 — European open lidar DSMs (Netherlands, France, Norway)
+
+- Add single-request float32 GeoTIFF WCS/WMS-R lidar surface model (DSM) support for real lidar building heights, gable roof detection, footprint snapping and lidar canopy trees across three more countries:
+  - **Netherlands**: `PDOK AHN` (`dsm_05m`, 0.5 m WCS 2.0.1, EPSG:28992 / NAP, CC0).
+  - **France**: `IGN Géoplateforme LiDAR HD MNS` (0.5 m WMS-R, EPSG:2154 / IGN69, Licence Ouverte 2.0) with automatic `HIGHRES.MNS` fallback where LiDAR HD is pending.
+  - **Norway**: `Kartverket NDH / NHM DOM` (1 m WCS 1.0.0, EPSG:25833 / NN2000, CC BY 4.0).
+- Cascade overlapping national DSM extents cleanly at borders (Switzerland/Netherlands before France), record the active `surfaceProvider` per site in `build-worker.js` (`CTX_VERSION = 29`), and update [docs/data-sources.md](docs/data-sources.md) and offline tests.
+
 ## v3.0.0 — Global open lidar DSMs (Switzerland, New Zealand) and Japan GSI 1 m / 5 m lidar
 
 - Add global open government lidar surface model (DSM) support outside Canada for real lidar building heights, gable roof detection, footprint snapping and lidar canopy trees: **Switzerland** via `swisstopo swissSURFACE3D Raster` (0.5 m LZW COGs, EPSG:2056) and **New Zealand** via `LINZ` national 1 m LiDAR DSM mosaic (1 m LERC COGs on NZTopo50 1:50k grid, EPSG:2193, CC BY 4.0).
