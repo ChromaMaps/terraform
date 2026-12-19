@@ -1,4 +1,4 @@
-import {matchesPipe} from './map-tools.js?v=3.2.0';
+import {matchesPipe} from './map-tools.js?v=3.3.0';
 
 const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c', cutline: '#e6dcc4', pipeRow: '#ead6b0', pipe: '#c9782c' };
 // Paint water, streams and roads (model coordinates) into a 2D context that already has the model-to-pixel transform.

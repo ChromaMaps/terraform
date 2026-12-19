@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.3.0 — Realistic water reflections, building ground contact and Calgary landmarks
+
+- Upgrade Realistic water surfaces (`groundMaterial()`) with live sky-band reflections, Schlick Fresnel falloff, dual-scale ripples, bank-edge darkening and directional sun glints tracking the Daylight preset, Light-from azimuth and Reflections toggle.
+- Refine building ground contact in `facade-material.js` with a two-stage architectural base ambient occlusion seam (`0–1.4 m` contact crease plus `1.2–5.5 m` street-level bounce falloff and base reflection muting).
+- Add three Calgary Realistic landmarks and search presets (`CTX_VERSION = 30`):
+  - **TELUS Sky** (`yyc-318359-0`, 228.4 m): labels Calgary's sculpted 2023 municipal 3D mesh with a dedicated lower office glass-and-aluminum / upper pixelated residential balcony facade (`style 20`).
+  - **Scotiabank Saddledome** (`saddledome`): procedural reverse hyperbolic paraboloid concrete shell roof, flared concrete drum wall, perimeter concourse glazing and 24 precast buttress piers in Realistic view (mapped footprint preserved in Model view).
+  - **Peace Bridge** (`peace`): 126 m crimson helical steel pedestrian tube with counter-winding lattice ribs, white stiffening hoops, overhead glass skylight and bank abutments spanning the Bow River.
+
 ## v3.2.0 — Parallel global DSM prefetch and DSM coverage badge
 
 - Start global open lidar surface model (DSM) reads in parallel during terrain `onLayout` (`prefetchSurface`) across Switzerland, Netherlands, France, Norway and New Zealand, matching NRCan `earlySurface` behavior so building and tree heights are ready sooner after terrain finishes.

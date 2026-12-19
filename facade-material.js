@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=3.2.0';
+import {noise} from './surface-noise.js?v=3.3.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -78,7 +78,7 @@ export function buildingMaterial() {
           diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
         }
       } else {
-        bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.) || kind==17.;
+        bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.) || kind==17. || kind==20.;
         float pitch=storey>0.?storey:(curtain?mix(3.7,4.4,tone):kind==3.?6.:kind==18.?4.4:kind==19.?4.6:mix(3.2,3.8,tone));
         vec2 size=vec2(curtain?mix(6.4,10.2,tone):kind==1.?mix(5.2,9.2,tone):kind==18.?6.4:kind==19.?5.8:mix(4.6,6.6,tone),pitch);
         vec2 cell=fract(p/size);
@@ -134,6 +134,23 @@ export function buildingMaterial() {
             opening*=smoothstep(.05,.18,min(cell.x,1.-cell.x));
           }
           if(kind==5.) pane*=vec3(.8,1.08,1.04);
+          if(kind==20.) {
+            // TELUS Sky: crisp cool white-silver office lower shaft transitioning to pixelated residential balconies.
+            float upper=smoothstep(92.,106.,p.y);
+            vec2 pix=vec2(p.x/5.2,p.y/3.4);
+            float stagger=mod(floor(pix.y),2.)*.5;
+            vec2 pc=fract(vec2(pix.x+stagger,pix.y));
+            float frameX=1.-smoothstep(.05,.12,min(pc.x,1.-pc.x));
+            float frameY=1.-smoothstep(.08,.17,min(pc.y,1.-pc.y));
+            float pixFrame=max(frameX,frameY);
+            wall=mix(vec3(.74,.77,.80),vec3(.88,.89,.88),upper);
+            pane=mix(pane*vec3(.78,1.02,1.15),pane*vec3(.65,.94,1.08),upper);
+            opening=mix(opening*(1.-.42*(1.-smoothstep(.01,.035,abs(fract(p.x/6.5)-.5)))),1.-pixFrame*.88,upper);
+            // Subtle vertical Northern Lights accent mullions on upper pixelated bays.
+            float strip=(1.-smoothstep(.01,.028,abs(fract(p.x/5.2)-.5)))*upper*detail;
+            wall+=vec3(.04,.11,.13)*strip;
+            arenaRough=mix(.20,.16,upper);
+          }
           // ICE District curtain walls share broad reflections across many bays.
           if(kind==10.) {
             pane*=vec3(.74,1.04,1.18);
@@ -334,7 +351,9 @@ export function buildingMaterial() {
           wall*=1.-.19*belt;
           pane*=1.-.25*belt;
         }
-        diffuseColor.rgb=mix(wall,pane,glass)*mix(kind==7.?.76:.56,1.,smoothstep(0.,4.,p.y));
+        // Two-stage ground-contact occlusion: tight 0-1.4 m base seam + 1.4-5.5 m street ambient falloff.
+        float contactAO=mix(kind==7.?.80:.54,1.,smoothstep(0.,1.4,p.y))*mix(kind==7.?.92:.84,1.,smoothstep(1.2,5.5,p.y));
+        diffuseColor.rgb=mix(wall,pane,glass)*contactAO;
       }`).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=arenaRough>=0. ? arenaRough : mix(.84,.23,glass);`).replace('#include <metalnessmap_fragment>',`
@@ -358,7 +377,8 @@ export function buildingMaterial() {
           float sunAlign=max(dot(rayDir,sunDir),0.);
           float glint=glass>.01 ? pow(sunAlign,52.)*.95+pow(sunAlign,10.)*.18 : pow(sunAlign,14.)*.34;
           reflected+=sunColor*glint*smoothstep(-.05,.18,sunDir.y);
-          float amt=glass>.01 ? glass*(.16+.56*fresnel) : arenaMetal*(.10+.28*fresnel);
+          float baseMute=mix(.65,1.,smoothstep(0.,2.2,facadeUV.y));
+          float amt=(glass>.01 ? glass*(.16+.56*fresnel) : arenaMetal*(.10+.28*fresnel))*baseMute;
           outgoingLight=mix(outgoingLight,reflected,clamp(amt,0.,.82));
         }
         #include <opaque_fragment>`);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.2.0';
+import {noise} from './surface-noise.js?v=3.3.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -22,14 +22,20 @@ export function terrainShade(g) {
 
 export function groundMaterial() {
   const material = new THREE.MeshStandardMaterial({roughness:.89});
-  const uniforms = material.userData.surface = { aerial:{value:null}, usePhoto:{value:false}, cover:{value:null} };
+  const uniforms = material.userData.surface = {
+    aerial:{value:null}, usePhoto:{value:false}, cover:{value:null},
+    reflectSky:{value:true},
+    horizon:{value:new THREE.Color(0xe8d9c8)},
+    sunDir:{value:new THREE.Vector3(-.6,.45,.65).normalize()},
+    sunColor:{value:new THREE.Color(0xffd29d)},
+  };
   material.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     const vary = 'varying vec2 groundUV, photoUV; varying vec3 site; varying float sky, slope;';
     sh.vertexShader = vary + 'attribute vec2 aerialUV; attribute float occlusion;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       groundUV=uv; photoUV=aerialUV; site=position; sky=occlusion; slope=1.-normal.y;`);
-    sh.fragmentShader = vary + 'uniform sampler2D aerial,cover; uniform bool usePhoto;\n' + noise + '\n' + sh.fragmentShader
+    sh.fragmentShader = vary + 'uniform sampler2D aerial,cover; uniform bool usePhoto, reflectSky; uniform vec3 horizon, sunDir, sunColor;\n' + noise + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec4 layer=texture2D(cover,groundUV);
@@ -40,29 +46,49 @@ export function groundMaterial() {
         vec3 soil=mix(vec3(.19,.119,.073),vec3(.145,.214,.081),smoothstep(.18,.47,patches));
         soil=mix(soil,vec3(.235,.218,.196),rock);
         if(usePhoto && orthoPhoto.a>.5) soil=mix(soil,orthoPhoto.rgb,.85);
-        float wet=step(layer.r+.09,layer.b)*step(layer.g+.015,layer.b)*layer.a;
+        float waterMask=step(layer.r+.09,layer.b)*step(layer.g+.015,layer.b);
+        float wet=waterMask*smoothstep(.15,.72,layer.a);
+        float bankEdge=waterMask*layer.a*(1.-wet);
         float nearMix=1.-smoothstep(300.,1400.,length(vViewPosition));
         float fine=nearMix>0. || wet>0. ? grain(p*1.9) : .5;
         vec3 baseColour=mix(soil,layer.rgb,layer.a);
+        baseColour*=mix(1.,.76,bankEdge);
         baseColour*=sky*(.87+.17*patches+.15*(fine-.5)*nearMix);
-        float waves=wet>0. ? grain(vec2(p.x*1.4,p.y*.34)+patches*3.) : .5;
-        float fresnel=pow(1.-abs(dot(normalize(cameraPosition-site),vec3(0.,1.,0.))),3.);
-        vec3 river=mix(vec3(.027,.125,.146),vec3(.33,.56,.68),.14+.68*fresnel+.14*waves);
-        diffuseColor.rgb=mix(baseColour,river,wet);`)
+        float waves=wet>0. ? grain(vec2(p.x*1.3,p.y*.38)+patches*2.8) : .5;
+        float ripple=wet>0. ? grain(vec2(p.x*3.6-p.y*.8,p.y*2.4+p.x*.6)) : .5;
+        vec3 deepWater=mix(vec3(.020,.088,.118),vec3(.048,.165,.205),.35+.45*waves);
+        diffuseColor.rgb=mix(baseColour,deepWater,wet);`)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.19+.12*waves,wet);`)
+        roughnessFactor=mix(roughnessFactor,.10+.10*waves,wet);`)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec3 geometric=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-        normal=normalize(mix(normal,geometric,.17*nearMix)+vec3(waves-.5,fine-.5,0.)*wet*.14);`);
+        normal=normalize(mix(normal,geometric,.17*nearMix)+vec3((waves-.5)*.11+(ripple-.5)*.06,(fine-.5)*.08,0.)*wet);`)
+      .replace('#include <opaque_fragment>',`
+        // Live sky reflection, Schlick Fresnel and directional sun glint on water surfaces.
+        if (reflectSky && wet>.01) {
+          vec3 eye=isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+          vec3 rayDir=normalize(inverseTransformDirection(reflect(-eye,normal),viewMatrix));
+          float ndotv=clamp(abs(dot(eye,normal)),0.,1.);
+          float fresnel=.035+.965*pow(1.-ndotv,4.5);
+          vec3 zenith=mix(vec3(.06,.19,.37),horizon,.24);
+          vec3 skyBand=mix(horizon*1.02,zenith,smoothstep(-.02,.52,rayDir.y));
+          float clouds=grain(rayDir.xz*3.2+p*.006);
+          vec3 wRef=skyBand*(.84+.24*clouds);
+          float sunAlign=max(dot(rayDir,sunDir),0.);
+          float glint=(pow(sunAlign,84.)*1.15+pow(sunAlign,14.)*.22)*smoothstep(-.04,.16,sunDir.y);
+          wRef+=sunColor*glint*(.75+.5*ripple);
+          outgoingLight=mix(outgoingLight,wRef,clamp(wet*(.16+.72*fresnel),0.,.86));
+        }
+        #include <opaque_fragment>`);
   };
   return material;
 }
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.2.0';
+export {buildingMaterial} from './facade-material.js?v=3.3.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -190,6 +216,115 @@ export function landmarkDetail(site) {
     add(new THREE.SphereGeometry(11.3,32,12,0,Math.PI*2,0,Math.PI/2).scale(1,1.25,1),0,38,-16,copper);
     add(new THREE.CylinderGeometry(2,2.6,4,12),0,53,-16,stone);
     add(new THREE.ConeGeometry(2.5,5,12),0,57.5,-16,copper);
+  } else if (site.key === 'saddledome') {
+    // Scotiabank Saddledome: reverse hyperbolic paraboloid concrete shell roof & flared drum wall.
+    const concrete = 0xd2d0c8, darkWall = 0x565d64, roofTint = 0xe1e0d9, accent = 0x99342d;
+    const R = 67, rings = 16, segs = 48, theta0 = -0.68, thick = 1.5;
+    const saddleY = (r, a) => 31.2 + 11.4 * (r / R) ** 2 * Math.cos(2 * (a - theta0));
+    const saddleShell = () => {
+      const pos = [], idx = [];
+      for (let side = 0; side < 2; side++) {
+        const base = pos.length / 3;
+        for (let ir = 0; ir <= rings; ir++) {
+          const r = R * ir / rings;
+          for (let is = 0; is <= segs; is++) {
+            const a = is / segs * Math.PI * 2;
+            pos.push(r * Math.cos(a), saddleY(r, a) - side * thick, r * Math.sin(a));
+          }
+        }
+        const stride = segs + 1;
+        for (let ir = 0; ir < rings; ir++) for (let is = 0; is < segs; is++) {
+          const a = base + ir * stride + is, b = a + 1, c = a + stride, d = c + 1;
+          if (side === 0) idx.push(a, b, c, b, d, c);
+          else idx.push(a, c, b, b, c, d);
+        }
+      }
+      // Rim beam fascia closing top & bottom of the saddle shell.
+      const rimBase = pos.length / 3;
+      for (let is = 0; is <= segs; is++) {
+        const a = is / segs * Math.PI * 2, x = R * Math.cos(a), z = R * Math.sin(a), y = saddleY(R, a);
+        pos.push(x, y, z, x, y - thick * 1.45, z);
+      }
+      for (let is = 0; is < segs; is++) {
+        const a = rimBase + is * 2, b = a + 1, c = a + 2, d = a + 3;
+        idx.push(a, c, b, b, c, d);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    add(saddleShell(), 0, 0, 0, roofTint);
+    // Flared drum wall following the saddle underside + dark concourse glazing + structural buttress fins.
+    const drumPos = [], drumIdx = [], glassPos = [], glassIdx = [];
+    for (let is = 0; is <= segs; is++) {
+      const a = is / segs * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const yTop = saddleY(R * 0.94, a) - thick * 1.2, rTop = R * 0.94, rMid = 57.5, rBot = 53.5;
+      drumPos.push(rBot * ca, 0, rBot * sa, rMid * ca, 10.5, rMid * sa, rTop * ca, yTop, rTop * sa);
+      glassPos.push((rMid + 0.5) * ca, 5.2, (rMid + 0.5) * sa, (rMid + 1.1) * ca, 10.4, (rMid + 1.1) * sa);
+    }
+    for (let is = 0; is < segs; is++) {
+      const a = is * 3, b = a + 3;
+      drumIdx.push(a, a + 1, b, b, a + 1, b + 1, a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+      const ga = is * 2, gb = ga + 2;
+      glassIdx.push(ga, ga + 1, gb, gb, ga + 1, gb + 1);
+    }
+    const drumG = new THREE.BufferGeometry();
+    drumG.setAttribute('position', new THREE.Float32BufferAttribute(drumPos, 3));
+    drumG.setIndex(drumIdx); drumG.computeVertexNormals();
+    add(drumG, 0, 0, 0, concrete);
+    const glG = new THREE.BufferGeometry();
+    glG.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
+    glG.setIndex(glassIdx); glG.computeVertexNormals();
+    add(glG, 0, 0, 0, 0x26424f, GLASS);
+    // 24 radial precast concrete buttress piers & subtle base plinth.
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * Math.PI * 2, yH = saddleY(R * 0.93, a) - thick;
+      const fin = new THREE.BoxGeometry(2.2, yH, 1.3).rotateY(-a);
+      add(fin, Math.cos(a) * 58.5, yH / 2, Math.sin(a) * 58.5, darkWall);
+    }
+    add(new THREE.CylinderGeometry(54.2, 55.2, 1.8, 48), 0, 0.9, 0, accent);
+  } else if (site.key === 'peace') {
+    // Peace Bridge (Santiago Calatrava): 126 m crimson helical steel pedestrian tube across Bow River.
+    const red = 0xb82226, white = 0xeceee9, deckCol = 0xc9c7bf, pathCol = 0x99302c;
+    const L = 126, half = L / 2, bearing = -0.8347; // NW Sunnyside -> SE Downtown
+    const rot = g => g.rotateY(bearing);
+    const strut = (ax, ay, az, bx, by, bz, r) => {
+      const len = Math.hypot(bx - ax, by - ay, bz - az);
+      const g = new THREE.CylinderGeometry(r, r, len, 5);
+      const dir = new THREE.Vector3(bx - ax, by - ay, bz - az).normalize();
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)));
+      return rot(g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2));
+    };
+    // Concrete deck, central cycleway stripe, and bank abutments extending down into the riverbanks.
+    add(rot(new THREE.BoxGeometry(L, 0.85, 7.6).translate(0, 0.42, 0)), 0, 0, 0, deckCol);
+    add(rot(new THREE.BoxGeometry(L - 2, 0.08, 2.2).translate(0, 0.88, 0)), 0, 0, 0, pathCol);
+    for (const s of [-1, 1]) add(rot(new THREE.BoxGeometry(7.5, 7.5, 9.2).translate(s * (half + 1.5), -2.9, 0)), 0, 0, 0, deckCol);
+    // Longitudinal crimson edge girders & crown spine beam.
+    for (const sz of [-3.95, 3.95]) add(rot(new THREE.BoxGeometry(L, 0.65, 0.48).translate(0, 0.55, sz)), 0, 0, 0, red, STEEL);
+    add(rot(new THREE.BoxGeometry(L - 2, 0.45, 0.55).translate(0, 5.95, 0)), 0, 0, 0, red, STEEL);
+    // Counter-winding helical crimson steel lattice ribs along the elliptical tube.
+    const bays = 14, dx = L / bays, arcSteps = 8, rz = 4.05, ry = 5.05;
+    for (let b = 0; b < bays; b++) {
+      const x0 = -half + b * dx;
+      for (const dir of [-1, 1]) {
+        for (let k = 0; k < arcSteps; k++) {
+          const t0 = k / arcSteps, t1 = (k + 1) / arcSteps;
+          const a0 = -Math.PI * 0.06 + t0 * Math.PI * 1.12, a1 = -Math.PI * 0.06 + t1 * Math.PI * 1.12;
+          const sx0 = x0 + (dir > 0 ? t0 : 1 - t0) * dx, sx1 = x0 + (dir > 0 ? t1 : 1 - t1) * dx;
+          add(strut(sx0, 0.85 + Math.sin(a0) * ry, Math.cos(a0) * rz, sx1, 0.85 + Math.sin(a1) * ry, Math.cos(a1) * rz, 0.24), 0, 0, 0, red, STEEL);
+        }
+      }
+      // Clean white interior stiffening hoops at every bay node.
+      for (let k = 0; k < 6; k++) {
+        const a0 = k / 6 * Math.PI, a1 = (k + 1) / 6 * Math.PI;
+        add(strut(x0, 0.9 + Math.sin(a0) * (ry - 0.35), Math.cos(a0) * (rz - 0.32), x0, 0.9 + Math.sin(a1) * (ry - 0.35), Math.cos(a1) * (rz - 0.32), 0.13), 0, 0, 0, white);
+      }
+    }
+    // Curved glass roof skylight capping the helical tube.
+    const canopy = new THREE.CylinderGeometry(3.55, 3.55, L - 4, 12, 1, true, -Math.PI * 0.36, Math.PI * 0.72).rotateZ(Math.PI / 2).scale(1, 0.65, 1).translate(0, 3.65, 0);
+    add(rot(canopy), 0, 0, 0, 0x3b6c7d, GLASS);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

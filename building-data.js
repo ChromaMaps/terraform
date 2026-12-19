@@ -80,6 +80,9 @@ export const landmarks = [
   ['bow', 'The Bow', -114.06197, 51.04786, '4a0c62e6-19b1-44dc-ad19-bcf51076781a'],
   ['brook', 'Brookfield Place', -114.06603, 51.04718, 'da351e04-3135-42d2-8f81-0748c6afa0a3'],
   ['library', 'Calgary Central Library', -114.05507, 51.04552, 'cf0da3d3-28b0-429d-a84a-b36b8bae3767'],
+  ['telus', 'TELUS Sky', -114.06357, 51.04680, null],
+  ['saddledome', 'Scotiabank Saddledome', -114.05196, 51.03741, null],
+  ['peace', 'Peace Bridge', -114.07891, 51.05391, null],
   ['leg', 'Alberta Legislature Building', -113.50663, 53.53355, 'df69d9c1-d3de-42e6-a364-5d6332e99692'],
   ['arena', 'Rogers Place', -113.49779, 53.54679, 'e16ef00c-ed50-46a4-8c21-d676cd8aa4da'],
   ['glass', 'Muttart Conservatory', -113.47728, 53.53521, null],
@@ -96,6 +99,7 @@ export function facade(p, height, key) {
   if (key === 'bow') return 4;
   if (key === 'brook') return 5;
   if (key === 'library') return 6;
+  if (key === 'telus') return 20;
   if (key === 'stantec') return 10;
   if (key === 'jw') return 11;
   if (key === 'epcor') return 12;

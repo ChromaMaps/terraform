@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=3.2.0';
-import * as TC from './terrain-core.js?v=3.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.2.0';
-import { bindPipes } from './map-tools.js?v=3.2.0';
-import { createViewer } from './viewer3d.js?v=3.2.0';
+import {regional,regionPlan} from './regional.js?v=3.3.0';
+import * as TC from './terrain-core.js?v=3.3.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.3.0';
+import { bindPipes } from './map-tools.js?v=3.3.0';
+import { createViewer } from './viewer3d.js?v=3.3.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=3.2.0';
+import { ChunkedSource } from './chunked-source.js?v=3.3.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -284,7 +284,11 @@ $('q').addEventListener('keydown', async e => {
     'commonwealth stadium':[53.55965,-113.47625,650],
     'walterdale bridge':[53.52838,-113.50171,530],
     'downtown edmonton':[53.5445,-113.495,1250],
-    'downtown calgary':[51.046,-114.063,1050]
+    'downtown calgary':[51.046,-114.063,1050],
+    'telus sky':[51.04680,-114.06357,520],
+    'saddledome':[51.03741,-114.05196,550],
+    'scotiabank saddledome':[51.03741,-114.05196,550],
+    'peace bridge':[51.05391,-114.07891,520]
   };
   if(Object.hasOwn(pilots,q.toLowerCase())) {
     const [lat,lon,size]=pilots[q.toLowerCase()];

@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=3.2.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=3.2.0';
-import {bridgeOffsets} from './infrastructure.js?v=3.2.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=3.2.0';
-import {regional} from './regional.js?v=3.2.0';
-import {daylight} from './lighting.js?v=3.2.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=3.2.0';
-import {roofColourOf,exg} from './roof-colour.js?v=3.2.0';
-import {buildingBatches} from './building-batches.js?v=3.2.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=3.2.0';
-import {renderBudget,motionScale} from './render-budget.js?v=3.2.0';
-import {buildingGeometry} from './building-mesh.js?v=3.2.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=3.2.0';
-import {paintLayers} from './terrain-paint.js?v=3.2.0';
-import { coasters, removeKit } from './structures.js?v=3.2.0';
-import { profile } from './profiles.js?v=3.2.0';
-import { projectRoutes } from './rides.js?v=3.2.0';
-import {makeBridges} from './bridge-mesh.js?v=3.2.0';
-import {collectTrees} from './tree-placement.js?v=3.2.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=3.2.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=3.2.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=3.2.0';
+import {locator} from './explore.js?v=3.3.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=3.3.0';
+import {bridgeOffsets} from './infrastructure.js?v=3.3.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=3.3.0';
+import {regional} from './regional.js?v=3.3.0';
+import {daylight} from './lighting.js?v=3.3.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=3.3.0';
+import {roofColourOf,exg} from './roof-colour.js?v=3.3.0';
+import {buildingBatches} from './building-batches.js?v=3.3.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=3.3.0';
+import {renderBudget,motionScale} from './render-budget.js?v=3.3.0';
+import {buildingGeometry} from './building-mesh.js?v=3.3.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=3.3.0';
+import {paintLayers} from './terrain-paint.js?v=3.3.0';
+import { coasters, removeKit } from './structures.js?v=3.3.0';
+import { profile } from './profiles.js?v=3.3.0';
+import { projectRoutes } from './rides.js?v=3.3.0';
+import {makeBridges} from './bridge-mesh.js?v=3.3.0';
+import {collectTrees} from './tree-placement.js?v=3.3.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=3.3.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=3.3.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=3.3.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=3.2.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=3.2.0';
+import * as TC from './terrain-core.js?v=3.3.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=3.3.0';
 
 export function createViewer() {
   return (() => {
@@ -227,8 +227,11 @@ export function createViewer() {
     sun.shadow.normalBias=light.normalBias;
     sun.shadow.radius=real ? 2.2 : 1;
     facadeMat.userData.reflectSky.value=$('reflections').checked;
+    surface.reflectSky.value=$('reflections').checked;
     facadeMat.userData.horizon.value.setHex(light.haze ?? 0xffffff);
     facadeMat.userData.sunColor.value.setHex(light.sun);
+    surface.horizon.value.setHex(light.haze ?? 0xffffff);
+    surface.sunColor.value.setHex(light.sun);
     if (sun.shadow.mapSize.x !== resolution) {
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       sun.shadow.mapSize.set(resolution,resolution);
@@ -239,6 +242,7 @@ export function createViewer() {
     dirty = true;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
     facadeMat.userData.sunDir.value.copy(dir);
+    surface.sunDir.value.copy(dir);
     sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
     const c = sun.shadow.camera, half = S * 0.72; c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
   }
@@ -1317,7 +1321,7 @@ export function createViewer() {
     $('lightOptions').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
-      if (M.ctx?.buildings?.landmark?.some(k=>k==='glass' || k==='commonwealth') || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
+      if (M.ctx?.buildings?.landmark?.some(k=>k==='glass' || k==='commonwealth' || k==='saddledome') || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
         if (M.bld) { disposeBuildings(); }
         makeBuildings();
       }
@@ -1833,12 +1837,17 @@ export function createViewer() {
     if (isReal() && B?.sites && !M.details) {
       M.details=[];
       for (const site of B.sites) {
-        const y=groundAt(site.x,site.z);
+        let y=groundAt(site.x,site.z);
+        if (site.key==='peace') {
+          const yA=groundAt(site.x-42,site.z-46), yB=groundAt(site.x+42,site.z+46);
+          const banks=[yA,yB].filter(Number.isFinite);
+          if (banks.length) y=Math.max(...banks, Number.isFinite(y) ? y+4.2 : -Infinity);
+        }
         if (!Number.isFinite(y)) continue;
         const o=landmarkDetail(site);
         if (!o) continue;
-        const h=site.key==='glass' ? 17.6 : site.key==='commonwealth' ? 44.5 : undefined;
-        o.userData={...site,y,...(h?{h,from:'lidar'}:{})}; M.details.push(o); things.add(o);
+        const h=site.key==='glass' ? 17.6 : site.key==='commonwealth' ? 44.5 : site.key==='saddledome' ? 43.0 : site.key==='peace' ? 6.2 : undefined;
+        o.userData={...site,y,...(h?{h,from:site.key==='peace'?'nominal':'lidar'}:{})}; M.details.push(o); things.add(o);
       }
       dirty=true;
     }

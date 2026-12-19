@@ -142,3 +142,13 @@ test('Stantec crown stays compact and Muttart municipal record is labelled',()=>
   const muttartTile=JSON.parse(raw('edm-655-11591.json'));
   assert.ok(muttartTile['edm-266721-0']);
 });
+
+import {facade,landmarks} from '../building-data.js';
+test('Calgary landmark records register TELUS Sky, Saddledome and Peace Bridge',()=>{
+  const yycTile=JSON.parse(raw('yyc-1378-11052.json'));
+  const telus=yycTile['yyc-318359-0'];
+  assert.ok(telus && telus.h>=22000 && telus.h<=23500);
+  const keys=new Set(landmarks.map(l=>l[0]));
+  for(const k of ['telus','saddledome','peace']) assert.ok(keys.has(k), `missing ${k}`);
+  assert.equal(facade({},228,'telus'),20);
+});
