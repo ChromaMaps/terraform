@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.5.0 — Landmark polish pack (4 icons) & `pmtiles@4.3.0` CDN fix
+
+- **Fix critical CDN pin regression**: restore `pmtiles@4.3.0` in `app.js` and `context-core.js` (accidentally bumped to nonexistent `4.4.x` in bulk string replace) and add a permanent unit test guard in `tests/audit-checks.mjs`.
+- Upgrade 4 more Realistic landmarks in `realistic.js`:
+  - **New Town Hall Hanover**: pitched slate mansard roof with dormers, facade window bays, colonnaded portico pediments, drum colonnade and ribbed green-copper dome.
+  - **Grossmünster (Zurich)**: Romanesque clerestory window arcades, buttress pilasters, apse cone roof and tower cornice/belfry window tiers.
+  - **Canada Place (Vancouver)**: twin-peaked PTFE sails with angled masts, high cross-cables, guy-wire rigging, promenade trim and terminal glazing mullions.
+  - **Alberta Legislature Building (Edmonton)**: raised copper dome ribs, glazed drum bays behind the colonnade and classical north entrance portico with pediment.
+
 ## v4.4.2 — Persist road style & all-look lighting in Share View links
 
 - Encode/decode optional trailing `roadStyle` and `allLookLight` fields in `?v=...` Share View URLs (`share-view.js`, `viewer3d.js`) while staying backward-compatible with legacy 12-field links.

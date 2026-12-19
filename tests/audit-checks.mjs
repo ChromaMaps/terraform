@@ -62,3 +62,9 @@ test('share-view preserves optional roadStyle and allLookLight while keeping leg
   assert.equal(custom.allLookLight, true);
   assert.equal(!!decodeViewState('model,persp,1.5,low,135,100,80,120,0,0,0,1.2').allLookLight, false);
 });
+
+test('external CDN imports stay pinned to valid upstream versions', () => {
+  for (const file of ['app.js', 'context-core.js']) {
+    assert.ok(read(file).includes('pmtiles@4.3.0/+esm'), `${file} lost pmtiles@4.3.0 pin`);
+  }
+});

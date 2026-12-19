@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.4.2';
+import {noise} from './surface-noise.js?v=4.5.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.4.2';
+export {buildingMaterial} from './facade-material.js?v=4.5.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -208,16 +208,31 @@ export function landmarkDetail(site) {
       add(new THREE.BoxGeometry(7,3.5,2),lx,45,lz,canopy,STEEL);
     }
   } else if (site.key === 'leg') {
-    const stone=0xd6b988, copper=0x54857a;
-    add(new THREE.CylinderGeometry(10,11.6,22,32),0,26,-16,stone);
-    for(let i=0;i<20;i++) {
-      const a=i*Math.PI/10;
-      add(new THREE.CylinderGeometry(.56,.66,12,8),10.5*Math.sin(a),30,-16+10.5*Math.cos(a),0xedd7ae);
+    // Alberta Legislature Building: Beaux-Arts sandstone drum, colonnade, copper dome, pediment wings & north portico.
+    const stone = 0xd6b988, light = 0xedd7ae, dark = 0x9b8662, copper = 0x4f7f73, win = 0x263a47;
+    // Beaux-Arts drum colonnade (20 Corinthian columns), cornice & green-copper ribbed dome.
+    add(new THREE.CylinderGeometry(10.2, 11.8, 22, 32), 0, 26, -16, stone);
+    for (let i = 0; i < 20; i++) {
+      const a = i * Math.PI / 10;
+      add(new THREE.CylinderGeometry(0.56, 0.66, 12.5, 8), 10.6 * Math.sin(a), 30, -16 + 10.6 * Math.cos(a), light);
+      add(new THREE.BoxGeometry(1.1, 4.5, 0.8).rotateY(a), 10.2 * Math.sin(a), 29.5, -16 + 10.2 * Math.cos(a), win, GLASS);
     }
-    add(new THREE.CylinderGeometry(11.9,11.9,2.5,32),0,37,-16,stone);
-    add(new THREE.SphereGeometry(11.3,32,12,0,Math.PI*2,0,Math.PI/2).scale(1,1.25,1),0,38,-16,copper);
-    add(new THREE.CylinderGeometry(2,2.6,4,12),0,53,-16,stone);
-    add(new THREE.ConeGeometry(2.5,5,12),0,57.5,-16,copper);
+    add(new THREE.CylinderGeometry(12.2, 12.0, 2.6, 32), 0, 37.2, -16, light);
+    add(new THREE.SphereGeometry(11.4, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.28, 1), 0, 38.2, -16, copper);
+    // Subtle raised copper dome ribs.
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      add(new THREE.TorusGeometry(11.45, 0.16, 4, 24, Math.PI).scale(1, 1.28, 1).rotateY(a), 0, 38.2, -16, light);
+    }
+    add(new THREE.CylinderGeometry(2.1, 2.7, 5, 12), 0, 53.5, -16, light);
+    add(new THREE.ConeGeometry(2.6, 5.5, 12), 0, 58.6, -16, copper);
+    // Classical north entrance colonnade portico & triangular pediment flanking the central drum.
+    add(new THREE.BoxGeometry(22, 18, 6), 0, 9, 4, stone);
+    for (let x = -8; x <= 8; x += 3.2) add(new THREE.CylinderGeometry(0.55, 0.65, 14, 8), x, 10, 7.6, light);
+    const ped = new THREE.Shape();
+    ped.moveTo(-12.5, 0); ped.lineTo(12.5, 0); ped.lineTo(0, 5.5); ped.closePath();
+    add(new THREE.ExtrudeGeometry(ped, { depth: 6.5, bevelEnabled: false }).translate(0, 18, 2), 0, 0, 0, light);
+    add(new THREE.BoxGeometry(25, 1.2, 7.2), 0, 17.6, 5, dark);
   } else if (site.key === 'saddledome') {
     // Scotiabank Saddledome: reverse hyperbolic paraboloid concrete shell roof & flared drum wall.
     const concrete = 0xd2d0c8, darkWall = 0x565d64, roofTint = 0xe1e0d9, accent = 0x99342d;
@@ -348,22 +363,39 @@ export function landmarkDetail(site) {
       add(new THREE.TorusGeometry(R * sR, 1.4, 6, 36, Math.PI).scale(1, sY, 1), 0, hWall - 2, zOff, ribCol, STEEL);
     }
   } else if (site.key === 'canada_place') {
-    // Canada Place (Vancouver): pier exhibition base + five iconic white tensile fabric sails into Burrard Inlet.
-    const pier = 0xbdbbb2, hall = 0xd6d4cc, sail = 0xf2f4f5, mastCol = 0xbac4ca;
+    // Canada Place (Vancouver): pier exhibition base, cruise terminal promenade & 5 curved PTFE sails.
+    const pier = 0xbdbbb2, hall = 0xd6d4cc, sail = 0xf2f4f5, mastCol = 0xbac4ca, rail = 0xe4e8eb;
     const bearing = -0.80; // ~46 deg NE into Burrard Inlet (local -Z points NE toward harbour)
     const rot = g => g.rotateY(bearing);
-    // Pier deck and exhibition hall podium aligned to the waterfront pier spine.
+    // Pier deck, white promenade trim, glazed exhibition hall podium & bow prow.
     add(rot(new THREE.BoxGeometry(74, 10, 210).translate(0, 5, 0)), 0, 0, 0, pier);
+    add(rot(new THREE.BoxGeometry(76, 1.2, 212).translate(0, 9.8, 0)), 0, 0, 0, rail);
     add(rot(new THREE.BoxGeometry(62, 10, 185).translate(0, 14, -4)), 0, 0, 0, hall);
-    add(rot(new THREE.BoxGeometry(63.2, 4.8, 170).translate(0, 14, -4)), 0, 0, 0, 0x2a4e5e, GLASS);
-    // Five double-peaked white tensile fabric sails along the pier spine.
+    add(rot(new THREE.BoxGeometry(63.2, 5.2, 172).translate(0, 14.2, -4)), 0, 0, 0, 0x264c5e, GLASS);
+    // Vertical facade mullions framing cruise terminal concourse glass.
+    for (let z = -84; z <= 76; z += 16) {
+      add(rot(new THREE.BoxGeometry(63.8, 10.2, 1.1).translate(0, 14, z)), 0, 0, 0, rail);
+    }
+    // Five double-peaked concave tensile PTFE sails with twin angled masts and tension cables.
+    const strut = (ax, ay, az, bx, by, bz, r) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r * 1.15, len, 5);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(rot(g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), 0, 0, 0, mastCol, STEEL);
+    };
     for (let i = 0; i < 5; i++) {
       const z0 = -74 + i * 35;
-      add(rot(new THREE.ConeGeometry(20, 18, 4).rotateY(Math.PI / 4).scale(1.22, 1, 0.86).translate(0, 28, z0)), 0, 0, 0, sail);
-      add(rot(new THREE.CylinderGeometry(0.28, 0.45, 20, 6).translate(0, 28.5, z0)), 0, 0, 0, mastCol, STEEL);
-      for (const sx of [-23, 23]) {
-        add(rot(new THREE.CylinderGeometry(0.2, 0.3, 12, 5).translate(sx, 22.5, z0)), 0, 0, 0, mastCol, STEEL);
+      // Twin-peaked hyperbolic tent panels sloping smoothly from high central ridge to outer tie-downs.
+      for (const sx of [-1, 1]) {
+        const g = new THREE.ConeGeometry(16, 17, 4).rotateY(Math.PI / 4).scale(0.95, 1, 1.08);
+        add(rot(g.translate(sx * 10.5, 27.5, z0)), 0, 0, 0, sail);
+        strut(sx * 10.5, 19, z0, sx * 10.5, 37.5, z0, 0.32);
+        strut(sx * 10.5, 37.0, z0, sx * 27, 19.5, z0, 0.14);
+        strut(sx * 10.5, 37.0, z0, sx * 10.5, 19.5, z0 - 15, 0.12);
+        strut(sx * 10.5, 37.0, z0, sx * 10.5, 19.5, z0 + 15, 0.12);
       }
+      // High cross-cable linking twin peaks.
+      strut(-10.5, 36.8, z0, 10.5, 36.8, z0, 0.18);
     }
   } else if (site.key === 'bc_place') {
     // BC Place (Vancouver): elliptical bowl, 36 inclined white perimeter masts and cable-net retractable roof ring.
@@ -695,8 +727,8 @@ export function landmarkDetail(site) {
       }
     }
   } else if (site.key === 'grossmunster') {
-    // Grossmünster (Zurich): twin 62 m neo-Romanesque limestone towers with copper-green domed belfry caps.
-    const stone = 0xc9c3b4, dark = 0x9c9688, copper = 0x567f73, roof = 0x7d4c3f;
+    // Grossmünster (Zurich): twin 62 m neo-Romanesque limestone towers with copper domes, arcades & buttresses.
+    const stone = 0xc9c3b4, dark = 0x9c9688, copper = 0x567f73, roof = 0x7d4c3f, win = 0x273944;
     const gable = (len, span, rise) => {
       const sh = new THREE.Shape();
       sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
@@ -707,30 +739,71 @@ export function landmarkDetail(site) {
     add(rot(new THREE.BoxGeometry(58, 28, 28).translate(10, 14, 0)), 0, 0, 0, stone);
     add(rot(gable(58, 29, 13).rotateY(Math.PI / 2).translate(10, 28, 0)), 0, 0, 0, roof);
     add(rot(new THREE.BoxGeometry(20, 18, 24).translate(42, 9, 0)), 0, 0, 0, stone);
-    // Twin Karlsturm & Glockenturm towers (62 m).
+    add(rot(new THREE.ConeGeometry(13.5, 9, 8).translate(42, 22.5, 0)), 0, 0, 0, roof);
+    // Clerestory Romanesque window rhythm & buttress pilasters along nave flanks.
+    for (let x = -12; x <= 32; x += 8.8) {
+      for (const sz of [-14.2, 14.2]) {
+        add(rot(new THREE.BoxGeometry(2.2, 8.5, 0.6).translate(x, 18, sz)), 0, 0, 0, win, GLASS);
+        add(rot(new THREE.BoxGeometry(1.4, 26, 1.8).translate(x + 4.4, 13, sz)), 0, 0, 0, dark);
+      }
+    }
+    // Twin Karlsturm & Glockenturm towers (62 m) with arched belfry windows & stone cornice tiers.
     for (const sz of [-11, 11]) {
       add(rot(new THREE.BoxGeometry(11.5, 44, 11.5).translate(-22, 22, sz)), 0, 0, 0, stone);
-      add(rot(new THREE.BoxGeometry(12.2, 2, 12.2).translate(-22, 44, sz)), 0, 0, 0, dark);
-      add(rot(new THREE.CylinderGeometry(4.4, 5.2, 10, 8).translate(-22, 50, sz)), 0, 0, 0, stone);
-      add(rot(new THREE.SphereGeometry(4.6, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.35, 1).translate(-22, 55, sz)), 0, 0, 0, copper);
-      add(rot(new THREE.ConeGeometry(0.9, 5, 6).translate(-22, 62, sz)), 0, 0, 0, copper);
+      for (const cy of [18, 30, 44]) {
+        add(rot(new THREE.BoxGeometry(12.3, 1.4, 12.3).translate(-22, cy, sz)), 0, 0, 0, dark);
+      }
+      add(rot(new THREE.BoxGeometry(11.9, 5.2, 4.2).translate(-22, 36, sz)), 0, 0, 0, win, GLASS);
+      add(rot(new THREE.BoxGeometry(4.2, 5.2, 11.9).translate(-22, 36, sz)), 0, 0, 0, win, GLASS);
+      add(rot(new THREE.CylinderGeometry(4.5, 5.3, 10, 8).translate(-22, 50, sz)), 0, 0, 0, stone);
+      add(rot(new THREE.SphereGeometry(4.7, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.35, 1).translate(-22, 55, sz)), 0, 0, 0, copper);
+      add(rot(new THREE.ConeGeometry(0.95, 5.5, 8).translate(-22, 62, sz)), 0, 0, 0, copper);
     }
   } else if (site.key === 'hanover_rathaus') {
-    // New Town Hall (Hanover): eclectic Wilhelmine sandstone palace with curved green-copper dome (97.7 m).
-    const stone = 0xcfc7b6, dark = 0x5c6268, copper = 0x4f7d70, gold = 0xc8a951;
-    // Main palace wings & corner pavilions.
+    // New Town Hall (Hanover): eclectic Wilhelmine sandstone palace with pitched mansard roofs, portico & 97.7 m dome.
+    const stone = 0xcfc7b6, light = 0xe1dacb, dark = 0x5c6268, copper = 0x4f7d70, gold = 0xc8a951, win = 0x263946;
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Main palace wings with pitched slate mansard roof, string courses & arched window bays.
     add(new THREE.BoxGeometry(112, 26, 46), 0, 13, 0, stone);
-    add(new THREE.BoxGeometry(114, 10, 48), 0, 31, 0, dark); // slate mansard roof
+    add(new THREE.BoxGeometry(114, 1.6, 48), 0, 26, 0, light);
+    add(gable(112, 48, 12).rotateY(Math.PI / 2), 0, 26, 0, dark);
+    for (let x = -44; x <= 44; x += 8) {
+      if (Math.abs(x) < 18) continue;
+      for (const sz of [-23.2, 23.2]) {
+        add(new THREE.BoxGeometry(2.8, 10.5, 0.5), x, 13.5, sz, win, GLASS);
+        add(new THREE.BoxGeometry(2.4, 3.8, 2.8), x, 28.5, sz * 0.85, light);
+      }
+    }
+    // Corner pavilions with hipped slate spires.
     for (const [cx, cz] of [[-54, -22], [54, -22], [-54, 22], [54, 22]]) {
       add(new THREE.BoxGeometry(14, 34, 14), cx, 17, cz, stone);
-      add(new THREE.ConeGeometry(10.5, 14, 4).rotateY(Math.PI / 4), cx, 41, cz, dark);
+      add(new THREE.BoxGeometry(14.8, 1.6, 14.8), cx, 33.8, cz, light);
+      add(new THREE.ConeGeometry(10.5, 14.5, 4).rotateY(Math.PI / 4), cx, 41.2, cz, dark);
     }
-    // Central grand rotunda drum, curved copper dome & golden cupola lantern rising to 97.7 m.
+    // South & north entrance portico pediments framing the central rotunda.
+    for (const sz of [-25, 25]) {
+      add(new THREE.BoxGeometry(28, 18, 5), 0, 9, sz, light);
+      for (const ox of [-10, -5, 0, 5, 10]) add(new THREE.CylinderGeometry(0.65, 0.72, 14, 8), ox, 10, sz + Math.sign(sz) * 2.8, stone);
+      add(gable(6.5, 30, 6), 0, 18, sz, light);
+    }
+    // Central grand rotunda drum, colonnade, ribbed green-copper dome & golden cupola lantern (97.7 m).
     add(new THREE.BoxGeometry(36, 42, 36), 0, 21, 0, stone);
-    add(new THREE.CylinderGeometry(16, 17.5, 18, 20), 0, 51, 0, stone);
-    add(new THREE.SphereGeometry(16.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.48, 1), 0, 60, 0, copper);
+    add(new THREE.CylinderGeometry(16.2, 17.8, 18, 24), 0, 51, 0, stone);
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8;
+      add(new THREE.CylinderGeometry(0.6, 0.7, 13, 6), Math.cos(a) * 16.9, 51, Math.sin(a) * 16.9, light);
+    }
+    add(new THREE.CylinderGeometry(17.8, 17.8, 2.2, 24), 0, 59.8, 0, light);
+    add(new THREE.SphereGeometry(16.2, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.48, 1), 0, 60.5, 0, copper);
+    for (let k = 0; k < 8; k++) {
+      add(new THREE.TorusGeometry(16.3, 0.22, 4, 24, Math.PI).scale(1, 1.48, 1).rotateY(k * Math.PI / 4), 0, 60.5, 0, light);
+    }
     add(new THREE.CylinderGeometry(3.2, 4.0, 9, 12), 0, 86.5, 0, stone);
-    add(new THREE.ConeGeometry(3.4, 8, 12), 0, 94.5, 0, gold, STEEL);
+    add(new THREE.ConeGeometry(3.4, 8.2, 12), 0, 94.6, 0, gold, STEEL);
   } else if (site.key === 'parliament_ott') {
     // Parliament Hill Centre Block, Peace Tower (92.2 m) & Library of Parliament (Ottawa).
     const stone = 0xc5bba6, dark = 0x8f887a, copper = 0x4b7b6e, gold = 0xc9ab54, win = 0x263a47, bearing = 0.25;
