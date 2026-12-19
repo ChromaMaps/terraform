@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.4.0 — Landmark architecture review & upgrade pack (8 icons)
+
+- Upgrade 8 rough procedural Realistic landmarks in `realistic.js`:
+  - **Tokyo Skytree**: replace stacked solid cylinders with a real open-lattice white/pale-blue triangular-to-circular diagrid steel exoskeleton wrapping a slim concrete core, plus 3-tier Tembo Deck mullions, Tembo Galleria and stepped gain-tower spire.
+  - **Sydney Opera House**: replace egg-like ellipsoids with sharp-ridged Utzon sail vaults, dark angled bronze-glass fan walls and monumental stepped Bennelong Point forecourt stairs.
+  - **Transamerica Pyramid**: expose flush alternating dark glass curtain bands and white quartz spandrels, full-slope corner piers and glazed elevator wings.
+  - **Parliament Hill**: add Gothic facade window arcades, copper roof dormers, Peace Tower entrance portico, lancet windows, four gold clock faces and octagonal Library flying-buttress ribs.
+  - **Château Frontenac**: replace flat green roof slabs with pitched copper gable roofs, stone string courses, turret collars and tower/wing window bands.
+  - **Oslo Opera House**: replace overlapping tilted slabs with continuous sculpted Carrara marble roof wedges, recessed foyer mullions and ribbed aluminum fly tower.
+  - **Arc de Triomphe**: add circular granite plinth, side-arch recesses, high-relief pier sculptures, closed curved barrel-vault arch and attic medallions.
+  - **Auckland Sky Tower**: add 8 flaring base buttress ribs, multi-tier tapered Sky Deck/Orbit glass pods with mullions and alternating white/red aviation mast bands.
+
 ## v4.3.0 — Cleaner roofs, road style toggle, live search autocomplete & all-look lighting
 
 - Remove procedural rooftop HVAC boxes (`w: 3.6, d: 1.9, t: 1`) from `fittings()` in `realistic.js`.

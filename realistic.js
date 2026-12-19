@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.3.0';
+import {noise} from './surface-noise.js?v=4.4.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.3.0';
+export {buildingMaterial} from './facade-material.js?v=4.4.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -433,19 +433,29 @@ export function landmarkDetail(site) {
     add(new THREE.BoxGeometry(22, 3, 18), 0, 26, 0, deck);
     add(new THREE.IcosahedronGeometry(R, 3), 0, cy, 0, steel, { r: 0.35, m: 0.45, wire: true });
   } else if (site.key === 'oslo_opera') {
-    // Oslo Opera House: sloping white Carrara marble roof descending to Oslofjord + backstage fly tower.
-    const marble = 0xeeeef0, stone = 0xd6d5d0, alu = 0xc2c8cc;
-    // Broad marble plinth and sloping public roof ramp down toward the water (-X/+Z).
-    add(new THREE.BoxGeometry(108, 6, 86), 0, 3, 0, marble);
-    const ramp1 = new THREE.BoxGeometry(72, 2.2, 64).rotateZ(0.24);
-    add(ramp1, 10, 12.5, 0, marble);
-    const ramp2 = new THREE.BoxGeometry(58, 2.2, 44).rotateX(-0.22);
-    add(ramp2, -10, 11, 18, marble);
-    // Curtain-wall foyer glazing beneath the marble planes.
-    add(new THREE.BoxGeometry(66, 14, 52), -4, 9, -2, 0x2a4f61, GLASS);
-    // Backstage sculpted fly tower clad in white/silver ribbed aluminum.
-    add(new THREE.BoxGeometry(36, 38, 34), -22, 19, -18, alu, STEEL);
-    add(new THREE.BoxGeometry(38, 2, 36), -22, 38, -18, stone);
+    // Oslo Opera House: sculpted Carrara marble roof wedges descending to Oslofjord + ribbed fly tower.
+    const marble = 0xeeeef0, stone = 0xd6d5d0, alu = 0xc5ccd0, dark = 0x7b868e;
+    const wedge = (pts, depth) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+      sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+    };
+    // Broad marble plinth stepping down into the fjord apron.
+    add(new THREE.BoxGeometry(114, 2.2, 94), 0, 1.1, 2, marble);
+    add(new THREE.BoxGeometry(108, 2.4, 82), 0, 3.4, -2, stone);
+    // Main sloping public marble roof ramp descending eastward to sea level.
+    add(wedge([[-38, 2], [44, 2], [44, 4.5], [-18, 21], [-38, 21]], 62), 4, 0, -2, marble);
+    // Secondary southern terrace wedge descending toward the forecourt promenade.
+    add(wedge([[-32, 2], [28, 2], [28, 12], [-32, 4]], 36).rotateY(Math.PI / 2), -14, 0, 22, marble);
+    // Recessed sloped dark curtain-wall foyer glazing + slender vertical mullions.
+    add(new THREE.BoxGeometry(62, 13.5, 50), -4, 9.2, -3, 0x24485a, GLASS);
+    for (let x = -28; x <= 20; x += 8) add(new THREE.BoxGeometry(0.45, 13.6, 51), x, 9.2, -3, dark, STEEL);
+    // Backstage sculpted fly tower clad in white/silver vertical ribbed aluminum.
+    add(new THREE.BoxGeometry(36, 38, 34), -24, 19, -18, alu, STEEL);
+    for (let z = -32; z <= -4; z += 4) add(new THREE.BoxGeometry(36.8, 36, 0.7), -24, 19, z, marble);
+    add(new THREE.BoxGeometry(38.5, 2.2, 36.5), -24, 38.5, -18, stone);
   } else if (site.key === 'atomium') {
     // Atomium (Brussels): 102 m stainless-steel iron crystal with 9 spheres (R = 9 m), connecting tubes & bipods.
     const steel = 0xdce2e6, tube = 0xc4ccd2, baseCol = 0x454d54;
@@ -480,18 +490,34 @@ export function landmarkDetail(site) {
     const low = worldPts.slice().sort((a, b) => a.y - b.y).slice(1, 4);
     for (const p of low) link(p, new THREE.Vector3(p.x * 1.12, 0, p.z * 1.12), 1.4, baseCol);
   } else if (site.key === 'sky_tower_ak') {
-    // Auckland Sky Tower: 328 m tapered concrete shaft, flared sky pods (186–220 m) & red/white mast.
-    const concrete = 0xd9d8d3, glassCol = 0x2a5163, red = 0xb8352f, white = 0xecedee;
-    add(new THREE.CylinderGeometry(16, 20, 12, 24), 0, 6, 0, concrete);
+    // Auckland Sky Tower: 328 m fluted concrete shaft, 8 flaring base fins, multi-tier sky pods & red/white mast.
+    const concrete = 0xd9d8d3, trim = 0xc1c4c7, glassCol = 0x234c60, red = 0xc0392b, white = 0xf0f1f2;
+    add(new THREE.CylinderGeometry(16, 20, 10, 24), 0, 5, 0, concrete);
     add(new THREE.CylinderGeometry(5.6, 8.2, 186, 16), 0, 93, 0, concrete);
-    // Lower Sky Deck / Orbit restaurant pod (186–205 m) & upper Sky Tower ring (214–224 m).
-    add(new THREE.CylinderGeometry(12.5, 9.5, 16, 24), 0, 194, 0, glassCol, GLASS);
-    add(new THREE.CylinderGeometry(13.2, 13.2, 2.5, 24), 0, 202.5, 0, concrete);
-    add(new THREE.CylinderGeometry(10.5, 11.5, 10, 24), 0, 219, 0, concrete);
-    // Communication mast rising to 328 m.
-    add(new THREE.CylinderGeometry(0.9, 2.4, 52, 10), 0, 250, 0, white, STEEL);
-    add(new THREE.CylinderGeometry(0.4, 0.9, 28, 8), 0, 290, 0, red, STEEL);
-    add(new THREE.CylinderGeometry(0.18, 0.4, 24, 6), 0, 316, 0, white, STEEL);
+    // Eight iconic flaring vertical concrete buttress ribs anchoring the shaft base.
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      const g = new THREE.BoxGeometry(1.9, 54, 6.2).rotateY(-a);
+      add(g, Math.cos(a) * 9.8, 27, Math.sin(a) * 9.8, trim);
+    }
+    // Lower Sky Deck / Orbit 360° restaurant pod (186–205 m) + vertical glass mullions.
+    add(new THREE.CylinderGeometry(12.2, 8.4, 5.5, 24), 0, 186.5, 0, concrete);
+    add(new THREE.CylinderGeometry(13.0, 12.2, 11.5, 24), 0, 195, 0, glassCol, GLASS);
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      add(new THREE.BoxGeometry(0.45, 11.8, 0.9).rotateY(-a), Math.cos(a) * 12.8, 195, Math.sin(a) * 12.8, white, STEEL);
+    }
+    add(new THREE.CylinderGeometry(13.6, 13.6, 2.4, 24), 0, 201.8, 0, white);
+    // Upper Sky Tower observation collar & viewing deck (214–224 m).
+    add(new THREE.CylinderGeometry(9.2, 10.6, 5.5, 24), 0, 212, 0, glassCol, GLASS);
+    add(new THREE.CylinderGeometry(10.8, 11.6, 5.5, 24), 0, 218.5, 0, concrete);
+    add(new THREE.CylinderGeometry(7.2, 10.2, 4.5, 24), 0, 223.5, 0, trim);
+    // Steel communication mast with alternating white & red aviation bands rising to 328 m.
+    add(new THREE.CylinderGeometry(1.1, 2.6, 36, 12), 0, 243, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(0.85, 1.1, 22, 10), 0, 272, 0, red, STEEL);
+    add(new THREE.CylinderGeometry(0.55, 0.85, 22, 8), 0, 294, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(0.32, 0.55, 16, 8), 0, 313, 0, red, STEEL);
+    add(new THREE.CylinderGeometry(0.16, 0.32, 11, 6), 0, 326, 0, white, STEEL);
   } else if (site.key === 'cologne_dom') {
     // Cologne Cathedral (Kölner Dom): twin 157 m Gothic west spires, nave, transept, buttresses & crossing flèche.
     const stone = 0x8f8c84, dark = 0x5c5b56, roof = 0x587268, glass = 0x2a4552;
@@ -601,21 +627,38 @@ export function landmarkDetail(site) {
     addPyr(0, 0, 35.4, 21.6);
     for (const [qx, qz] of [[-24, 24], [24, 24], [0, -28]]) addPyr(qx, qz, 9.5, 5.8);
   } else if (site.key === 'arc_triomphe') {
-    // Arc de Triomphe (Paris): 50 m tall × 45 m wide × 22 m deep neoclassical limestone arch.
-    const stone = 0xd8d1c1, dark = 0xafa795, bearing = -0.46;
+    // Arc de Triomphe (Paris): 50 m × 45 m × 22 m limestone arch with piers, relief bands & vaulted openings.
+    const stone = 0xd8d1c1, dark = 0xa9a18e, cream = 0xe3dccb, bearing = -0.46;
     const rot = g => g.rotateY(bearing);
-    // Four main piers forming central vault (14.6 m wide) and flanking side arches.
+    // Stepped circular granite plinth.
+    add(rot(new THREE.CylinderGeometry(28, 29, 0.7, 32).translate(0, 0.35, 0)), 0, 0, 0, dark);
+    // Four piers framing central vault (14.6 m) and projecting pedestal reliefs.
     for (const sx of [-14.8, 14.8]) {
-      add(rot(new THREE.BoxGeometry(15.2, 32, 22).translate(sx, 16, 0)), 0, 0, 0, stone);
-      add(rot(new THREE.BoxGeometry(15.8, 2.2, 22.8).translate(sx, 1, 0)), 0, 0, 0, dark);
+      add(rot(new THREE.BoxGeometry(15.2, 31, 22).translate(sx, 15.5, 0)), 0, 0, 0, stone);
+      add(rot(new THREE.BoxGeometry(16.4, 3.2, 23.4).translate(sx, 1.6, 0)), 0, 0, 0, dark);
+      // High-relief sculptural group blocks (La Marseillaise etc.) on front & back piers.
+      for (const sz of [-11.5, 11.5]) {
+        add(rot(new THREE.BoxGeometry(5.6, 11.5, 1.6).translate(sx, 12.5, sz)), 0, 0, 0, cream);
+        add(rot(new THREE.BoxGeometry(8.5, 1.4, 1.2).translate(sx, 18.8, sz)), 0, 0, 0, dark);
+      }
+      // Subtle recessed side-arch niche along E/W faces.
+      add(rot(new THREE.BoxGeometry(15.6, 16, 8.2).translate(sx, 10, 0)), 0, 0, 0, 0x3b3831);
     }
-    // Central vault arch lintel, grand sculpted frieze, cornice & attic crown (32–50 m).
-    add(rot(new THREE.BoxGeometry(45, 7, 22).translate(0, 35.5, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.BoxGeometry(47.2, 2.4, 24.2).translate(0, 40.2, 0)), 0, 0, 0, dark);
-    add(rot(new THREE.BoxGeometry(45.6, 7.6, 22.6).translate(0, 45.2, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.BoxGeometry(46.8, 1.4, 23.8).translate(0, 49.5, 0)), 0, 0, 0, dark);
-    // Curved inner arch soffit segments spanning the central opening.
-    add(rot(new THREE.CylinderGeometry(7.3, 7.3, 22.1, 16, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 22, 0)), 0, 0, 0, dark);
+    // Arch spandrel wall + closed curved barrel vault opening.
+    const archShape = new THREE.Shape();
+    archShape.moveTo(-22.5, 22); archShape.lineTo(-22.5, 34); archShape.lineTo(22.5, 34); archShape.lineTo(22.5, 22);
+    archShape.lineTo(7.4, 22);
+    archShape.absarc(0, 22, 7.4, 0, Math.PI, false);
+    archShape.closePath();
+    add(rot(new THREE.ExtrudeGeometry(archShape, { depth: 22, bevelEnabled: false }).translate(0, 0, -11)), 0, 0, 0, stone);
+    // Grand sculpted frieze, projecting cornice, attic parapet & crown moulding (34–50 m).
+    add(rot(new THREE.BoxGeometry(45.8, 3.8, 22.8).translate(0, 35.9, 0)), 0, 0, 0, cream);
+    add(rot(new THREE.BoxGeometry(48.0, 2.4, 25.0).translate(0, 39.0, 0)), 0, 0, 0, dark);
+    add(rot(new THREE.BoxGeometry(45.8, 8.2, 22.8).translate(0, 44.3, 0)), 0, 0, 0, stone);
+    for (let x = -18; x <= 18; x += 6) {
+      for (const sz of [-11.6, 11.6]) add(rot(new THREE.BoxGeometry(2.6, 2.6, 0.5).translate(x, 44.5, sz)), 0, 0, 0, cream);
+    }
+    add(rot(new THREE.BoxGeometry(47.4, 1.5, 24.4).translate(0, 49.2, 0)), 0, 0, 0, dark);
   } else if (site.key === 'notre_dame') {
     // Notre-Dame de Paris: twin 69 m flat-topped Gothic west towers, nave/transept lead roofs & 96 m crossing spire.
     const stone = 0xd2cbb8, dark = 0x9b9484, lead = 0x5d6469, glass = 0x264354, bearing = -0.38;
@@ -690,50 +733,86 @@ export function landmarkDetail(site) {
     add(new THREE.ConeGeometry(3.4, 8, 12), 0, 94.5, 0, gold, STEEL);
   } else if (site.key === 'parliament_ott') {
     // Parliament Hill Centre Block, Peace Tower (92.2 m) & Library of Parliament (Ottawa).
-    const stone = 0xc5bba6, dark = 0x8f887a, copper = 0x4b7b6e, gold = 0xc9ab54, bearing = 0.25;
+    const stone = 0xc5bba6, dark = 0x8f887a, copper = 0x4b7b6e, gold = 0xc9ab54, win = 0x263a47, bearing = 0.25;
     const rot = g => g.rotateY(bearing);
     const gable = (len, span, rise) => {
       const sh = new THREE.Shape();
       sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
       return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
     };
-    // Main Centre Block & copper pitched roof.
+    // Main Centre Block, copper pitched roof & projecting string courses.
     add(rot(new THREE.BoxGeometry(144, 24, 44).translate(0, 12, -22)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(146, 2.2, 46).translate(0, 23.5, -22)), 0, 0, 0, dark);
     add(rot(gable(144, 46, 13).rotateY(Math.PI / 2).translate(0, 24, -22)), 0, 0, 0, copper);
-    // Four corner turret pavilions.
+    // Gothic window arcade rhythm along south & north facades.
+    for (let x = -56; x <= 56; x += 9.5) {
+      if (Math.abs(x) < 10) continue;
+      for (const z of [0.2, -44.2]) {
+        add(rot(new THREE.BoxGeometry(3.2, 11.5, 0.6).translate(x, 11.5, z)), 0, 0, 0, win, GLASS);
+      }
+      // Copper roof dormers.
+      for (const z of [-6, -38]) add(rot(new THREE.BoxGeometry(3.6, 4.2, 3.8).translate(x, 26.8, z)), 0, 0, 0, dark);
+    }
+    // Four corner turret pavilions with copper spire roofs & vertical window strips.
     for (const [cx, cz] of [[-70, -2], [70, -2], [-70, -42], [70, -42]]) {
       add(rot(new THREE.BoxGeometry(14, 30, 14).translate(cx, 15, cz)), 0, 0, 0, stone);
-      add(rot(new THREE.ConeGeometry(10.5, 16, 4).rotateY(Math.PI / 4).translate(cx, 38, cz)), 0, 0, 0, copper);
+      add(rot(new THREE.BoxGeometry(14.8, 1.8, 14.8).translate(cx, 29.8, cz)), 0, 0, 0, dark);
+      add(rot(new THREE.ConeGeometry(10.5, 16, 4).rotateY(Math.PI / 4).translate(cx, 38.5, cz)), 0, 0, 0, copper);
     }
-    // Soaring 92.2 m Peace Tower centred on the south facade (local origin).
+    // Soaring 92.2 m Peace Tower centred on the south facade (local origin) + arched entrance portico.
     add(rot(new THREE.BoxGeometry(15, 62, 15).translate(0, 31, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.BoxGeometry(15.6, 5.5, 15.6).translate(0, 52, 0)), 0, 0, 0, 0x26323a); // clock face band
-    add(rot(new THREE.ConeGeometry(10.2, 26, 4).rotateY(Math.PI / 4).translate(0, 75, 0)), 0, 0, 0, copper);
-    add(rot(new THREE.CylinderGeometry(0.18, 0.35, 10, 6).translate(0, 88, 0)), 0, 0, 0, gold, STEEL);
-    // Octagonal Library of Parliament behind Centre Block (-Z).
+    add(rot(new THREE.BoxGeometry(17, 11, 6).translate(0, 5.5, 9.5)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(5.5, 8.2, 1).translate(0, 4.2, 12.6)), 0, 0, 0, win, GLASS);
+    // Vertical lancet window strips & four glowing gold clock faces.
+    for (const ox of [-3.2, 3.2]) {
+      add(rot(new THREE.BoxGeometry(1.6, 24, 15.6).translate(ox, 33, 0)), 0, 0, 0, win, GLASS);
+    }
+    add(rot(new THREE.BoxGeometry(15.6, 6.2, 15.6).translate(0, 52, 0)), 0, 0, 0, 0x26323a);
+    for (const sz of [-8.0, 8.0]) add(rot(new THREE.CylinderGeometry(2.1, 2.1, 0.5, 16).rotateX(Math.PI / 2).translate(0, 52, sz)), 0, 0, 0, gold, STEEL);
+    for (const sx of [-8.0, 8.0]) add(rot(new THREE.CylinderGeometry(2.1, 2.1, 0.5, 16).rotateZ(Math.PI / 2).translate(sx, 52, 0)), 0, 0, 0, gold, STEEL);
+    add(rot(new THREE.BoxGeometry(16.2, 1.8, 16.2).translate(0, 62, 0)), 0, 0, 0, dark);
+    add(rot(new THREE.ConeGeometry(10.6, 26, 4).rotateY(Math.PI / 4).translate(0, 75.5, 0)), 0, 0, 0, copper);
+    add(rot(new THREE.CylinderGeometry(0.18, 0.35, 10, 6).translate(0, 89, 0)), 0, 0, 0, gold, STEEL);
+    // Octagonal Library of Parliament behind Centre Block (-Z) with flying buttress ribs.
     add(rot(new THREE.CylinderGeometry(17, 18, 22, 16).translate(0, 11, -60)), 0, 0, 0, stone);
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8;
+      add(rot(new THREE.BoxGeometry(1.1, 20, 3.2).rotateY(-a).translate(Math.cos(a) * 18.2, 10, -60 + Math.sin(a) * 18.2)), 0, 0, 0, dark);
+    }
     add(rot(new THREE.ConeGeometry(18.5, 22, 16).translate(0, 33, -60)), 0, 0, 0, copper);
     add(rot(new THREE.CylinderGeometry(2.2, 2.8, 7, 10).translate(0, 46, -60)), 0, 0, 0, dark);
   } else if (site.key === 'frontenac') {
-    // Château Frontenac (Quebec City): châteauesque brick wings, turrets & 80 m copper-roofed tower.
-    const brick = 0xb89672, stone = 0xc9c2b2, copper = 0x4f7e71, bearing = -0.62;
+    // Château Frontenac (Quebec City): châteauesque brick wings, pitched copper gable roofs, turrets & 80 m tower.
+    const brick = 0xb89672, stone = 0xc9c2b2, copper = 0x4f7e71, win = 0x243a47, bearing = -0.62;
     const rot = g => g.rotateY(bearing);
-    // Lower wings framing the courtyard above Dufferin Terrace.
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Lower wings framing the courtyard above Dufferin Terrace with pitched copper gable roofs.
     add(rot(new THREE.BoxGeometry(92, 26, 26).translate(0, 13, 0)), 0, 0, 0, brick);
-    add(rot(new THREE.BoxGeometry(94, 10, 28).translate(0, 31, 0)), 0, 0, 0, copper);
+    add(rot(gable(94, 28, 12).rotateY(Math.PI / 2).translate(0, 26, 0)), 0, 0, 0, copper);
     add(rot(new THREE.BoxGeometry(24, 24, 62).translate(-36, 12, -32)), 0, 0, 0, brick);
-    add(rot(new THREE.BoxGeometry(26, 9, 64).translate(-36, 28.5, -32)), 0, 0, 0, copper);
+    add(rot(gable(64, 26, 11).translate(-36, 24, -32)), 0, 0, 0, copper);
     add(rot(new THREE.BoxGeometry(24, 24, 54).translate(36, 12, -28)), 0, 0, 0, brick);
-    add(rot(new THREE.BoxGeometry(26, 9, 56).translate(36, 28.5, -28)), 0, 0, 0, copper);
-    // Corner conical turrets.
-    for (const [cx, cz, ch] of [[-46, 12, 34], [46, 12, 34], [-46, -62, 32], [46, -54, 32]]) {
-      add(rot(new THREE.CylinderGeometry(7.2, 7.6, ch, 12).translate(cx, ch / 2, cz)), 0, 0, 0, stone);
-      add(rot(new THREE.ConeGeometry(8.2, 16, 12).translate(cx, ch + 8, cz)), 0, 0, 0, copper);
+    add(rot(gable(56, 26, 11).translate(36, 24, -28)), 0, 0, 0, copper);
+    // Warm limestone string courses & horizontal window bands.
+    for (const wy of [8, 14, 20]) {
+      add(rot(new THREE.BoxGeometry(92.6, 2.4, 26.6).translate(0, wy, 0)), 0, 0, 0, win, GLASS);
     }
-    // Iconic central 80 m copper-roofed Château tower.
+    add(rot(new THREE.BoxGeometry(93.4, 1.4, 27.4).translate(0, 25.5, 0)), 0, 0, 0, stone);
+    // Corner conical turrets with stone collar bands.
+    for (const [cx, cz, ch] of [[-46, 12, 34], [46, 12, 34], [-46, -62, 32], [46, -54, 32]]) {
+      add(rot(new THREE.CylinderGeometry(7.2, 7.6, ch, 16).translate(cx, ch / 2, cz)), 0, 0, 0, stone);
+      add(rot(new THREE.CylinderGeometry(8.0, 8.0, 1.8, 16).translate(cx, ch, cz)), 0, 0, 0, brick);
+      add(rot(new THREE.ConeGeometry(8.3, 17, 16).translate(cx, ch + 9, cz)), 0, 0, 0, copper);
+    }
+    // Iconic central 80 m copper-roofed Château tower with window bands & pinnacle.
     add(rot(new THREE.BoxGeometry(22, 60, 22).translate(0, 30, -18)), 0, 0, 0, brick);
-    add(rot(new THREE.BoxGeometry(23, 2.5, 23).translate(0, 60, -18)), 0, 0, 0, stone);
-    add(rot(new THREE.ConeGeometry(16, 22, 4).rotateY(Math.PI / 4).translate(0, 71, -18)), 0, 0, 0, copper);
+    for (let wy = 32; wy <= 56; wy += 6) add(rot(new THREE.BoxGeometry(22.5, 2.2, 22.5).translate(0, wy, -18)), 0, 0, 0, win, GLASS);
+    add(rot(new THREE.BoxGeometry(23.5, 2.5, 23.5).translate(0, 60, -18)), 0, 0, 0, stone);
+    add(rot(new THREE.ConeGeometry(16.2, 22, 4).rotateY(Math.PI / 4).translate(0, 71.5, -18)), 0, 0, 0, copper);
   } else if (site.key === 'space_needle') {
     // Seattle Space Needle: 184 m iconic saucer tower with 3 pinched pairs of white steel legs.
     const white = 0xeceded, steel = 0xc5ccd0, glass = 0x2c566a, gold = 0xcfa457;
@@ -765,49 +844,91 @@ export function landmarkDetail(site) {
     // Needle spire reaching 184 m.
     add(new THREE.CylinderGeometry(0.22, 1.3, 18, 8), 0, 175, 0, steel, STEEL);
   } else if (site.key === 'transamerica') {
-    // San Francisco Transamerica Pyramid: 260 m tapered white quartz pyramid + side elevator wings.
-    const quartz = 0xe8e8e5, glass = 0x2a4f61, alu = 0xd6dcdf;
-    // Broad ground podium + main tapered 4-sided pyramid shaft rising to 260 m.
+    // San Francisco Transamerica Pyramid: 260 m tapered white quartz pyramid with flush glass bands & wings.
+    const quartz = 0xeaeae6, glass = 0x264b5f, alu = 0xd6dcdf;
     add(new THREE.BoxGeometry(56, 14, 56), 0, 7, 0, quartz);
-    add(new THREE.CylinderGeometry(2.6, 37.5, 246, 4).rotateY(Math.PI / 4), 0, 137, 0, quartz);
-    // Subtle dark recessed horizontal window bands along the lower/mid pyramid.
-    for (let y = 26; y <= 190; y += 16) {
-      const w = 52 * (1 - (y - 14) / 260);
-      add(new THREE.BoxGeometry(w, 4.2, w), 0, y, 0, glass, GLASS);
+    // Main tapered 4-sided pyramid core (dark glass) wrapped in crisp horizontal quartz spandrels & corner ribs.
+    const y0 = 14, yTop = 230, rBot = 36.8, rTop = 3.2;
+    const wAt = y => (rBot + (rTop - rBot) * (y - y0) / (yTop - y0)) * Math.SQRT2;
+    add(new THREE.CylinderGeometry(rTop, rBot, yTop - y0, 4).rotateY(Math.PI / 4), 0, (y0 + yTop) / 2, 0, glass, GLASS);
+    for (let y = y0; y <= yTop - 6; y += 9) {
+      const rB = (wAt(y) + 0.55) / Math.SQRT2, rT = (wAt(y + 4.4) + 0.55) / Math.SQRT2;
+      add(new THREE.CylinderGeometry(rT, rB, 4.4, 4).rotateY(Math.PI / 4), 0, y + 2.2, 0, quartz);
     }
-    // Iconic east & west projecting elevator/stair wings flanking the upper shaft (96–215 m).
+    // Four continuous crisp white quartz corner piers running up the full pyramid slope.
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2;
+      const p0 = new THREE.Vector3(Math.cos(a) * rBot, y0, Math.sin(a) * rBot);
+      const p1 = new THREE.Vector3(Math.cos(a) * rTop, yTop, Math.sin(a) * rTop);
+      const v = p1.clone().sub(p0), len = v.length();
+      const g = new THREE.CylinderGeometry(0.95, 2.35, len, 4);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      const m = p0.add(p1).multiplyScalar(0.5);
+      add(g, m.x, m.y, m.z, quartz);
+    }
+    // East & west projecting elevator/stair wings (96–215 m).
     for (const sx of [-1, 1]) {
-      add(new THREE.BoxGeometry(9.5, 118, 12), sx * 19.5, 152, 0, quartz);
+      add(new THREE.BoxGeometry(9.5, 118, 12.5), sx * 19.5, 152, 0, quartz);
+      add(new THREE.BoxGeometry(10.0, 112, 2.6), sx * 19.5, 152, 6.2, glass, GLASS);
+      add(new THREE.BoxGeometry(10.0, 112, 2.6), sx * 19.5, 152, -6.2, glass, GLASS);
     }
-    // Luminous brushed-aluminum crown spire capping the top 30 m.
-    add(new THREE.ConeGeometry(4.2, 30, 4).rotateY(Math.PI / 4), 0, 245, 0, alu, STEEL);
+    // Luminous brushed-aluminum crown spire (230–260 m).
+    add(new THREE.ConeGeometry(4.5, 30, 4).rotateY(Math.PI / 4), 0, 245, 0, alu, STEEL);
   } else if (site.key === 'sydney_opera') {
-    // Sydney Opera House: stepped pink-granite Bennelong Point podium & billowing white ceramic shell vaults.
-    const granite = 0xc9b4a0, shell = 0xeeeae1, glass = 0x2a3b44, bearing = -0.18;
+    // Sydney Opera House: stepped pink-granite Bennelong Point podium & sharp-ridged Utzon sail vaults.
+    const granite = 0xc9b4a0, step = 0xbba48e, shell = 0xf2eee6, rib = 0xd9d2c5, glass = 0x223845, bearing = -0.18;
     const rot = g => g.rotateY(bearing);
-    // Broad stepped podium & forecourt stairs.
-    add(rot(new THREE.BoxGeometry(106, 9, 150).translate(0, 4.5, 0)), 0, 0, 0, granite);
-    add(rot(new THREE.BoxGeometry(114, 4, 40).translate(0, 2, 78)), 0, 0, 0, granite);
-    // Helper: soaring curved sail vault shaped from a half-cone pitched forward.
-    const sail = (w, h, d, sx, sy, sz, rx, ry) => {
-      const g = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI, 0, Math.PI * 0.56);
-      g.scale(w, h, d);
-      g.rotateX(rx);
-      g.rotateY(ry);
+    // Multi-tiered granite Bennelong Point podium & monumental south forecourt stairs.
+    add(rot(new THREE.BoxGeometry(108, 9, 146).translate(0, 4.5, -2)), 0, 0, 0, granite);
+    add(rot(new THREE.BoxGeometry(114, 5, 26).translate(0, 2.5, 76)), 0, 0, 0, step);
+    add(rot(new THREE.BoxGeometry(100, 7, 16).translate(0, 3.5, 68)), 0, 0, 0, granite);
+    add(rot(new THREE.BoxGeometry(96, 9, 10).translate(0, 4.5, 61)), 0, 0, 0, step);
+    // Sharp-ridged Utzon sail vault (arched triangular shell curving forward to a pointed peak).
+    const sail = (w, h, d, sx, sy, sz, flip = 1) => {
+      const segs = 12, rows = 8, pos = [], idx = [];
+      for (let side of [-1, 1]) {
+        const base = pos.length / 3;
+        for (let r = 0; r <= rows; r++) {
+          const v = r / rows; // 0 = rear/base spine, 1 = high front arch edge
+          for (let i = 0; i <= segs; i++) {
+            const u = -1 + 2 * i / segs; // -1..1 across shell width
+            const au = Math.abs(u);
+            const widthFactor = 1 - 0.88 * Math.pow(v, 1.35);
+            const x = u * (w * 0.5) * (0.28 + 0.72 * (1 - v * 0.55));
+            const ridge = Math.pow(1 - au, 0.72); // crisp pointed keel along center u=0
+            const y = h * (Math.pow(v, 0.78) * ridge + 0.14 * v * widthFactor);
+            const z = flip * d * (v - 0.55 * Math.pow(au, 1.3) * (1 - 0.45 * v));
+            pos.push(x, y, z + (side < 0 ? -0.45 * flip : 0));
+          }
+        }
+        const stride = segs + 1;
+        for (let r = 0; r < rows; r++) for (let i = 0; i < segs; i++) {
+          const a = base + r * stride + i, b = a + 1, c = a + stride, dd = c + 1;
+          if (side > 0) idx.push(a, b, c, b, dd, c);
+          else idx.push(a, c, b, b, c, dd);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
       return g.translate(sx, sy, sz);
     };
-    // Concert Hall shell cluster (west side, tallest peak ~65 m).
-    for (const [w, h, d, z, rx] of [[24, 52, 22, -26, -0.34], [22, 46, 20, -4, -0.30], [18, 36, 17, 16, -0.26], [14, 24, 14, 32, -0.20]]) {
-      add(rot(sail(w, h, d, -22, 9, z, rx, 0)), 0, 0, 0, shell);
-      add(rot(new THREE.BoxGeometry(w * 1.1, h * 0.32, 2.2).translate(-22, 9 + h * 0.16, z + d * 0.32)), 0, 0, 0, glass, GLASS);
-    }
-    // Joan Sutherland Theatre shell cluster (east side, peak ~55 m).
-    for (const [w, h, d, z, rx] of [[21, 44, 20, -22, -0.34], [19, 39, 18, -2, -0.28], [15, 29, 15, 16, -0.24], [12, 20, 12, 30, -0.20]]) {
-      add(rot(sail(w, h, d, 24, 9, z, rx, 0)), 0, 0, 0, shell);
-      add(rot(new THREE.BoxGeometry(w * 1.1, h * 0.32, 2.2).translate(24, 9 + h * 0.16, z + d * 0.32)), 0, 0, 0, glass, GLASS);
-    }
-    // Bennelong Restaurant pavilion (SW forecourt).
-    add(rot(sail(14, 21, 14, -36, 9, 46, 0.25, Math.PI)), 0, 0, 0, shell);
+    const addHall = (cx, clusters) => {
+      for (const [w, h, d, z, flip] of clusters) {
+        add(rot(sail(w, h, d, cx, 9, z, flip)), 0, 0, 0, shell);
+        // Dark angled bronze-glass curtain wall nestled under each sail mouth.
+        add(rot(new THREE.BoxGeometry(w * 0.62, h * 0.34, 2.2).rotateX(flip * -0.35).translate(cx, 9 + h * 0.15, z + flip * d * 0.34)), 0, 0, 0, glass, GLASS);
+        add(rot(new THREE.BoxGeometry(0.9, h * 0.36, 2.6).rotateX(flip * -0.35).translate(cx, 9 + h * 0.16, z + flip * d * 0.36)), 0, 0, 0, rib);
+      }
+    };
+    // Concert Hall (west, peak ~65 m) — four nested forward sails + counter-shell rear sail.
+    addHall(-22, [[42, 56, 28, -28, -1], [38, 48, 26, -6, -1], [32, 36, 22, 16, -1], [24, 24, 18, 36, -1], [34, 34, 22, -46, 1]]);
+    // Joan Sutherland Theatre (east, peak ~55 m) — slightly smaller nested sails.
+    addHall(24, [[36, 48, 25, -24, -1], [33, 40, 23, -3, -1], [28, 30, 19, 17, -1], [21, 20, 16, 35, -1], [30, 28, 20, -40, 1]]);
+    // Bennelong Restaurant twin sails (SW forecourt).
+    add(rot(sail(22, 22, 16, -34, 9, 52, 1)), 0, 0, 0, shell);
+    add(rot(sail(16, 16, 12, -26, 9, 58, 1)), 0, 0, 0, shell);
   } else if (site.key === 'sydney_harbour') {
     // Sydney Harbour Bridge: iconic 503 m steel through-arch, twin granite pylons (89 m) & deck (134 m peak).
     const steel = 0x6f7a82, stone = 0xb8b2a6, deckCol = 0x4b5156, bearing = -0.33;
@@ -890,29 +1011,58 @@ export function landmarkDetail(site) {
     add(new THREE.CylinderGeometry(0.45, 2.2, 48, 8), 0, 309, 0, white, STEEL);
     add(new THREE.CylinderGeometry(0.4, 1.3, 18, 8), 0, 322, 0, orange, STEEL);
   } else if (site.key === 'tokyo_skytree') {
-    // Tokyo Skytree: 634 m sleek white/pale-blue tapered steel tower with Tembo Deck (350 m) & Galleria (450 m).
-    const body = 0xdce4eb, accent = 0xb8c8d6, glass = 0x26485b, steel = 0xc5ced6;
-    // Broad triangular podium base transitioning into circular upper shaft.
-    add(new THREE.CylinderGeometry(28, 39, 95, 3), 0, 47.5, 0, body, STEEL);
-    add(new THREE.CylinderGeometry(21, 29, 125, 6), 0, 157.5, 0, body, STEEL);
-    add(new THREE.CylinderGeometry(14.5, 21.5, 130, 12), 0, 285, 0, body, STEEL);
-    add(new THREE.CylinderGeometry(11.5, 14.5, 145, 20), 0, 422.5, 0, body, STEEL);
-    // Diagonal exo-skeleton ribs on lower shaft.
-    for (let k = 0; k < 12; k++) {
-      const a = k * Math.PI / 6;
-      const g = new THREE.CylinderGeometry(0.75, 1.35, 350, 5);
-      add(g, Math.cos(a) * 19.5, 175, Math.sin(a) * 19.5, accent, STEEL);
+    // Tokyo Skytree: 634 m open-lattice white/pale-blue diagrid exoskeleton wrapping a slim concrete core.
+    const white = 0xe8eff4, steel = 0xbecfd9, core = 0xd2dbe2, glass = 0x224a5e;
+    const strut = (ax, ay, az, bx, by, bz, r, c) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r * 1.04, len, 5);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(g, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, c, STEEL);
+    };
+    // Slim central seismic-damping concrete shaft running full structural height.
+    add(new THREE.CylinderGeometry(5.2, 8.5, 495, 16), 0, 247.5, 0, core);
+    // Open triangular-to-circular diagrid steel exoskeleton (12 ribs smoothly morphing triangle -> circle).
+    const levels = [0, 48, 102, 160, 222, 285, 340, 395, 445, 495];
+    const radAt = y => {
+      const t = y / 495;
+      return 34 * Math.pow(1 - t, 1.38) + 12.2 * (1 - Math.pow(1 - t, 1.38));
+    };
+    const ringPt = (k, y) => {
+      const a = k / 12 * Math.PI * 2;
+      const triWeight = Math.pow(Math.max(0, 1 - y / 330), 1.4);
+      const tri = 1 + 0.19 * Math.cos(3 * a); // rounded equilateral triangle at base -> circle above 330 m
+      const r = radAt(y) * (1 - triWeight + triWeight * tri);
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    };
+    for (let li = 0; li < levels.length - 1; li++) {
+      const y0 = levels[li], y1 = levels[li + 1];
+      const thick = li < 3 ? 1.15 : li < 6 ? 0.85 : 0.65;
+      const brace = thick * 0.55;
+      for (let k = 0; k < 12; k++) {
+        const nk = (k + 1) % 12;
+        const p0 = ringPt(k, y0), p1 = ringPt(k, y1);
+        const q0 = ringPt(nk, y0), q1 = ringPt(nk, y1);
+        strut(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], thick, white);
+        strut(p1[0], p1[1], p1[2], q1[0], q1[1], q1[2], brace * 1.1, steel);
+        strut(p0[0], p0[1], p0[2], q1[0], q1[1], q1[2], brace, white);
+        if (li < 7) strut(q0[0], q0[1], q0[2], p1[0], p1[1], p1[2], brace * 0.85, steel);
+      }
     }
-    // Tembo Deck (350 m).
-    add(new THREE.CylinderGeometry(24, 18, 22, 24), 0, 350, 0, body, STEEL);
-    add(new THREE.CylinderGeometry(24.4, 24.4, 10, 24), 0, 351, 0, glass, GLASS);
-    add(new THREE.CylinderGeometry(17, 23.5, 10, 24), 0, 365, 0, accent, STEEL);
-    // Tembo Galleria (450 m).
-    add(new THREE.CylinderGeometry(17.5, 15.5, 15, 24), 0, 450, 0, glass, GLASS);
-    add(new THREE.CylinderGeometry(14.5, 17.8, 6, 24), 0, 459, 0, body, STEEL);
-    // Sleek broadcasting spire (495–634 m).
-    add(new THREE.CylinderGeometry(3.8, 7.2, 75, 16), 0, 532.5, 0, steel, STEEL);
-    add(new THREE.CylinderGeometry(1.1, 3.2, 64, 12), 0, 602, 0, body, STEEL);
+    // Iconic 3-tier Tembo Deck (340–362 m) with wrap-around glass & structural collar.
+    add(new THREE.CylinderGeometry(24.5, 16.5, 8, 28), 0, 342, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(25.2, 24.5, 11, 28), 0, 351.5, 0, glass, GLASS);
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2;
+      add(new THREE.BoxGeometry(0.55, 11.4, 1.0).rotateY(-a), Math.cos(a) * 25.0, 351.5, Math.sin(a) * 25.0, white, STEEL);
+    }
+    add(new THREE.CylinderGeometry(16.8, 24.6, 8, 28), 0, 361, 0, steel, STEEL);
+    // Helical glass Tembo Galleria tube (445–456 m).
+    add(new THREE.CylinderGeometry(17.8, 15.8, 10, 28), 0, 449, 0, glass, GLASS);
+    add(new THREE.CylinderGeometry(15.2, 18.2, 4.5, 28), 0, 456, 0, white, STEEL);
+    // Slender stepped steel gain-tower broadcasting spire (495–634 m).
+    add(new THREE.CylinderGeometry(5.2, 7.6, 48, 16), 0, 519, 0, steel, STEEL);
+    add(new THREE.CylinderGeometry(3.2, 5.2, 46, 12), 0, 566, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(1.1, 3.0, 45, 10), 0, 611.5, 0, white, STEEL);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({
