@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.4.2 — Persist road style & all-look lighting in Share View links
+
+- Encode/decode optional trailing `roadStyle` and `allLookLight` fields in `?v=...` Share View URLs (`share-view.js`, `viewer3d.js`) while staying backward-compatible with legacy 12-field links.
+- Add round-trip unit test in `tests/audit-checks.mjs`.
+
 ## v4.4.1 — Audit polish: search ranking & XSS hygiene, nominal heights, fittings speed & tests
 
 - Fix search ranking in `app.js` so metadata-only matches (`indexOf === -1`) sort after name matches instead of above them.

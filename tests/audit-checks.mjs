@@ -50,3 +50,15 @@ test('terrain-paint honours roadStyle override across Model and Realistic looks'
   const modelForcedReal = run({ roads: true, natural: false, roadStyle: 'realistic' });
   assert.ok(modelForcedReal.includes('#c2bcb0') && modelForcedReal.includes('#e6d59c'));
 });
+
+import {encodeViewState, decodeViewState} from '../share-view.js';
+test('share-view preserves optional roadStyle and allLookLight while keeping legacy links valid', () => {
+  const base = { look: 'model', view: 'persp', ex: 1.5, day: 'low', az: '135', px: 100, py: 80, pz: 120, tx: 0, ty: 0, tz: 0, zoom: 1.2 };
+  const plain = decodeViewState(encodeViewState(base));
+  assert.equal(plain.roadStyle ?? 'auto', 'auto');
+  assert.equal(!!plain.allLookLight, false);
+  const custom = decodeViewState(encodeViewState({ ...base, roadStyle: 'realistic', allLookLight: true }));
+  assert.equal(custom.roadStyle, 'realistic');
+  assert.equal(custom.allLookLight, true);
+  assert.equal(!!decodeViewState('model,persp,1.5,low,135,100,80,120,0,0,0,1.2').allLookLight, false);
+});
