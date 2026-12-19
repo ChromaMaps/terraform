@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.4.0 — 3D model export (STL, GLB) and shareable 3D camera links
+
+- Add lazy-loaded binary **STL export** (`export-model.js`) via Three.js `STLExporter`: 150 mm-wide Z-up watertight solid plinth + terrain, buildings, landmarks and bridges ready for 3D-printing slicers.
+- Add lazy-loaded binary **GLB export** (`export-model.js`) via Three.js `GLTFExporter`: Y-up real-world metres glTF 2.0 with active terrain texture, plinth, buildings, landmarks, bridges and merged visible trees for Blender and 3D viewers.
+- Add **Share view** (`share-view.js`, `?v=...` URL parameter): copies a direct link to the exact 3D camera angle, look, vertical exaggeration, daylight preset and sun azimuth, and auto-builds into that exact 3D view when opened.
+
 ## v3.3.0 — Realistic water reflections, building ground contact and Calgary landmarks
 
 - Upgrade Realistic water surfaces (`groundMaterial()`) with live sky-band reflections, Schlick Fresnel falloff, dual-scale ripples, bank-edge darkening and directional sun glints tracking the Daylight preset, Light-from azimuth and Reflections toggle.

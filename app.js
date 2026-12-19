@@ -1,10 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=3.3.0';
-import * as TC from './terrain-core.js?v=3.3.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.3.0';
-import { bindPipes } from './map-tools.js?v=3.3.0';
-import { createViewer } from './viewer3d.js?v=3.3.0';
+import {regional,regionPlan} from './regional.js?v=3.4.0';
+import * as TC from './terrain-core.js?v=3.4.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.4.0';
+import { bindPipes } from './map-tools.js?v=3.4.0';
+import { createViewer } from './viewer3d.js?v=3.4.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=3.4.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=3.3.0';
+import { ChunkedSource } from './chunked-source.js?v=3.4.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -457,6 +458,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode(exploreMode?'explore':'3d');
+    if (pendingView && !explore) { V.applyViewState(pendingView); pendingView = null; }
     if(explore) $('cityZoom').click();
   } catch (err) {
     console.error(err);
@@ -636,4 +638,30 @@ addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat 
   setTimeout(sync, 0);
 })();
 
+$('shareViewBtn').onclick = async () => {
+  if (!V.model) return;
+  const url = buildShareUrl(location.href, V.model.g.frame, V.getViewState());
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+    else prompt('Copy 3D view link:', url);
+    toast('3D view link copied');
+  } catch {
+    prompt('Copy 3D view link:', url);
+  }
+};
+for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb']]) {
+  $(id).onclick = async () => {
+    const btn = $(id); btn.disabled = true;
+    try {
+      const { filename, bytes } = await V.exportModel(fmtType);
+      toast(`Saved ${filename} (${fmt(bytes / 1048576, 1)} MB)`);
+    } catch (err) {
+      console.error(err);
+      toast(err.message || `Could not export ${fmtType.toUpperCase()}.`);
+    } finally { btn.disabled = false; }
+  };
+}
+
+let pendingView = decodeViewState(new URLSearchParams(location.search).get('v'));
 if(new URLSearchParams(location.search).get('explore')==='1') exploreAt(frame.lat,frame.lon);
+else if(pendingView) build();

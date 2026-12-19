@@ -167,3 +167,22 @@ test('wide terrain uses fewer triangles while preserving edges and the source',(
   z[nx+1]=NaN;
   assert.equal(wideMotion(g),null);
 });
+
+import {encodeViewState,decodeViewState,buildShareUrl,exportFilename} from '../share-view.js';
+test('shareable 3D view state encodes, validates and builds URLs cleanly',()=>{
+  const s={look:'realistic',view:'persp',ex:1.5,day:'low',az:'135',px:180.24,py:145.67,pz:210.04,tx:12.34,ty:8.56,tz:-4.12,zoom:1.25};
+  const enc=encodeViewState(s);
+  assert.equal(enc,'realistic,persp,1.5,low,135,180.2,145.7,210,12.3,8.6,-4.1,1.25');
+  assert.deepEqual(decodeViewState(enc),{
+    look:'realistic',view:'persp',ex:1.5,day:'low',az:'135',
+    px:180.2,py:145.7,pz:210,tx:12.3,ty:8.6,tz:-4.1,zoom:1.25
+  });
+  assert.equal(decodeViewState(''),null);
+  assert.equal(decodeViewState('change,persp,1.5,warm,225,10,10,10,0,0,0'),null);
+  assert.equal(decodeViewState('realistic,persp,9,warm,225,10,10,10,0,0,0'),null);
+  assert.equal(decodeViewState('realistic,persp,1.5,warm,225,5,5,5,5,5,5'),null);
+  const url=buildShareUrl('https://chromamaps.github.io/terraform/dev.html?explore=1#0,0,500,500,rect',{lat:51.05391,lon:-114.07891,width:520,height:520,shape:'rect'},s);
+  assert.ok(!url.includes('explore=1') && url.includes('v=realistic') && url.endsWith('#51.05391,-114.07891,520,520,rect'));
+  assert.equal(exportFilename({lat:51.05391,lon:-114.07891,width:520,height:520},'stl'),'terraform-51.054_-114.079-520m.stl');
+  assert.equal(exportFilename({lat:48.8584,lon:2.2945,width:800,height:600},'glb'),'terraform-48.858_2.295-800m.glb');
+});
