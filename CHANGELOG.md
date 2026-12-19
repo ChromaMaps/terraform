@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.2.0 — Parallel global DSM prefetch and DSM coverage badge
+
+- Start global open lidar surface model (DSM) reads in parallel during terrain `onLayout` (`prefetchSurface`) across Switzerland, Netherlands, France, Norway and New Zealand, matching NRCan `earlySurface` behavior so building and tree heights are ready sooner after terrain finishes.
+- Show `+ DSM` and the active DSM agency (`NRCan HRDEM`, `swisstopo swissSURFACE3D`, `PDOK AHN 0.5 m DSM`, `IGN LiDAR HD MNS`, `Kartverket NHM DOM`, `LINZ 1 m DSM`) in the map coverage badge before building, and upgrade 1 m-class Mapterhorn sites to the `l1` badge tier.
+
 ## v3.1.0 — European open lidar DSMs (Netherlands, France, Norway)
 
 - Add single-request float32 GeoTIFF WCS/WMS-R lidar surface model (DSM) support for real lidar building heights, gable roof detection, footprint snapping and lidar canopy trees across three more countries:

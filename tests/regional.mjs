@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {regional,regionPlan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,dsmCandidates,wcsDsmUrl} from '../regional.js';
+import {regional,regionPlan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,dsmCandidates,dsmCoverage,wcsDsmUrl} from '../regional.js';
 import {evictions} from '../site-store.js';
 
 test('regional boundary keeps the original city mode through 5 km',()=>{
@@ -61,6 +61,11 @@ test('global DSM provider selection prioritizes national extents and avoids out-
   assert.match(wcsDsmUrl('fr',[647800,6861800,648600,6862600],400,400),/IGNF_LIDAR-HD_MNS.*crs=EPSG:2154/);
   assert.match(wcsDsmUrl('fr_hi',[2.288,48.854,2.300,48.862],400,400),/bbox=48\.854,2\.288,48\.862,2\.3/);
   assert.match(wcsDsmUrl('no',[261600,6648000,262400,6648800],400,400),/coverage=nhm_dom_topo_25833.*crs=EPSG:25833/);
+  assert.deepEqual(dsmCoverage({lat:53.54,lon:-113.49},true),{dsm:'NRCan HRDEM',dsmRes:null});
+  assert.deepEqual(dsmCoverage({lat:47.37,lon:8.54},false),{dsm:'swisstopo swissSURFACE3D',dsmRes:0.5});
+  assert.deepEqual(dsmCoverage({lat:48.858,lon:2.294},false),{dsm:'IGN LiDAR HD MNS',dsmRes:0.5});
+  assert.deepEqual(dsmCoverage({lat:-36.85,lon:174.76},false),{dsm:'LINZ 1 m DSM',dsmRes:1});
+  assert.deepEqual(dsmCoverage({lat:35.68,lon:139.77},false),{dsm:'',dsmRes:null});
 });
 test('tile queue preserves result order while limiting concurrent work',async()=>{
   let active=0,peak=0;

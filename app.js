@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=3.1.0';
-import * as TC from './terrain-core.js?v=3.1.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.1.0';
-import { bindPipes } from './map-tools.js?v=3.1.0';
-import { createViewer } from './viewer3d.js?v=3.1.0';
+import {regional,regionPlan} from './regional.js?v=3.2.0';
+import * as TC from './terrain-core.js?v=3.2.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.2.0';
+import { bindPipes } from './map-tools.js?v=3.2.0';
+import { createViewer } from './viewer3d.js?v=3.2.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=3.1.0';
+import { ChunkedSource } from './chunked-source.js?v=3.2.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -216,16 +216,18 @@ async function runCoverage() {
     if (token !== covToken || f!==frame || !c) return;
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
+    const dsmTag = c.dsm ? ' · + DSM' : '';
+    const dsmSub = c.dsm ? ` · Building & tree heights from ${c.dsm}` : '';
     if (c.level==='region') setBadge('','Regional terrain','Mapterhorn overview with global terrain fallback');
     else if (c.level==='jp') {
       if (c.lidarShare > 0) setBadge(c.res <= 1 ? 'l1' : 'l2', `Lidar ${c.res} m`, 'GSI Japan airborne lidar');
       else setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
     }
-    else if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
-    else if (c.level === 'mt') setBadge('l2', `Lidar about ${fmt(c.res, 1)} m`, 'National lidar through Mapterhorn');
+    else if (c.level === '30m') setBadge('', `30 m only${dsmTag}`, c.dsm ? `No lidar terrain in this frame${dsmSub}.` : 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
+    else if (c.level === 'mt') setBadge(c.res <= 1.2 ? 'l1' : 'l2', `Lidar about ${fmt(c.res, 1)} m${dsmTag}`, `National lidar through Mapterhorn${dsmSub}`);
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
-    else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}`, 'Full coverage from NRCan HRDEM');
-    else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site`, `The rest will use 30 m MRDEM. Exact share shows after Build.`);
+    else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}${dsmTag}`, `Full coverage from NRCan HRDEM${dsmSub}`);
+    else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site${dsmTag}`, `The rest will use 30 m MRDEM${dsmSub}. Exact share shows after Build.`);
     else setBadge('part', `Lidar ${c.level.replace('m', ' m')} at the edge`, 'Most of this frame will use 30 m MRDEM.');
   } catch (err) {
     if (token !== covToken) return;

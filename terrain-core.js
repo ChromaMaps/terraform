@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inFR,inNO,dsmCandidates,DSM_LABELS,wcsDsmUrl} from './regional.js?v=3.1.0';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=3.2.0';
 export {inCH,inNZ,inNL,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=3.1.0';
+import {RequestCache} from './request-cache.js?v=3.2.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=3.1.0';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=3.1.0';
+import { Cog } from './cog-lite.js?v=3.2.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -222,13 +222,14 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
     const mtRes = mz >= 13 ? mercRes(f.lat, mz) : 0;
     if (gsi?.lidar && (!mtRes || gsi.res < mtRes * 0.9))
       return { level: 'jp', res: gsi.res, lidarShare: 1, tiles: 0, approx: true, gsi: gsi.id };
-    if (mz >= 13) return { level: 'mt', res: mtRes, lidarShare: 1, tiles: 0, approx: true };
+    const surf = dsmCoverage(f, false);
+    if (mz >= 13) return { level: 'mt', res: mtRes, lidarShare: 1, tiles: 0, approx: true, ...surf };
     if (gsi) return { level: 'jp', res: gsi.res, lidarShare: 0, tiles: 0, gsi: gsi.id };
-    return { level: '30m', lidarShare: 0, tiles: 0 };
+    return { level: '30m', lidarShare: 0, tiles: 0, ...surf };
   }
   const use1 = one.has >= two.has - 0.02 && one.near > 0;
   const pick = use1 ? one : two;
-  const result = { level: use1 ? '1m' : '2m', lidarShare: Math.max(pick.has, pick.near * 0.5), tiles: pick.tiles.length, approx: true };
+  const result = { level: use1 ? '1m' : '2m', lidarShare: Math.max(pick.has, pick.near * 0.5), tiles: pick.tiles.length, approx: true, ...dsmCoverage(f, true) };
   if (warm) {
     // Open the COG now, so Build does not pay for it. Prefetch the tiles too, at the level Build will read,
     // but only for small windows (about 24 MB or less): coverage runs every time the frame stops moving.
@@ -696,20 +697,43 @@ export async function surfaceWindows(g,cell,onStep=()=>{}) {
   return (await Promise.all(reads)).filter(Boolean);
 }
 
-export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () => {}, windows } = {}) {
+// Start reading the lidar surface model while terrain downloads (NRCan COG windows or global open DSMs).
+export function prefetchSurface(layout, cell, onStep = () => {}) {
+  if (layout.tiles?.length)
+    return { kind: 'windows', p: surfaceWindows(layout, cell, onStep).catch(() => []) };
+  if (!dsmCandidates(layout.frame).length) return null;
+  const job = { ...layout };
+  return {
+    kind: 'dsm',
+    p: buildSurface(job, { cell, onStep })
+      .then(dsm => dsm ? { dsm, provider: job.surfaceProvider || '' } : null)
+      .catch(() => null),
+  };
+}
+
+export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () => {}, windows, prefetched } = {}) {
+  const len = g.z ? g.z.length : g.nx * g.ny;
+  if (prefetched?.kind === 'dsm') {
+    const res = await prefetched.p;
+    if (res?.dsm && res.dsm.length === len) {
+      if (g.z) for (let k = 0; k < len; k++) if (Number.isNaN(g.z[k])) res.dsm[k] = NaN;
+      g.surfaceProvider = res.provider;
+      return res.dsm;
+    }
+  }
   if (g.tiles?.length) {
     const xy=g.xy || (g.xy=cellCentres(g.frame,g.nx,g.ny,g.cell));
-    const s=await (windows ?? surfaceWindows(g,cell,onStep));
+    const s=await (windows ?? (prefetched?.kind === 'windows' ? prefetched.p : null) ?? surfaceWindows(g,cell,onStep));
     if (!s.length) return null;
-    const dsm = new Float32Array(g.z.length).fill(NaN); sampleInto(dsm, xy, s);
-    for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
+    const dsm = new Float32Array(len).fill(NaN); sampleInto(dsm, xy, s);
+    if (g.z) for (let k = 0; k < len; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
     g.surfaceProvider = 'NRCan HRDEM';
     return dsm;
   }
   const cands = dsmCandidates(g.frame);
   if (!cands.length) return null;
   const { ll } = frameBounds(g.frame, cell * 2);
-  const dsm = new Float32Array(g.z.length).fill(NaN), prog = progress(d => onStep('surface', 'run', d));
+  const dsm = new Float32Array(len).fill(NaN), prog = progress(d => onStep('surface', 'run', d));
   let totalFilled = 0, usedLabel = '';
   for (const kind of cands) {
     let filled = 0;
@@ -723,7 +747,7 @@ export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () 
       filled = await readCoverageGeoTiff('nl', 28992, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
     } else if (kind === 'fr') {
       filled = await readCoverageGeoTiff('fr', 2154, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
-      if (filled < g.z.length * 0.5) {
+      if (filled < len * 0.5) {
         const fb = await readCoverageGeoTiff('fr_hi', 4326, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
         if (fb && !filled) usedLabel = 'IGN RGE MNS';
         filled += fb;
@@ -734,11 +758,11 @@ export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () 
     if (filled > 0) {
       totalFilled += filled;
       if (!usedLabel) usedLabel = DSM_LABELS[kind];
-      if (totalFilled >= g.z.length * 0.85) break;
+      if (totalFilled >= len * 0.85) break;
     }
   }
   if (!totalFilled) return null;
-  for (let k = 0; k < g.z.length; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
+  if (g.z) for (let k = 0; k < len; k++) if (Number.isNaN(g.z[k])) dsm[k] = NaN;
   g.surfaceProvider = usedLabel;
   return dsm;
 }
@@ -774,7 +798,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=3.1.0';
+export {hillshade} from './terrain-mesh.js?v=3.2.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -782,7 +806,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=3.1.0';
+export {meshArrays} from './terrain-mesh.js?v=3.2.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

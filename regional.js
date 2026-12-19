@@ -48,6 +48,12 @@ export const DSM_LABELS={
   no:'Kartverket NHM DOM',
   nz:'LINZ 1 m DSM',
 };
+export const DSM_RES={ch:0.5,nl:0.5,fr:0.5,no:1,nz:1};
+export function dsmCoverage(f,hasNRCan=false) {
+  if(hasNRCan) return {dsm:'NRCan HRDEM',dsmRes:null};
+  const c=dsmCandidates(f);
+  return c.length ? {dsm:DSM_LABELS[c[0]],dsmRes:DSM_RES[c[0]]} : {dsm:'',dsmRes:null};
+}
 export function wcsDsmUrl(kind,box,w,h) {
   const [x0,y0,x1,y1]=box.map(v=>+v.toFixed(kind==='fr_hi'?6:1));
   if(kind==='nl')
