@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.6.0 — London & New York landmark pack (40 landmarks total)
+
+- Add three Realistic landmarks and search presets (`CTX_VERSION = 37`, mapped footprints preserved in Model view):
+  - **Big Ben & Palace of Westminster** (`big_ben`, London, 96 m): Gothic Revival limestone clock tower with corner pilasters, gilded clock dials, belfry lantern and steep slate spire.
+  - **Tower Bridge** (`tower_bridge`, London, 65 m): twin neo-Gothic limestone towers with octagonal corner turrets, high-level blue/white walkways, bascule deck and suspension chains aligned to the Thames (`bearing = 1.19 rad`).
+  - **Statue of Liberty** (`statue_liberty`, New York, 93 m): star-shaped Fort Wood granite bastion, tiered classical pedestal, verdigris copper statue, tablet and raised golden flame torch.
+
 ## v4.5.0 — Landmark polish pack (4 icons) & `pmtiles@4.3.0` CDN fix
 
 - **Fix critical CDN pin regression**: restore `pmtiles@4.3.0` in `app.js` and `context-core.js` (accidentally bumped to nonexistent `4.4.x` in bulk string replace) and add a permanent unit test guard in `tests/audit-checks.mjs`.

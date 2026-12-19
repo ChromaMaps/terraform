@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=4.5.0';
-import * as TC from './terrain-core.js?v=4.5.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.5.0';
-import { bindPipes } from './map-tools.js?v=4.5.0';
-import { createViewer } from './viewer3d.js?v=4.5.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=4.5.0';
+import {regional,regionPlan} from './regional.js?v=4.6.0';
+import * as TC from './terrain-core.js?v=4.6.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.6.0';
+import { bindPipes } from './map-tools.js?v=4.6.0';
+import { createViewer } from './viewer3d.js?v=4.6.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=4.6.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=4.5.0';
+import { ChunkedSource } from './chunked-source.js?v=4.6.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -311,6 +311,9 @@ const SEARCH_PRESETS = [
   ['Sydney Harbour Bridge', -33.85212, 151.21078, 960, 'Sydney · Bridge'],
   ['Tokyo Tower', 35.65845, 139.74554, 540, 'Tokyo · Landmark'],
   ['Tokyo Skytree', 35.71005, 139.81071, 620, 'Tokyo · Landmark'],
+  ['Big Ben', 51.50069, -0.12457, 560, 'London · Landmark'],
+  ['Tower Bridge', 51.50552, -0.07537, 680, 'London · Bridge'],
+  ['Statue of Liberty', 40.68925, -74.04455, 520, 'New York · Landmark'],
   ['Universal Studios Japan', 34.6662, 135.433, 920, 'Osaka · Theme park'],
 ];
 const foldSearch = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

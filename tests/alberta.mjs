@@ -149,6 +149,6 @@ test('Calgary landmark records register TELUS Sky, Saddledome and Peace Bridge',
   const telus=yycTile['yyc-318359-0'];
   assert.ok(telus && telus.h>=22000 && telus.h<=23500);
   const keys=new Set(landmarks.map(l=>l[0]));
-  for(const k of ['telus','saddledome','peace','rogers_to','canada_place','bc_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','lions_gate','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','sydney_harbour','tokyo_tower','tokyo_skytree']) assert.ok(keys.has(k), `missing ${k}`);
+  for(const k of ['telus','saddledome','peace','rogers_to','canada_place','bc_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','lions_gate','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','sydney_harbour','tokyo_tower','tokyo_skytree','big_ben','tower_bridge','statue_liberty']) assert.ok(keys.has(k), `missing ${k}`);
   assert.equal(facade({},228,'telus'),20);
 });

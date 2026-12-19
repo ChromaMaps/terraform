@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.5.0';
+import {noise} from './surface-noise.js?v=4.6.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.5.0';
+export {buildingMaterial} from './facade-material.js?v=4.6.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -1136,6 +1136,99 @@ export function landmarkDetail(site) {
     add(new THREE.CylinderGeometry(5.2, 7.6, 48, 16), 0, 519, 0, steel, STEEL);
     add(new THREE.CylinderGeometry(3.2, 5.2, 46, 12), 0, 566, 0, white, STEEL);
     add(new THREE.CylinderGeometry(1.1, 3.0, 45, 10), 0, 611.5, 0, white, STEEL);
+  } else if (site.key === 'big_ben') {
+    // Elizabeth Tower ("Big Ben", London): 96 m Gothic Revival limestone clock tower with gilded dials & spire.
+    const stone = 0xcbb791, dark = 0x8f7e60, roof = 0x3b484e, gold = 0xd4b054, dial = 0xf4ecd6, win = 0x26323a;
+    // Main square masonry shaft with vertical Gothic corner pilasters & mullion grooves.
+    add(new THREE.BoxGeometry(12.2, 55, 12.2), 0, 27.5, 0, stone);
+    for (const [ox, oz] of [[-6.1, -6.1], [6.1, -6.1], [-6.1, 6.1], [6.1, 6.1]]) {
+      add(new THREE.BoxGeometry(1.8, 57, 1.8), ox, 28.5, oz, dark);
+    }
+    for (const o of [-3.2, 0, 3.2]) {
+      add(new THREE.BoxGeometry(0.9, 50, 12.6), o, 26, 0, win, GLASS);
+      add(new THREE.BoxGeometry(12.6, 0.9, 0.9 + 11.7), 0, 26, o, win, GLASS);
+    }
+    // Ornate projecting clock-stage box + four glowing cream/gold clock faces (55–68 m).
+    add(new THREE.BoxGeometry(15.2, 13, 15.2), 0, 61.5, 0, stone);
+    add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 55.2, 0, gold, STEEL);
+    add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 67.8, 0, gold, STEEL);
+    for (const sz of [-7.7, 7.7]) {
+      add(new THREE.CylinderGeometry(3.8, 3.8, 0.5, 24).rotateX(Math.PI / 2), 0, 61.5, sz, dial);
+      add(new THREE.TorusGeometry(3.9, 0.35, 6, 24), 0, 61.5, sz + Math.sign(sz) * 0.2, gold, STEEL);
+    }
+    for (const sx of [-7.7, 7.7]) {
+      add(new THREE.CylinderGeometry(3.8, 3.8, 0.5, 24).rotateZ(Math.PI / 2), sx, 61.5, 0, dial);
+      add(new THREE.TorusGeometry(3.9, 0.35, 6, 24).rotateY(Math.PI / 2), sx + Math.sign(sx) * 0.2, 61.5, 0, gold, STEEL);
+    }
+    // Open belfry lantern stage + steep Gothic slate/cast-iron spire with gold finial (68–96 m).
+    add(new THREE.BoxGeometry(11.6, 7.5, 11.6), 0, 71.5, 0, dark);
+    add(new THREE.ConeGeometry(8.8, 18.5, 4).rotateY(Math.PI / 4), 0, 84.5, 0, roof);
+    add(new THREE.CylinderGeometry(0.18, 0.35, 5.5, 6), 0, 93.8, 0, gold, STEEL);
+  } else if (site.key === 'tower_bridge') {
+    // Tower Bridge (London): 244 m twin neo-Gothic limestone towers (65 m), high-level walkways & blue suspension chains.
+    const stone = 0xc9bfa8, roof = 0x42515a, blue = 0x2f6a99, white = 0xe8ebee, deckCol = 0x484f55, bearing = 1.19;
+    const rot = g => g.rotateY(bearing);
+    // Roadway / bascule deck crossing the Thames along local X.
+    add(rot(new THREE.BoxGeometry(244, 2.8, 18).translate(0, 10, 0)), 0, 0, 0, deckCol, STEEL);
+    add(rot(new THREE.BoxGeometry(244, 0.8, 19.2).translate(0, 11.4, 0)), 0, 0, 0, blue, STEEL);
+    // Twin granite river piers & neo-Gothic towers with corner turrets & steep slate roofs.
+    for (const sx of [-38, 38]) {
+      add(rot(new THREE.BoxGeometry(22, 16, 26).translate(sx, 5, 0)), 0, 0, 0, stone);
+      add(rot(new THREE.BoxGeometry(14, 44, 18).translate(sx, 34, 0)), 0, 0, 0, stone);
+      // Four octagonal Gothic corner turrets + spires per tower.
+      for (const [ox, oz] of [[-7.2, -9.2], [7.2, -9.2], [-7.2, 9.2], [7.2, 9.2]]) {
+        add(rot(new THREE.CylinderGeometry(2.2, 2.4, 52, 8).translate(sx + ox, 34, oz)), 0, 0, 0, stone);
+        add(rot(new THREE.ConeGeometry(2.5, 9, 8).translate(sx + ox, 63.5, oz)), 0, 0, 0, roof);
+      }
+      // Steep central hipped slate tower roof.
+      add(rot(new THREE.ConeGeometry(10.8, 13, 4).rotateY(Math.PI / 4).translate(sx, 60.5, 0)), 0, 0, 0, roof);
+    }
+    // Iconic twin high-level blue/white steel pedestrian walkways (43 m above river).
+    for (const sz of [-5.8, 5.8]) {
+      add(rot(new THREE.BoxGeometry(66, 4.2, 3.6).translate(0, 44, sz)), 0, 0, 0, blue, STEEL);
+      add(rot(new THREE.BoxGeometry(66, 1.4, 3.8).translate(0, 46.2, sz)), 0, 0, 0, white);
+    }
+    // Sweeping blue suspension chains from tower tops down to riverside anchorages.
+    const strut = (ax, ay, az, bx, by, bz, r, c) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r, len, 5);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(rot(g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), 0, 0, 0, c, STEEL);
+    };
+    for (const side of [-1, 1]) {
+      for (const sz of [-8.8, 8.8]) {
+        const steps = 8;
+        for (let i = 0; i < steps; i++) {
+          const t0 = i / steps, t1 = (i + 1) / steps;
+          const x0 = side * (38 + t0 * 84), x1 = side * (38 + t1 * 84);
+          const y0 = 12 + 34 * Math.pow(1 - t0, 1.7), y1 = 12 + 34 * Math.pow(1 - t1, 1.7);
+          strut(x0, y0, sz, x1, y1, sz, 0.55, blue);
+          if (i > 0) strut(x0, 11.4, sz, x0, y0, sz, 0.22, blue);
+        }
+      }
+    }
+  } else if (site.key === 'statue_liberty') {
+    // Statue of Liberty (Liberty Island, NYC): 11-point Fort Wood star bastion, pedestal & 93 m copper statue.
+    const granite = 0xbcb5a6, dark = 0x8f887a, copper = 0x6ea394, gold = 0xe3b848;
+    // Star-shaped Fort Wood granite bastion (overlapping rotated 5-point/square tiers).
+    add(new THREE.BoxGeometry(44, 7.5, 44), 0, 3.75, 0, granite);
+    add(new THREE.BoxGeometry(44, 7.5, 44).rotateY(Math.PI / 4), 0, 3.75, 0, granite);
+    add(new THREE.BoxGeometry(34, 3.5, 34), 0, 8.8, 0, dark);
+    // Classical tapered granite pedestal (9–47 m).
+    add(new THREE.BoxGeometry(20, 12, 20), 0, 15.5, 0, granite);
+    add(new THREE.CylinderGeometry(8.8, 10.6, 22, 4).rotateY(Math.PI / 4), 0, 32, 0, granite);
+    add(new THREE.BoxGeometry(14.6, 3.2, 14.6), 0, 44.5, 0, dark);
+    // Verdigris copper draped figure (46–82 m), spiked crown & raised golden torch reaching 93 m.
+    add(new THREE.CylinderGeometry(3.2, 5.2, 22, 12), 0, 57, 0, copper);
+    add(new THREE.CylinderGeometry(3.8, 3.2, 10, 12), 0, 72.5, 0, copper);
+    add(new THREE.SphereGeometry(2.3, 12, 10), 0, 79.5, 0, copper); // head
+    // Raised right arm holding golden flame torch at ~93 m.
+    const arm = new THREE.CylinderGeometry(0.65, 1.05, 13, 6).rotateZ(-0.24);
+    add(arm, 4.2, 82, 0.8, copper);
+    add(new THREE.CylinderGeometry(1.15, 0.7, 2.2, 8), 5.6, 89, 0.8, copper);
+    add(new THREE.ConeGeometry(1.1, 3.4, 8), 5.6, 91.6, 0.8, gold, STEEL);
+    // Tablet held in left arm.
+    add(new THREE.BoxGeometry(1.1, 4.2, 2.8).rotateZ(0.28), -3.8, 72, 1.4, copper);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

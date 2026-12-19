@@ -52,7 +52,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     if (hidden?.has(b)) continue;
     const key=B.landmark?.[b];
     if ((key==='cn' || key==='calgary' || key==='eiffel') && structures?.some(st=>st.profile===key)) continue;
-    if (['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree'].includes(key) && realistic) continue;
+    if (['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree','big_ben','statue_liberty'].includes(key) && realistic) continue;
     cur = b;
     const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
     if(t===5) {
