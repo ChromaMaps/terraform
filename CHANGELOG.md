@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.0.0 — Realistic industrial storage tanks & Enbridge Cheecham Terminal
+
+- Add `tankFarmDetail()` in `realistic.js` (and skip crude flat cylinder caps for `type === 2 && r >= 8` in Realistic view inside `building-mesh.js`, keeping Model view intact):
+  - Bright-white painted steel cylindrical shells, foundation plinths, dark wind-girder collars and exterior helical steel stairways.
+  - Faceted silver-blue reflective **geodesic aluminum domes** (`flatShading: true`, `metalness: 0.72`) with dark crown vent hatches.
+  - Open-top **external floating-roof tanks** with recessed dark steel/bitumen deck cleanly inside the open-ended white rim wall (zero z-fighting).
+- Add **Enbridge Cheecham Terminal** (`56.2630, -110.9140`, 1,400 m) to `SEARCH_PRESETS` in `app.js` with tailored perimeter-dome / central-floating-roof layout matching aerial reference photography.
+
 ## v4.9.0 — Modular `landmarks/` folder split
 
 - Split `landmarkDetail()` out of `realistic.js` (**1,436 → 241 lines**) into regional zero-build ES modules under `landmarks/`:

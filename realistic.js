@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.9.0';
+import {noise} from './surface-noise.js?v=5.0.0';
 
-import { buildLandmark } from './landmarks/index.js?v=4.9.0';
+import { buildLandmark } from './landmarks/index.js?v=5.0.0';
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
   const { z,nx,ny,cell } = g;
@@ -91,7 +91,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.9.0';
+export {buildingMaterial} from './facade-material.js?v=5.0.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -181,6 +181,69 @@ export function rogersPlaceSigns(originX, originZ) {
     m.renderOrder = 3;
     group.add(m);
   }
+  return group;
+}
+
+// Realistic industrial storage tanks: bright-white shells, wind-girder collars, helical stairs,
+// faceted silver-blue geodesic aluminum domes and recessed open-top floating-roof decks.
+export function tankFarmDetail(B, hide, isCheecham = false) {
+  const tanks = [];
+  for (let i = 0; i < B.base.length; i++) {
+    if (B.type[i] !== 2 || hide?.has(i)) continue;
+    const P = B.params.subarray(i * 8, i * 8 + 8);
+    const [cx, cz, r] = P, h = B.height[i], bb = B.base[i];
+    if (r >= 8) tanks.push({ i, cx, cz, r, h, bb });
+  }
+  if (!tanks.length) return null;
+  const group = new THREE.Group();
+  const push = (arr, g) => arr.push(g.index ? g.toNonIndexed() : g);
+  const addBatch = (arr, color, opts = {}) => {
+    if (!arr.length) return;
+    const m = new THREE.Mesh(mergeGeometries(arr), new THREE.MeshStandardMaterial({ color, ...opts }));
+    arr.forEach(g => g.dispose());
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  };
+  group.userData.build = scale => {
+    while (group.children.length) {
+      const c = group.children.pop();
+      c.geometry.dispose(); c.material.dispose();
+    }
+    const sh = [], tr = [], dk = [], dm = [], vn = [];
+    for (const tk of tanks) {
+      const { cx, cz, r, h, bb } = tk, y0 = bb * scale;
+      const hasDome = isCheecham
+        ? (cz < -40 || cx > 130 || (cx < -160 && cz > 50) || h >= 17.5)
+        : (r >= 22 && h >= 14.5);
+      push(sh, new THREE.CylinderGeometry(r, r, h, 36, 1, !hasDome).translate(cx, y0 + h / 2, cz));
+      push(tr, new THREE.CylinderGeometry(r + 0.45, r + 0.45, 0.7, 36, 1, true).translate(cx, y0 + h - 0.35, cz));
+      push(tr, new THREE.CylinderGeometry(r + 0.55, r + 0.85, 0.65, 36).translate(cx, y0 + 0.32, cz));
+      const steps = 10, aStart = 0.55, aEnd = 1.85;
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps, a = aStart + (aEnd - aStart) * t;
+        push(tr, new THREE.BoxGeometry(1.1, 0.42, r * 0.14).rotateY(-a).translate(cx + Math.cos(a) * (r + 0.65), y0 + t * (h - 0.8), cz + Math.sin(a) * (r + 0.65)));
+      }
+      if (hasDome) {
+        const domeH = Math.max(5.5, Math.min(16, r * 0.42));
+        const d = new THREE.SphereGeometry(r * 1.015, 22, 6, 0, Math.PI * 2, 0, Math.PI * 0.44);
+        d.scale(1, domeH / (r * 1.015 * Math.cos(Math.PI * 0.06)), 1);
+        d.translate(cx, y0 + h - domeH * 0.22, cz);
+        push(dm, d);
+        for (let v = 0; v < 4; v++) {
+          const va = v * Math.PI / 2 + 0.4, vr = r * 0.45;
+          push(vn, new THREE.BoxGeometry(r * 0.08, 0.9, r * 0.08).rotateY(va).translate(cx + Math.cos(va) * vr, y0 + h + domeH * 0.62, cz + Math.sin(va) * vr));
+        }
+      } else {
+        push(dk, new THREE.CylinderGeometry(r - 0.35, r - 0.35, 0.5, 36).translate(cx, y0 + h - 2.2, cz));
+      }
+    }
+    addBatch(sh, 0xf2f4f5, { roughness: 0.50, metalness: 0.08, side: THREE.DoubleSide });
+    addBatch(tr, 0x565e65, { roughness: 0.48, metalness: 0.42, side: THREE.DoubleSide });
+    addBatch(dk, 0x52453a, { roughness: 0.86, metalness: 0.12 });
+    addBatch(dm, 0xa3c2d9, { roughness: 0.20, metalness: 0.72, flatShading: true });
+    addBatch(vn, 0x262d34, { roughness: 0.55, metalness: 0.25 });
+    group.position.y = 0;
+  };
   return group;
 }
 

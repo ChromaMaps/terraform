@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=4.9.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=4.9.0';
-import {bridgeOffsets} from './infrastructure.js?v=4.9.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=4.9.0';
-import {regional} from './regional.js?v=4.9.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=4.9.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=4.9.0';
-import {roofColourOf,exg} from './roof-colour.js?v=4.9.0';
-import {buildingBatches} from './building-batches.js?v=4.9.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=4.9.0';
-import {renderBudget,motionScale} from './render-budget.js?v=4.9.0';
-import {buildingGeometry} from './building-mesh.js?v=4.9.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=4.9.0';
-import {paintLayers} from './terrain-paint.js?v=4.9.0';
-import { coasters, removeKit } from './structures.js?v=4.9.0';
-import { profile } from './profiles.js?v=4.9.0';
-import { projectRoutes } from './rides.js?v=4.9.0';
-import {makeBridges} from './bridge-mesh.js?v=4.9.0';
-import {collectTrees} from './tree-placement.js?v=4.9.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=4.9.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns } from './realistic.js?v=4.9.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=4.9.0';
+import {locator} from './explore.js?v=5.0.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.0.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.0.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.0.0';
+import {regional} from './regional.js?v=5.0.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.0.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.0.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.0.0';
+import {buildingBatches} from './building-batches.js?v=5.0.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.0.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.0.0';
+import {buildingGeometry} from './building-mesh.js?v=5.0.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.0.0';
+import {paintLayers} from './terrain-paint.js?v=5.0.0';
+import { coasters, removeKit } from './structures.js?v=5.0.0';
+import { profile } from './profiles.js?v=5.0.0';
+import { projectRoutes } from './rides.js?v=5.0.0';
+import {makeBridges} from './bridge-mesh.js?v=5.0.0';
+import {collectTrees} from './tree-placement.js?v=5.0.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.0.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.0.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.0.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=4.9.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=4.9.0';
+import * as TC from './terrain-core.js?v=5.0.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.0.0';
 
 export function createViewer() {
   return (() => {
@@ -1352,7 +1352,7 @@ export function createViewer() {
     $('realNote').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
-      if (M.ctx?.buildings?.landmark?.some(k=>['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree','big_ben','statue_liberty'].includes(k)) || M.ctx?.buildings?.meshes?.some(m=>m?.roof)) {
+      if (M.ctx?.buildings?.landmark?.some(k=>['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree','big_ben','statue_liberty'].includes(k)) || M.ctx?.buildings?.meshes?.some(m=>m?.roof) || M.ctx?.buildings?.type?.some(t=>t===2)) {
         if (M.bld) { disposeBuildings(); }
         makeBuildings();
       }
@@ -1568,6 +1568,11 @@ export function createViewer() {
     if (M.fittings) {
       things.remove(M.fittings);
       M.fittings.geometry.dispose(); M.fittings.material.dispose(); M.fittings.dispose();
+    }
+    if (M.tanks) {
+      things.remove(M.tanks);
+      M.tanks.traverse(c => { c.geometry?.dispose(); c.material?.dispose(); });
+      M.tanks = undefined;
     }
     M.fittings=undefined;
   }
@@ -1887,6 +1892,18 @@ export function createViewer() {
       }
       dirty=true;
     }
+    if (isReal() && layers.buildings && B?.type && M.tanks===undefined) {
+      const f = M.g?.frame;
+      const isCheecham = !!(f && Math.abs(f.lat - 56.263) < 0.04 && Math.abs(f.lon - (-110.914)) < 0.06);
+      M.tanks = tankFarmDetail(B, M.hideB, isCheecham);
+      if (M.tanks) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; things.add(M.tanks); }
+      else M.tanks = null;
+    }
+    if (M.tanks) {
+      if (M.tanks.userData.scale !== ex) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; }
+      M.tanks.visible = isReal() && layers.buildings;
+      for (const m of M.tanks.children) { m.material.clippingPlanes = compareOn ? [planeL] : null; m.castShadow = !compareOn; }
+    }
     if (isReal() && layers.buildings && B?.base && M.fittings===undefined) {
       M.fittings=fittings(B,M.hideB,inside);
       if (M.fittings) things.add(M.fittings);
@@ -2040,8 +2057,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=4.9.0'),
-        import('./share-view.js?v=4.9.0'),
+        import('./export-model.js?v=5.0.0'),
+        import('./share-view.js?v=5.0.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

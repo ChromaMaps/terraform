@@ -103,6 +103,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     }
     if (t === 2) {                                                // tank: cylinder with a shallow cone roof
       const [cx, cz, r] = P, n = 40;
+      if (realistic && r >= 8) continue;                          // Realistic view renders tankFarmDetail shells & domes
       for (let i = 0; i < n; i++) {
         const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
         const p0 = [cx + r * Math.cos(a0), cz + r * Math.sin(a0)], p1 = [cx + r * Math.cos(a1), cz + r * Math.sin(a1)];

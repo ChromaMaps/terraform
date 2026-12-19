@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=4.9.0';
-import * as TC from './terrain-core.js?v=4.9.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.9.0';
-import { bindPipes } from './map-tools.js?v=4.9.0';
-import { createViewer } from './viewer3d.js?v=4.9.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=4.9.0';
+import {regional,regionPlan} from './regional.js?v=5.0.0';
+import * as TC from './terrain-core.js?v=5.0.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.0.0';
+import { bindPipes } from './map-tools.js?v=5.0.0';
+import { createViewer } from './viewer3d.js?v=5.0.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.0.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=4.9.0';
+import { ChunkedSource } from './chunked-source.js?v=5.0.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -280,6 +280,7 @@ const SEARCH_PRESETS = [
   ['Walterdale Bridge', 53.52838, -113.50171, 530, 'Edmonton · Bridge'],
   ['Downtown Edmonton', 53.5445, -113.495, 1250, 'Alberta · City'],
   ['Downtown Calgary', 51.046, -114.063, 1050, 'Alberta · City'],
+  ['Enbridge Cheecham Terminal', 56.2630, -110.9140, 1400, 'Alberta · Oil terminal'],
   ['TELUS Sky', 51.04680, -114.06357, 520, 'Calgary · Landmark'],
   ['Scotiabank Saddledome', 51.03741, -114.05196, 550, 'Calgary · Arena'],
   ['Peace Bridge', 51.05391, -114.07891, 520, 'Calgary · Bridge'],
