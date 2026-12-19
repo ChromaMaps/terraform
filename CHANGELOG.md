@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.7.0 — Lower Saxony DOM1 DSM plus Montreal and global landmark pack
+
+- Add **Germany (Lower Saxony)** `LGLN Niedersachsen DOM1` (`ni_dom1`, 1 m WCS 2.0.1, EPSG:25832 / DHHN2016, CC BY 4.0) bringing open lidar DSM coverage to **9 regions/countries** with zero API keys, parallel prefetch and `+ DSM` coverage badge.
+- Document global probe findings in [docs/data-sources.md](docs/data-sources.md) (Queensland `DEM_TimeSeries_AllUsers` is bare-earth DTM rather than DSM; Finland NLS, Denmark Dataforsyningen and Poland NMPT require auth/API keys; Wallonia WCS returns HTTP 400).
+- Add five Realistic landmarks and search presets (`CTX_VERSION = 32`, mapped footprints preserved in Model view):
+  - **Olympic Stadium (Montreal)**: ribbed elliptical concrete bowl, inclined 165 m Montreal Tower and suspension cables.
+  - **Biosphère (Montreal)**: 76 m geodesic wireframe dome with interior exhibition terrace decks.
+  - **Oslo Opera House (Norway, on Kartverket NHM DOM 1 m)**: sloping white marble roof ramps descending to Oslofjord, foyer curtain wall and aluminum fly tower.
+  - **Atomium (Brussels, on Digitaal Vlaanderen DHMV II 1 m)**: 102 m iron-crystal structure with 9 reflective stainless-steel spheres, connecting tubes and bipod supports.
+  - **Sky Tower (Auckland, on LINZ 1 m DSM)**: 328 m tapered concrete shaft, flared Sky Deck / Orbit pods and red-white communication mast.
+
 ## v3.6.0 — Germany NRW & Belgium Flanders DSMs plus Toronto and Vancouver waterfront landmarks
 
 - Expand global open government lidar surface model (DSM) coverage to **8 countries/regions** (all zero API keys, parallel prefetched, shown with `+ DSM` in the coverage badge):

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.6.0';
+import {noise} from './surface-noise.js?v=3.7.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -88,7 +88,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.6.0';
+export {buildingMaterial} from './facade-material.js?v=3.7.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -117,7 +117,7 @@ export function landmarkDetail(site) {
   const group = new THREE.Group();
   const batches = new Map();
   const add = (geo, x, y, z, color, matOpts) => {
-    const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}` : String(color);
+    const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}:${matOpts.wire?1:0}` : String(color);
     if (!batches.has(key)) batches.set(key, { color, matOpts, geos: [] });
     batches.get(key).geos.push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
   };
@@ -392,10 +392,108 @@ export function landmarkDetail(site) {
       cab.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), cdir)));
       add(cab, (tx + ix) / 2, (ty + iy) / 2, (tz + iz) / 2, darkWall, STEEL);
     }
+  } else if (site.key === 'olympic_mtl') {
+    // Montreal Olympic Stadium: ribbed elliptical concrete bowl + inclined 165 m Montreal Tower & cables.
+    const concrete = 0xcfcac0, darkWall = 0x555c63, roof = 0xe3e5e4, cableCol = 0x6f777f;
+    const rx = 106, rz = 82, hWall = 44;
+    add(new THREE.CylinderGeometry(1, 0.92, hWall, 40).scale(rx, 1, rz), 0, hWall / 2, 0, concrete);
+    add(new THREE.CylinderGeometry(0.76, 0.78, 4.5, 36).scale(rx, 1, rz), 0, hWall + 2, 0, roof);
+    add(new THREE.CylinderGeometry(0.42, 0.44, 5.2, 28).scale(rx, 1, rz), 0, hWall + 2.4, 0, 0x3b5868, GLASS);
+    for (let k = 0; k < 28; k++) {
+      const a = k / 28 * Math.PI * 2;
+      add(new THREE.BoxGeometry(3.2, hWall + 5, 2.4).rotateY(-a), Math.cos(a) * (rx * 0.99), (hWall + 5) / 2, Math.sin(a) * (rz * 0.99), darkWall);
+    }
+    // Soaring 165 m Montreal Tower leaning 45 deg out over the stadium bowl (from south-west base).
+    const base = new THREE.Vector3(0, 0, -108), tip = new THREE.Vector3(0, 165, -24);
+    const tDir = tip.clone().sub(base).normalize(), tLen = base.distanceTo(tip);
+    const tower = new THREE.CylinderGeometry(6.5, 16.5, tLen, 6);
+    tower.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tDir)));
+    const mid = base.clone().add(tip).multiplyScalar(0.5);
+    add(tower, mid.x, mid.y, mid.z, concrete);
+    add(new THREE.BoxGeometry(20, 12, 16), tip.x, tip.y - 8, tip.z, 0x264b5c, GLASS);
+    // Suspension cables fanning from the tower top to the stadium rim.
+    for (let k = -4; k <= 4; k++) {
+      const a = k * 0.24 + Math.PI * 0.5;
+      const dst = new THREE.Vector3(Math.cos(a) * (rx * 0.72), hWall + 4, Math.sin(a) * (rz * 0.72));
+      const cVec = dst.clone().sub(tip), cLen = cVec.length();
+      const cab = new THREE.CylinderGeometry(0.22, 0.22, cLen, 4);
+      cab.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), cVec.normalize())));
+      const cm = tip.clone().add(dst).multiplyScalar(0.5);
+      add(cab, cm.x, cm.y, cm.z, cableCol, STEEL);
+    }
+  } else if (site.key === 'biosphere') {
+    // Montreal Biosphère: 76 m diameter, 62 m tall Buckminster Fuller geodesic dome on Île Sainte-Hélène.
+    const steel = 0xcfd6da, deck = 0xc4c0b6;
+    const R = 38, cy = 24;
+    add(new THREE.CylinderGeometry(31, 33, 5, 32), 0, 2.5, 0, deck);
+    // Translucent interior exhibition terraces + geodesic wireframe lattice shell.
+    add(new THREE.BoxGeometry(28, 3, 24), 0, 14, 0, deck);
+    add(new THREE.BoxGeometry(22, 3, 18), 0, 26, 0, deck);
+    add(new THREE.IcosahedronGeometry(R, 3), 0, cy, 0, steel, { r: 0.35, m: 0.45, wire: true });
+  } else if (site.key === 'oslo_opera') {
+    // Oslo Opera House: sloping white Carrara marble roof descending to Oslofjord + backstage fly tower.
+    const marble = 0xeeeef0, stone = 0xd6d5d0, alu = 0xc2c8cc;
+    // Broad marble plinth and sloping public roof ramp down toward the water (-X/+Z).
+    add(new THREE.BoxGeometry(108, 6, 86), 0, 3, 0, marble);
+    const ramp1 = new THREE.BoxGeometry(72, 2.2, 64).rotateZ(0.24);
+    add(ramp1, 10, 12.5, 0, marble);
+    const ramp2 = new THREE.BoxGeometry(58, 2.2, 44).rotateX(-0.22);
+    add(ramp2, -10, 11, 18, marble);
+    // Curtain-wall foyer glazing beneath the marble planes.
+    add(new THREE.BoxGeometry(66, 14, 52), -4, 9, -2, 0x2a4f61, GLASS);
+    // Backstage sculpted fly tower clad in white/silver ribbed aluminum.
+    add(new THREE.BoxGeometry(36, 38, 34), -22, 19, -18, alu, STEEL);
+    add(new THREE.BoxGeometry(38, 2, 36), -22, 38, -18, stone);
+  } else if (site.key === 'atomium') {
+    // Atomium (Brussels): 102 m stainless-steel iron crystal with 9 spheres (R = 9 m), connecting tubes & bipods.
+    const steel = 0xdce2e6, tube = 0xc4ccd2, baseCol = 0x454d54;
+    const S = 29; // half-edge of unit cube -> diagonal ~100 m
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan(Math.SQRT1_2), Math.PI / 4, 0, 'YXZ'));
+    const pts = [];
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      pts.push(new THREE.Vector3(sx * S, sy * S, sz * S).applyQuaternion(q));
+    }
+    const minY = Math.min(...pts.map(p => p.y));
+    const lift = new THREE.Vector3(0, -minY + 11, 0);
+    const center = lift.clone();
+    const worldPts = pts.map(p => p.clone().add(lift));
+    add(new THREE.CylinderGeometry(16, 18, 4.5, 24), 0, 2.25, 0, baseCol);
+    const link = (a, b, r, col) => {
+      const v = b.clone().sub(a), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r, len, 6);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      const m = a.clone().add(b).multiplyScalar(0.5);
+      add(g, m.x, m.y, m.z, col, STEEL);
+    };
+    // 9 reflective stainless-steel spheres (8 corners + 1 center).
+    for (const p of [...worldPts, center]) add(new THREE.SphereGeometry(9, 16, 12), p.x, p.y, p.z, steel, { r: 0.16, m: 0.72 });
+    // Connect center to all 8 corners + 12 cube edges.
+    for (let i = 0; i < 8; i++) {
+      link(center, worldPts[i], 1.5, tube);
+      for (let j = i + 1; j < 8; j++) {
+        if (Math.abs(worldPts[i].distanceTo(worldPts[j]) - S * 2) < 1) link(worldPts[i], worldPts[j], 1.5, tube);
+      }
+    }
+    // 3 supporting diagonal bipod legs from the lowest middle spheres to ground.
+    const low = worldPts.slice().sort((a, b) => a.y - b.y).slice(1, 4);
+    for (const p of low) link(p, new THREE.Vector3(p.x * 1.12, 0, p.z * 1.12), 1.4, baseCol);
+  } else if (site.key === 'sky_tower_ak') {
+    // Auckland Sky Tower: 328 m tapered concrete shaft, flared sky pods (186–220 m) & red/white mast.
+    const concrete = 0xd9d8d3, glassCol = 0x2a5163, red = 0xb8352f, white = 0xecedee;
+    add(new THREE.CylinderGeometry(16, 20, 12, 24), 0, 6, 0, concrete);
+    add(new THREE.CylinderGeometry(5.6, 8.2, 186, 16), 0, 93, 0, concrete);
+    // Lower Sky Deck / Orbit restaurant pod (186–205 m) & upper Sky Tower ring (214–224 m).
+    add(new THREE.CylinderGeometry(12.5, 9.5, 16, 24), 0, 194, 0, glassCol, GLASS);
+    add(new THREE.CylinderGeometry(13.2, 13.2, 2.5, 24), 0, 202.5, 0, concrete);
+    add(new THREE.CylinderGeometry(10.5, 11.5, 10, 24), 0, 219, 0, concrete);
+    // Communication mast rising to 328 m.
+    add(new THREE.CylinderGeometry(0.9, 2.4, 52, 10), 0, 250, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(0.4, 0.9, 28, 8), 0, 290, 0, red, STEEL);
+    add(new THREE.CylinderGeometry(0.18, 0.4, 24, 6), 0, 316, 0, white, STEEL);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({
-      color, roughness:matOpts?.r ?? .46, metalness:matOpts?.m ?? 0
+      color, roughness:matOpts?.r ?? .46, metalness:matOpts?.m ?? 0, wireframe:!!matOpts?.wire
     }));
     geos.forEach(g=>g.dispose());
     m.castShadow=m.receiveShadow=true;
