@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.1.0 — Cheecham Terminal complete tank layout, facility tree clearing & All layers toggle
+
+- Add the 3 missing tank pads at **Enbridge Cheecham Terminal** (`56.26283,-110.91726`, `56.26146,-110.91726`, `56.26150,-110.91488`) inside `viewer3d.js` + `tankFarmDetail()` (deduplicated within 25 m), and raise short tank shells to `>= 15.8 m` matching reference photography (**9 tanks total**: 6 geodesic aluminum domes + 3 open floating roofs).
+- Replace dotted floating tank stairs with continuous sloped helical exterior steel stairway ribbons in `realistic.js`.
+- Filter trees inside the cleared Enbridge Cheecham Terminal facility pad while keeping the surrounding boreal forest intact.
+- Add **All on / All off** master layer toggle buttons at the top of **Layers** (`dev.html`, `styles.css`, `viewer3d.js`).
+
 ## v5.0.0 — Realistic industrial storage tanks & Enbridge Cheecham Terminal
 
 - Add `tankFarmDetail()` in `realistic.js` (and skip crude flat cylinder caps for `type === 2 && r >= 8` in Realistic view inside `building-mesh.js`, keeping Model view intact):

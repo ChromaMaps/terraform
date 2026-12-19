@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=5.0.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.0.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.0.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.0.0';
-import {regional} from './regional.js?v=5.0.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.0.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.0.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.0.0';
-import {buildingBatches} from './building-batches.js?v=5.0.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.0.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.0.0';
-import {buildingGeometry} from './building-mesh.js?v=5.0.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.0.0';
-import {paintLayers} from './terrain-paint.js?v=5.0.0';
-import { coasters, removeKit } from './structures.js?v=5.0.0';
-import { profile } from './profiles.js?v=5.0.0';
-import { projectRoutes } from './rides.js?v=5.0.0';
-import {makeBridges} from './bridge-mesh.js?v=5.0.0';
-import {collectTrees} from './tree-placement.js?v=5.0.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.0.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.0.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.0.0';
+import {locator} from './explore.js?v=5.1.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.1.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.1.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.1.0';
+import {regional} from './regional.js?v=5.1.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.1.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.1.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.1.0';
+import {buildingBatches} from './building-batches.js?v=5.1.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.1.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.1.0';
+import {buildingGeometry} from './building-mesh.js?v=5.1.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.1.0';
+import {paintLayers} from './terrain-paint.js?v=5.1.0';
+import { coasters, removeKit } from './structures.js?v=5.1.0';
+import { profile } from './profiles.js?v=5.1.0';
+import { projectRoutes } from './rides.js?v=5.1.0';
+import {makeBridges} from './bridge-mesh.js?v=5.1.0';
+import {collectTrees} from './tree-placement.js?v=5.1.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.1.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.1.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.1.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.0.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.0.0';
+import * as TC from './terrain-core.js?v=5.1.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.1.0';
 
 export function createViewer() {
   return (() => {
@@ -782,6 +782,14 @@ export function createViewer() {
   };
   function installTrees(keep) {
     // two shapes: conifer cone, leafy crown
+    // Clear trees inside the cleared Enbridge Cheecham Terminal facility pad (keep surrounding boreal forest).
+    const gf = M.g?.frame;
+    if (gf && Math.abs(gf.lat - 56.263) < 0.04 && Math.abs(gf.lon - (-110.914)) < 0.06) {
+      const [ce, cn] = TC.toUTM(M.g.zone, -110.9140, 56.2630);
+      const ox = ce - M.g.x0 - M.g.cell / 2 - (M.g.nx - 1) * M.g.cell / 2;
+      const oz = M.g.y0 - M.g.cell / 2 - cn - (M.g.ny - 1) * M.g.cell / 2;
+      keep = keep.filter(t => !(t.x > ox - 460 && t.x < ox + 360 && t.z > oz - 270 && t.z < oz + 270));
+    }
     const cone = new THREE.ConeGeometry(1, 1, 7); cone.translate(0, 0.5, 0);
     const blob = new THREE.IcosahedronGeometry(1, 1); blob.translate(0, 1, 0);
     const sets = [];
@@ -1895,7 +1903,25 @@ export function createViewer() {
     if (isReal() && layers.buildings && B?.type && M.tanks===undefined) {
       const f = M.g?.frame;
       const isCheecham = !!(f && Math.abs(f.lat - 56.263) < 0.04 && Math.abs(f.lon - (-110.914)) < 0.06);
-      M.tanks = tankFarmDetail(B, M.hideB, isCheecham);
+      const extraTanks = [];
+      if (isCheecham) {
+        const g = M.g, cx0 = (g.nx - 1) / 2, cz0 = (g.ny - 1) / 2;
+        const loc = (lon, lat) => {
+          const [e, n] = TC.toUTM(g.zone, lon, lat);
+          return [e - g.x0 - g.cell / 2 - cx0 * g.cell, g.y0 - g.cell / 2 - n - cz0 * g.cell];
+        };
+        // Fill the 3 Cheecham tank pads missing from OSM/lidar heights (left-mid, SW, bottom-mid).
+        for (const [lon, lat, r, h, dome] of [
+          [-110.91726, 56.26283, 35, 16.2, false],
+          [-110.91726, 56.26146, 35, 16.2, true],
+          [-110.91488, 56.26150, 35, 16.2, false],
+        ]) {
+          const [tx, tz] = loc(lon, lat);
+          const bb = groundAt(tx, tz);
+          if (Number.isFinite(bb)) extraTanks.push({ cx: tx, cz: tz, r, h, bb, dome });
+        }
+      }
+      M.tanks = tankFarmDetail(B, M.hideB, isCheecham, extraTanks);
       if (M.tanks) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; things.add(M.tanks); }
       else M.tanks = null;
     }
@@ -1956,6 +1982,14 @@ export function createViewer() {
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
   $('layersBtn').onclick = e => { e.stopPropagation(); card.hidden=true; $('layersPnl').classList.toggle('hidden'); $('layersBtn').setAttribute('aria-expanded',String(!$('layersPnl').classList.contains('hidden'))); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); $('layersBtn').setAttribute('aria-expanded','false'); } });
+  const setAllLayers = on => {
+    document.querySelectorAll('#layersPnl input[data-layer], #layersPnl input[name="visible"]').forEach(cb => {
+      if (cb.closest('.lg')?.hidden) return;
+      if (cb.checked !== on) { cb.checked = on; cb.onchange?.(); }
+    });
+  };
+  $('layersAllOn').onclick = () => setAllLayers(true);
+  $('layersAllOff').onclick = () => setAllLayers(false);
   document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
@@ -2057,8 +2091,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.0.0'),
-        import('./share-view.js?v=5.0.0'),
+        import('./export-model.js?v=5.1.0'),
+        import('./share-view.js?v=5.1.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
