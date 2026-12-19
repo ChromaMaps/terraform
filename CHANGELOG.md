@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.8.0 — Sky Tower cleanup, Cologne Cathedral and Lions Gate Bridge
+
+- Remove overlapping generic OSM lattice/mast placeholders within 35 m of Auckland Sky Tower (`sky_tower_ak`) in `context-core.js` so the custom 328 m spire renders cleanly.
+- Add **Cologne Cathedral** (`cologne_dom`, 157.4 m, on `Geobasis NRW DOM1` 1 m DSM): twin Gothic west spires with corner spirelets, nave/transept with crisp pitched copper-patina gable roofs, east apse, flying buttresses and central crossing flèche.
+- Add **Lions Gate Bridge** (`lions_gate`, 111 m towers, Vancouver): 3-span green Art Deco suspension bridge across Burrard Inlet with arched steel towers, catenary main cables, vertical suspenders and steel truss deck.
+
 ## v3.7.0 — Lower Saxony DOM1 DSM plus Montreal and global landmark pack
 
 - Add **Germany (Lower Saxony)** `LGLN Niedersachsen DOM1` (`ni_dom1`, 1 m WCS 2.0.1, EPSG:25832 / DHHN2016, CC BY 4.0) bringing open lidar DSM coverage to **9 regions/countries** with zero API keys, parallel prefetch and `+ DSM` coverage badge.

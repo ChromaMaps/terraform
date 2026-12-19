@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.7.0';
+import {noise} from './surface-noise.js?v=3.8.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -88,7 +88,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.7.0';
+export {buildingMaterial} from './facade-material.js?v=3.8.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -490,6 +490,90 @@ export function landmarkDetail(site) {
     add(new THREE.CylinderGeometry(0.9, 2.4, 52, 10), 0, 250, 0, white, STEEL);
     add(new THREE.CylinderGeometry(0.4, 0.9, 28, 8), 0, 290, 0, red, STEEL);
     add(new THREE.CylinderGeometry(0.18, 0.4, 24, 6), 0, 316, 0, white, STEEL);
+  } else if (site.key === 'cologne_dom') {
+    // Cologne Cathedral (Kölner Dom): twin 157 m Gothic west spires, nave, transept, buttresses & crossing flèche.
+    const stone = 0x8f8c84, dark = 0x5c5b56, roof = 0x587268, glass = 0x2a4552;
+    // Main nave (W–E along X, ~140 m) & crossing transept (~86 m along Z).
+    add(new THREE.BoxGeometry(118, 43, 34), 10, 21.5, 0, stone);
+    add(new THREE.BoxGeometry(122, 24, 48), 10, 12, 0, dark); // lower side aisles
+    add(new THREE.BoxGeometry(30, 43, 84), 18, 21.5, 0, stone); // transept
+    // Pitched copper-patina nave and transept roofs (crisp straight gable ridges).
+    const gableRoof = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    add(gableRoof(118, 35, 18).rotateY(Math.PI / 2), 10, 43, 0, roof);
+    add(gableRoof(84, 31, 18), 18, 43, 0, roof);
+    // East choir apse cylinder & conical roof.
+    add(new THREE.CylinderGeometry(16, 17, 43, 12), 68, 21.5, 0, stone);
+    add(new THREE.ConeGeometry(17.5, 19, 12), 68, 52.5, 0, roof);
+    // Central crossing flèche spire (109 m).
+    add(new THREE.CylinderGeometry(1.6, 3.2, 26, 8), 18, 69, 0, dark);
+    add(new THREE.ConeGeometry(2.6, 31, 8), 18, 95, 0, roof);
+    // Twin iconic 157 m Gothic west facade spires flanking the west portal.
+    add(new THREE.BoxGeometry(24, 52, 54), -52, 26, 0, stone);
+    add(new THREE.BoxGeometry(2, 28, 12), -64.5, 18, 0, glass, GLASS);
+    for (const sz of [-18.5, 18.5]) {
+      add(new THREE.BoxGeometry(20, 74, 20), -52, 37, sz, stone);
+      add(new THREE.BoxGeometry(16, 22, 16), -52, 85, sz, dark);
+      add(new THREE.CylinderGeometry(5.6, 7.6, 18, 8), -52, 105, sz, stone);
+      add(new THREE.ConeGeometry(6.8, 46, 8), -52, 134.5, sz, dark);
+      // Four corner spirelets around each tower belfry.
+      for (const [ox, oz] of [[-8.5,-8.5],[8.5,-8.5],[-8.5,8.5],[8.5,8.5]]) {
+        add(new THREE.ConeGeometry(1.6, 16, 5), -52 + ox, 84, sz + oz, stone);
+      }
+    }
+    // Flying buttress pinnacle rhythm along the nave walls.
+    for (let x = -34; x <= 56; x += 15) {
+      if (Math.abs(x - 18) < 12) continue;
+      for (const sz of [-23, 23]) {
+        add(new THREE.BoxGeometry(2.4, 34, 4.5), x, 17, sz, dark);
+        add(new THREE.ConeGeometry(1.6, 10, 4), x, 39, sz, stone);
+      }
+    }
+  } else if (site.key === 'lions_gate') {
+    // Lions Gate Bridge (Vancouver): 3-span green Art Deco suspension bridge across Burrard Inlet.
+    const green = 0x5c856d, deckCol = 0x506c5c, road = 0x454a50, cable = 0x3b4e43;
+    const bearing = 1.00; // aligned to OSM First Narrows crossing (tower-to-tower along local X)
+    const rot = g => g.rotateY(bearing);
+    const L = 844, mainHalf = 236, deckY = 61, towerH = 111, hw = 6.2;
+    // Steel truss deck + asphalt roadway.
+    add(rot(new THREE.BoxGeometry(L, 4.5, hw * 2).translate(0, deckY - 2.2, 0)), 0, 0, 0, deckCol, STEEL);
+    add(rot(new THREE.BoxGeometry(L, 0.5, hw * 1.75).translate(0, deckY + 0.25, 0)), 0, 0, 0, road);
+    // Twin 111 m Art Deco steel towers with arched cross-beams.
+    for (const sx of [-mainHalf, mainHalf]) {
+      for (const sz of [-hw - 0.8, hw + 0.8]) {
+        add(rot(new THREE.BoxGeometry(5.5, towerH, 4.5).translate(sx, towerH / 2, sz)), 0, 0, 0, green, STEEL);
+        add(rot(new THREE.BoxGeometry(8.5, 16, 7.5).translate(sx, 8, sz)), 0, 0, 0, 0xbab7ae); // concrete pier base
+      }
+      for (const cy of [28, 48, 78, 96, 108]) {
+        add(rot(new THREE.BoxGeometry(4.2, cy === 108 ? 4.5 : 2.8, hw * 2 + 2.4).translate(sx, cy, 0)), 0, 0, 0, green, STEEL);
+      }
+    }
+    // Catenary main cables and vertical suspender ropes on both sides.
+    const cableY = x => {
+      const ax = Math.abs(x);
+      if (ax <= mainHalf) return deckY + 6 + (towerH - deckY - 6) * (ax / mainHalf) ** 2;
+      const t = Math.min(1, (ax - mainHalf) / (L / 2 - mainHalf));
+      return towerH - (towerH - deckY - 1) * t;
+    };
+    const segs = 28;
+    for (const sz of [-hw - 0.8, hw + 0.8]) {
+      for (let i = 0; i < segs; i++) {
+        const x0 = -L / 2 + i * L / segs, x1 = x0 + L / segs;
+        const y0 = cableY(x0), y1 = cableY(x1);
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const g = new THREE.CylinderGeometry(0.42, 0.42, len, 5);
+        const dir = new THREE.Vector3(x1 - x0, y1 - y0, 0).normalize();
+        g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)));
+        add(rot(g.translate((x0 + x1) / 2, (y0 + y1) / 2, sz)), 0, 0, 0, cable, STEEL);
+        if (i > 0 && i % 2 === 0 && Math.abs(Math.abs(x0) - mainHalf) > 10) {
+          const sy = cableY(x0);
+          if (sy > deckY + 2) add(rot(new THREE.CylinderGeometry(0.14, 0.14, sy - deckY, 4).translate(x0, (sy + deckY) / 2, sz)), 0, 0, 0, green, STEEL);
+        }
+      }
+    }
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

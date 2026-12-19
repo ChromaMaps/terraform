@@ -85,6 +85,8 @@ export const landmarks = [
   ['oslo_opera', 'Oslo Opera House', 10.75268, 59.90752, null],
   ['atomium', 'Atomium', 4.34165, 50.89517, null],
   ['sky_tower_ak', 'Sky Tower', 174.76218, -36.84846, null],
+  ['cologne_dom', 'Cologne Cathedral', 6.95814, 50.94130, null],
+  ['lions_gate', 'Lions Gate Bridge', -123.13895, 49.31504, null],
   ['bow', 'The Bow', -114.06197, 51.04786, '4a0c62e6-19b1-44dc-ad19-bcf51076781a'],
   ['brook', 'Brookfield Place', -114.06603, 51.04718, 'da351e04-3135-42d2-8f81-0748c6afa0a3'],
   ['library', 'Calgary Central Library', -114.05507, 51.04552, 'cf0da3d3-28b0-429d-a84a-b36b8bae3767'],
