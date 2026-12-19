@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {regional,regionPlan,gsiHeight,mapLimited} from '../regional.js';
+import {regional,regionPlan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets} from '../regional.js';
 import {evictions} from '../site-store.js';
 
 test('regional boundary keeps the original city mode through 5 km',()=>{
@@ -21,6 +21,32 @@ test('GSI signed centimetres preserve sea level, negative heights and missing sa
   assert.equal(gsiHeight(0,1,0),2.56);
   assert.equal(gsiHeight(255,255,255),-.01);
   assert.ok(Number.isNaN(gsiHeight(128,0,0)));
+});
+test('GSI lidar cascade respects the 64-tile budget across site sizes',()=>{
+  assert.deepEqual(GSI_LAYERS.map(l=>[l.id,l.z,l.res,l.lidar]),[
+    ['gsi1',17,1,true],
+    ['gsi5',15,5,true],
+    ['gsi',14,10,false],
+  ]);
+  const small={lat:35.68,lon:139.77,width:1000,height:1000};
+  const large={lat:35.68,lon:139.77,width:2500,height:2500};
+  assert.ok(gsiTileSpan(small,17)<=64);
+  assert.ok(gsiTileSpan(large,17)>64);
+  assert.ok(gsiTileSpan(large,15)<=64);
+});
+test('NZTopo50 sheet lookup matches Auckland, Wellington, Christchurch and skips I/O',()=>{
+  // Auckland Sky Tower (NZTM2000 ~1757227, 5920207) -> BA32
+  assert.deepEqual(nzTopoSheets(1756500,5919500,1758000,5921000),['BA32']);
+  // Wellington CBD (NZTM2000 ~1748800, 5427900) -> BQ31
+  assert.deepEqual(nzTopoSheets(1748000,5427000,1749500,5428500),['BQ31']);
+  // Christchurch CBD (NZTM2000 ~1570500, 5180100) -> BX24
+  assert.deepEqual(nzTopoSheets(1570000,5179500,1571000,5180500),['BX24']);
+  // Row boundary BH -> BJ (skips BI)
+  assert.deepEqual(nzTopoSheets(1757000,5657000,1758000,5659000),['BH32','BJ32']);
+  // Seam spanning 2x2 sheets
+  assert.deepEqual(nzTopoSheets(1755500,5945500,1756500,5946500),['AZ31','AZ32','BA31','BA32']);
+  // Out of NZ range
+  assert.deepEqual(nzTopoSheets(0,0,1000,1000),[]);
 });
 test('tile queue preserves result order while limiting concurrent work',async()=>{
   let active=0,peak=0;

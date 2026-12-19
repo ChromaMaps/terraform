@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=2.9.0';
-import * as TC from './terrain-core.js?v=2.9.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=2.9.0';
-import { bindPipes } from './map-tools.js?v=2.9.0';
-import { createViewer } from './viewer3d.js?v=2.9.0';
+import {regional,regionPlan} from './regional.js?v=3.0.0';
+import * as TC from './terrain-core.js?v=3.0.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.0.0';
+import { bindPipes } from './map-tools.js?v=3.0.0';
+import { createViewer } from './viewer3d.js?v=3.0.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=2.9.0';
+import { ChunkedSource } from './chunked-source.js?v=3.0.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -53,7 +53,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM10B (processed), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -217,7 +217,10 @@ async function runCoverage() {
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
     if (c.level==='region') setBadge('','Regional terrain','Mapterhorn overview with global terrain fallback');
-    else if (c.level==='jp') setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
+    else if (c.level==='jp') {
+      if (c.lidarShare > 0) setBadge(c.res <= 1 ? 'l1' : 'l2', `Lidar ${c.res} m`, 'GSI Japan airborne lidar');
+      else setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
+    }
     else if (c.level === '30m') setBadge('', '30 m only', 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
     else if (c.level === 'mt') setBadge('l2', `Lidar about ${fmt(c.res, 1)} m`, 'National lidar through Mapterhorn');
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
@@ -438,7 +441,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     $('result').classList.remove('hidden');
     $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
-    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
+    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
@@ -466,7 +469,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
 // ---------- High detail from the 3D view: shown when the model was built coarser than its lidar allows ----------
 const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
 function setupHigh(g, used) {
-  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
+  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
   let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
   if (regional(g.frame)) cell=regionPlan(g.frame,HIGH_CELLS()).cell;
   const can = (regional(g.frame) || native) && used < HIGH_CELLS() && cell < g.cell;

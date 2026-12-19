@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.0.0 — Global open lidar DSMs (Switzerland, New Zealand) and Japan GSI 1 m / 5 m lidar
+
+- Add global open government lidar surface model (DSM) support outside Canada for real lidar building heights, gable roof detection, footprint snapping and lidar canopy trees: **Switzerland** via `swisstopo swissSURFACE3D Raster` (0.5 m LZW COGs, EPSG:2056) and **New Zealand** via `LINZ` national 1 m LiDAR DSM mosaic (1 m LERC COGs on NZTopo50 1:50k grid, EPSG:2193, CC BY 4.0).
+- Upgrade Japan elevation coverage to probe **GSI Japan DEM1A** (1 m airborne laser survey, z17, within the 64-tile budget) and **DEM5A** (5 m airborne laser survey, z15) before falling back to DEM10B (10 m) and Copernicus GLO-30, with partial coastal/edge gap cascading.
+- Document the global open government lidar audit and attributions in [docs/data-sources.md](docs/data-sources.md) and bump `CTX_VERSION = 28`.
+
 ## v2.9.0 — Glass reflections, shadows and daylight lighting
 
 - Upgrade Realistic glass and brushed-metal reflections with zenith, horizon and urban-context sky bands, Schlick Fresnel falloff and live sun-direction specular glints tracking both the Daylight preset and Light-from azimuth.

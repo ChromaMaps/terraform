@@ -120,7 +120,22 @@ Regional frames use Mapterhorn terrain tiles. At zoom 12 and below, these repres
 
 OpenFreeMap supplies generalized roads, water and land-use polygons at zoom 11 or below. Zooming in loads [nearby buildings and vegetation](city-streaming.md) on the same regional terrain. Detailed railways, pipelines, crossing analysis, local terrain surveys and comparison remain outside the regional view. Use a frame up to 5 km on both axes to inspect those features. Missing regional vector tiles leave partial coverage, which is flagged in Model details and retried on a later build.
 
-For detailed Japanese sites, the viewer can use the [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html) DEM10B product when the finer Mapterhorn layer is unavailable. Source credit **Geospatial Information Authority of Japan (GSI), processed by Terraform**. [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html). Tiles come from `https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/{x}/{y}.png`. The viewer decodes signed centimetres, excludes the no-data sentinel and resamples to the site grid. Remaining gaps can use Copernicus terrain. DEM10B is a terrain model and does not establish lidar survey coverage.
+For detailed Japanese sites, the viewer probes the [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html) elevation tile cascade before falling back to coarser grids: **DEM1A** (1 m airborne laser survey, zoom 17, `dem1a_png`, when the site fits within the 64-tile budget), **DEM5A** (5 m airborne laser survey, zoom 15, `dem5a_png`), and **DEM10B** (10 m terrain grid, zoom 14, `dem_png`). Source credit **Geospatial Information Authority of Japan (GSI), processed by Terraform**. [GSI content terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html). Tiles decode signed centimetres, exclude the no-data sentinel, and cascade partial coastal/edge coverage down through coarser GSI layers and Copernicus GLO-30. DEM10B is a terrain model and does not establish lidar survey coverage.
+
+## Global open lidar surface models (DSM, v3.0)
+
+Outside Canada, Mapterhorn aggregates 151 national bare-earth DTM sources across 30+ countries (including Australia ELVIS, New Zealand LINZ, UK EA/DEFRA, France IGN RGE ALTI, Switzerland swisstopo swissALTI3D, Germany federal states, Netherlands AHN, Nordics, Italy, Spain, Austria, Poland, and others), while surface models (DSM, needed for real lidar building and canopy heights) must be queried directly from agencies that expose open CORS-enabled COGs:
+
+| Source | Country | Product | Resolution | Endpoint & Format | Licence |
+| --- | --- | --- | --- | --- | --- |
+| swisstopo | Switzerland | `swissSURFACE3D Raster` (DSM) | 0.5 m | STAC `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items`; LZW COG, EPSG:2056 (LN02) | Open Government Data (swisstopo) |
+| LINZ | New Zealand | National LiDAR 1 m DSM | 1 m | S3 `https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193/`; LERC COG on NZTopo50 1:50k grid, EPSG:2193 (NZVD2016) | CC BY 4.0 (LINZ) |
+| GSI Japan | Japan | `DEM1A` (1 m) & `DEM5A` (5 m) airborne lidar DTM | 1 m, 5 m | `https://cyberjapandata.gsi.go.jp/xyz/{dem1a_png,dem5a_png}/{z}/{x}/{y}.png` (signed-cm RGB PNG) | GSI Content Terms of Use |
+
+Notes from the global audit (other open agencies checked for future expansion):
+- **United Kingdom (Environment Agency / DEFRA 1 m DSM)**: Open OGL v3.0, currently distributed as ZIP archives and WCS rather than browser-ready CORS COGs (requires a COG repackaging pipeline or proxy).
+- **Netherlands (AHN4/AHN5 0.5 m DSM)** & **France (IGN LiDAR HD DSM)**: Open CC0 / Licence Ouverte, published via GeoTIFF/WCS/STAC; candidate next additions once CORS/COG tile endpoints stabilize.
+- **USA (USGS 3DEP)**: Bare-earth 1 m DTM COGs are already active directly from `prd-tnm`; 3DEP DSMs are not uniformly published as a national COG mosaic.
 
 ## Additional building coverage in v2.0
 
