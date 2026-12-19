@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=4.7.0';
+import {noise} from './surface-noise.js?v=4.8.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});

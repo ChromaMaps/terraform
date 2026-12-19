@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.8.0 — Procedural landmark signage & Roman-numeral clock dials (Batch 1)
+
+- Add shared `signMesh()` and `clockDialMat()` `CanvasTexture` helpers in `realistic.js` (zero external images) and dispose decal textures cleanly in `viewer3d.js` `disposeDetails()`.
+- **Commonwealth Stadium**: green/gold `COMMONWEALTH STADIUM · EDMONTON ELKS` scoreboard screen and matching `EDMONTON` turf end-zone lettering.
+- **Rogers Centre**: red Rogers ring emblem + `ROGERS CENTRE` rim signage facing north (Front St) and south (Bremner Blvd).
+- **Scotiabank Saddledome**: red `Scotiabank / SADDLEDOME` signage on NW & SE concourse drum walls.
+- **Canada Place**: `CANADA PLACE` cruise terminal fascia signs on south entrance and east/west flanks.
+- **BC Place**: blue/white `BC PLACE` fascia signs on north & south concourse flanks.
+- **Big Ben & Parliament Hill (Peace Tower)**: real Roman-numeral gilded clock dials with hands replacing blank circles.
+
 ## v4.7.0 — Rogers Place signage & 3D loading screen
 
 - Add crisp procedural **Rogers Place** exterior signage (`rogersPlaceSigns()` in `realistic.js`): bright red Rogers double-ring emblem and bold `ROGERS PLACE` lettering mapped onto north (105 Ave), west (104 St) and SW plaza (104 Ave) facades via transparent `CanvasTexture`, anchored directly to `arenaOrigin` with zero external images.

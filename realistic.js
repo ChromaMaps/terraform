@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.7.0';
+import {noise} from './surface-noise.js?v=4.8.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.7.0';
+export {buildingMaterial} from './facade-material.js?v=4.8.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -124,6 +124,59 @@ export function landmarkDetail(site) {
     batches.get(key).geos.push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
   };
   const GLASS = { r: 0.18, m: 0.18 }, STEEL = { r: 0.34, m: 0.42 }, TURF = { r: 0.92, m: 0 };
+  const signMesh = (text, w, h, { color = '#ffffff', bg = null, border = null, font = '800 76px "Inter Tight","Segoe UI",system-ui,sans-serif', emblem = null, sub = null, side = THREE.DoubleSide } = {}) => {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = Math.max(128, Math.round(1024 * h / w));
+    const c = cv.getContext('2d');
+    if (bg) {
+      c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+      if (border) { c.strokeStyle = border; c.lineWidth = 10; c.strokeRect(5, 5, cv.width - 10, cv.height - 10); }
+    } else {
+      c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 10; c.shadowOffsetY = 3;
+    }
+    c.textAlign = emblem ? 'left' : 'center';
+    c.textBaseline = 'middle';
+    const cy = sub ? cv.height * 0.40 : cv.height * 0.52;
+    if (emblem === 'red-ring') {
+      c.strokeStyle = color; c.lineWidth = 16; c.lineCap = 'round';
+      c.beginPath(); c.arc(92, cy, 40, -0.5, 2.5); c.stroke();
+      c.beginPath(); c.arc(100, cy, 40, 2.6, 5.7); c.stroke();
+    }
+    c.fillStyle = color; c.font = font;
+    c.fillText(text, emblem ? 168 : cv.width / 2, cy);
+    if (sub) {
+      c.font = '700 44px "Inter Tight","Segoe UI",system-ui,sans-serif';
+      c.globalAlpha = 0.92;
+      c.fillText(sub, emblem ? 168 : cv.width / 2, cv.height * 0.74);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      map: tex, transparent: !bg, alphaTest: bg ? 0 : 0.08, side, depthWrite: !!bg
+    }));
+    m.renderOrder = 3;
+    return m;
+  };
+  const clockDialMat = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#f5eedb'; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#c89f3f'; c.lineWidth = 10; c.stroke();
+    c.strokeStyle = '#262b30'; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 96, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#1f252a'; c.font = '700 22px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const rom = ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 6;
+      c.fillText(rom[i], 128 + Math.cos(a) * 80, 128 + Math.sin(a) * 80);
+    }
+    c.strokeStyle = '#181c20'; c.lineCap = 'round';
+    c.lineWidth = 9; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 - 34, 128 - 28); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 48, 128 - 38); c.stroke();
+    c.fillStyle = '#c89f3f'; c.beginPath(); c.arc(128, 128, 8, 0, Math.PI * 2); c.fill();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  };
+  const extraSigns = [];
   if(site.key==='globe') {
     // Entrance fountain and globe at OSM sculpture node 4934746243.
     add(new THREE.CylinderGeometry(6,6.5,.9,40),0,.3,0,0x958772);
@@ -206,6 +259,13 @@ export function landmarkDetail(site) {
     for (const [lx,lz] of [[-76,-84],[76,-84],[-76,84],[76,84]]) {
       add(new THREE.CylinderGeometry(.8,1.3,45,6),lx,22.5,lz,0x8b959e,STEEL);
       add(new THREE.BoxGeometry(7,3.5,2),lx,45,lz,canopy,STEEL);
+    }
+    // Scoreboard display graphic & turf end-zone lettering.
+    const sb = signMesh('COMMONWEALTH STADIUM', 32, 11.5, { color: '#f2c94c', bg: '#153a28', border: '#f2c94c', font: '800 58px "Inter Tight","Segoe UI",sans-serif', sub: 'EDMONTON ELKS' });
+    sb.position.set(0, 17, -96.4); extraSigns.push(sb);
+    for (const [ez, rot] of [[-64, 0], [64, Math.PI]]) {
+      const ezSign = signMesh('EDMONTON', 44, 11, { color: '#f2c94c', bg: '#205536', font: '900 112px "Inter Tight","Segoe UI",sans-serif' });
+      ezSign.rotation.x = -Math.PI / 2; ezSign.rotation.z = rot; ezSign.position.set(0, 0.56, ez); extraSigns.push(ezSign);
     }
   } else if (site.key === 'leg') {
     // Alberta Legislature Building: Beaux-Arts sandstone drum, colonnade, copper dome, pediment wings & north portico.
@@ -302,6 +362,13 @@ export function landmarkDetail(site) {
       add(fin, Math.cos(a) * 58.5, yH / 2, Math.sin(a) * 58.5, darkWall);
     }
     add(new THREE.CylinderGeometry(54.2, 55.2, 1.8, 48), 0, 0.9, 0, accent);
+    // Scotiabank Saddledome concourse signage on NW & SE flanks.
+    for (const a of [-2.25, 0.89]) {
+      const s = signMesh('Scotiabank', 34, 6.2, { color: '#e3262e', font: '800 90px "Inter Tight","Segoe UI",sans-serif', sub: 'SADDLEDOME' });
+      s.position.set(Math.cos(a) * 60.2, 18.2, Math.sin(a) * 60.2);
+      s.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+      extraSigns.push(s);
+    }
   } else if (site.key === 'peace') {
     // Peace Bridge (Santiago Calatrava): 126 m crimson helical steel pedestrian tube across Bow River.
     const red = 0xb82226, white = 0xeceee9, deckCol = 0xc9c7bf, pathCol = 0x99302c;
@@ -362,6 +429,11 @@ export function landmarkDetail(site) {
     for (const [zOff, sR, sY] of [[-26, 0.92, 0.52], [0, 1.01, 0.57], [28, 0.94, 0.53]]) {
       add(new THREE.TorusGeometry(R * sR, 1.4, 6, 36, Math.PI).scale(1, sY, 1), 0, hWall - 2, zOff, ribCol, STEEL);
     }
+    // Bold ROGERS CENTRE rim signage facing south (Bremner Blvd) & north (Front St).
+    const rcS = signMesh('ROGERS CENTRE', 52, 8.2, { color: '#da291c', emblem: 'red-ring', font: '800 84px "Inter Tight","Segoe UI",sans-serif' });
+    rcS.position.set(0, 26.2, R + 1.8); extraSigns.push(rcS);
+    const rcN = signMesh('ROGERS CENTRE', 46, 7.2, { color: '#da291c', emblem: 'red-ring', font: '800 84px "Inter Tight","Segoe UI",sans-serif' });
+    rcN.position.set(0, 31.2, -(R + 5.2)); rcN.rotation.y = Math.PI; extraSigns.push(rcN);
   } else if (site.key === 'canada_place') {
     // Canada Place (Vancouver): pier exhibition base, cruise terminal promenade & 5 curved PTFE sails.
     const pier = 0xbdbbb2, hall = 0xd6d4cc, sail = 0xf2f4f5, mastCol = 0xbac4ca, rail = 0xe4e8eb;
@@ -397,6 +469,16 @@ export function landmarkDetail(site) {
       // High cross-cable linking twin peaks.
       strut(-10.5, 36.8, z0, 10.5, 36.8, z0, 0.18);
     }
+    // Cruise terminal CANADA PLACE fascia signs on south entrance & east/west flanks.
+    const cpS = signMesh('CANADA PLACE', 34, 4.8, { color: '#1b4f82', bg: '#f2f5f7', font: '800 76px "Inter Tight","Segoe UI",sans-serif' });
+    cpS.position.set(0, 16.5, 89.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
+    cpS.rotation.y = bearing; extraSigns.push(cpS);
+    for (const sx of [-32.2, 32.2]) {
+      const cpF = signMesh('CANADA PLACE', 36, 4.8, { color: '#f4f7f9', font: '800 78px "Inter Tight","Segoe UI",sans-serif' });
+      cpF.position.set(sx, 17.5, -4).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
+      cpF.rotation.y = bearing + (sx > 0 ? Math.PI / 2 : -Math.PI / 2);
+      extraSigns.push(cpF);
+    }
   } else if (site.key === 'bc_place') {
     // BC Place (Vancouver): elliptical bowl, 36 inclined white perimeter masts and cable-net retractable roof ring.
     const concrete = 0xc9c8c2, roof = 0xedf0f1, mastCol = 0xe3e7ea, darkWall = 0x454e57;
@@ -425,6 +507,11 @@ export function landmarkDetail(site) {
       const cdir = new THREE.Vector3(cdx, cdy, cdz).normalize();
       cab.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), cdir)));
       add(cab, (tx + ix) / 2, (ty + iy) / 2, (tz + iz) / 2, darkWall, STEEL);
+    }
+    // BC PLACE signage on north & south concourse flanks.
+    for (const [sz, ry] of [[-rz - 1.5, Math.PI], [rz + 1.5, 0]]) {
+      const bc = signMesh('BC PLACE', 42, 7.6, { color: '#1b5fa7', bg: '#f2f5f7', font: '900 104px "Inter Tight","Segoe UI",sans-serif' });
+      bc.position.set(0, 13.5, sz); bc.rotation.y = ry; extraSigns.push(bc);
     }
   } else if (site.key === 'olympic_mtl') {
     // Montreal Olympic Stadium: ribbed elliptical concrete bowl + inclined 165 m Montreal Tower & cables.
@@ -841,8 +928,13 @@ export function landmarkDetail(site) {
       add(rot(new THREE.BoxGeometry(1.6, 24, 15.6).translate(ox, 33, 0)), 0, 0, 0, win, GLASS);
     }
     add(rot(new THREE.BoxGeometry(15.6, 6.2, 15.6).translate(0, 52, 0)), 0, 0, 0, 0x26323a);
-    for (const sz of [-8.0, 8.0]) add(rot(new THREE.CylinderGeometry(2.1, 2.1, 0.5, 16).rotateX(Math.PI / 2).translate(0, 52, sz)), 0, 0, 0, gold, STEEL);
-    for (const sx of [-8.0, 8.0]) add(rot(new THREE.CylinderGeometry(2.1, 2.1, 0.5, 16).rotateZ(Math.PI / 2).translate(sx, 52, 0)), 0, 0, 0, gold, STEEL);
+    const ptDial = clockDialMat();
+    for (const [ox, oz, ry] of [[0, 8.05, 0], [0, -8.05, Math.PI], [8.05, 0, Math.PI / 2], [-8.05, 0, -Math.PI / 2]]) {
+      const face = new THREE.Mesh(new THREE.CircleGeometry(2.25, 24), ptDial);
+      face.position.set(ox, 52, oz).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
+      face.rotation.y = bearing + ry;
+      extraSigns.push(face);
+    }
     add(rot(new THREE.BoxGeometry(16.2, 1.8, 16.2).translate(0, 62, 0)), 0, 0, 0, dark);
     add(rot(new THREE.ConeGeometry(10.6, 26, 4).rotateY(Math.PI / 4).translate(0, 75.5, 0)), 0, 0, 0, copper);
     add(rot(new THREE.CylinderGeometry(0.18, 0.35, 10, 6).translate(0, 89, 0)), 0, 0, 0, gold, STEEL);
@@ -1148,18 +1240,18 @@ export function landmarkDetail(site) {
       add(new THREE.BoxGeometry(0.9, 50, 12.6), o, 26, 0, win, GLASS);
       add(new THREE.BoxGeometry(12.6, 0.9, 0.9 + 11.7), 0, 26, o, win, GLASS);
     }
-    // Ornate projecting clock-stage box + four glowing cream/gold clock faces (55–68 m).
+    // Ornate projecting clock-stage box + four glowing Roman-numeral clock faces (55–68 m).
     add(new THREE.BoxGeometry(15.2, 13, 15.2), 0, 61.5, 0, stone);
     add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 55.2, 0, gold, STEEL);
     add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 67.8, 0, gold, STEEL);
-    for (const sz of [-7.7, 7.7]) {
-      add(new THREE.CylinderGeometry(3.8, 3.8, 0.5, 24).rotateX(Math.PI / 2), 0, 61.5, sz, dial);
-      add(new THREE.TorusGeometry(3.9, 0.35, 6, 24), 0, 61.5, sz + Math.sign(sz) * 0.2, gold, STEEL);
+    const bbDial = clockDialMat();
+    for (const [ox, oz, ry] of [[0, 7.85, 0], [0, -7.85, Math.PI], [7.85, 0, Math.PI / 2], [-7.85, 0, -Math.PI / 2]]) {
+      const face = new THREE.Mesh(new THREE.CircleGeometry(3.85, 24), bbDial);
+      face.position.set(ox, 61.5, oz); face.rotation.y = ry;
+      extraSigns.push(face);
     }
-    for (const sx of [-7.7, 7.7]) {
-      add(new THREE.CylinderGeometry(3.8, 3.8, 0.5, 24).rotateZ(Math.PI / 2), sx, 61.5, 0, dial);
-      add(new THREE.TorusGeometry(3.9, 0.35, 6, 24).rotateY(Math.PI / 2), sx + Math.sign(sx) * 0.2, 61.5, 0, gold, STEEL);
-    }
+    for (const sz of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24), 0, 61.5, sz + Math.sign(sz) * 0.2, gold, STEEL);
+    for (const sx of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24).rotateY(Math.PI / 2), sx + Math.sign(sx) * 0.2, 61.5, 0, gold, STEEL);
     // Open belfry lantern stage + steep Gothic slate/cast-iron spire with gold finial (68–96 m).
     add(new THREE.BoxGeometry(11.6, 7.5, 11.6), 0, 71.5, 0, dark);
     add(new THREE.ConeGeometry(8.8, 18.5, 4).rotateY(Math.PI / 4), 0, 84.5, 0, roof);
@@ -1238,6 +1330,7 @@ export function landmarkDetail(site) {
     m.castShadow=m.receiveShadow=true;
     group.add(m);
   }
+  for (const s of extraSigns) group.add(s);
   return group;
 }
 
