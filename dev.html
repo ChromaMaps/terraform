@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=5.1.0">
+<link rel="stylesheet" href="./styles.css?v=5.1.1">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -144,14 +144,15 @@
   </div>
   <p class="hint" id="regionalLayers" hidden>Choose Load here to move building detail. Heights and canopy may be estimated.</p>
   <label id="fineRow" hidden><input type="checkbox" id="fineTerrain" checked> Local terrain <small>Auto</small></label>
-  <details id="lightOptions">
-    <summary>Lighting &amp; shadows</summary>
-    <label class="chk"><input id="allLookLight" type="checkbox"> Apply in all looks</label>
-    <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
-    <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
-    <label>Sky reflections <input id="reflections" type="checkbox" checked></label>
-    <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
-  </details>
+  <div class="lg" id="lightOptions">
+    <div class="lrow"><label><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M15.5 4.5l-1.6 1.6M6.1 13.9l-1.6 1.6"/></svg><input id="allLookLight" type="checkbox"> Lighting &amp; shadows</label><button class="exp" type="button" aria-expanded="false" aria-label="Lighting &amp; shadows options"></button></div>
+    <div class="lsub lightSub">
+      <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
+      <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
+      <label>Sky reflections <input id="reflections" type="checkbox" checked></label>
+      <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
+    </div>
+  </div>
 
   <div class="lg">
     <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
@@ -271,4 +272,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=5.1.0"></script>
+<script type="module" src="./app.js?v=5.1.1"></script>

@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.1.1 — Match Lighting & shadows row to Layers panel style
+
+- Replace the `<details>` disclosure triangle on **Lighting & shadows** with the standard `.lg > .lrow` row (sun icon, pill toggle switch for `#allLookLight`, and circular `.exp` expand chevron) matching every other row in **Layers** (`dev.html`, `styles.css`).
+
 ## v5.1.0 — Cheecham Terminal complete tank layout, facility tree clearing & All layers toggle
 
 - Add the 3 missing tank pads at **Enbridge Cheecham Terminal** (`56.26283,-110.91726`, `56.26146,-110.91726`, `56.26150,-110.91488`) inside `viewer3d.js` + `tankFarmDetail()` (deduplicated within 25 m), and raise short tank shells to `>= 15.8 m` matching reference photography (**9 tanks total**: 6 geodesic aluminum domes + 3 open floating roofs).

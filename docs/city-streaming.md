@@ -1,6 +1,6 @@
 # Explore a neighbourhood
 
-[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=5.1.0&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
+[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=5.1.1&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
 
 1. The square on the mini map shows the detailed area. The dot marks the centre of your view.
 2. Tap the mini map or right-drag the scene to move. On a touchscreen, pan with two fingers. Zoom freely. Buildings and roofs stay in place.

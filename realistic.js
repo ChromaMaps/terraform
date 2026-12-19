@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=5.1.0';
+import {noise} from './surface-noise.js?v=5.1.1';
 
-import { buildLandmark } from './landmarks/index.js?v=5.1.0';
+import { buildLandmark } from './landmarks/index.js?v=5.1.1';
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
   const { z,nx,ny,cell } = g;
@@ -91,7 +91,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=5.1.0';
+export {buildingMaterial} from './facade-material.js?v=5.1.1';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {

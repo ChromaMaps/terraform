@@ -212,9 +212,9 @@ body:not(.mode3d) #chgPnl { display:none !important; }
 #view3d.real[data-sky="warm"] { background:linear-gradient(#89b2d8,#ecdcc8 68%,#d6d9d5); }
 #realNote { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); z-index:19; pointer-events:none; border-radius:16px; padding:5px 12px; background:#172934d9; color:white; font-size:12px; text-align:center; width:max-content; max-width:80vw; }
 body:not(.mode3d) #realNote { display:none; }
-#lightOptions { border-bottom:1px solid var(--line); margin-bottom:10px; padding-bottom:10px; }
-#lightOptions label { display:flex; align-items:center; justify-content:space-between; margin:5px 0; }
-#lightOptions select { width:54%; padding:5px; background:white; border:1px solid var(--line); border-radius:8px; }
+#lightOptions { border-bottom:1px solid var(--line); }
+#lightOptions .lightSub label { display:flex; align-items:center; justify-content:space-between; margin:5px 0; font-size:13px; }
+#lightOptions .lightSub select { width:54%; padding:5px; background:white; border:1px solid var(--line); border-radius:8px; }
 #layersPnl #footprints { width:100%; height:auto; font-size:12px; }
 #layersPnl #clearFootprints { margin-top:6px; background:white; border:1px solid var(--line); border-radius:8px; padding:5px 10px; cursor:pointer; }
 #cmpBar:not(.hidden) ~ #layersPnl { max-height:calc(100vh - 204px); }
@@ -270,7 +270,7 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
   #bar3d #viewMenu {width:min(21vw,78px)}
   #bar3d {gap:2px;max-width:calc(100vw - 8px)}
 }
-#lightOptions summary { cursor:pointer;font-weight:500;padding:5px 0; }
+
 #layersPnl {left:14px;transform:none;bottom:calc(84px + env(safe-area-inset-bottom));width:min(316px,calc(100vw - 28px));}
 #layersPnl .lrow label {min-height:39px;}
 #layersPnl .lg[hidden] {display:none;}
@@ -278,7 +278,7 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #bar3d #lookMenu {order:0}
 #bar3d #viewMenu {order:1}
 #bar3d .gb {order:2}
-#lightOptions {padding-bottom:4px;margin-bottom:4px}
+
 #layersPnl .lh {padding:2px 0}
 @media(min-width:700px) {#layersPnl .lrow label {min-height:37px}}
 #featureCard {top:calc(119px + env(safe-area-inset-top));bottom:auto;max-height:calc(100dvh - 246px)}
