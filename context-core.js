@@ -1,11 +1,11 @@
-import {newYork} from './world-buildings.js?v=2.6.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=2.6.0';
-import {RequestCache} from './request-cache.js?v=2.6.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.6.0';
-import { plateauBuildings } from './plateau.js?v=2.6.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=2.6.0';
-import { supportRuns } from './infrastructure.js?v=2.6.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.6.0';
+import {newYork} from './world-buildings.js?v=2.8.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=2.8.0';
+import {RequestCache} from './request-cache.js?v=2.8.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=2.8.0';
+import { plateauBuildings } from './plateau.js?v=2.8.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=2.8.0';
+import { supportRuns } from './infrastructure.js?v=2.8.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=2.8.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -16,8 +16,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=2.6.0';
-import { ChunkedSource } from './chunked-source.js?v=2.6.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=2.8.0';
+import { ChunkedSource } from './chunked-source.js?v=2.8.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -187,7 +187,7 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.6.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=2.8.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
@@ -469,10 +469,16 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           const match=meshIndex.match(ring);
           if(match) {
             const name=p['@name'] || p.name;
-            if(!match.info.name && typeof name==='string' && name && inside(match.ring,cxs,czs)
+            const target=match.info.info || match.info;
+            if(!target.name && typeof name==='string' && name && inside(match.ring,cxs,czs)
                 && Math.abs(polyArea(match.ring)/area-1)<.15) {
-              match.info.name=name;
-              match.info.nameSource=p['@geometry_source'] || 'Overture';
+              target.name=name;
+              target.nameSource=p['@geometry_source'] || 'Overture';
+            }
+            // Inherit mapped building class/subtype for untagged municipal solids (v2.8).
+            if(match.info.entry && !match.info.entry.landmark && (p.class || p.subtype) && inside(match.ring,cxs,czs)) {
+              const s=facade(p,match.info.entry.height,null);
+              if(s!==0 && s!==1) match.info.entry.style=s;
             }
             continue;
           }
@@ -532,10 +538,11 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           source:sname==='Other' ? 'Overture' : sname, height:h, basis:src==='lidar'?'lidar':src==='source' && p.height && !fallback?'mapped':'estimate'};
         const emit = obj => out.push({ ...obj, style, landmark:key, info });
         if(cityMesh) {
-          meshIndex.add(ring,info);
+          const entry={type:5,ring,base,height:h,mesh:f.mesh,P:[],style,landmark:key,info};
+          meshIndex.add(ring,{info,entry});
           const field=alberta.length?'municipal':'plateau';
           stats[field]=(stats[field]||0)+1;
-          emit({type:5,ring,base,height:h,mesh:f.mesh,P:[]});
+          out.push(entry);
           continue;
         }
         // Mapped in parts (landmarks, churches, stepped buildings): each part with its own base, height and roof.

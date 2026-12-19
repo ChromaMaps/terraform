@@ -105,9 +105,12 @@ export function facade(p, height, key) {
   if (key === 'bell') return 16;
   if (key === 'arena') return 7;
   if (key === 'leg') return 8;
-  if (/warehouse|industrial|agricultural|barn|farm|garage|shed/.test(type)) return 3;
+  if (/warehouse|industrial|agricultural|barn|farm|garage|shed|parking/.test(type)) return 3;
+  if (/civic|public|government|school|university|college|hospital|church|cathedral|mosque|synagogue|temple|library|museum|courthouse|fire_station/.test(type)) return 18;
+  if (/retail|supermarket|shop|mall|kiosk|restaurant/.test(type) && height <= 14) return 19;
   if (/office|commercial|hotel|retail/.test(type)) return 2;
-  return height > 16 ? 1 : 0;
+  if (height > 52) return 17;
+  return height > 14 ? 1 : 0;
 }
 
 // Optional, site-sized exports from Statistics Canada or Microsoft. Only

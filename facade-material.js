@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=2.6.0';
+import {noise} from './surface-noise.js?v=2.8.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -74,13 +74,13 @@ export function buildingMaterial() {
           diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
         }
       } else {
-        bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.);
-        float pitch=storey>0.?storey:(curtain?4.2:kind==3.?6.:3.55);
-        vec2 size=vec2(curtain?mix(7.2,10.,tone):kind==1.?7.4:5.5,pitch);
+        bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.) || kind==17.;
+        float pitch=storey>0.?storey:(curtain?mix(3.7,4.4,tone):kind==3.?6.:kind==18.?4.4:kind==19.?4.6:mix(3.2,3.8,tone));
+        vec2 size=vec2(curtain?mix(6.4,10.2,tone):kind==1.?mix(5.2,9.2,tone):kind==18.?6.4:kind==19.?5.8:mix(4.6,6.6,tone),pitch);
         vec2 cell=fract(p/size);
         // Several bays share the same soft reflection. Avoid a noisy checkerboard.
         float rnd=mix(.45,grain(p/vec2(22.,16.)),detail);
-        vec3 wall=mix(vec3(.34,.19,.12),vec3(.68,.66,.59),smoothstep(.1,.88,tone));
+        vec3 wall=mix(vec3(.42,.27,.20),vec3(.70,.67,.60),smoothstep(.08,.90,tone));
         vec3 pane=mix(vec3(.088,.153,.19),vec3(.31,.44,.52),.1+.42*rnd+.36*abs(normalize(vViewPosition).y));
         vec2 aa=clamp(fwidth(p/size),vec2(.009),vec2(.22));
         vec2 aperture=1.-smoothstep(vec2(.27,.255)-aa,vec2(.27,.255)+aa,abs(cell-.5));
@@ -88,6 +88,38 @@ export function buildingMaterial() {
         if(curtain) {
           opening=smoothstep(.018-aa.x,.018+aa.x,min(cell.x,1.-cell.x))*smoothstep(.05-aa.y,.05+aa.y,min(cell.y,1.-cell.y));
           wall=vec3(.22,.25,.27);
+          // Reusable skyscraper archetypes for office (2) and untagged downtown towers (17).
+          if(kind==2. || kind==17.) {
+            float mech=smoothstep(.45,.48,abs(fract((p.y+tone*18.)/36.)-.5));
+            if(tone<.25) {
+              // Cool blue-silver flush curtain wall with slim vertical fins.
+              pane*=vec3(.78,1.03,1.16);
+              wall=vec3(.46,.50,.53);
+              float fin=1.-smoothstep(.01,.036,abs(fract(p.x/8.5)-.5));
+              opening*=1.-.52*fin;
+            } else if(tone<.50) {
+              // Precast limestone/granite horizontal ribbon-window corporate tower.
+              wall=mix(vec3(.65,.62,.56),vec3(.56,.54,.50),fract(tone*9.));
+              pane*=vec3(.70,.86,.95);
+              opening=smoothstep(.22-aa.y,.22+aa.y,cell.y)*(1.-smoothstep(.76-aa.y,.76+aa.y,cell.y));
+              float pier=1.-smoothstep(.03,.085,abs(fract(p.x/14.)-.5));
+              opening*=1.-.85*pier;
+            } else if(tone<.75) {
+              // Dark bronze/charcoal vertical-pilaster office tower.
+              wall=vec3(.27,.26,.25);
+              pane*=vec3(1.06,.95,.84);
+              opening*=smoothstep(.07,.16,min(cell.x,1.-cell.x));
+            } else {
+              // Modern silver-concrete residential/mixed high-rise with horizontal balcony bands.
+              wall=vec3(.70,.71,.70);
+              pane*=vec3(.82,1.02,1.08);
+              float slab=1.-smoothstep(.04,.11+aa.y,min(cell.y,1.-cell.y));
+              float shear=1.-smoothstep(.04,.09,abs(fract(p.x/16.+tone)-.5));
+              opening=(1.-slab*.9)*(1.-shear*.92);
+            }
+            opening=mix(opening,.18,mech*.85);
+            wall=mix(wall,vec3(.24,.27,.29),mech*.5);
+          }
           if(kind==4.) {
             float crossbar=min(abs(fract(p.x/18.+p.y/36.)-.5),abs(fract(p.x/18.-p.y/36.)-.5));
             opening*=smoothstep(.012,.035,crossbar);
@@ -143,13 +175,57 @@ export function buildingMaterial() {
           pane=vec3(.07,.16,.21);
           opening=1.-smoothstep(2.1,2.65,abs(p.y-6.-ribbon*2.));
         } else if(kind==1.) {
-          wall=mix(vec3(.12,.185,.235),vec3(.58,.49,.39),tone);
-          float bay=abs(fract(p.x/18.+tone)-.5);
-          wall*=.78+.24*smoothstep(.07,.15,bay);
-          wall*=1.-.12*detail*(1.-smoothstep(.04,.15,cell.y));
+          // Reusable mid-rise archetypes (14-52 m): break up repetitive punched grids.
+          float storefront=(1.-smoothstep(4.0,4.8,p.y))*smoothstep(.35,.8,p.y);
+          if(tone<.25) {
+            // Warm brick loft/warehouse-style mid-rise with tall grouped openings & cornice.
+            wall=mix(vec3(.48,.27,.20),vec3(.58,.42,.31),fract(tone*13.));
+            float bay=smoothstep(.10,.16,min(cell.x,1.-cell.x));
+            opening=bay*smoothstep(.14,.20,cell.y)*(1.-smoothstep(.82,.88,cell.y));
+            wall*=1.-.14*detail*(1.-smoothstep(.03,.10,abs(fract(p.y/(pitch*3.))-.5)));
+          } else if(tone<.50) {
+            // Precast concrete with continuous horizontal ribbon glazing (no punched boxes).
+            wall=vec3(.64,.63,.59);
+            opening=smoothstep(.24-aa.y,.24+aa.y,cell.y)*(1.-smoothstep(.74-aa.y,.74+aa.y,cell.y));
+            float pilaster=1.-smoothstep(.03,.08,abs(fract(p.x/16.+tone)-.5));
+            opening*=1.-.85*pilaster;
+          } else if(tone<.75) {
+            // Contemporary balcony-band residential mid-rise with pale slab edges.
+            wall=mix(vec3(.26,.30,.34),vec3(.66,.65,.62),smoothstep(.50,.75,tone));
+            float slab=1.-smoothstep(.05,.13+aa.y,min(cell.y,1.-cell.y));
+            float shear=1.-smoothstep(.04,.09,abs(fract(p.x/15.+tone)-.5));
+            opening=(1.-slab)*(1.-shear*.9)*.82;
+          } else {
+            // Warm stone/stucco mixed-use with wide paired bays and vertical piers.
+            wall=vec3(.66,.61,.53);
+            float pier=1.-smoothstep(.05,.11,abs(fract(p.x/12.+tone)-.5));
+            opening=smoothstep(.18,.24,cell.y)*(1.-smoothstep(.78,.84,cell.y))*(1.-.88*pier);
+          }
+          opening=mix(opening,.88,storefront*.85);
+          wall=mix(wall,vec3(.22,.24,.26),storefront*.45);
         } else if(kind==3.) {
-          opening=step(.76,cell.y)*step(.35,cell.x);
-          wall=vec3(.36,.39,.4)*(.8+.2*sin(p.x*12.)*detail);
+          // Industrial / warehouse / parkade: corrugated cladding or precast tilt-up + clerestory.
+          if(tone<.5) {
+            wall=mix(vec3(.42,.45,.47),vec3(.56,.58,.59),tone*2.)*(.91+.09*sin(p.x*10.)*detail);
+            opening=smoothstep(.74,.80,cell.y)*smoothstep(.15,.22,min(cell.x,1.-cell.x));
+          } else {
+            wall=vec3(.58,.57,.54)*(1.-.08*detail*(1.-smoothstep(.02,.07,abs(fract(p.x/8.)-.5))));
+            opening=smoothstep(.72,.78,cell.y)*(1.-smoothstep(.88,.93,cell.y));
+          }
+        } else if(kind==18.) {
+          // Civic / institutional / school / hospital: pale limestone or warm brick + vertical rhythm.
+          wall=tone<.5 ? vec3(.72,.69,.62) : vec3(.58,.39,.31);
+          float col=1.-smoothstep(.05,.12,abs(fract(p.x/6.4)-.5));
+          float plinth=1.-smoothstep(1.8,2.4,p.y);
+          opening=smoothstep(.18,.24,cell.y)*(1.-smoothstep(.80,.86,cell.y))*(1.-.85*col)*(1.-plinth);
+          wall=mix(wall,wall*.78,plinth);
+        } else if(kind==19.) {
+          // Low-rise commercial storefront: generous continuous street glazing + parapet fascia.
+          wall=mix(vec3(.58,.54,.48),vec3(.34,.38,.42),tone);
+          float shop=smoothstep(.5,.9,p.y)*(1.-smoothstep(3.8,4.3,p.y));
+          float mull=1.-smoothstep(.02,.05,abs(fract(p.x/4.2)-.5));
+          opening=shop*(1.-.65*mull*detail);
+          wall*=1.-.12*(1.-smoothstep(4.2,4.7,p.y))*smoothstep(3.8,4.2,p.y);
         } else if(kind==6.) {
           vec2 hex=p/vec2(3.,2.);
           hex.x+=mod(floor(hex.y),2.)*.5;
@@ -214,7 +290,7 @@ export function buildingMaterial() {
           float wide=abs(fract(p.x/24.+tone)-.5);
           pane*=.72+.28*smoothstep(.035,.16,wide);
         }
-        if(kind==7. || kind==13. || kind==14. || kind==15.) glass=opening;
+        if(kind==7. || kind==13. || kind==14. || kind==15. || kind==19.) glass=opening;
         // Recessed reveals, reduced contrast at a distance, and continuous
         // storefronts rather than rows of tiny windows at street level.
         if(kind==0. || kind==1. || curtain) {

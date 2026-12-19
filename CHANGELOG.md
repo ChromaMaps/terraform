@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.8.0 — Source evaluation (v2.7) and reusable architecture by building type
+
+- Document v2.7 evaluation of municipal CityGML (Montreal, Toronto, Vancouver, 3DBAG, NYC), Japan PLATEAU wards, and street-level imagery licensing/viability in [docs/sources-v2.7.md](docs/sources-v2.7.md).
+- Add reusable Realistic facade archetypes by building type across downtown towers (curtain wall, precast ribbon, bronze pilaster, balcony high-rise with mechanical breaks), mid-rises (brick loft, precast ribbon, balcony-slab, pilaster mixed-use with street storefronts), civic/institutional stone & brick, low-rise retail storefronts, and industrial/precast warehouses — with zero extra draw calls or textures.
+- Inherit mapped Overture/OSM building classes onto untagged Edmonton and Calgary municipal solids and bump `CTX_VERSION = 27`.
+
 ## v2.6.0 — Edmonton landmarks (Stantec Tower, City Hall, Muttart Conservatory, Commonwealth Stadium)
 
 - Rebuild Stantec Tower's Realistic crown (`edm-40212-0`) as a compact 35-triangle stepped parapet matching 2025 lidar heights (down from 666 triangles) and add the 125–131 m mechanical sky-break and bright crown glazing.

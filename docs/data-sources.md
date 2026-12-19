@@ -127,3 +127,7 @@ For detailed Japanese sites, the viewer can use the [Geospatial Information Auth
 - [VersaTiles Shortbread](https://tiles.versatiles.org/tiles/osm/tiles.json) provides a worldwide fallback when both primary tiles lack a building layer. This is a separate delivery path for [OpenStreetMap](https://www.openstreetmap.org/copyright) data under ODbL 1.0. Coverage can overlap existing sources. The viewer skips building parts and hidden or elevated footprints in this fallback.
 - [NYC Building Footprints](https://data.cityofnewyork.us/d/5zhs-2jue) supplies up to 1,500 outlines per request in New York City for frames up to 2.5 km or streamed neighbourhoods. The [city metadata](https://github.com/CityOfNewYork/nyc-geo-metadata/blob/master/Metadata/Metadata_BuildingFootprints.md) defines HEIGHT_ROOF in feet above ground. The viewer converts positive heights to metres and skips placeholder records. These footprints fill gaps after municipal meshes and Overture. Partial results can occur at bounding boxes, the query limit or during outages.
 - The Eiffel Tower is an illustrative lattice model with a nominal 330 m height and observation floors at approximately 57.6, 115.7 and 276.1 m. See [the tower operator’s figures](https://www.toureiffel.paris/en/the-monument/key-figures). The steelwork and deck shapes are estimates.
+
+## Source evaluation (v2.7)
+
+See [CityGML, PLATEAU and street imagery evaluation](sources-v2.7.md) for licensing, datum and static-hosting findings across Montreal, Toronto, Vancouver, 3DBAG, Japan PLATEAU and crowdsourced street imagery.
