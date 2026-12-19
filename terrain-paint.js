@@ -1,4 +1,4 @@
-import {matchesPipe} from './map-tools.js?v=3.4.0';
+import {matchesPipe} from './map-tools.js?v=3.5.0';
 
 const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c', cutline: '#e6dcc4', pipeRow: '#ead6b0', pipe: '#c9782c' };
 // Paint water, streams and roads (model coordinates) into a 2D context that already has the model-to-pixel transform.
@@ -45,9 +45,11 @@ export function paintLayers(t, show, L) {
   if(show.corridors || show.allPipes) lines([6],show.natural?'#d2bb8544':'#ead6b080');
   lines([6],'#433729',-17.8); lines([6],OV.pipe,-18.6);   // corridors, then the pipe centre line (1.4 m)
   if (show.natural && show.roads) {
-    lines([1], '#b6ac95', 1.8); lines([1], '#595d61');
+    lines([1], '#c2bcb0', 2.4);
+    lines([1], '#3b4046', 0.5);
+    lines([1], '#4a4f54');
     show.marking=true;
-    lines([1], '#ebd99a', 0, [4,6]);
+    lines([1], '#e6d59c', 0, [4,6]);
     show.marking=false;
   } else if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); }
   if (show.rails || show.allPipes) {

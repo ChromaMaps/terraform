@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.5.0 — Atmospheric depth, biome tree palettes and street/roof realism
+
+- Scale Realistic `FogExp2` aerial haze (`fogDensity()` in `lighting.js`) by site span and regional mode so wide 3–20 km valleys and mountain ranges gain soft horizon-matched atmospheric depth while tight urban frames remain crisp.
+- Add latitude- and elevation-aware natural tree tinting (`treeTint()` in `lighting.js`) shifting conifers toward deeper boreal/alpine spruce tones and leafy crowns toward cooler northern foliage at higher latitudes and elevations.
+- Sharpen Realistic road rendering (`terrain-paint.js`) with pale concrete sidewalk/curb shoulders, dark gutter edges and darker weathered asphalt, and add subtle gravel/membrane texture variation to flat roofs in `facade-material.js`.
+
 ## v3.4.0 — 3D model export (STL, GLB) and shareable 3D camera links
 
 - Add lazy-loaded binary **STL export** (`export-model.js`) via Three.js `STLExporter`: 150 mm-wide Z-up watertight solid plinth + terrain, buildings, landmarks and bridges ready for 3D-printing slicers.

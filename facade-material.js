@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=3.4.0';
+import {noise} from './surface-noise.js?v=3.5.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -75,7 +75,8 @@ export function buildingMaterial() {
             arenaRough=mix(.16,.45,frame);
           }
           if(kind==15. && sloped) roof=vec3(.47,.52,.55);
-          diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6));
+          float gravel=!sloped ? (grain(q*.46)-.5)*.08*detail : 0.;
+          diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6)+gravel);
         }
       } else {
         bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.) || kind==17. || kind==20.;
