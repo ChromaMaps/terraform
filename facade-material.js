@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=4.1.0';
+import {noise} from './surface-noise.js?v=4.2.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
@@ -36,9 +36,12 @@ export function buildingMaterial() {
         bool sloped=upFace<.975;
         vec2 spacing=sloped ? vec2(.82,4.) : vec2(3.2,6.);
         vec2 tile=q/spacing;
-        vec2 footprint=max(fwidth(tile),vec2(.001));
+        vec2 footprint=max(fwidth(tile)*pixelScale,vec2(.001));
         vec2 edge=abs(fract(tile+.5)-.5);
         vec2 seam=(1.-smoothstep(vec2(.0),footprint,edge))*(1.-smoothstep(.06,.48,footprint));
+        // Roofs have constant facadeUV, so filter roof grain from world XZ derivatives.
+        float roofPx=length(fwidth(q))*pixelScale;
+        float roofDetail=1.-smoothstep(.22,1.45,roofPx);
         float wear=grain(q*.13+tone*10.);
         vec3 roof=dot(rc,vec3(.333))>.96 ? mix(vec3(.18,.19,.205),vec3(.44,.41,.37),tone) : rc;
         if(kind==8. && sloped) roof=vec3(.11,.29,.24);
@@ -75,8 +78,8 @@ export function buildingMaterial() {
             arenaRough=mix(.16,.45,frame);
           }
           if(kind==15. && sloped) roof=vec3(.47,.52,.55);
-          float gravel=!sloped ? (grain(q*.46)-.5)*.08*detail : 0.;
-          diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.07*detail*grain(q*1.6)+gravel);
+          float gravel=!sloped ? (grain(q*.46)-.5)*.06*roofDetail : 0.;
+          diffuseColor.rgb=roof*(.87+.19*wear-.17*max(seam.x,seam.y)+.06*roofDetail*grain(q*1.6)+gravel);
         }
       } else {
         bool curtain=kind==16. || kind==2. || kind==4. || kind==5. || (kind>=10. && kind<=12.) || kind==17. || kind==20.;

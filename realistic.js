@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.1.0';
+import {noise} from './surface-noise.js?v=4.2.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -49,13 +49,16 @@ export function groundMaterial() {
         float waterMask=step(layer.r+.09,layer.b)*step(layer.g+.015,layer.b);
         float wet=waterMask*smoothstep(.15,.72,layer.a);
         float bankEdge=waterMask*layer.a*(1.-wet);
-        float nearMix=1.-smoothstep(300.,1400.,length(vViewPosition));
-        float fine=nearMix>0. || wet>0. ? grain(p*1.9) : .5;
+        float groundPx=max(length(fwidth(p)),.001);
+        float fineAA=1.-smoothstep(.18,.75,groundPx);
+        float rippleAA=1.-smoothstep(.25,1.2,groundPx);
+        float nearMix=(1.-smoothstep(300.,1400.,length(vViewPosition)))*fineAA;
+        float fine=nearMix>0. || (wet>0. && rippleAA>0.) ? grain(p*1.9) : .5;
         vec3 baseColour=mix(soil,layer.rgb,layer.a);
         baseColour*=mix(1.,.76,bankEdge);
-        baseColour*=sky*(.87+.17*patches+.15*(fine-.5)*nearMix);
+        baseColour*=sky*(.87+.17*patches+.08*(fine-.5)*nearMix);
         float waves=wet>0. ? grain(vec2(p.x*1.3,p.y*.38)+patches*2.8) : .5;
-        float ripple=wet>0. ? grain(vec2(p.x*3.6-p.y*.8,p.y*2.4+p.x*.6)) : .5;
+        float ripple=wet>0. && rippleAA>0. ? mix(.5,grain(vec2(p.x*3.6-p.y*.8,p.y*2.4+p.x*.6)),rippleAA) : .5;
         vec3 deepWater=mix(vec3(.020,.088,.118),vec3(.048,.165,.205),.35+.45*waves);
         diffuseColor.rgb=mix(baseColour,deepWater,wet);`)
       .replace('#include <roughnessmap_fragment>',`
@@ -63,8 +66,7 @@ export function groundMaterial() {
         roughnessFactor=mix(roughnessFactor,.10+.10*waves,wet);`)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        vec3 geometric=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-        normal=normalize(mix(normal,geometric,.17*nearMix)+vec3((waves-.5)*.11+(ripple-.5)*.06,(fine-.5)*.08,0.)*wet);`)
+        normal=normalize(normal+vec3((waves-.5)*.09+(ripple-.5)*.05,(fine-.5)*.05*rippleAA,0.)*wet);`)
       .replace('#include <opaque_fragment>',`
         // Live sky reflection, Schlick Fresnel and directional sun glint on water surfaces.
         if (reflectSky && wet>.01) {
@@ -88,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.1.0';
+export {buildingMaterial} from './facade-material.js?v=4.2.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -779,6 +781,138 @@ export function landmarkDetail(site) {
     }
     // Luminous brushed-aluminum crown spire capping the top 30 m.
     add(new THREE.ConeGeometry(4.2, 30, 4).rotateY(Math.PI / 4), 0, 245, 0, alu, STEEL);
+  } else if (site.key === 'sydney_opera') {
+    // Sydney Opera House: stepped pink-granite Bennelong Point podium & billowing white ceramic shell vaults.
+    const granite = 0xc9b4a0, shell = 0xeeeae1, glass = 0x2a3b44, bearing = -0.18;
+    const rot = g => g.rotateY(bearing);
+    // Broad stepped podium & forecourt stairs.
+    add(rot(new THREE.BoxGeometry(106, 9, 150).translate(0, 4.5, 0)), 0, 0, 0, granite);
+    add(rot(new THREE.BoxGeometry(114, 4, 40).translate(0, 2, 78)), 0, 0, 0, granite);
+    // Helper: soaring curved sail vault shaped from a half-cone pitched forward.
+    const sail = (w, h, d, sx, sy, sz, rx, ry) => {
+      const g = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI, 0, Math.PI * 0.56);
+      g.scale(w, h, d);
+      g.rotateX(rx);
+      g.rotateY(ry);
+      return g.translate(sx, sy, sz);
+    };
+    // Concert Hall shell cluster (west side, tallest peak ~65 m).
+    for (const [w, h, d, z, rx] of [[24, 52, 22, -26, -0.34], [22, 46, 20, -4, -0.30], [18, 36, 17, 16, -0.26], [14, 24, 14, 32, -0.20]]) {
+      add(rot(sail(w, h, d, -22, 9, z, rx, 0)), 0, 0, 0, shell);
+      add(rot(new THREE.BoxGeometry(w * 1.1, h * 0.32, 2.2).translate(-22, 9 + h * 0.16, z + d * 0.32)), 0, 0, 0, glass, GLASS);
+    }
+    // Joan Sutherland Theatre shell cluster (east side, peak ~55 m).
+    for (const [w, h, d, z, rx] of [[21, 44, 20, -22, -0.34], [19, 39, 18, -2, -0.28], [15, 29, 15, 16, -0.24], [12, 20, 12, 30, -0.20]]) {
+      add(rot(sail(w, h, d, 24, 9, z, rx, 0)), 0, 0, 0, shell);
+      add(rot(new THREE.BoxGeometry(w * 1.1, h * 0.32, 2.2).translate(24, 9 + h * 0.16, z + d * 0.32)), 0, 0, 0, glass, GLASS);
+    }
+    // Bennelong Restaurant pavilion (SW forecourt).
+    add(rot(sail(14, 21, 14, -36, 9, 46, 0.25, Math.PI)), 0, 0, 0, shell);
+  } else if (site.key === 'sydney_harbour') {
+    // Sydney Harbour Bridge: iconic 503 m steel through-arch, twin granite pylons (89 m) & deck (134 m peak).
+    const steel = 0x6f7a82, stone = 0xb8b2a6, deckCol = 0x4b5156, bearing = -0.33;
+    const rot = g => g.rotateY(bearing);
+    const span = 500, deckY = 49, archRise = 85, halfW = 24;
+    // Main road/rail deck running along local Z.
+    add(rot(new THREE.BoxGeometry(halfW * 2, 4.5, span + 140).translate(0, deckY, 0)), 0, 0, 0, deckCol, STEEL);
+    // Four iconic grey granite pylons framing the main arch.
+    for (const sz of [-1, 1]) {
+      for (const sx of [-1, 1]) {
+        add(rot(new THREE.BoxGeometry(16, 89, 26).translate(sx * (halfW + 3), 44.5, sz * (span / 2 + 12))), 0, 0, 0, stone);
+      }
+      add(rot(new THREE.BoxGeometry(halfW * 2 + 22, 12, 22).translate(0, deckY + 12, sz * (span / 2 + 12))), 0, 0, 0, stone);
+    }
+    // Parabolic lower & upper steel arch chords + cross-bracing + vertical deck hangers.
+    const strut = (ax, ay, az, bx, by, bz, r, c) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r, len, 6);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(rot(g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), 0, 0, 0, c, STEEL);
+    };
+    const N = 16;
+    for (const sx of [-1, 1]) {
+      const x = sx * (halfW - 1.5);
+      for (let i = 0; i < N; i++) {
+        const t0 = -1 + 2 * i / N, t1 = -1 + 2 * (i + 1) / N;
+        const z0 = t0 * (span / 2), z1 = t1 * (span / 2);
+        const y0 = 14 + (archRise + deckY - 14 - 22) * (1 - t0 * t0);
+        const y1 = 14 + (archRise + deckY - 14 - 22) * (1 - t1 * t1);
+        const d0 = 26 - 12 * (1 - t0 * t0), d1 = 26 - 12 * (1 - t1 * t1);
+        strut(x, y0, z0, x, y1, z1, 1.9, steel);
+        strut(x, y0 + d0, z0, x, y1 + d1, z1, 1.9, steel);
+        strut(x, y0, z0, x, y0 + d0, z0, 1.2, steel);
+        strut(x, y0, z0, x, y1 + d1, z1, 1.0, steel);
+        if (y0 > deckY + 2 && i > 0 && i < N) strut(x, deckY + 2, z0, x, y0, z0, 0.7, steel);
+      }
+    }
+    // Cross braces between the two arch ribs.
+    for (let i = 1; i < N; i++) {
+      const t = -1 + 2 * i / N, z = t * (span / 2);
+      const y = 14 + (archRise + deckY - 14 - 22) * (1 - t * t);
+      const d = 26 - 12 * (1 - t * t);
+      if (y + d > deckY + 14) strut(-halfW + 1.5, y + d, z, halfW - 1.5, y + d, z, 1.0, steel);
+    }
+  } else if (site.key === 'tokyo_tower') {
+    // Tokyo Tower: 333 m international-orange & white tapered lattice tower with Main & Top Decks.
+    const orange = 0xd94326, white = 0xf0f1f0, glass = 0x26485c;
+    // FootTown 4-storey base podium.
+    add(new THREE.BoxGeometry(58, 18, 58), 0, 9, 0, white);
+    // Alternating orange & white tapered 4-leg truss bands up to 285 m.
+    const bands = [[0, 48, 46, 30, white], [48, 98, 30, 20, orange], [98, 146, 20, 13.5, white],
+      [146, 198, 13.5, 9.5, orange], [198, 246, 9.5, 6.2, white], [246, 285, 6.2, 3.6, orange]];
+    const strut = (ax, ay, az, bx, by, bz, r, c) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.CylinderGeometry(r, r * 1.05, len, 6);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+      add(g, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, c, STEEL);
+    };
+    for (const [y0, y1, r0, r1, col] of bands) {
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + k * Math.PI / 2, na = Math.PI / 4 + ((k + 1) % 4) * Math.PI / 2;
+        const ax = Math.cos(a) * r0, az = Math.sin(a) * r0;
+        const bx = Math.cos(a) * r1, bz = Math.sin(a) * r1;
+        const nx0 = Math.cos(na) * r0, nz0 = Math.sin(na) * r0;
+        const nx1 = Math.cos(na) * r1, nz1 = Math.sin(na) * r1;
+        strut(ax, y0, az, bx, y1, bz, y0 < 150 ? 1.5 : 0.9, col);
+        strut(bx, y1, bz, nx1, y1, nz1, 0.8, col);
+        strut(ax, y0, az, nx1, y1, nz1, 0.65, col);
+        strut(nx0, y0, nz0, bx, y1, bz, 0.65, col);
+      }
+    }
+    // Central elevator core.
+    add(new THREE.CylinderGeometry(3.2, 4.2, 150, 8), 0, 75, 0, orange, STEEL);
+    // Main Deck (150 m) & Top Deck (250 m).
+    add(new THREE.BoxGeometry(26, 12, 26), 0, 150, 0, white);
+    add(new THREE.BoxGeometry(27, 5, 27), 0, 150, 0, glass, GLASS);
+    add(new THREE.BoxGeometry(15, 10, 15), 0, 250, 0, white);
+    add(new THREE.BoxGeometry(15.6, 4.2, 15.6), 0, 250, 0, glass, GLASS);
+    // Upper antenna spire (285–333 m).
+    add(new THREE.CylinderGeometry(0.45, 2.2, 48, 8), 0, 309, 0, white, STEEL);
+    add(new THREE.CylinderGeometry(0.4, 1.3, 18, 8), 0, 322, 0, orange, STEEL);
+  } else if (site.key === 'tokyo_skytree') {
+    // Tokyo Skytree: 634 m sleek white/pale-blue tapered steel tower with Tembo Deck (350 m) & Galleria (450 m).
+    const body = 0xdce4eb, accent = 0xb8c8d6, glass = 0x26485b, steel = 0xc5ced6;
+    // Broad triangular podium base transitioning into circular upper shaft.
+    add(new THREE.CylinderGeometry(28, 39, 95, 3), 0, 47.5, 0, body, STEEL);
+    add(new THREE.CylinderGeometry(21, 29, 125, 6), 0, 157.5, 0, body, STEEL);
+    add(new THREE.CylinderGeometry(14.5, 21.5, 130, 12), 0, 285, 0, body, STEEL);
+    add(new THREE.CylinderGeometry(11.5, 14.5, 145, 20), 0, 422.5, 0, body, STEEL);
+    // Diagonal exo-skeleton ribs on lower shaft.
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      const g = new THREE.CylinderGeometry(0.75, 1.35, 350, 5);
+      add(g, Math.cos(a) * 19.5, 175, Math.sin(a) * 19.5, accent, STEEL);
+    }
+    // Tembo Deck (350 m).
+    add(new THREE.CylinderGeometry(24, 18, 22, 24), 0, 350, 0, body, STEEL);
+    add(new THREE.CylinderGeometry(24.4, 24.4, 10, 24), 0, 351, 0, glass, GLASS);
+    add(new THREE.CylinderGeometry(17, 23.5, 10, 24), 0, 365, 0, accent, STEEL);
+    // Tembo Galleria (450 m).
+    add(new THREE.CylinderGeometry(17.5, 15.5, 15, 24), 0, 450, 0, glass, GLASS);
+    add(new THREE.CylinderGeometry(14.5, 17.8, 6, 24), 0, 459, 0, body, STEEL);
+    // Sleek broadcasting spire (495–634 m).
+    add(new THREE.CylinderGeometry(3.8, 7.2, 75, 16), 0, 532.5, 0, steel, STEEL);
+    add(new THREE.CylinderGeometry(1.1, 3.2, 64, 12), 0, 602, 0, body, STEEL);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

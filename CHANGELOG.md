@@ -1,5 +1,17 @@
 # Changelog
 
+## v4.2.0 — Phase 4 global landmarks & zoom texture anti-aliasing fix
+
+- Fix zoom-dependent ground & roof texture shimmering/faceting:
+  - Add world-XZ derivative filtering (`roofDetail`) to flat/sloped roof grain and gravel in `facade-material.js` (flat roofs previously had constant `facadeUV` so `fwidth(p) == 0` kept noise at full contrast at all distances) and scale roof seam `fwidth` by `pixelScale`.
+  - Add `fwidth(p)` anti-aliasing to ground micro-grain and water ripples in `realistic.js` and remove the harsh faceted `geometric` triangle normal mix on close zoom.
+  - Tighten `parliament_ott` suppression in `context-core.js` (`< 28 m`) to remove the overlapping Peace Tower footprint poking through the roof.
+- Add four Phase 4 global Realistic landmarks and search presets (`CTX_VERSION = 36`, mapped footprints preserved in Model view):
+  - **Sydney Opera House** (`sydney_opera`, 65 m): stepped pink-granite Bennelong Point podium, Concert Hall & Joan Sutherland Theatre white shell clusters and Bennelong pavilion.
+  - **Sydney Harbour Bridge** (`sydney_harbour`, 134 m): 500 m parabolic steel through-arch, cross-bracing, vertical hangers, road deck and four 89 m granite pylons.
+  - **Tokyo Tower** (`tokyo_tower`, 333 m): alternating international-orange & white 4-leg tapered lattice tower, FootTown base, Main & Top Decks and spire; suppresses overlapping generic OSM tower/mast placeholders within 35 m.
+  - **Tokyo Skytree** (`tokyo_skytree`, 634 m): pale-blue/white tapered steel tower transitioning from triangular base to cylindrical shaft, Tembo Deck (350 m), Tembo Galleria (450 m) and spire; suppresses overlapping generic OSM tower/mast placeholders within 35 m.
+
 ## v4.1.0 — Phase 3 Czechia ČÚZK DMP OK 0.5 m DSM expansion and global audit
 
 - Add **Czechia** `ČÚZK DMP OK` (`dmp`, 0.5 m ArcGIS ImageServer `exportImage` float32 GeoTIFF, EPSG:3857, CC BY 4.0) with automatic `dmp1g` (2 m lidar) fallback, bringing open DSM coverage to **10 countries/regions** with zero API keys, parallel prefetch and `+ DSM` coverage badge.
