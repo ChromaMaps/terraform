@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.9.0 — Modular `landmarks/` folder split
+
+- Split `landmarkDetail()` out of `realistic.js` (**1,436 → 241 lines**) into regional zero-build ES modules under `landmarks/`:
+  - `landmarks/helpers.js` (60 lines): shared `GLASS`, `STEEL`, `TURF`, `signMesh()`, `clockDialMat()`.
+  - `landmarks/index.js` (10 lines): `buildLandmark()` dispatcher.
+  - `landmarks/na.js` (585 lines): 16 North America landmarks.
+  - `landmarks/eu.js` (348 lines): 10 Europe landmarks.
+  - `landmarks/apac.js` (235 lines): 6 Asia-Pacific landmarks.
+- Update `tests/audit-checks.mjs` to assert 40-landmark parity across `landmarks/*`. Zero breaking changes to public exports or GitHub Pages URLs.
+
 ## v4.8.0 — Procedural landmark signage & Roman-numeral clock dials (Batch 1)
 
 - Add shared `signMesh()` and `clockDialMat()` `CanvasTexture` helpers in `realistic.js` (zero external images) and dispose decal textures cleanly in `viewer3d.js` `disposeDetails()`.

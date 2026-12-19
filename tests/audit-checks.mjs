@@ -6,8 +6,8 @@ import {paintLayers} from '../terrain-paint.js';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
-test('all 40 landmarks stay registered across realistic, viewer3d, building-mesh and context-core', () => {
-  const rl = read('realistic.js');
+test('all 40 landmarks stay registered across landmarks/*, viewer3d, building-mesh and context-core', () => {
+  const rl = ['landmarks/na.js','landmarks/eu.js','landmarks/apac.js'].map(read).join('\n');
   const v3 = read('viewer3d.js');
   const bm = read('building-mesh.js');
   const cc = read('context-core.js');
@@ -16,7 +16,7 @@ test('all 40 landmarks stay registered across realistic, viewer3d, building-mesh
   assert.equal(landmarks.length, 40);
   for (const [key] of landmarks) {
     if (special.has(key)) continue;
-    assert.ok(rl.includes(`'${key}'`), `missing in realistic.js: ${key}`);
+    assert.ok(rl.includes(`'${key}'`), `missing in landmarks/*: ${key}`);
     if (key !== 'leg' && key !== 'globe') {
       assert.ok(v3.includes(`site.key==='${key}'`), `missing height in viewer3d.js: ${key}`);
       if (!bridges.has(key)) {
