@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=4.0.0';
-import * as TC from './terrain-core.js?v=4.0.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.0.0';
-import { bindPipes } from './map-tools.js?v=4.0.0';
-import { createViewer } from './viewer3d.js?v=4.0.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=4.0.0';
+import {regional,regionPlan} from './regional.js?v=4.1.0';
+import * as TC from './terrain-core.js?v=4.1.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.1.0';
+import { bindPipes } from './map-tools.js?v=4.1.0';
+import { createViewer } from './viewer3d.js?v=4.1.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=4.1.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=4.0.0';
+import { ChunkedSource } from './chunked-source.js?v=4.1.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -54,7 +54,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -312,7 +312,8 @@ $('q').addEventListener('keydown', async e => {
     'parliament hill':[45.42479,-75.69964,560],
     'chateau frontenac':[46.81131,-71.20505,540],
     'space needle':[47.62051,-122.34930,520],
-    'transamerica pyramid':[37.79519,-122.40279,540]
+    'transamerica pyramid':[37.79519,-122.40279,540],
+    'prague':[50.0870,14.4210,800]
   };
   if(Object.hasOwn(pilots,q.toLowerCase())) {
     const [lat,lon,size]=pilots[q.toLowerCase()];

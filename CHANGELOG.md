@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.1.0 — Phase 3 Czechia ČÚZK DMP OK 0.5 m DSM expansion and global audit
+
+- Add **Czechia** `ČÚZK DMP OK` (`dmp`, 0.5 m ArcGIS ImageServer `exportImage` float32 GeoTIFF, EPSG:3857, CC BY 4.0) with automatic `dmp1g` (2 m lidar) fallback, bringing open DSM coverage to **10 countries/regions** with zero API keys, parallel prefetch and `+ DSM` coverage badge.
+- Add `prague` search preset and document Phase 3 audit skips in [docs/data-sources.md](docs/data-sources.md) (remaining German states `403`/`404`/`500`, US city/county ImageServers `490`/not found/token required, Queensland `DEM_TimeSeries_AllUsers` DTM only).
+
 ## v4.0.0 — Phase 2 Canada capitals & Pacific Northwest landmarks
 
 - Add four North American Realistic landmarks and search presets (`CTX_VERSION = 35`, mapped footprints preserved in Model view):

@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=4.0.0';
-export {inCH,inNZ,inNL,inBE,inNRW,inNI,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=4.0.0';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=4.1.0';
+export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
+import {RequestCache} from './request-cache.js?v=4.1.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=4.0.0';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=4.0.0';
+import { Cog } from './cog-lite.js?v=4.1.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '4.0.0';
+export const VERSION = '4.1.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -278,6 +278,7 @@ function crsDef(epsg) {
   if (epsg === 25833) return '+proj=utm +zone=33 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
   if (epsg === 28992) return '+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs';
   if (epsg === 31370) return '+proj=lcc +lat_1=51.16666723333333 +lat_2=49.8333339 +lat_0=90 +lon_0=4.367486666666666 +x_0=150000.013 +y_0=5400088.438 +ellps=intl +towgs84=-106.8686,52.2978,-103.7239,0.3366,-0.457,1.8422,-1.2747 +units=m +no_defs';
+  if (epsg === 3857) return 'EPSG:3857';
   if (epsg === 3979) return 'EPSG:3979';
   return null;
 }
@@ -753,6 +754,13 @@ export async function buildSurface(g, { cell = Math.max(g.cell, 2), onStep = () 
       filled = await readCoverageGeoTiff('de_nrw', 25832, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
     } else if (kind === 'de_ni') {
       filled = await readCoverageGeoTiff('de_ni', 25832, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+    } else if (kind === 'cz') {
+      filled = await readCoverageGeoTiff('cz', 3857, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+      if (filled < len * 0.5) {
+        const fb = await readCoverageGeoTiff('cz_1g', 3857, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
+        if (fb && !filled) usedLabel = 'ČÚZK DMP 1G';
+        filled += fb;
+      }
     } else if (kind === 'fr') {
       filled = await readCoverageGeoTiff('fr', 2154, g.frame, g.nx, g.ny, g.cell, cell, dsm, prog).catch(() => 0);
       if (filled < len * 0.5) {
@@ -806,7 +814,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=4.0.0';
+export {hillshade} from './terrain-mesh.js?v=4.1.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -814,7 +822,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=4.0.0';
+export {meshArrays} from './terrain-mesh.js?v=4.1.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

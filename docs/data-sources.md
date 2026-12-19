@@ -133,6 +133,7 @@ Outside Canada, Mapterhorn aggregates 151 national bare-earth DTM sources across
 | Digitaal Vlaanderen | Belgium (Flanders & Brussels) | `DHMV II DSM` (`DHMVII_DSM_1m`) | 1 m | WCS 1.0.0 `https://geo.api.vlaanderen.be/DHMV/wcs`; float32 GeoTIFF, EPSG:31370 (TAW) | Flemish Open Data |
 | Geobasis NRW | Germany (North Rhine-Westphalia) | `DOM1` (`nw_dom`) | 1 m | WCS 2.0.1 `https://www.wcs.nrw.de/geobasis/wcs_nw_dom`; float32 GeoTIFF, EPSG:25832 (DHHN2016) | dl-de/zero-2-0 |
 | LGLN | Germany (Lower Saxony) | `DOM1` (`ni_dom1`) | 1 m | WCS 2.0.1 `https://opendata.geoservices.lgln.niedersachsen.de/dom_wcs` (STAC: `https://dom.stac.lgln.niedersachsen.de`); float32 GeoTIFF, EPSG:25832 (DHHN2016) | CC BY 4.0 |
+| ČÚZK | Czechia | `DMP OK` (`dmp`, fallback `dmp1g`) | 0.5 m | ArcGIS ImageServer `exportImage` `https://ags.cuzk.gov.cz/arcgis2/rest/services/dmp/ImageServer`; float32 GeoTIFF, EPSG:3857 (Bpv) | CC BY 4.0 |
 | IGN Géoplateforme | France | `LiDAR HD MNS` (with `HIGHRES.MNS` fallback) | 0.5 m | WMS-R `https://data.geopf.fr/wms-r/wms`; float32 GeoTIFF, EPSG:2154 (IGN69) | Licence Ouverte 2.0 |
 | Kartverket | Norway | `NDH / NHM DOM` (`nhm_dom_topo_25833`) | 1 m | WCS 1.0.0 `https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833`; float32 GeoTIFF, EPSG:25833 (NN2000) | CC BY 4.0 |
 | LINZ | New Zealand | National LiDAR 1 m DSM | 1 m | S3 `https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193/`; LERC COG on NZTopo50 1:50k grid, EPSG:2193 (NZVD2016) | CC BY 4.0 (LINZ) |
@@ -141,6 +142,8 @@ Outside Canada, Mapterhorn aggregates 151 national bare-earth DTM sources across
 Notes from the global audit (other open agencies checked for future expansion):
 - **England (Environment Agency / DEFRA 1 m DSM)**: Open OGL v3.0 WCS exists (`environment.data.gov.uk`), but imposes strict per-IP HTTP 429 rate limiting without CORS headers on errors, making direct browser queries unreliable without a COG mirror.
 - **Queensland (`DEM_TimeSeries_AllUsers`)**: Public CORS F32 ImageServer exists, but Brisbane coverage is bare-earth DTM rather than DSM. NSW/QLD/WA require tokens on other checked ImageServers.
+- **German states (Berlin, Brandenburg, Bavaria, Hamburg, Hesse, Thuringia, Schleswig-Holstein, Saxony-Anhalt, Bremen)**: Checked WCS endpoints returned `403`/`404`/`500` or lacked CORS/anonymous access.
+- **US cities/counties (NYC, King County, Cook County, Portland, SF)**: Checked ImageServers returned `490`, `Service not found`, `Token Required`, or timed out. USGS 3DEP (`3DEPElevation`) is bare-earth 1 m DTM only.
 - **Finland (NLS)**, **Denmark (Dataforsyningen)** & **Poland (Geoportal NMPT)**: Require API keys or authentication (`401`) for direct WCS access.
 - **Estonia (Maa-amet)**: Public CORS WCS currently exposes `dsm-5` (5 m) rather than 1 m building-scale DSM.
 - **USA (USGS 3DEP)**: Bare-earth 1 m DTM COGs are already active directly from `prd-tnm`; 3DEP DSMs are not uniformly published as a national COG mosaic.

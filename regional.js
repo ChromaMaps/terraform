@@ -33,6 +33,7 @@ export const inNRW=f=>f.lat>=50.3 && f.lat<=52.55 && f.lon>=5.85 && f.lon<=9.5;
 export const inNI=f=>f.lat>=51.3 && f.lat<=53.9 && f.lon>=6.65 && f.lon<=11.6;
 export const inFR=f=>f.lat>=41.3 && f.lat<=51.1 && f.lon>=-5.2 && f.lon<=9.6;
 export const inNO=f=>f.lat>=57.9 && f.lat<=71.2 && f.lon>=4.5 && f.lon<=31.2;
+export const inCZ=f=>f.lat>=48.55 && f.lat<=51.06 && f.lon>=12.09 && f.lon<=18.87;
 // Ordered DSM provider keys for a frame; smaller national/state extents come before France so border sites try them first.
 export function dsmCandidates(f) {
   if(!f) return [];
@@ -43,6 +44,7 @@ export function dsmCandidates(f) {
   if(inNI(f) && (f.lat>52.5 || f.lon>9.4)) out.push('de_ni');
   if(inNRW(f)) out.push('de_nrw');
   if(inNI(f) && !out.includes('de_ni')) out.push('de_ni');
+  if(inCZ(f)) out.push('cz');
   if(inFR(f)) out.push('fr');
   if(inNO(f)) out.push('no');
   if(inNZ(f)) out.push('nz');
@@ -54,11 +56,12 @@ export const DSM_LABELS={
   be:'Digitaal Vlaanderen DHMV II',
   de_nrw:'Geobasis NRW DOM1',
   de_ni:'LGLN Niedersachsen DOM1',
+  cz:'ČÚZK DMP OK 0.5 m',
   fr:'IGN LiDAR HD MNS',
   no:'Kartverket NHM DOM',
   nz:'LINZ 1 m DSM',
 };
-export const DSM_RES={ch:0.5,nl:0.5,be:1,de_nrw:1,de_ni:1,fr:0.5,no:1,nz:1};
+export const DSM_RES={ch:0.5,nl:0.5,be:1,de_nrw:1,de_ni:1,cz:0.5,fr:0.5,no:1,nz:1};
 export function dsmCoverage(f,hasNRCan=false) {
   if(hasNRCan) return {dsm:'NRCan HRDEM',dsmRes:null};
   const c=dsmCandidates(f);
@@ -74,6 +77,10 @@ export function wcsDsmUrl(kind,box,w,h) {
     return `https://www.wcs.nrw.de/geobasis/wcs_nw_dom?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=nw_dom&FORMAT=image/tiff&SUBSET=x(${x0},${x1})&SUBSET=y(${y0},${y1})&SCALESIZE=x(${w}),y(${h})`;
   if(kind==='de_ni')
     return `https://opendata.geoservices.lgln.niedersachsen.de/dom_wcs?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=ni_dom1&FORMAT=image/tiff&SUBSET=x(${x0},${x1})&SUBSET=y(${y0},${y1})&SCALESIZE=x(${w}),y(${h})`;
+  if(kind==='cz')
+    return `https://ags.cuzk.gov.cz/arcgis2/rest/services/dmp/ImageServer/exportImage?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=tiff&pixelType=F32&f=image`;
+  if(kind==='cz_1g')
+    return `https://ags.cuzk.gov.cz/arcgis2/rest/services/dmp1g/ImageServer/exportImage?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=tiff&pixelType=F32&f=image`;
   if(kind==='fr')
     return `https://data.geopf.fr/wms-r/wms?service=WMS&version=1.3.0&request=GetMap&layers=IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&styles=&crs=EPSG:2154&bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}&format=image/geotiff`;
   if(kind==='fr_hi')
