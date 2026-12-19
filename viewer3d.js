@@ -1,25 +1,25 @@
-import {locator} from './explore.js?v=2.8.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=2.8.0';
-import {bridgeOffsets} from './infrastructure.js?v=2.8.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.8.0';
-import {regional} from './regional.js?v=2.8.0';
-import {daylight} from './lighting.js?v=2.8.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.8.0';
-import {roofColourOf,exg} from './roof-colour.js?v=2.8.0';
-import {buildingBatches} from './building-batches.js?v=2.8.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.8.0';
-import {renderBudget,motionScale} from './render-budget.js?v=2.8.0';
-import {buildingGeometry} from './building-mesh.js?v=2.8.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.8.0';
-import {paintLayers} from './terrain-paint.js?v=2.8.0';
-import { coasters, removeKit } from './structures.js?v=2.8.0';
-import { profile } from './profiles.js?v=2.8.0';
-import { projectRoutes } from './rides.js?v=2.8.0';
-import {makeBridges} from './bridge-mesh.js?v=2.8.0';
-import {collectTrees} from './tree-placement.js?v=2.8.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.8.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.8.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.8.0';
+import {locator} from './explore.js?v=2.9.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=2.9.0';
+import {bridgeOffsets} from './infrastructure.js?v=2.9.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=2.9.0';
+import {regional} from './regional.js?v=2.9.0';
+import {daylight} from './lighting.js?v=2.9.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=2.9.0';
+import {roofColourOf,exg} from './roof-colour.js?v=2.9.0';
+import {buildingBatches} from './building-batches.js?v=2.9.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=2.9.0';
+import {renderBudget,motionScale} from './render-budget.js?v=2.9.0';
+import {buildingGeometry} from './building-mesh.js?v=2.9.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=2.9.0';
+import {paintLayers} from './terrain-paint.js?v=2.9.0';
+import { coasters, removeKit } from './structures.js?v=2.9.0';
+import { profile } from './profiles.js?v=2.9.0';
+import { projectRoutes } from './rides.js?v=2.9.0';
+import {makeBridges} from './bridge-mesh.js?v=2.9.0';
+import {collectTrees} from './tree-placement.js?v=2.9.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=2.9.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings } from './realistic.js?v=2.9.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=2.9.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +30,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=2.8.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.8.0';
+import * as TC from './terrain-core.js?v=2.9.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=2.9.0';
 
 export function createViewer() {
   return (() => {
@@ -225,18 +225,22 @@ export function createViewer() {
     skyLight.intensity=light.fill;
     sun.shadow.bias=light.bias;
     sun.shadow.normalBias=light.normalBias;
+    sun.shadow.radius=real ? 2.2 : 1;
     facadeMat.userData.reflectSky.value=$('reflections').checked;
     facadeMat.userData.horizon.value.setHex(light.haze ?? 0xffffff);
+    facadeMat.userData.sunColor.value.setHex(light.sun);
     if (sun.shadow.mapSize.x !== resolution) {
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       sun.shadow.mapSize.set(resolution,resolution);
     }
-    scene.fog = real ? new THREE.FogExp2(light.haze,.078 / Math.max(S,800)) : null;
+    scene.fog = real ? new THREE.FogExp2(light.haze,.072 / Math.max(S,800)) : null;
     el.classList.toggle('real',real);
+    if (real) el.dataset.sky = preset; else delete el.dataset.sky;
     dirty = true;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+    facadeMat.userData.sunDir.value.copy(dir);
     sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
-    const c = sun.shadow.camera; c.left = c.bottom = -S * 0.8; c.right = c.top = S * 0.8; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
+    const c = sun.shadow.camera, half = S * 0.72; c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();
   }
 
   const terrainGeo = m => {

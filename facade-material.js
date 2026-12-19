@@ -1,24 +1,28 @@
 import * as THREE from 'three';
-import {noise} from './surface-noise.js?v=2.8.0';
+import {noise} from './surface-noise.js?v=2.9.0';
 
 export function buildingMaterial() {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.74});
   const uniforms=material.userData;
   uniforms.pixelScale={value:1};
   uniforms.reflectSky={value:true};
-  uniforms.horizon={value:new THREE.Color(0xe6ddd2)};
+  uniforms.horizon={value:new THREE.Color(0xe8d9c8)};
+  uniforms.sunDir={value:new THREE.Vector3(-.6,.45,.65).normalize()};
+  uniforms.sunColor={value:new THREE.Color(0xffd29d)};
   uniforms.arenaOrigin={value:new THREE.Vector2()};
   material.onBeforeCompile = sh => {
     sh.uniforms.pixelScale=uniforms.pixelScale;
     sh.uniforms.reflectSky=uniforms.reflectSky;
     sh.uniforms.horizon=uniforms.horizon;
+    sh.uniforms.sunDir=uniforms.sunDir;
+    sh.uniforms.sunColor=uniforms.sunColor;
     sh.uniforms.arenaOrigin=uniforms.arenaOrigin;
     const vary = 'varying vec3 rc, localPos, surfNormal; varying vec2 facadeUV; flat varying float kind, storey, tone;';
     sh.vertexShader = vary + 'attribute float finishTone; attribute vec3 rcol; attribute vec3 details;\n' + sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       tone=finishTone; rc=rcol; localPos=position; surfNormal=normal; kind=details.y; storey=details.z;
       facadeUV=vec2(dot(position.xz,vec2(normal.z,-normal.x)),details.x);`);
-    sh.fragmentShader = 'uniform float pixelScale; uniform bool reflectSky; uniform vec3 horizon; uniform vec2 arenaOrigin;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
+    sh.fragmentShader = 'uniform float pixelScale; uniform bool reflectSky; uniform vec3 horizon, sunDir, sunColor; uniform vec2 arenaOrigin;'+vary + noise + '\n' + sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=facadeUV;
       float upFace=abs(surfNormal.y);
@@ -336,18 +340,26 @@ export function buildingMaterial() {
         roughnessFactor=arenaRough>=0. ? arenaRough : mix(.84,.23,glass);`).replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>
         metalnessFactor=max(metalnessFactor,arenaMetal);`).replace('#include <opaque_fragment>',`
-        // A procedural environment sampled by world reflection direction.
-        float sheenRef=kind==7. ? max(glass,arenaMetal*.42) : glass;
+        // Procedural sky, horizon, urban bounce and directional sun glint reflections.
+        float sheenRef=kind==7. ? max(glass,arenaMetal*.45) : glass;
         if (reflectSky && sheenRef>.01) {
           vec3 eye=isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
-          vec3 rayDir=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-          float rim=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.);
-          float skyMix=smoothstep(-.62,.32,rayDir.y+.0017*facadeUV.y);
-          vec3 skyTint=mix(vec3(.075,.19,.31),horizon,1.-smoothstep(-.35,.62,rayDir.y));
-          float streak=grain(rayDir.xz*4.+vec2(localPos.x+localPos.z,localPos.y)*vec2(.012,.018));
-          vec3 reflected=mix(vec3(.032,.065,.093),skyTint,skyMix)*(.37+.47*streak);
-          float amt=glass>.01 ? glass*(.13+.44*rim) : arenaMetal*(.09+.24*rim);
-          outgoingLight=mix(outgoingLight,reflected,amt);
+          vec3 rayDir=normalize(inverseTransformDirection(reflect(-eye,normal),viewMatrix));
+          float ndotv=clamp(abs(dot(eye,normal)),0.,1.);
+          float fresnel=pow(1.-ndotv,4.);
+          float elev=rayDir.y+min(.18,.0014*facadeUV.y);
+          // Zenith blue -> bright horizon glow -> darker ground/city silhouette below horizon.
+          vec3 zenith=mix(vec3(.07,.20,.38),horizon,.24);
+          vec3 skyBand=mix(horizon*1.04,zenith,smoothstep(-.04,.58,elev));
+          vec3 groundCtx=mix(vec3(.038,.055,.075),horizon*.32,smoothstep(-.55,.02,elev));
+          float clouds=grain(rayDir.xz*3.6+vec2(localPos.x+localPos.z,localPos.y)*vec2(.010,.014));
+          vec3 reflected=mix(groundCtx,skyBand*(.82+.28*clouds),smoothstep(-.14,.10,elev));
+          // Crisp sun glint on glass, broader brushed-metal highlight on Rogers Place silver panels.
+          float sunAlign=max(dot(rayDir,sunDir),0.);
+          float glint=glass>.01 ? pow(sunAlign,52.)*.95+pow(sunAlign,10.)*.18 : pow(sunAlign,14.)*.34;
+          reflected+=sunColor*glint*smoothstep(-.05,.18,sunDir.y);
+          float amt=glass>.01 ? glass*(.16+.56*fresnel) : arenaMetal*(.10+.28*fresnel);
+          outgoingLight=mix(outgoingLight,reflected,clamp(amt,0.,.82));
         }
         #include <opaque_fragment>`);
   };

@@ -206,7 +206,10 @@ body:not(.mode3d) #chgPnl { display:none !important; }
 .pipeOptions select, #palette { border:1px solid var(--line); background:white; border-radius:9px; padding:6px; min-width:0; width:100%; font:13px var(--sans); color:var(--ink); margin:4px 0 10px; }
 .pipeOptions select:disabled, #palette:disabled { opacity:.5; }
 
-#view3d.real { background:linear-gradient(#aecadf,#f4eede 70%,#dce2df); }
+#view3d.real { background:linear-gradient(#8fb7da,#e9decf 68%,#d4dad7); }
+#view3d.real[data-sky="low"] { background:linear-gradient(#94badc,#dce5ec 66%,#cfd8df); }
+#view3d.real[data-sky="high"] { background:linear-gradient(#79aedc,#cbe0f2 68%,#d7e2ea); }
+#view3d.real[data-sky="warm"] { background:linear-gradient(#89b2d8,#ecdcc8 68%,#d6d9d5); }
 #realNote { position:fixed; bottom:82px; left:50%; transform:translateX(-50%); z-index:19; pointer-events:none; border-radius:16px; padding:5px 12px; background:#172934d9; color:white; font-size:12px; text-align:center; width:max-content; max-width:80vw; }
 body:not(.mode3d) #realNote { display:none; }
 #lightOptions { border-bottom:1px solid var(--line); margin-bottom:10px; padding-bottom:10px; }

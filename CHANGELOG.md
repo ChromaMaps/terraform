@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.9.0 — Glass reflections, shadows and daylight lighting
+
+- Upgrade Realistic glass and brushed-metal reflections with zenith, horizon and urban-context sky bands, Schlick Fresnel falloff and live sun-direction specular glints tracking both the Daylight preset and Light-from azimuth.
+- Rebalance Morning, Midday and Late afternoon lighting presets for richer sun-to-shadow contrast, sync the sky background gradient to the active preset, tighten shadow frustums (+23% texel density) and apply softer shadow filtering in Realistic view.
+
 ## v2.8.0 — Source evaluation (v2.7) and reusable architecture by building type
 
 - Document v2.7 evaluation of municipal CityGML (Montreal, Toronto, Vancouver, 3DBAG, NYC), Japan PLATEAU wards, and street-level imagery licensing/viability in [docs/sources-v2.7.md](docs/sources-v2.7.md).
