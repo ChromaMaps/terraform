@@ -389,3 +389,22 @@ body.exploring #cityHere {display:none}
  #cityHere {margin-left:2px}
  #locator {max-width:calc(100vw - 120px)}
 }
+
+/* 3D model loading screen overlay */
+#loadScreen { position:fixed; inset:0; z-index:45; display:flex; align-items:center; justify-content:center;
+  background:rgba(16,40,50,.56); backdrop-filter:blur(10px); transition:opacity .35s ease; }
+#loadScreen.hidden { display:none; }
+#loadScreen.fade { opacity:0; pointer-events:none; }
+.lsCard { width:min(320px,86vw); padding:22px 24px 18px; border-radius:20px; text-align:center;
+  background:#102832f2; color:#eef5f6; border:1px solid #ffffff2e; box-shadow:0 16px 48px #08182070; }
+.lsSpin { width:34px; height:34px; margin:0 auto 12px; border-radius:50%;
+  border:3px solid #ffffff2a; border-top-color:#8be9cf; animation:lsSpin .85s linear infinite; }
+@keyframes lsSpin { to { transform:rotate(360deg); } }
+.lsTitle { font-size:16px; font-weight:600; letter-spacing:-.01em; }
+.lsStage { font-size:12.5px; color:#c8dce0; margin:4px 0 14px; min-height:1.2em; }
+.lsBar { height:6px; border-radius:99px; background:#ffffff1f; overflow:hidden; }
+.lsBar i { display:block; height:100%; width:12%; border-radius:99px;
+  background:linear-gradient(90deg,#62d4b7,#aff1dc); transition:width .35s ease; }
+.lsSkip { margin-top:12px; background:none; border:1px solid #ffffff30; color:#d2e4e7;
+  font-size:11.5px; padding:5px 12px; border-radius:99px; cursor:pointer; }
+.lsSkip:hover { background:#ffffff14; }

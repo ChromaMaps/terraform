@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.7.0 — Rogers Place signage & 3D loading screen
+
+- Add crisp procedural **Rogers Place** exterior signage (`rogersPlaceSigns()` in `realistic.js`): bright red Rogers double-ring emblem and bold `ROGERS PLACE` lettering mapped onto north (105 Ave), west (104 St) and SW plaza (104 Ave) facades via transparent `CanvasTexture`, anchored directly to `arenaOrigin` with zero external images.
+- Add glassmorphic 3D **loading screen** (`#loadScreen` in `dev.html`, `styles.css`, `viewer3d.js`) with spinner, animated progress bar, live stage labels (terrain → buildings/roads → imagery → trees → ready), auto-dismiss safety timeout and manual **Show model** button.
+
 ## v4.6.0 — London & New York landmark pack (40 landmarks total)
 
 - Add three Realistic landmarks and search presets (`CTX_VERSION = 37`, mapped footprints preserved in Model view):
