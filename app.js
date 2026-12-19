@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=4.4.0';
-import * as TC from './terrain-core.js?v=4.4.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.4.0';
-import { bindPipes } from './map-tools.js?v=4.4.0';
-import { createViewer } from './viewer3d.js?v=4.4.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=4.4.0';
-import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.4.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=4.4.0';
+import {regional,regionPlan} from './regional.js?v=4.4.1';
+import * as TC from './terrain-core.js?v=4.4.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=4.4.1';
+import { bindPipes } from './map-tools.js?v=4.4.1';
+import { createViewer } from './viewer3d.js?v=4.4.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=4.4.1';
+import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.4.1/+esm';
+import { ChunkedSource } from './chunked-source.js?v=4.4.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -320,7 +320,10 @@ const matchPresets = q => {
   return SEARCH_PRESETS.filter(([name, , , , meta]) => {
     const hay = foldSearch(name + ' ' + meta);
     return terms.every(t => hay.includes(t));
-  }).sort((a, b) => foldSearch(a[0]).indexOf(terms[0]) - foldSearch(b[0]).indexOf(terms[0]) || a[0].length - b[0].length);
+  }).sort((a, b) => {
+    const ai = foldSearch(a[0]).indexOf(terms[0]), bi = foldSearch(b[0]).indexOf(terms[0]);
+    return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a[0].length - b[0].length;
+  });
 };
 function jumpPreset([name, lat, lon, size]) {
   $('q').value = name;
@@ -344,20 +347,19 @@ async function renderResults(q, fetchRemote) {
   const hits = q ? matchPresets(q).slice(0, 6) : SEARCH_PRESETS.slice(0, 6);
   const drawList = (remote = [], msg = '') => {
     box.innerHTML = '';
-    for (const p of hits) {
+    const addRow = (title, sub, onClick) => {
       const b = document.createElement('button'); b.type = 'button';
-      b.innerHTML = `${p[0]}<small>${p[4]}</small>`;
-      b.onclick = () => jumpPreset(p);
+      b.textContent = title;
+      const sm = document.createElement('small'); sm.textContent = sub;
+      b.appendChild(sm);
+      b.onclick = onClick;
       wireResultKeys(b);
       box.appendChild(b);
-    }
+    };
+    for (const p of hits) addRow(p[0], p[4], () => jumpPreset(p));
     for (const r of remote) {
       const [name, ...rest] = r.display_name.split(', ');
-      const b = document.createElement('button'); b.type = 'button';
-      b.innerHTML = `${name}<small>${rest.slice(0, 3).join(', ')}</small>`;
-      b.onclick = () => { $('q').value = name; goTo(+r.lat, +r.lon); };
-      wireResultKeys(b);
-      box.appendChild(b);
+      addRow(name, rest.slice(0, 3).join(', '), () => { $('q').value = name; goTo(+r.lat, +r.lon); });
     }
     if (msg) {
       const sm = document.createElement('small');

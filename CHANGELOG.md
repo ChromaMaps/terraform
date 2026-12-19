@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.4.1 — Audit polish: search ranking & XSS hygiene, nominal heights, fittings speed & tests
+
+- Fix search ranking in `app.js` so metadata-only matches (`indexOf === -1`) sort after name matches instead of above them.
+- Replace raw `innerHTML` with safe `textContent` DOM nodes for search results in `app.js`.
+- Label hardcoded landmark heights as `from: 'nominal'` instead of `'lidar'` in `viewer3d.js`.
+- Early-exit `fittings()` on `B.styles[i] !== 1` before computing polygon edges/centroids (`realistic.js`) and guard redundant landmark `clippingPlanes` / `castShadow` material writes in `viewer3d.js`.
+- Add `tests/audit-checks.mjs` covering 37-landmark cross-file parity and `roadStyle` overrides (`Model` / `Realistic` / `auto`).
+
 ## v4.4.0 — Landmark architecture review & upgrade pack (8 icons)
 
 - Upgrade 8 rough procedural Realistic landmarks in `realistic.js`:

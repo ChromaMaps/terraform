@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=4.4.0';
+import {noise} from './surface-noise.js?v=4.4.1';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -90,7 +90,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=4.4.0';
+export {buildingMaterial} from './facade-material.js?v=4.4.1';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -1075,19 +1075,15 @@ export function landmarkDetail(site) {
   return group;
 }
 
-// Close-range roof plant and balcony slabs are illustrative. Batch boxes into
+// Close-range balcony slabs are illustrative. Batch boxes into
 // one instanced draw call and retain true heights above the local base.
 export function fittings(B, hide, inside) {
   const parts=[];
   for (let i=0; i<B.base.length && parts.length<4500; i++) {
-    if (B.type[i]!==0 || B.height[i]<9 || B.landmark[i] || hide?.has(i)) continue;
-    let x=0,z=0,longest=0,edge;
+    if (B.type[i]!==0 || B.styles[i]!==1 || B.height[i]<9 || B.landmark[i] || hide?.has(i)) continue;
+    let longest=0,edge;
     const pts=[];
-    for (let j=B.starts[i];j<B.starts[i+1];j++) {
-      const a=B.pts[j*2], b=B.pts[j*2+1];
-      pts.push([a,b]); x+=a; z+=b;
-    }
-    x/=pts.length; z/=pts.length;
+    for (let j=B.starts[i];j<B.starts[i+1];j++) pts.push([B.pts[j*2],B.pts[j*2+1]]);
     for (let j=0;j<pts.length;j++) {
       const [a,b]=pts[j], [c,d]=pts[(j+1)%pts.length];
       const len=Math.hypot(c-a,d-b);
@@ -1095,7 +1091,6 @@ export function fittings(B, hide, inside) {
     }
     if (longest<10) continue;
     const h=B.height[i],base=B.base[i];
-    if (B.styles[i]!==1) continue;
     const [a,b,u,v]=edge, sign=inside(pts,a-v*.25,b+u*.25) ? -1 : 1;
     for(let y=3.15;y<h-2;y+=3.15)
       parts.push({base,x:a-sign*v*.54,z:b+sign*u*.54,y,w:4,d:1.36,t:.21,angle:-Math.atan2(v,u)});

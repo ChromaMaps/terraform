@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {landmarks} from '../building-data.js';
+import {paintLayers} from '../terrain-paint.js';
+
+const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+
+test('all 37 landmarks stay registered across realistic, viewer3d, building-mesh and context-core', () => {
+  const rl = read('realistic.js');
+  const v3 = read('viewer3d.js');
+  const bm = read('building-mesh.js');
+  const cc = read('context-core.js');
+  const special = new Set(['eiffel','calgary','cn','bow','brook','library','telus','arena']);
+  const bridges = new Set(['peace','lions_gate','sydney_harbour']);
+  assert.equal(landmarks.length, 37);
+  for (const [key] of landmarks) {
+    if (special.has(key)) continue;
+    assert.ok(rl.includes(`'${key}'`), `missing in realistic.js: ${key}`);
+    if (key !== 'leg' && key !== 'globe') {
+      assert.ok(v3.includes(`site.key==='${key}'`), `missing height in viewer3d.js: ${key}`);
+      if (!bridges.has(key)) {
+        assert.ok(cc.includes(`'${key}'`), `missing suppression in context-core.js: ${key}`);
+        assert.ok(bm.includes(`'${key}'`), `missing hide entry in building-mesh.js: ${key}`);
+      }
+    }
+  }
+});
+
+test('terrain-paint honours roadStyle override across Model and Realistic looks', () => {
+  const strokes = [];
+  const mockCtx = {
+    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {},
+    stroke() { strokes.push(this.strokeStyle); },
+    setLineDash() {}, getTransform: () => ({ a: 1 }),
+    fillStyle: '', strokeStyle: '', lineWidth: 0, lineCap: '', lineJoin: '',
+  };
+  const lines = { lp: new Int32Array([1]), lk: new Uint8Array([1]), lw: new Float32Array([8]), ls: new Int32Array([0, 2]), lv: new Float32Array([0, 0, 50, 0]) };
+  const run = show => { strokes.length = 0; paintLayers(mockCtx, show, lines); return [...strokes]; };
+
+  const modelAuto = run({ roads: true, natural: false, roadStyle: 'auto' });
+  assert.ok(modelAuto.includes('#8f989e') && !modelAuto.includes('#c2bcb0'));
+
+  const realAuto = run({ roads: true, natural: true, roadStyle: 'auto' });
+  assert.ok(realAuto.includes('#c2bcb0') && realAuto.includes('#e6d59c'));
+
+  const realForcedModel = run({ roads: true, natural: true, roadStyle: 'model' });
+  assert.ok(realForcedModel.includes('#8f989e') && !realForcedModel.includes('#c2bcb0'));
+
+  const modelForcedReal = run({ roads: true, natural: false, roadStyle: 'realistic' });
+  assert.ok(modelForcedReal.includes('#c2bcb0') && modelForcedReal.includes('#e6d59c'));
+});
