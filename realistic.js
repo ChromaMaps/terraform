@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=3.8.0';
+import {noise} from './surface-noise.js?v=3.9.0';
 
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -88,7 +88,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=3.8.0';
+export {buildingMaterial} from './facade-material.js?v=3.9.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {
@@ -574,6 +574,118 @@ export function landmarkDetail(site) {
         }
       }
     }
+  } else if (site.key === 'louvre_pyramid') {
+    // Louvre Pyramid (Cour Napoléon): main 35.4 m × 21.6 m glass pyramid + 3 flanking pyramids & reflecting pool.
+    const bearing = -0.43; // Cour Napoléon axis
+    const rot = g => g.rotateY(bearing);
+    const addPyr = (px, pz, w, h) => {
+      const r0 = w * 0.7071;
+      add(rot(new THREE.ConeGeometry(r0, h, 4).rotateY(Math.PI / 4).translate(px, h / 2, pz)), 0, 0, 0, 0x457c90, GLASS);
+      const ribLen = Math.hypot(w / 2, w / 2, h);
+      for (let c = 0; c < 4; c++) {
+        const sx = c % 2 ? 1 : -1, sz = c < 2 ? 1 : -1;
+        const rib = new THREE.CylinderGeometry(0.13, 0.17, ribLen, 4);
+        const dir = new THREE.Vector3(-sx * w / 2, h, -sz * w / 2).normalize();
+        rib.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)));
+        add(rot(rib.translate(px + sx * w / 4, h / 2, pz + sz * w / 4)), 0, 0, 0, 0xd4dbdf, STEEL);
+      }
+      for (let k = 1; k <= (w > 20 ? 5 : 2); k++) {
+        const rk = r0 * k / (w > 20 ? 6 : 3);
+        add(rot(new THREE.CylinderGeometry(rk, rk + 0.08, 0.1, 4, true).rotateY(Math.PI / 4).translate(px, h * (1 - k / (w > 20 ? 6 : 3)), pz)), 0, 0, 0, 0xd4dbdf, STEEL);
+      }
+    };
+    add(rot(new THREE.BoxGeometry(54, 0.4, 54).translate(0, 0.2, 0)), 0, 0, 0, 0x2b6275, GLASS);
+    add(rot(new THREE.BoxGeometry(36.8, 0.6, 36.8).translate(0, 0.3, 0)), 0, 0, 0, 0xd5d0c6);
+    addPyr(0, 0, 35.4, 21.6);
+    for (const [qx, qz] of [[-24, 24], [24, 24], [0, -28]]) addPyr(qx, qz, 9.5, 5.8);
+  } else if (site.key === 'arc_triomphe') {
+    // Arc de Triomphe (Paris): 50 m tall × 45 m wide × 22 m deep neoclassical limestone arch.
+    const stone = 0xd8d1c1, dark = 0xafa795, bearing = -0.46;
+    const rot = g => g.rotateY(bearing);
+    // Four main piers forming central vault (14.6 m wide) and flanking side arches.
+    for (const sx of [-14.8, 14.8]) {
+      add(rot(new THREE.BoxGeometry(15.2, 32, 22).translate(sx, 16, 0)), 0, 0, 0, stone);
+      add(rot(new THREE.BoxGeometry(15.8, 2.2, 22.8).translate(sx, 1, 0)), 0, 0, 0, dark);
+    }
+    // Central vault arch lintel, grand sculpted frieze, cornice & attic crown (32–50 m).
+    add(rot(new THREE.BoxGeometry(45, 7, 22).translate(0, 35.5, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(47.2, 2.4, 24.2).translate(0, 40.2, 0)), 0, 0, 0, dark);
+    add(rot(new THREE.BoxGeometry(45.6, 7.6, 22.6).translate(0, 45.2, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(46.8, 1.4, 23.8).translate(0, 49.5, 0)), 0, 0, 0, dark);
+    // Curved inner arch soffit segments spanning the central opening.
+    add(rot(new THREE.CylinderGeometry(7.3, 7.3, 22.1, 16, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 22, 0)), 0, 0, 0, dark);
+  } else if (site.key === 'notre_dame') {
+    // Notre-Dame de Paris: twin 69 m flat-topped Gothic west towers, nave/transept lead roofs & 96 m crossing spire.
+    const stone = 0xd2cbb8, dark = 0x9b9484, lead = 0x5d6469, glass = 0x264354, bearing = -0.38;
+    const rot = g => g.rotateY(bearing);
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Nave (W–E along local X), transept, east choir apse & crisp lead roofs.
+    add(rot(new THREE.BoxGeometry(108, 35, 32).translate(10, 17.5, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.BoxGeometry(110, 20, 42).translate(10, 10, 0)), 0, 0, 0, dark);
+    add(rot(new THREE.BoxGeometry(18, 35, 48).translate(14, 17.5, 0)), 0, 0, 0, stone);
+    add(rot(gable(108, 33, 13).rotateY(Math.PI / 2).translate(10, 35, 0)), 0, 0, 0, lead);
+    add(rot(gable(48, 19, 12).translate(14, 35, 0)), 0, 0, 0, lead);
+    add(rot(new THREE.CylinderGeometry(16, 17, 35, 12).translate(62, 17.5, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.ConeGeometry(17.2, 13, 12).translate(62, 41.5, 0)), 0, 0, 0, lead);
+    // Twin iconic 69 m flat-topped Gothic west bell towers + rose window.
+    add(rot(new THREE.BoxGeometry(20, 42, 42).translate(-48, 21, 0)), 0, 0, 0, stone);
+    add(rot(new THREE.CylinderGeometry(5.5, 5.5, 1.5, 16).rotateZ(Math.PI / 2).translate(-58.2, 24, 0)), 0, 0, 0, glass, GLASS);
+    for (const sz of [-14, 14]) {
+      add(rot(new THREE.BoxGeometry(16, 69, 14).translate(-48, 34.5, sz)), 0, 0, 0, stone);
+      add(rot(new THREE.BoxGeometry(16.8, 2.2, 14.8).translate(-48, 69, sz)), 0, 0, 0, dark);
+    }
+    // Slender reconstructed 96 m central crossing flèche spire.
+    add(rot(new THREE.CylinderGeometry(1.4, 2.8, 18, 8).translate(14, 56, 0)), 0, 0, 0, dark);
+    add(rot(new THREE.ConeGeometry(2.1, 31, 8).translate(14, 80.5, 0)), 0, 0, 0, lead);
+    // Flying buttress pinnacles along nave flanks.
+    for (let x = -28; x <= 50; x += 13) {
+      if (Math.abs(x - 14) < 10) continue;
+      for (const sz of [-20, 20]) {
+        add(rot(new THREE.BoxGeometry(1.8, 28, 3.8).translate(x, 14, sz)), 0, 0, 0, dark);
+        add(rot(new THREE.ConeGeometry(1.2, 6, 4).translate(x, 31, sz)), 0, 0, 0, stone);
+      }
+    }
+  } else if (site.key === 'grossmunster') {
+    // Grossmünster (Zurich): twin 62 m neo-Romanesque limestone towers with copper-green domed belfry caps.
+    const stone = 0xc9c3b4, dark = 0x9c9688, copper = 0x567f73, roof = 0x7d4c3f;
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    const bearing = -0.35;
+    const rot = g => g.rotateY(bearing);
+    add(rot(new THREE.BoxGeometry(58, 28, 28).translate(10, 14, 0)), 0, 0, 0, stone);
+    add(rot(gable(58, 29, 13).rotateY(Math.PI / 2).translate(10, 28, 0)), 0, 0, 0, roof);
+    add(rot(new THREE.BoxGeometry(20, 18, 24).translate(42, 9, 0)), 0, 0, 0, stone);
+    // Twin Karlsturm & Glockenturm towers (62 m).
+    for (const sz of [-11, 11]) {
+      add(rot(new THREE.BoxGeometry(11.5, 44, 11.5).translate(-22, 22, sz)), 0, 0, 0, stone);
+      add(rot(new THREE.BoxGeometry(12.2, 2, 12.2).translate(-22, 44, sz)), 0, 0, 0, dark);
+      add(rot(new THREE.CylinderGeometry(4.4, 5.2, 10, 8).translate(-22, 50, sz)), 0, 0, 0, stone);
+      add(rot(new THREE.SphereGeometry(4.6, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.35, 1).translate(-22, 55, sz)), 0, 0, 0, copper);
+      add(rot(new THREE.ConeGeometry(0.9, 5, 6).translate(-22, 62, sz)), 0, 0, 0, copper);
+    }
+  } else if (site.key === 'hanover_rathaus') {
+    // New Town Hall (Hanover): eclectic Wilhelmine sandstone palace with curved green-copper dome (97.7 m).
+    const stone = 0xcfc7b6, dark = 0x5c6268, copper = 0x4f7d70, gold = 0xc8a951;
+    // Main palace wings & corner pavilions.
+    add(new THREE.BoxGeometry(112, 26, 46), 0, 13, 0, stone);
+    add(new THREE.BoxGeometry(114, 10, 48), 0, 31, 0, dark); // slate mansard roof
+    for (const [cx, cz] of [[-54, -22], [54, -22], [-54, 22], [54, 22]]) {
+      add(new THREE.BoxGeometry(14, 34, 14), cx, 17, cz, stone);
+      add(new THREE.ConeGeometry(10.5, 14, 4).rotateY(Math.PI / 4), cx, 41, cz, dark);
+    }
+    // Central grand rotunda drum, curved copper dome & golden cupola lantern rising to 97.7 m.
+    add(new THREE.BoxGeometry(36, 42, 36), 0, 21, 0, stone);
+    add(new THREE.CylinderGeometry(16, 17.5, 18, 20), 0, 51, 0, stone);
+    add(new THREE.SphereGeometry(16.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.48, 1), 0, 60, 0, copper);
+    add(new THREE.CylinderGeometry(3.2, 4.0, 9, 12), 0, 86.5, 0, stone);
+    add(new THREE.ConeGeometry(3.4, 8, 12), 0, 94.5, 0, gold, STEEL);
   } else return null;
   for (const {color,matOpts,geos} of batches.values()) {
     const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({

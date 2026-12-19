@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=3.8.0';
-import * as TC from './terrain-core.js?v=3.8.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.8.0';
-import { bindPipes } from './map-tools.js?v=3.8.0';
-import { createViewer } from './viewer3d.js?v=3.8.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=3.8.0';
+import {regional,regionPlan} from './regional.js?v=3.9.0';
+import * as TC from './terrain-core.js?v=3.9.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=3.9.0';
+import { bindPipes } from './map-tools.js?v=3.9.0';
+import { createViewer } from './viewer3d.js?v=3.9.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=3.9.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=3.8.0';
+import { ChunkedSource } from './chunked-source.js?v=3.9.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -302,7 +302,13 @@ $('q').addEventListener('keydown', async e => {
     'atomium':[50.89517,4.34165,520],
     'sky tower':[ -36.84846,174.76218,520],
     'cologne cathedral':[50.94130,6.95814,520],
-    'lions gate bridge':[49.31504,-123.13895,950]
+    'lions gate bridge':[49.31504,-123.13895,950],
+    'louvre pyramid':[48.86099,2.33584,520],
+    'arc de triomphe':[48.87378,2.29504,520],
+    'notre-dame':[48.85294,2.35005,520],
+    'notre dame':[48.85294,2.35005,520],
+    'grossmunster':[47.37012,8.54391,520],
+    'new town hall hanover':[52.36722,9.73735,520]
   };
   if(Object.hasOwn(pilots,q.toLowerCase())) {
     const [lat,lon,size]=pilots[q.toLowerCase()];

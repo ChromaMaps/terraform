@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.9.0 — Phase 1 European 0.5–1 m DSM landmarks (Paris, Zurich, Hanover)
+
+- Add five Realistic landmarks sitting directly on Terraform's live European 0.5–1 m open lidar DSMs (`CTX_VERSION = 34`, mapped footprints preserved in Model view):
+  - **Louvre Pyramid** (`louvre_pyramid`, Paris, `IGN LiDAR HD MNS` 0.5 m): 35.4 × 21.6 m steel-ribbed glass pyramid, reflecting pool and three flanking pyramids in Cour Napoléon.
+  - **Arc de Triomphe** (`arc_triomphe`, Paris, `IGN LiDAR HD MNS` 0.5 m): 50 m neoclassical limestone arch with central vault, entablature frieze and attic crown centred in Place Charles de Gaulle.
+  - **Notre-Dame de Paris** (`notre_dame`, Paris, `IGN LiDAR HD MNS` 0.5 m): twin 69 m flat-topped Gothic west towers, rose window, flying buttresses, pitched lead roofs and 96 m crossing flèche spire.
+  - **Grossmünster** (`grossmunster`, Zurich, `swisstopo swissSURFACE3D` 0.5 m): twin 62 m neo-Romanesque limestone towers with copper-green domed belfry caps overlooking the Limmat.
+  - **New Town Hall Hanover** (`hanover_rathaus`, Hanover, `LGLN Niedersachsen DOM1` 1 m): Wilhelmine sandstone palace with corner pavilions, slate mansard roof, curved green-copper dome and golden lantern (97.7 m).
+
 ## v3.8.0 — Sky Tower cleanup, Cologne Cathedral and Lions Gate Bridge
 
 - Remove overlapping generic OSM lattice/mast placeholders within 35 m of Auckland Sky Tower (`sky_tower_ak`) in `context-core.js` so the custom 328 m spire renders cleanly.
