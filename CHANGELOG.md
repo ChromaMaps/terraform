@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.1.3 — LidarBC 1 m DEM for British Columbia (through the BC CORS proxy)
+
+- `terrain-core.js`: `BC_LIDAR_STAC`, `BC_PROXY`, `inBC()`, `bcProxied()` and `findBcLidarTiles()`. Tiles come from the STAC index `images.a11s.one` (collection `stac-elevation-bc`); 1 m tiles rank before the older 2 m BC Albers compilation, newest survey first, unknown dates last. Object-store URLs are rewritten through the proxy.
+- `checkCoverage()`: in BC, where NRCan HRDEM covers less than 95 % of the frame, estimates the LidarBC share from the tiles' outlines (no file reads) and returns level `bc`.
+- `buildGrid()`: reads LidarBC into the cells HRDEM left empty (the whole frame where HRDEM has nothing) before the 30 m fill. Source label `LidarBC 1 m`, or `HRDEM 1 m + LidarBC` when both are used; `grid.bcTiles` lists the files.
+- Projections: NAD83(CSRS) UTM (EPSG:3154–3160, 2955–2962) and BC Albers (EPSG:3005/3153) added to `crsDef()`. `readProjected()` accepts `{ href, epsg }`, so the catalogue's EPSG is used when a file has no GeoKey code.
+- `app.js`: coverage badge for LidarBC; Build estimate and High detail treat it as 1 m; map credit "LidarBC © Province of British Columbia (OGL – BC)". `docs/data-sources.md`: source row, projections, licence links.
+- Test: `tests/audit-checks.mjs` checks `inBC`, proxied URLs, projections and the licence credit (79 tests pass).
+- **LidarBC stays off until `BC_PROXY` holds the deployed worker URL.** The worker (`tools/bc-cors-proxy`) is not deployed yet.
+
 ## v5.1.1 — Match Lighting & shadows row to Layers panel style
 
 - Replace the `<details>` disclosure triangle on **Lighting & shadows** with the standard `.lg > .lrow` row (sun icon, pill toggle switch for `#allLookLight`, and circular `.exp` expand chevron) matching every other row in **Layers** (`dev.html`, `styles.css`).

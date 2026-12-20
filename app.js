@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.1.2';
-import * as TC from './terrain-core.js?v=5.1.2';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.1.2';
-import { bindPipes } from './map-tools.js?v=5.1.2';
-import { createViewer } from './viewer3d.js?v=5.1.2';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.1.2';
+import {regional,regionPlan} from './regional.js?v=5.1.3';
+import * as TC from './terrain-core.js?v=5.1.3';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.1.3';
+import { bindPipes } from './map-tools.js?v=5.1.3';
+import { createViewer } from './viewer3d.js?v=5.1.3';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.1.3';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.1.2';
+import { ChunkedSource } from './chunked-source.js?v=5.1.3';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -54,7 +54,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -227,6 +227,7 @@ async function runCoverage() {
     else if (c.level === '30m') setBadge('', `30 m only${dsmTag}`, c.dsm ? `No lidar terrain in this frame${dsmSub}.` : 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
     else if (c.level === 'mt') setBadge(c.res <= 1.2 ? 'l1' : 'l2', `Lidar about ${fmt(c.res, 1)} m${dsmTag}`, `National lidar through Mapterhorn${dsmSub}`);
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
+    else if (c.level === 'bc') setBadge(pct >= 98 ? 'l1' : 'part', `Lidar ${fmt(c.res || 1)} m${pct < 98 ? ` · about ${pct}% of site` : ''}${dsmTag}`, `LidarBC (Province of British Columbia)${c.newest ? ` · ${c.newest}` : ''}${pct < 98 ? '. The rest will use 30 m MRDEM.' : ''}`);
     else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}${dsmTag}`, `Full coverage from NRCan HRDEM${dsmSub}`);
     else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site${dsmTag}`, `The rest will use 30 m MRDEM${dsmSub}. Exact share shows after Build.`);
     else setBadge('part', `Lidar ${c.level.replace('m', ' m')} at the edge`, 'Most of this frame will use 30 m MRDEM.');
@@ -424,7 +425,7 @@ function gridEstimate() {
     return;
   }
   const c = lastCov?.key === frameKey(frame) ? lastCov.c : null;
-  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : 1;   // 'us': 1 m
+  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : c.level === 'bc' ? Math.max(1, Math.round(c.res || 1)) : 1;   // 'us': 1 m
   let cell = native; while (Math.max(frame.width, frame.height) / cell > maxCellsFor() * 1.02) cell *= 2;
   const nx = Math.round(frame.width / cell), ny = Math.round(frame.height / cell);
   $('gridEst').textContent = native === 30 ? '30 m data' : `${fmt(nx)} × ${fmt(ny)} at ${cell} m`;
@@ -553,7 +554,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
 // ---------- High detail from the 3D view: shown when the model was built coarser than its lidar allows ----------
 const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
 function setupHigh(g, used) {
-  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
+  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length || g.bcTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
   let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
   if (regional(g.frame)) cell=regionPlan(g.frame,HIGH_CELLS()).cell;
   const can = (regional(g.frame) || native) && used < HIGH_CELLS() && cell < g.cell;

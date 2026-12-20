@@ -11,6 +11,7 @@ Canadian terrain primarily comes from Natural Resources Canada's CanElevation Se
 | HRDEM Mosaic (DTM, DSM) | Main terrain | 1 m, 2 m | STAC: `https://datacube.services.geo.ca/stac/api/search?collections=hrdem-mosaic-1m,hrdem-mosaic-2m`; bucket `s3://canelevation-dem/hrdem-mosaic-1m/` and `hrdem-mosaic-2m/` (ca-central-1) | Open Government Licence – Canada |
 | MRDEM-30 (DTM) | Fallback, gap fill, context | 30 m, all Canada | `https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif` | Open Government Licence – Canada; part Copernicus DEM |
 | HRDEM by project | Change detection (Phase 7) | 1–2 m | Same bucket, per acquisition project | Open Government Licence – Canada |
+| LidarBC DEM (British Columbia) | Main terrain in BC where HRDEM is missing or partial | 1 m (older 2 m BC Albers compilation as last choice) | STAC `https://images.a11s.one/search?collections=stac-elevation-bc` (third-party index); files on `https://nrs.objectstore.gov.bc.ca/gdwuts/…`, read through the Terraform CORS proxy (`tools/bc-cors-proxy`, Cloudflare Worker) because the object store sends no CORS header | Open Government Licence – British Columbia |
 | User GeoTIFF | Client lidar | Any | Local file, never uploaded | User's own |
 
 Notes:
@@ -18,6 +19,7 @@ Notes:
 - HRDEM Mosaic uses the newest survey for each area.
 - Heights are in CGVD2013. Horizontal projection is EPSG:3979 (Canada Atlas Lambert), confirmed in Phase 0.
 - NRCan plans to phase out the WCS service. Terraform reads COGs directly.
+- LidarBC files are NAD83(CSRS) UTM (EPSG:3154–3157, 2955–2956) or BC Albers (EPSG:3005) and are reprojected onto the frame's UTM grid. Set `BC_PROXY` in `terrain-core.js` to the deployed worker URL; while it is empty, LidarBC is off.
 
 References:
 
@@ -25,6 +27,8 @@ References:
 - MRDEM: https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da
 - STAC usage examples: https://nrcan.github.io/CanElevation/stac-dem-mosaics
 - AWS registry: https://registry.opendata.aws/canelevation-dem/
+- LidarBC: https://www2.gov.bc.ca/gov/content/data/geographic-data-services/lidarbc
+- Open Government Licence – British Columbia: https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc
 
 ## Survey history
 

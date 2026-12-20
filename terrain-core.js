@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.2';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.3';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.1.2';
+import {RequestCache} from './request-cache.js?v=5.1.3';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=5.1.2';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.1.2';
+import { Cog } from './cog-lite.js?v=5.1.3';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '5.1.2';
+export const VERSION = '5.1.3';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -210,6 +210,18 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
   const none = { tiles: [], has: 0, near: 0 };
   const [two, one] = nearCanada(f) ? await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]) : [none, none];
   if (signal?.aborted) return null;
+  // British Columbia: LidarBC where NRCan HRDEM is missing or partial.
+  if (inBC(f) && BC_PROXY && Math.max(two.has, one.has) < 0.95) {
+    const bc = await findBcLidarTiles(ll).catch(() => []);
+    if (bc.length) {
+      const utmPts = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const e = f.xmin + (i + 0.5) / N * f.width, n = f.ymin + (j + 0.5) / N * f.height; if (inFrame(f, e, n)) utmPts.push([e, n]); }
+      const share = bcShare(f, bc, utmPts);
+      if (share > 0.02 && share >= Math.max(two.has, one.has)) {
+        if (warm) openCog(bc[0].href).catch(() => {});
+        return { level: 'bc', lidarShare: Math.min(1, Math.max(share, one.has, two.has)), tiles: bc.length, res: bc[0].res, newest: bc[0].name, year: bc[0].year, approx: true, ...dsmCoverage(f, true) };
+      }
+    }
+  }
   if (!two.near && !one.near && inUS(f)) {                          // United States: USGS 3DEP 1 m
     const us = await findUS(ll).catch(() => []);
     if (us.length) return { level: 'us', lidarShare: 1, tiles: us.length, newest: us[0].name, year: us[0].year, approx: true };
@@ -266,6 +278,9 @@ export async function findUS(ll) {
 // proj4 definition for the EPSG codes USGS and others use.
 function crsDef(epsg) {
   if (epsg >= 26901 && epsg <= 26923) return `+proj=utm +zone=${epsg - 26900} +datum=NAD83 +units=m +no_defs`;
+  if (epsg >= 3154 && epsg <= 3160) return `+proj=utm +zone=${[7, 8, 9, 10, 14, 15, 16][epsg - 3154]} +ellps=GRS80 +units=m +no_defs`;   // NAD83(CSRS) UTM 7–10, 14–16
+  if (epsg >= 2955 && epsg <= 2962) return `+proj=utm +zone=${[11, 12, 13, 17, 18, 19, 20, 21][epsg - 2955]} +ellps=GRS80 +units=m +no_defs`;   // NAD83(CSRS) UTM 11–13, 17–21
+  if (epsg === 3005 || epsg === 3153) return '+proj=aea +lat_0=45 +lon_0=-126 +lat_1=50 +lat_2=58.5 +x_0=1000000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';   // BC Albers
   if (epsg >= 6330 && epsg <= 6348) return `+proj=utm +zone=${epsg - 6329} +ellps=GRS80 +units=m +no_defs`;   // NAD83(2011) UTM 1–19
   if (epsg >= 32601 && epsg <= 32660) return `+proj=utm +zone=${epsg - 32600} +datum=WGS84 +units=m +no_defs`;
   if (epsg >= 32701 && epsg <= 32760) return `+proj=utm +zone=${epsg - 32700} +south +datum=WGS84 +units=m +no_defs`;
@@ -285,9 +300,10 @@ function crsDef(epsg) {
 // Read COGs in their own projections onto the grid, in the order given (first file wins), into NaN cells only.
 async function readProjected(hrefs, f, nx, ny, cell, z, prog, { readCell = cell, defaultEpsg = null } = {}) {
   const xyBy = new Map(); let filled = 0, used = 0;
-  for (const href of hrefs) {
+  for (const item of hrefs) {
+    const href = item.href || item;                                 // a URL, or { href, epsg } when the catalogue knows the projection
     const cog = await openCog(href).catch(() => null); if (!cog) continue;
-    const def = crsDef(cog.epsg || defaultEpsg); if (!def) continue;
+    const def = crsDef(cog.epsg || item.epsg || defaultEpsg); if (!def) continue;
     const geo = def.includes('longlat'), P = proj4(utmDef(f.zone), def);
     if (!xyBy.has(def)) xyBy.set(def, warpGrid(f, nx, ny, cell, (e, n) => P.forward([e, n])));
     const ring = frameRing({ ...f, shape: 'rect' }, 8).map(ll => proj4('EPSG:4326', def, ll));
@@ -299,6 +315,40 @@ async function readProjected(hrefs, f, nx, ny, cell, z, prog, { readCell = cell,
     if (!z.some(v => v !== v)) break;                                // grid full: older projects not needed
   }
   return { filled, used };
+}
+
+// ---------- British Columbia: LidarBC 1 m bare-earth DEMs ----------
+// Found through a public STAC index of LidarBC (images.a11s.one, collection stac-elevation-bc: 100,000+ GeoTIFFs on
+// nrs.objectstore.gov.bc.ca, in NAD83(CSRS) UTM or BC Albers). The BC object store allows range requests but sends no
+// CORS header, so files are read through our own proxy (tools/bc-cors-proxy, a Cloudflare Worker locked to that host
+// and to this site). Used where NRCan HRDEM does not cover the frame. Open Government Licence – British Columbia.
+export const BC_LIDAR_STAC = 'https://images.a11s.one/search';
+export const BC_PROXY = '';                                         // set to the deployed worker URL; empty turns LidarBC off
+export const inBC = f => f.lat >= 48.2 && f.lat <= 60.1 && f.lon >= -139.1 && f.lon <= -114.0;
+export const bcProxied = href => BC_PROXY && /^https:\/\/nrs\.objectstore\.gov\.bc\.ca\//.test(href) ? `${BC_PROXY}?url=${encodeURIComponent(href)}` : href;
+// Tiles over a lon/lat box, best first: 1 m before the older 2 m Albers compilation, newest survey first, unknown dates last.
+// Each: { href (through the proxy), raw, dsm, epsg, res, year, unknownDate, name, poly (outline in its own CRS) }.
+export async function findBcLidarTiles(ll) {
+  if (!BC_PROXY) return [];
+  const json = await stac(`${BC_LIDAR_STAC}?collections=stac-elevation-bc&bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=16`);
+  return (json.features || []).filter(f => f.assets?.dem?.href).map(f => {
+    const p = f.properties || {}, res = Math.abs(p['proj:transform']?.[0] || 1), unknownDate = !!p['lidarbc:datetime_unknown'];
+    const year = unknownDate ? null : +String(p.datetime || '').slice(0, 4) || null;
+    const g = p['proj:geometry'], poly = g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : null;
+    return { href: bcProxied(f.assets.dem.href), raw: f.assets.dem.href, dsm: f.assets.dsm?.href ? bcProxied(f.assets.dsm.href) : null,
+      epsg: p['proj:epsg'] || null, res, year, unknownDate, name: p['lidarbc:delivery'] || f.id, poly };
+  }).sort((a, b) => (a.res > 1.5) - (b.res > 1.5) || a.unknownDate - b.unknownDate || (b.year || 0) - (a.year || 0));
+}
+// Share of frame points (UTM) inside any tile's outline: a quick coverage estimate, no file reads.
+function bcShare(f, tiles, pts) {
+  if (!tiles.length || !pts.length) return 0;
+  const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const inPoly = (x, y, poly) => poly.some(p => inRing(x, y, p[0]) && !p.slice(1).some(h => inRing(x, y, h)));
+  const byDef = new Map();
+  for (const t of tiles) { const def = crsDef(t.epsg); if (!def || !t.poly) continue; if (!byDef.has(def)) byDef.set(def, []); byDef.get(def).push(t); }
+  let n = 0;
+  for (const [e, nn] of pts) for (const [def, ts] of byDef) { const [x, y] = proj4(utmDef(f.zone), def, [e, nn]); if (ts.some(t => inPoly(x, y, t.poly))) { n++; break; } }
+  return n / pts.length;
 }
 
 // ---------- Global open lidar surface models (DSM) ----------
@@ -570,21 +620,24 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   // United States: USGS 3DEP 1 m lidar.
   const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await findUS(ll).catch(() => []) : [];
+  // British Columbia: LidarBC fills what HRDEM does not (all of the frame where HRDEM has nothing).
+  const bcTiles = inBC(f) && BC_PROXY && coverage?.level !== '30m' && (!tiles.length || coverage?.level === 'bc' || !(coverage?.lidarShare >= 0.95))
+    ? await findBcLidarTiles(ll).catch(() => []) : [];
   // No NRCan or USGS lidar: Mapterhorn's national lidar and Japan GSI airborne lidar (DEM1A 1 m / DEM5A 5 m),
   // else 30 m: MRDEM in Canada, GSI DEM10B in Japan, Copernicus GLO-30 elsewhere.
-  const [mtZ, gsi] = tiles.length || usTiles.length ? [0, null] : await Promise.all([
+  const [mtZ, gsi] = tiles.length || usTiles.length || bcTiles.length ? [0, null] : await Promise.all([
     mapterhornMaxZoom(f.lon, f.lat).catch(() => 0),
     japan(f) ? probeGSI(f).catch(() => null) : Promise.resolve(null),
   ]);
   const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
   const useGSILidar = !!(gsi?.lidar && (!mtRes || gsi.res < mtRes * 0.9));
-  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : 30;
+  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : bcTiles.length ? Math.max(1, Math.round(bcTiles[0].res)) : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
+  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   onLayout?.({nx,ny,cell,zone:f.zone,x0:f.xmin,y0:f.ymax,frame:f,tiles:tiles.map(t=>t.href)});
@@ -629,6 +682,11 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const r = await readProjected(usTiles.map(t => t.href), f, nx, ny, cell, z, prog);
     lidarCells = r.filled; via = 'USGS 3DEP COG';
   }
+  let bcCells = 0;
+  if (bcTiles.length && z.some(v => v !== v)) {                    // LidarBC into the cells HRDEM left empty
+    const r = await readProjected(bcTiles.map(t => ({ href: t.href, epsg: t.epsg })), f, nx, ny, cell, z, prog).catch(() => ({ filled: 0 }));
+    if (r.filled) { bcCells = r.filled; lidarCells += r.filled; via = via ? `${via} + LidarBC (proxy)` : 'LidarBC via proxy'; }
+  }
   let gsiLidar = null;
   if (useGSILidar) {
     for (const layer of GSI_LAYERS.filter(l => l.lidar && l.z <= gsi.z)) {
@@ -644,7 +702,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     mt = await readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
     if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; }
   }
-  step('read', 'done', tiles.length || usTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
+  step('read', 'done', tiles.length || usTiles.length || bcTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   let fill30 = null;
   if(japan(f) && z.some(Number.isNaN) && (gsi || mtRes)) {
@@ -683,8 +741,8 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
     tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
-    usTiles: usTiles.map(t => t.href),
-    source: tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
+    usTiles: usTiles.map(t => t.href), bcTiles: bcCells ? bcTiles.map(t => t.href) : [],
+    source: tiles.length && bcCells ? `HRDEM ${native} m + LidarBC` : tiles.length ? `HRDEM ${native} m` : bcCells ? `LidarBC ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen.
@@ -814,7 +872,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.1.2';
+export {hillshade} from './terrain-mesh.js?v=5.1.3';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -822,7 +880,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.1.2';
+export {meshArrays} from './terrain-mesh.js?v=5.1.3';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

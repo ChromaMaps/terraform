@@ -77,3 +77,28 @@ test('BC Freshwater Atlas and BCER pipeline sources stay wired', () => {
   assert.ok(v3.includes('BC Freshwater Atlas'), 'missing BC hydro credit in viewer3d.js');
   assert.ok(v3.includes('/operat|active/i'), 'missing BCER Active status check in viewer3d.js');
 });
+
+test('LidarBC: BC frames, proxied object-store URLs, CSRS UTM and BC Albers projections', async () => {
+  const src = read('terrain-core.js');
+  assert.match(src, /export const BC_LIDAR_STAC = 'https:\/\/images\.a11s\.one\/search'/);
+  assert.match(src, /collections=stac-elevation-bc/);
+  // inBC box from the handoff: 48.2–60.1 N, 139.1–114.0 W
+  const inBC = new Function('f', 'return ' + src.match(/export const inBC = f => ([^;]+);/)[1]);
+  assert.equal(inBC({ lat: 49.708, lon: -123.145 }), true);              // Squamish
+  assert.equal(inBC({ lat: 53.54, lon: -113.49 }), false);              // Edmonton
+  assert.equal(inBC({ lat: 47.6, lon: -122.3 }), false);                // Seattle
+  // proxied URLs carry the object-store URL encoded in ?url=
+  const proxy = 'https://terraform-bc-proxy.example.workers.dev';
+  const bcProxied = new Function('BC_PROXY', 'href', 'return ' + src.match(/export const bcProxied = href => ([^;]+);/)[1]);
+  const raw = 'https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g075_xl1m_utm10_170601.tif';
+  assert.equal(bcProxied(proxy, raw), `${proxy}?url=${encodeURIComponent(raw)}`);
+  assert.equal(bcProxied(proxy, 'https://example.com/a.tif'), 'https://example.com/a.tif');
+  assert.equal(bcProxied('', raw), raw);
+  // projections LidarBC uses
+  assert.match(src, /epsg >= 3154 && epsg <= 3160/);
+  assert.match(src, /epsg === 3005/);
+  assert.match(src, /\[7, 8, 9, 10, 14, 15, 16\]\[epsg - 3154\]/);
+  // licence named in the docs and the map credits
+  assert.match(read('docs/data-sources.md'), /Open Government Licence – British Columbia/);
+  assert.match(read('app.js'), /LidarBC © Province of British Columbia/);
+});
