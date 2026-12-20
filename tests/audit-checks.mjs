@@ -97,6 +97,7 @@ test('LidarBC: BC frames, proxied object-store URLs, CSRS UTM and BC Albers proj
   // projections LidarBC uses
   assert.match(src, /epsg >= 3154 && epsg <= 3160/);
   assert.match(src, /epsg === 3005/);
+  assert.match(src, /epsg >= 6650 && epsg <= 6656\) return `\+proj=utm \+zone=\$\{epsg - 6643\}/);   // 6653 = UTM 10N + CGVD2013
   assert.match(src, /\[7, 8, 9, 10, 14, 15, 16\]\[epsg - 3154\]/);
   // licence named in the docs and the map credits
   assert.match(read('docs/data-sources.md'), /Open Government Licence – British Columbia/);

@@ -1,7 +1,8 @@
 # Changelog
 
-## v5.1.4 — LidarBC on: BC CORS proxy deployed
+## v5.1.4–v5.1.5 — LidarBC on: BC CORS proxy deployed
 
+- Projections: EPSG:6650–6656 (NAD83(CSRS) UTM 7–13 with CGVD2013 heights) added. A sample of the index across BC found 6653 in most files (822 of 1,095), then 3005, 2955, 3156, 3157, 6652 and 6654.
 - `tools/bc-cors-proxy` deployed as the Cloudflare Worker `terraform-bc-proxy` (`https://terraform-bc-proxy.josephdtnguyen.workers.dev`); `BC_PROXY` set in `terrain-core.js`.
 - Checked from `https://chromamaps.github.io`: `Range: bytes=0-65535` on `bc_092g075_xl1m_utm10_170601.tif` returns `206`, `bytes 0-65535/81646732`, with CORS. The file is a tiled COG (512 × 512 tiles, Deflate, float32, overviews), which cog-lite reads.
 

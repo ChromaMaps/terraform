@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.4';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.5';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.1.4';
+import {RequestCache} from './request-cache.js?v=5.1.5';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=5.1.4';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.1.4';
+import { Cog } from './cog-lite.js?v=5.1.5';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '5.1.4';
+export const VERSION = '5.1.5';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -280,6 +280,7 @@ function crsDef(epsg) {
   if (epsg >= 26901 && epsg <= 26923) return `+proj=utm +zone=${epsg - 26900} +datum=NAD83 +units=m +no_defs`;
   if (epsg >= 3154 && epsg <= 3160) return `+proj=utm +zone=${[7, 8, 9, 10, 14, 15, 16][epsg - 3154]} +ellps=GRS80 +units=m +no_defs`;   // NAD83(CSRS) UTM 7–10, 14–16
   if (epsg >= 2955 && epsg <= 2962) return `+proj=utm +zone=${[11, 12, 13, 17, 18, 19, 20, 21][epsg - 2955]} +ellps=GRS80 +units=m +no_defs`;   // NAD83(CSRS) UTM 11–13, 17–21
+  if (epsg >= 6650 && epsg <= 6656) return `+proj=utm +zone=${epsg - 6643} +ellps=GRS80 +units=m +no_defs`;   // NAD83(CSRS) UTM 7–13 + CGVD2013 heights (most LidarBC files)
   if (epsg === 3005 || epsg === 3153) return '+proj=aea +lat_0=45 +lon_0=-126 +lat_1=50 +lat_2=58.5 +x_0=1000000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';   // BC Albers
   if (epsg >= 6330 && epsg <= 6348) return `+proj=utm +zone=${epsg - 6329} +ellps=GRS80 +units=m +no_defs`;   // NAD83(2011) UTM 1–19
   if (epsg >= 32601 && epsg <= 32660) return `+proj=utm +zone=${epsg - 32600} +datum=WGS84 +units=m +no_defs`;
@@ -872,7 +873,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.1.4';
+export {hillshade} from './terrain-mesh.js?v=5.1.5';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -880,7 +881,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.1.4';
+export {meshArrays} from './terrain-mesh.js?v=5.1.5';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

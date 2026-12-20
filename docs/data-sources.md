@@ -19,7 +19,7 @@ Notes:
 - HRDEM Mosaic uses the newest survey for each area.
 - Heights are in CGVD2013. Horizontal projection is EPSG:3979 (Canada Atlas Lambert), confirmed in Phase 0.
 - NRCan plans to phase out the WCS service. Terraform reads COGs directly.
-- LidarBC files are NAD83(CSRS) UTM (EPSG:3154–3157, 2955–2956) or BC Albers (EPSG:3005) and are reprojected onto the frame's UTM grid. The proxy is deployed at `https://terraform-bc-proxy.josephdtnguyen.workers.dev` (`BC_PROXY` in `terrain-core.js`; empty turns LidarBC off).
+- LidarBC files are NAD83(CSRS) UTM (EPSG:3154–3157, 2955–2956, and most often 6650–6656, UTM with CGVD2013 heights) or BC Albers (EPSG:3005) and are reprojected onto the frame's UTM grid. The proxy is deployed at `https://terraform-bc-proxy.josephdtnguyen.workers.dev` (`BC_PROXY` in `terrain-core.js`; empty turns LidarBC off).
 
 References:
 
