@@ -300,5 +300,180 @@ export function buildAncient(key, add) {
     return true;
   }
 
+  if (key === 'teotihuacan') {
+    // Teotihuacan: Pyramid of the Sun (223 m base, 65.5 m tall) with 5 stepped talud-tablero tiers & west staircase.
+    const stone = 0xb9a282, trim = 0x9b8669, dark = 0x4c4237;
+    const tiers = [
+      [223, 18.0],
+      [182, 15.0],
+      [144, 12.5],
+      [108, 10.5],
+      [68, 9.5],
+    ];
+    let y = 0;
+    for (let i = 0; i < tiers.length; i++) {
+      const [w, h] = tiers[i];
+      add(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0, i % 2 ? trim : stone, STONE);
+      y += h;
+    }
+    // Wide west monumental staircase (-X face) with flanking balustrades.
+    const stairH = 63.0, run = 38.0, stairLen = Math.hypot(stairH, run), tilt = Math.atan2(run, stairH);
+    const st = new THREE.BoxGeometry(16.0, stairLen, 3.2);
+    st.rotateX(-tilt); st.rotateY(-Math.PI / 2);
+    add(st, -90, stairH / 2 - 1.0, 0, stone, STONE);
+    for (const off of [-8.8, 8.8]) {
+      const bal = new THREE.BoxGeometry(1.8, stairLen + 1.0, 4.0);
+      bal.rotateX(-tilt); bal.rotateY(-Math.PI / 2);
+      add(bal, -90, stairH / 2, off, trim, STONE);
+    }
+    // Lower front platform (Adosada) at west base.
+    add(new THREE.BoxGeometry(30, 12, 46), -116, 6, 0, trim, STONE);
+    // Flat summit altar cap.
+    add(new THREE.BoxGeometry(38, 1.6, 38), 0, y + 0.8, 0, dark, DARK);
+    return true;
+  }
+
+  if (key === 'tikal') {
+    // Tikal Temple I (Great Jaguar): steep 9-tiered limestone pyramid (47 m tall) with soaring roof comb.
+    const lim = 0xd6cdb9, shade = 0xb8ae99, dark = 0x454139;
+    let y = 0;
+    for (let i = 0; i < 9; i++) {
+      const w = 38.0 - i * 2.5, d = 32.0 - i * 2.0, h = 3.2;
+      add(new THREE.BoxGeometry(w, h, d), 0, y + h / 2, 0, i % 2 ? shade : lim, STONE);
+      y += h;
+    }
+    // Steep west staircase (-X) to summit sanctuary.
+    const stairLen = Math.hypot(y, 12.0), tilt = Math.atan2(12.0, y);
+    const st = new THREE.BoxGeometry(8.2, stairLen, 1.8);
+    st.rotateX(-tilt); st.rotateY(-Math.PI / 2);
+    add(st, -13.5, y / 2, 0, lim, STONE);
+    // Upper temple sanctuary + recessed doorway.
+    add(new THREE.BoxGeometry(10.5, 6.2, 12.0), 0, y + 3.1, 0, lim, STONE);
+    add(new THREE.BoxGeometry(1.2, 3.8, 2.8), -5.4, y + 2.0, 0, dark, DARK);
+    // Iconic stepped vertical roof comb crowning Temple I to 47 m.
+    add(new THREE.BoxGeometry(4.2, 7.2, 10.2), 1.6, y + 9.8, 0, lim, STONE);
+    add(new THREE.BoxGeometry(2.8, 4.8, 7.6), 2.0, y + 15.6, 0, shade, STONE);
+    return true;
+  }
+
+  if (key === 'borobudur') {
+    // Borobudur (Indonesia): 123 m stepped square Buddhist mandala + 3 circular terraces + 72 stupas + central stupa (35 m).
+    const andes = 0x767470, dark = 0x575551, moss = 0x626956;
+    // Broad lower base terrace + 5 receding square balustraded galleries.
+    const sq = [123, 106, 91, 78, 66, 56];
+    let y = 0;
+    for (let i = 0; i < sq.length; i++) {
+      const w = sq[i], h = i === 0 ? 4.2 : 3.2;
+      add(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0, i % 2 ? dark : andes, STONE);
+      y += h;
+    }
+    // 3 concentric circular upper terraces.
+    const circ = [[23.0, 2.2, 32], [17.0, 2.2, 24], [11.5, 2.2, 16]];
+    for (const [r, h, nStupa] of circ) {
+      add(new THREE.CylinderGeometry(r, r + 0.8, h, 36), 0, y + h / 2, 0, moss, STONE);
+      y += h;
+      // Ring of bell-shaped perforated stupas (reduced count per terrace for crisp rendering).
+      const step = Math.max(1, Math.round(nStupa / 12));
+      for (let i = 0; i < nStupa; i += step) {
+        const a = i / nStupa * Math.PI * 2, sr = r - 1.4;
+        add(new THREE.CylinderGeometry(0.75, 1.35, 2.1, 8), Math.cos(a) * sr, y + 1.05, Math.sin(a) * sr, andes, STONE);
+        add(new THREE.ConeGeometry(0.32, 1.4, 6), Math.cos(a) * sr, y + 2.75, Math.sin(a) * sr, dark, STONE);
+      }
+    }
+    // Great central crowning stupa reaching ~35 m.
+    add(new THREE.CylinderGeometry(4.8, 5.2, 1.8, 24), 0, y + 0.9, 0, andes, STONE);
+    add(new THREE.SphereGeometry(4.5, 20, 12), 0, y + 4.0, 0, dark, STONE);
+    add(new THREE.ConeGeometry(1.1, 5.2, 12), 0, y + 9.2, 0, andes, STONE);
+    return true;
+  }
+
+  if (key === 'prambanan') {
+    // Prambanan (Indonesia): Trimurti Hindu temple cluster with 47 m Shiva spire flanked by Brahma & Vishnu (33 m).
+    const stone = 0x6b665f, trim = 0x857e75, dark = 0x45413b;
+    const candi = (x, z, w, h) => {
+      add(new THREE.BoxGeometry(w, h * 0.24, w), x, h * 0.12, z, trim, STONE);
+      add(new THREE.BoxGeometry(w * 0.72, h * 0.28, w * 0.72), x, h * 0.36, z, stone, STONE);
+      // Tapered stepped Dravidian/Javanese spire rings.
+      for (let i = 0; i < 6; i++) {
+        const f = i / 6, sw = w * (0.64 - f * 0.44), sh = h * 0.08;
+        add(new THREE.BoxGeometry(sw, sh, sw), x, h * 0.50 + i * sh + sh * 0.5, z, i % 2 ? trim : stone, STONE);
+      }
+      add(new THREE.ConeGeometry(w * 0.11, h * 0.11, 8), x, h * 0.99, z, dark, STONE);
+    };
+    // Raised inner square compound platform.
+    add(new THREE.BoxGeometry(110, 2.2, 110), 0, 1.1, 0, dark, STONE);
+    // Central Shiva Mahadeva temple (47 m), Brahma (south, 33 m), Vishnu (north, 33 m).
+    candi(-10, 0, 28, 47);
+    candi(-10, 36, 20, 33);
+    candi(-10, -36, 20, 33);
+    // Three opposite Vahana temples (Nandi, Angsa, Garuda).
+    candi(22, 0, 15, 22);
+    candi(22, 34, 13, 18);
+    candi(22, -34, 13, 18);
+    return true;
+  }
+
+  if (key === 'ziggurat_ur') {
+    // Great Ziggurat of Ur (Iraq): Neo-Sumerian stepped mudbrick platform (64 m x 45 m), triple monumental stairways.
+    const brick = 0xc9a574, warm = 0xb48c59, dark = 0x6e5436;
+    // Lower main battered terrace (64 m x 45 m x 11 m).
+    add(new THREE.BoxGeometry(64, 11.0, 45), 0, 5.5, 0, brick, STONE);
+    // Buttress pilasters along the lower terrace walls.
+    for (let i = -3; i <= 3; i++) {
+      add(new THREE.BoxGeometry(2.2, 11.0, 46.2), i * 8.5, 5.5, 0, warm, STONE);
+    }
+    // Second terrace (36 m x 26 m x 6.5 m) & upper sanctuary platform (20 m x 14 m x 6 m).
+    add(new THREE.BoxGeometry(36, 6.5, 26), 0, 14.25, 0, warm, STONE);
+    add(new THREE.BoxGeometry(20, 6.0, 14), 0, 20.5, 0, brick, STONE);
+    // Upper shrine cap (nominal reconstruction).
+    add(new THREE.BoxGeometry(10, 5.5, 8), 0, 26.25, 0, dark, STONE);
+    // Triple monumental stairways on NE facade (-Z): central perpendicular + two lateral ramps.
+    const cLen = Math.hypot(11.0, 19.0), cTilt = Math.atan2(19.0, 11.0);
+    const cSt = new THREE.BoxGeometry(5.5, cLen, 2.4);
+    cSt.rotateX(cTilt);
+    add(cSt, 0, 5.5, -31.0, brick, STONE);
+    for (const sx of [-18.0, 18.0]) {
+      const lSt = new THREE.BoxGeometry(4.6, Math.hypot(11.0, 22.0), 2.2);
+      lSt.rotateX(-Math.atan2(22.0, 11.0)); lSt.rotateY(sx < 0 ? Math.PI / 2 : -Math.PI / 2);
+      add(lSt, sx, 5.5, -24.5, warm, STONE);
+    }
+    return true;
+  }
+
+  if (key === 'machu_picchu') {
+    // Machu Picchu (Peru): stepped agricultural terraces (andenes), central plaza, Temple of the Sun & Intihuatana hillock.
+    const grass = 0x5c7542, stone = 0x9b988e, roof = 0x766c5a, shade = 0x757268;
+    // Lower sweeping stepped agricultural terraces on east/south slope.
+    for (let i = 0; i < 6; i++) {
+      const y = i * 2.1, w = 135 - i * 8, d = 22;
+      add(new THREE.BoxGeometry(w, 2.2, d), 8 + i * 2, y + 1.1, 46 - i * 9.5, i % 2 ? grass : stone, STONE);
+      add(new THREE.BoxGeometry(w, 0.7, 1.4), 8 + i * 2, y + 2.0, 56 - i * 9.5, shade, STONE);
+    }
+    // Central grassy Sacred Plaza terrace.
+    add(new THREE.BoxGeometry(72, 2.4, 42), -14, 12.6, -6, grass, STONE);
+    // Urban sector stone walls and gabled Inca compound enclosures.
+    const huts = [
+      [18, 2, 16, 5.2, 8], [18, -12, 18, 5.0, 8], [34, -4, 14, 4.8, 9],
+      [-26, -28, 20, 5.6, 8], [-4, -30, 14, 5.4, 9], [-40, -6, 12, 5.2, 12],
+      [6, -34, 16, 4.6, 7], [28, -22, 12, 4.8, 8],
+    ];
+    for (const [hx, hz, w, h, d] of huts) {
+      add(new THREE.BoxGeometry(w, h, d), hx, 12.6 + h / 2, hz, stone, STONE);
+      // Steep stone gable ridge.
+      const r = new THREE.CylinderGeometry(0.4, Math.max(w, d) * 0.56, 2.6, 4);
+      r.rotateY(Math.PI / 4);
+      r.scale(w / Math.max(w, d), 1, d / Math.max(w, d));
+      add(r, hx, 12.6 + h + 1.2, hz, roof, STONE);
+    }
+    // Temple of the Sun curved masonry bastion (Torreón).
+    add(new THREE.CylinderGeometry(6.2, 6.8, 8.2, 16), 24, 16.2, 10, stone, STONE);
+    add(new THREE.CylinderGeometry(4.8, 4.8, 2.0, 16), 24, 20.6, 10, shade, STONE);
+    // Intihuatana stepped granite hillock & carved ritual pillar.
+    add(new THREE.BoxGeometry(22, 5.5, 18), -38, 16.0, -24, shade, STONE);
+    add(new THREE.BoxGeometry(12, 4.0, 10), -38, 20.5, -24, stone, STONE);
+    add(new THREE.BoxGeometry(1.4, 2.6, 1.4), -38, 23.8, -24, stone, STONE);
+    return true;
+  }
+
   return false;
 }

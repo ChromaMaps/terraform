@@ -120,7 +120,13 @@ export const landmarks = [
   ['parthenon', 'Parthenon', 23.7267, 37.9715, null],
   ['taj_mahal', 'Taj Mahal', 78.0421, 27.1751, null],
   ['pont_du_gard', 'Pont du Gard', 4.5350, 43.9476, null],
-  ['angkor_wat', 'Angkor Wat', 103.8670, 13.4125, null]
+  ['angkor_wat', 'Angkor Wat', 103.8670, 13.4125, null],
+  ['teotihuacan', 'Teotihuacan (Pyramid of the Sun)', -98.8435, 19.6923, null],
+  ['tikal', 'Tikal (Temple I)', -89.6237, 17.2220, null],
+  ['borobudur', 'Borobudur', 110.2038, -7.6079, null],
+  ['prambanan', 'Prambanan', 110.4915, -7.7520, null],
+  ['ziggurat_ur', 'Great Ziggurat of Ur', 46.1031, 30.9628, null],
+  ['machu_picchu', 'Machu Picchu', -72.5450, -13.1631, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {

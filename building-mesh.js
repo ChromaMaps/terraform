@@ -49,6 +49,7 @@ export const REALISTIC_LANDMARKS = new Set([
   'space_needle', 'transamerica', 'sydney_opera', 'tokyo_tower', 'tokyo_skytree', 'big_ben',
   'statue_liberty',
   'giza', 'chichen_itza', 'colosseum', 'pantheon', 'parthenon', 'taj_mahal', 'pont_du_gard', 'angkor_wat',
+  'teotihuacan', 'tikal', 'borobudur', 'prambanan', 'ziggurat_ur', 'machu_picchu',
 ]);
 
 export function buildingGeometry(B,hidden,structures,realistic) {
