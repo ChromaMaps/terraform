@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.6';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.7';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.1.6';
+import {RequestCache} from './request-cache.js?v=5.1.7';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=5.1.6';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.1.6';
+import { Cog } from './cog-lite.js?v=5.1.7';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '5.1.6';
+export const VERSION = '5.1.7';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -218,7 +218,7 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
       const share = bcShare(f, bc, utmPts);
       if (share > 0.02 && share >= Math.max(two.has, one.has)) {
         if (warm) openCog(bc[0].href).catch(() => {});
-        return { level: 'bc', lidarShare: Math.min(1, Math.max(share, one.has, two.has)), tiles: bc.length, res: bc[0].res, newest: bc[0].name, year: bc[0].year, approx: true, ...dsmCoverage(f, true) };
+        return { level: 'bc', lidarShare: Math.min(1, Math.max(share, one.has, two.has)), tiles: bc.length, res: bc[0].res, newest: bc[0].name, year: bc[0].year, approx: true, ...dsmCoverage(f, Math.max(one.has, two.has) > 0.02) };
       }
     }
   }
@@ -683,10 +683,10 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const r = await readProjected(usTiles.map(t => t.href), f, nx, ny, cell, z, prog);
     lidarCells = r.filled; via = 'USGS 3DEP COG';
   }
-  let bcCells = 0;
+  let bcCells = 0; const hrCells = tiles.length ? lidarCells : 0;    // HRDEM's own share, before LidarBC
   if (bcTiles.length && z.some(v => v !== v)) {                    // LidarBC into the cells HRDEM left empty
     const r = await readProjected(bcTiles.map(t => ({ href: t.href, epsg: t.epsg })), f, nx, ny, cell, z, prog).catch(() => ({ filled: 0 }));
-    if (r.filled) { bcCells = r.filled; lidarCells += r.filled; via = via ? `${via} + LidarBC (proxy)` : 'LidarBC via proxy'; }
+    if (r.filled) { bcCells = r.filled; lidarCells += r.filled; via = via && hrCells ? `${via} + LidarBC (proxy)` : 'LidarBC via proxy'; }
   }
   let gsiLidar = null;
   if (useGSILidar) {
@@ -743,7 +743,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
     tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
     usTiles: usTiles.map(t => t.href), bcTiles: bcCells ? bcTiles.map(t => t.href) : [],
-    source: tiles.length && bcCells ? `HRDEM ${native} m + LidarBC` : tiles.length ? `HRDEM ${native} m` : bcCells ? `LidarBC ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
+    source: hrCells && bcCells ? `HRDEM ${native} m + LidarBC` : bcCells ? 'LidarBC 1 m' : tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen.
@@ -873,7 +873,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.1.6';
+export {hillshade} from './terrain-mesh.js?v=5.1.7';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -881,7 +881,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.1.6';
+export {meshArrays} from './terrain-mesh.js?v=5.1.7';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

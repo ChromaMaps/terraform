@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.1.7 — LidarBC labels
+
+- Source reads `LidarBC 1 m` when HRDEM's mosaic tile is present but empty there (before: "HRDEM 1 m + LidarBC"); `HRDEM … + LidarBC` only when both fill cells. High detail treats LidarBC frames as 1 m.
+- The LidarBC coverage badge no longer claims an NRCan surface model where HRDEM has no data.
+- Checked: Fort St John (`56.2501,-120.85`, 1.4 km, `094/094a/2024`, stripped file) builds 100 % from LidarBC in 7 s; Squamish (`49.708,-123.145`, 2 km) builds from HRDEM plus 3 LidarBC tiles.
+
 ## v5.1.6 — Stripped GeoTIFFs (newer LidarBC files)
 
 - `cog-lite.js` reads stripped GeoTIFFs (no tiles): the base image's strips are read as full-width tiles. Newer LidarBC deliveries use this layout (e.g. `094/094a/2024`, Fort St John: 348 MB, one-row LZW strips, no overviews). Before, these files opened with no readable level and LidarBC filled nothing.

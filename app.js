@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.1.6';
-import * as TC from './terrain-core.js?v=5.1.6';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.1.6';
-import { bindPipes } from './map-tools.js?v=5.1.6';
-import { createViewer } from './viewer3d.js?v=5.1.6';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.1.6';
+import {regional,regionPlan} from './regional.js?v=5.1.7';
+import * as TC from './terrain-core.js?v=5.1.7';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.1.7';
+import { bindPipes } from './map-tools.js?v=5.1.7';
+import { createViewer } from './viewer3d.js?v=5.1.7';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.1.7';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.1.6';
+import { ChunkedSource } from './chunked-source.js?v=5.1.7';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -554,7 +554,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
 // ---------- High detail from the 3D view: shown when the model was built coarser than its lidar allows ----------
 const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
 function setupHigh(g, used) {
-  const native = g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length || g.bcTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
+  const native = g.bcTiles?.length ? 1 : g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
   let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
   if (regional(g.frame)) cell=regionPlan(g.frame,HIGH_CELLS()).cell;
   const can = (regional(g.frame) || native) && used < HIGH_CELLS() && cell < g.cell;

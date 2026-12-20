@@ -1,8 +1,8 @@
-import { buildNA } from './na.js?v=5.1.6';
-import { buildEU } from './eu.js?v=5.1.6';
-import { buildAPAC } from './apac.js?v=5.1.6';
-import { buildAncient } from './ancient.js?v=5.1.6';
-import { buildCastles } from './castles.js?v=5.1.6';
+import { buildNA } from './na.js?v=5.1.7';
+import { buildEU } from './eu.js?v=5.1.7';
+import { buildAPAC } from './apac.js?v=5.1.7';
+import { buildAncient } from './ancient.js?v=5.1.7';
+import { buildCastles } from './castles.js?v=5.1.7';
 
 export function buildLandmark(key, add, extraSigns) {
   return buildNA(key, add, extraSigns)

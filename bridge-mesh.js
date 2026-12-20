@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {V3} from './landmark-mesh.js?v=5.1.6';
-import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=5.1.6';
-import {skywalk,deckHeights,bridgeOffsets,pierObstacles,deckApproaches} from './infrastructure.js?v=5.1.6';
-import * as TC from './terrain-core.js?v=5.1.6';
+import {V3} from './landmark-mesh.js?v=5.1.7';
+import {walterdale,lrtDetails,goldenFrame} from './structures.js?v=5.1.7';
+import {skywalk,deckHeights,bridgeOffsets,pierObstacles,deckApproaches} from './infrastructure.js?v=5.1.7';
+import * as TC from './terrain-core.js?v=5.1.7';
 
 // ---------- bridges: decks and piers for OpenStreetMap road and rail bridges ----------
 // Lidar ground models remove bridges, so roads would dip into the river. Pieces cut at tile edges are joined first.
