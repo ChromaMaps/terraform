@@ -1,27 +1,27 @@
-import {locator} from './explore.js?v=5.2.3';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.2.3';
-import {bridgeOffsets} from './infrastructure.js?v=5.2.3';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.2.3';
-import {regional} from './regional.js?v=5.2.3';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.2.3';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.2.3';
-import {roofColourOf,exg} from './roof-colour.js?v=5.2.3';
-import {buildingBatches} from './building-batches.js?v=5.2.3';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.2.3';
-import {renderBudget,motionScale} from './render-budget.js?v=5.2.3';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.2.3';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.2.3';
-import {paintLayers} from './terrain-paint.js?v=5.2.3';
-import { coasters, removeKit } from './structures.js?v=5.2.3';
-import { profile } from './profiles.js?v=5.2.3';
-import { projectRoutes } from './rides.js?v=5.2.3';
-import {makeBridges} from './bridge-mesh.js?v=5.2.3';
-import {collectTrees} from './tree-placement.js?v=5.2.3';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.2.3';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.2.3';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.2.3';
-import { contourBands, bandColour } from './contour-stack.js?v=5.2.3';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.2.3';
+import {locator} from './explore.js?v=5.2.4';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.2.4';
+import {bridgeOffsets} from './infrastructure.js?v=5.2.4';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.2.4';
+import {regional} from './regional.js?v=5.2.4';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.2.4';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.2.4';
+import {roofColourOf,exg} from './roof-colour.js?v=5.2.4';
+import {buildingBatches} from './building-batches.js?v=5.2.4';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.2.4';
+import {renderBudget,motionScale} from './render-budget.js?v=5.2.4';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.2.4';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.2.4';
+import {paintLayers} from './terrain-paint.js?v=5.2.4';
+import { coasters, removeKit } from './structures.js?v=5.2.4';
+import { profile } from './profiles.js?v=5.2.4';
+import { projectRoutes } from './rides.js?v=5.2.4';
+import {makeBridges} from './bridge-mesh.js?v=5.2.4';
+import {collectTrees} from './tree-placement.js?v=5.2.4';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.2.4';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.2.4';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.2.4';
+import { contourBands, bandColour } from './contour-stack.js?v=5.2.4';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.2.4';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -32,8 +32,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.2.3';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.2.3';
+import * as TC from './terrain-core.js?v=5.2.4';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.2.4';
 
 export function createViewer() {
   return (() => {
@@ -1343,6 +1343,7 @@ export function createViewer() {
   // Both pull apart vertically with the Explode slider.
   let stackMode = null, explode = 0.5, stackIv = 0, stackTimer = 0;   // explode: slider value; the view eases to it
   function disposeStack() {
+    hovered = null; hoverTip.hidden = true;
     stack.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     stack.clear();
     if (M) M.stack = null;
@@ -1354,7 +1355,7 @@ export function createViewer() {
     const r = contourBands(M.g, { interval: stackIv, maxCells: lightweight ? 160 : 256 });
     const lineMat = new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: 0.55 });
     for (const b of r.bands) {
-      const sheet = new THREE.Group(); sheet.userData.k = b.index;
+      const sheet = new THREE.Group(); sheet.userData.k = b.index; sheet.userData.level = b.level; sheet.userData.top = b.top;
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.computeBoundingSphere();
       const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...bandColour(b.index, r.count), THREE.SRGBColorSpace), roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
@@ -1468,6 +1469,70 @@ export function createViewer() {
     if (T === 1) tilt = null;
   }
   for (const c of [ctlP, ctlO]) c.addEventListener('start', () => { tilt = null; });
+
+  // Hover a contour sheet: it lights up warm and a tag gives its elevation range. Fades in and out.
+  const hoverTip = document.createElement('div'); hoverTip.className = 'lbl cmp stackTip'; hoverTip.hidden = true; el.appendChild(hoverTip);
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), GLOW = new THREE.Color(0xb4eddb);
+  let hovered = null, hoverAt = null, hoverFrame = 0, glowFrame = 0, glowLast = 0;
+  function sheetMesh(sheet) { return sheet.children.find(o => o.isMesh); }
+  // Sheets are flat on top, so no triangle tests: from the highest sheet down, meet the sheet's plane and keep the
+  // first sheet whose band holds the ground height there. Riser walls are not picked.
+  const tmpV = new THREE.Vector3();
+  function sheetUnder(r) {
+    const iv = M.stack.interval, list = [];
+    for (const sheet of stack.children) list.push([sheet.localToWorld(tmpV.set(0, sheet.userData.top, 0)).y, sheet]);
+    list.sort((a, b) => b[0] - a[0]);
+    for (const [y, sheet] of list) {
+      if (Math.abs(r.direction.y) < 1e-6) break;
+      const t = (y - r.origin.y) / r.direction.y; if (t <= 0) continue;
+      const h = groundAt(r.origin.x + t * r.direction.x, r.origin.z + t * r.direction.z) + M.g.zmin;
+      if (!Number.isFinite(h)) continue;
+      const lo = sheet.userData.level;
+      if (h >= lo && h < lo + iv) return sheet;
+    }
+    return null;
+  }
+  function pickSheet() {
+    hoverFrame = 0;
+    if (stackMode !== 'contours' || !M?.stack || T < 1 || !hoverAt || interacting) return setHover(null);
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set((hoverAt.x - r.left) / r.width * 2 - 1, -(hoverAt.y - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    setHover(sheetUnder(ray.ray));
+    if (hovered) {
+      const lo = hovered.userData.level, hi = lo + M.stack.interval;
+      hoverTip.textContent = `${fmt(lo)} – ${fmt(hi)} m`;
+      hoverTip.style.left = `${hoverAt.x - r.left + 14}px`; hoverTip.style.top = `${hoverAt.y - r.top + 14}px`;
+    }
+    hoverTip.hidden = !hovered;
+  }
+  function setHover(sheet) {
+    if (sheet === hovered) return;
+    hovered = sheet;
+    if (!sheet) hoverTip.hidden = true;
+    if (!glowFrame) { glowLast = performance.now(); glowFrame = requestAnimationFrame(glowTick); }
+  }
+  // Each sheet's glow eases toward 1 when hovered, 0 when not (about 0.12 s time constant).
+  function glowTick(now) {
+    glowFrame = 0;
+    const k = 1 - Math.exp(-Math.min(64, now - glowLast) / 120); glowLast = now;
+    let busy = false;
+    for (const sheet of stack.children) {
+      const mesh = sheetMesh(sheet); if (!mesh?.material.emissive) continue;
+      const g0 = sheet.userData.glow || 0, to = sheet === hovered ? 1 : 0;
+      let g1 = g0 + (to - g0) * k; if (Math.abs(to - g1) < 0.01) g1 = to;
+      if (g1 !== g0) { sheet.userData.glow = g1; mesh.material.emissive.copy(GLOW).multiplyScalar(0.7 * g1); busy = true; }
+      if (g1 !== to) busy = true;
+    }
+    dirty = true;
+    if (busy) glowFrame = requestAnimationFrame(glowTick);
+  }
+  el.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || stackMode !== 'contours') return;
+    hoverAt = { x: e.clientX, y: e.clientY };
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(pickSheet);
+  });
+  el.addEventListener('pointerleave', () => { hoverAt = null; setHover(null); });
 
   function finishStack() {
     disposeStack();
@@ -2269,8 +2334,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.2.3'),
-        import('./share-view.js?v=5.2.3'),
+        import('./export-model.js?v=5.2.4'),
+        import('./share-view.js?v=5.2.4'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

@@ -1,4 +1,4 @@
-import {readRange} from './read-range.js?v=5.2.3';
+import {readRange} from './read-range.js?v=5.2.4';
 // cog-lite — a small reader for the Cloud Optimized GeoTIFFs that NRCan publishes (CanElevation:
 // HRDEM Mosaic, MRDEM-30). Reads only what a window needs:
 //   - the header and image directories (one or two 64 KB blocks),
@@ -340,7 +340,7 @@ function getPool() {
   try {
     const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
     if (typeof Worker === 'undefined' || n < 2) return pool = false;
-    const url = new URL('./decode-worker.js?v=5.2.3', import.meta.url);
+    const url = new URL('./decode-worker.js?v=5.2.4', import.meta.url);
     const active=pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
     for (let i = 0; i < n; i++) {
       const w = new Worker(url, { type: 'module' });

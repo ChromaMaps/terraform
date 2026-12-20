@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.2.4 — Hover a contour sheet
+
+- In Contours, the sheet under the mouse lights up (mint glow, fading in and out over about 0.1 s) and a tag next to the pointer gives its elevation range, e.g. `640 – 650 m`.
+- Picking needs no triangle tests: from the highest sheet down, the pointer ray meets each sheet's flat top and the first sheet whose band holds the ground height there is picked. Riser walls are not picked.
+- Off while the view is opening or closing, while dragging, and on touch screens.
+
 ## v5.2.3 — Camera tilt on opening exploded views
 
 - Opening Contours or Layer stack swings the camera to near overhead (84 degrees) while the terrain flattens to a map, then down to a viewing angle while the sheets rise. The end angle is the one the camera had, kept between 30 and 55 degrees; direction and distance stay the same.
