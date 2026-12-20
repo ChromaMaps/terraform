@@ -52,6 +52,7 @@ export const REALISTIC_LANDMARKS = new Set([
   'teotihuacan', 'tikal', 'borobudur', 'prambanan', 'ziggurat_ur', 'machu_picchu',
   'roman_forum', 'epidaurus', 'pompeii', 'segovia_aqueduct', 'pula_arena', 'ephesus',
   'neuschwanstein', 'himeji_castle', 'osaka_castle', 'mont_saint_michel', 'tower_of_london', 'castel_sant_angelo', 'naarden',
+  'edinburgh_castle', 'alhambra', 'chambord', 'windsor_castle', 'carcassonne', 'palmanova', 'prague_castle',
 ]);
 
 export function buildingGeometry(B,hidden,structures,realistic) {

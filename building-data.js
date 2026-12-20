@@ -139,7 +139,14 @@ export const landmarks = [
   ['mont_saint_michel', 'Mont-Saint-Michel', -1.5115, 48.6361, null],
   ['tower_of_london', 'Tower of London', -0.0759, 51.5081, null],
   ['castel_sant_angelo', 'Castel Sant\'Angelo', 12.4663, 41.9031, null],
-  ['naarden', 'Naarden Star Fort', 5.1620, 52.2952, null]
+  ['naarden', 'Naarden Star Fort', 5.1620, 52.2952, null],
+  ['edinburgh_castle', 'Edinburgh Castle', -3.1999, 55.9486, null],
+  ['alhambra', 'Alhambra', -3.5881, 37.1761, null],
+  ['chambord', 'Château de Chambord', 1.5172, 47.6161, null],
+  ['windsor_castle', 'Windsor Castle', -0.6044, 51.4839, null],
+  ['carcassonne', 'Citadel of Carcassonne', 2.3638, 43.2066, null],
+  ['palmanova', 'Palmanova Star Fort', 13.3100, 45.9056, null],
+  ['prague_castle', 'Prague Castle', 14.4016, 50.0911, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {

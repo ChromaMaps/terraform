@@ -183,5 +183,164 @@ export function buildCastles(key, add) {
     return true;
   }
 
+  if (key === 'edinburgh_castle') {
+    // Edinburgh Castle (Scotland): fortified dark stone complex atop volcanic plug (Crown Square + Half Moon Battery).
+    const stone = 0x6f6c66, light = 0x8f8b82, slate = 0x3d444a, red = 0x8c453a;
+    // Steep stepped volcanic rock skirt + upper esplanade wall.
+    add(new THREE.CylinderGeometry(58, 72, 10.0, 12), 0, 5.0, 0, 0x57544d, STONE);
+    add(new THREE.BoxGeometry(92, 10.0, 58), -6, 15.0, 0, stone, STONE);
+    // Iconic curved Half Moon Battery (east).
+    add(new THREE.CylinderGeometry(20, 22, 14.0, 20, 1, false, -Math.PI / 2, Math.PI), 42, 14.0, 0, stone, STONE);
+    // Great Hall & Royal Palace around Crown Square.
+    add(new THREE.BoxGeometry(28, 12.0, 11.0), -8, 26.0, 14, light, STONE);
+    add(new THREE.BoxGeometry(29, 2.2, 12.0), -8, 33.0, 14, slate, SLATE);
+    add(new THREE.BoxGeometry(16, 14.0, 24.0), 14, 27.0, 4, light, STONE);
+    add(new THREE.BoxGeometry(17, 2.4, 25.0), 14, 35.0, 4, slate, SLATE);
+    // Hospital Square & Scottish National War Memorial wing.
+    add(new THREE.BoxGeometry(30, 10.0, 12.0), -22, 25.0, -14, stone, STONE);
+    add(new THREE.BoxGeometry(31, 2.0, 13.0), -22, 31.0, -14, red, SLATE);
+    return true;
+  }
+
+  if (key === 'alhambra') {
+    // Alhambra (Spain): terracotta Moorish hilltop fortress, Alcazaba watchtowers & Nasrid palace courtyards.
+    const clay = 0xc27b5b, pale = 0xd9a882, roof = 0x9b5438, grass = 0x587243;
+    // Long defensive ridge platform & perimeter ramparts.
+    add(new THREE.BoxGeometry(186, 8.0, 62), 0, 4.0, 0, clay, STONE);
+    for (const sz of [-30, 30]) add(new THREE.BoxGeometry(186, 10.0, 3.6), 0, 9.0, sz, clay, STONE);
+    // Alcazaba citadel watchtowers (west): Torre de la Vela (26.8 m).
+    add(new THREE.BoxGeometry(16, 26.8, 16), -82, 13.4, 4, pale, STONE);
+    add(new THREE.BoxGeometry(12, 19.0, 12), -68, 9.5, -20, clay, STONE);
+    add(new THREE.BoxGeometry(10, 16.0, 10), -58, 8.0, 22, clay, STONE);
+    // Palace of Charles V (distinct Renaissance square enclosing circular courtyard).
+    add(new THREE.BoxGeometry(63, 17.5, 63), 12, 12.8, 0, 0xcbb692, STONE);
+    add(new THREE.CylinderGeometry(18, 18, 18.2, 28), 12, 12.8, 0, 0x453d34, DARK);
+    // Nasrid courtyard gardens (north) + Torre de Comares.
+    add(new THREE.BoxGeometry(58, 10.0, 32), -24, 11.0, -12, pale, STONE);
+    add(new THREE.BoxGeometry(40, 1.2, 18), -24, 16.2, -12, grass, MOSS);
+    add(new THREE.BoxGeometry(16, 29.0, 16), -22, 18.5, -34, pale, STONE);
+    // Generalife-side eastern perimeter tower.
+    add(new THREE.BoxGeometry(11, 18.0, 11), 78, 13.0, -18, roof, STONE);
+    return true;
+  }
+
+  if (key === 'chambord') {
+    // Château de Chambord (France): symmetrical white tuffeau keep, 4 huge drum towers, dense slate roofline (56 m).
+    const white = 0xf0ece2, slate = 0x38434e, gold = 0xcfb15a;
+    // Main rectangular Renaissance enclosure (156 m x 117 m).
+    add(new THREE.BoxGeometry(156, 16.0, 117), 0, 8.0, 0, white, PLASTER);
+    add(new THREE.BoxGeometry(158, 2.2, 119), 0, 16.8, 0, slate, SLATE);
+    // Central square keep (donjon) rising above main wing.
+    add(new THREE.BoxGeometry(44, 28.0, 44), 0, 14.0, -24, white, PLASTER);
+    // Four massive corner drum towers with conical slate roofs.
+    for (const [tx, tz, r, h] of [
+      [-24, -46, 10.2, 30], [24, -46, 10.2, 30], [-24, -2, 10.2, 30], [24, -2, 10.2, 30],
+      [-76, -56, 9.5, 20], [76, -56, 9.5, 20], [-76, 56, 9.5, 20], [76, 56, 9.5, 20],
+    ]) {
+      add(new THREE.CylinderGeometry(r, r, h, 20), tx, h / 2, tz, white, PLASTER);
+      add(new THREE.ConeGeometry(r * 1.06, r * 1.5, 20), tx, h + r * 0.75, tz, slate, SLATE);
+    }
+    // Signature central double-helix lantern tower reaching 56 m.
+    add(new THREE.CylinderGeometry(5.5, 6.2, 16.0, 14), 0, 36.0, -24, white, PLASTER);
+    add(new THREE.ConeGeometry(4.8, 10.0, 12), 0, 49.0, -24, slate, SLATE);
+    add(new THREE.CylinderGeometry(0.4, 0.7, 3.8, 8), 0, 55.2, -24, gold, GOLD);
+    // Cluster of ornate rooftop chimneys/dormers across keep.
+    for (const ox of [-14, -6, 6, 14]) for (const oz of [-36, -12]) {
+      add(new THREE.BoxGeometry(2.6, 8.5, 2.6), ox, 31.5, oz, white, PLASTER);
+      add(new THREE.ConeGeometry(1.9, 3.5, 4), ox, 37.5, oz, slate, SLATE);
+    }
+    return true;
+  }
+
+  if (key === 'windsor_castle') {
+    // Windsor Castle (UK): long fortified limestone ridge anchored by iconic Round Tower (36 m).
+    const stone = 0xcfc7b5, dark = 0x5c5b57, slate = 0x434a52, grass = 0x5d7546;
+    // Middle Ward motte hill + central Round Tower.
+    add(new THREE.CylinderGeometry(28, 36, 10.0, 24), 0, 5.0, 0, grass, MOSS);
+    add(new THREE.CylinderGeometry(18.5, 19.5, 24.0, 28), 0, 22.0, 0, stone, STONE);
+    add(new THREE.CylinderGeometry(19.6, 19.6, 1.8, 28), 0, 33.8, 0, dark, DARK);
+    // Upper Ward quadrangle (east) — State Apartments.
+    add(new THREE.BoxGeometry(88, 16.0, 68), 64, 8.0, 0, stone, STONE);
+    add(new THREE.BoxGeometry(44, 17.0, 32), 64, 8.5, 0, grass, MOSS);
+    // Lower Ward (west) — St George's Chapel nave & walls.
+    add(new THREE.BoxGeometry(92, 11.0, 48), -66, 5.5, 0, stone, STONE);
+    add(new THREE.BoxGeometry(58, 16.0, 18), -66, 11.5, -8, stone, STONE);
+    add(new THREE.BoxGeometry(60, 2.2, 20), -66, 20.4, -8, slate, SLATE);
+    return true;
+  }
+
+  if (key === 'carcassonne') {
+    // Citadel of Carcassonne (France): double-ringed medieval hilltop walls, conical slate towers & cathedral.
+    const stone = 0xcbbca0, slate = 0x47505a, tile = 0xa86446;
+    // Outer & inner elliptical curtain walls.
+    const segs = 26, rx = 128, rz = 78;
+    for (let i = 0; i < segs; i++) {
+      const a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2, am = (a0 + a1) / 2;
+      const dx = (Math.cos(a1) - Math.cos(a0)) * rx, dz = (Math.sin(a1) - Math.sin(a0)) * rz;
+      const w = new THREE.BoxGeometry(Math.hypot(dx, dz) + 0.6, 11.5, 3.8);
+      w.rotateY(-Math.atan2(dz, dx));
+      add(w, Math.cos(am) * rx, 5.75, Math.sin(am) * rz, stone, STONE);
+      // Iconic medieval watchtowers with pointed slate roofs every 2nd segment.
+      if (i % 2 === 0) {
+        const tx = Math.cos(am) * rx, tz = Math.sin(am) * rz;
+        add(new THREE.CylinderGeometry(4.8, 5.2, 16.0, 12), tx, 8.0, tz, stone, STONE);
+        add(new THREE.ConeGeometry(5.6, 9.5, 12), tx, 20.8, tz, slate, SLATE);
+      }
+    }
+    // Inner Château Comtal keep.
+    add(new THREE.BoxGeometry(46, 15.0, 34), -36, 7.5, -14, stone, STONE);
+    add(new THREE.BoxGeometry(48, 2.4, 36), -36, 16.0, -14, tile, SLATE);
+    // Basilica of Saints Nazarius and Celsus.
+    add(new THREE.BoxGeometry(42, 17.0, 16), 28, 8.5, 14, stone, STONE);
+    add(new THREE.BoxGeometry(43, 2.2, 17), 28, 17.8, 14, slate, SLATE);
+    return true;
+  }
+
+  if (key === 'palmanova') {
+    // Palmanova (Italy): iconic 9-pointed Venetian star fortress city with radial plaza core.
+    const grass = 0x5c7a45, stone = 0xc9beaa, roof = 0xa95b40, piazza = 0xd8d0c0;
+    const innerR = 128, h = 7.5;
+    add(new THREE.CylinderGeometry(innerR, innerR + 6, h, 18), 0, h / 2, 0, grass, MOSS);
+    // 9 symmetrical projecting arrowhead bastions.
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9;
+      const b = new THREE.ConeGeometry(34, h, 4);
+      b.scale(1.0, 1.0, 1.4); b.rotateY(a + Math.PI / 2);
+      add(b, Math.cos(a) * (innerR + 14), h / 2, Math.sin(a) * (innerR + 14), stone, STONE);
+      const top = new THREE.ConeGeometry(29, 1.1, 4);
+      top.scale(1.0, 1.0, 1.4); top.rotateY(a + Math.PI / 2);
+      add(top, Math.cos(a) * (innerR + 14), h + 0.3, Math.sin(a) * (innerR + 14), grass, MOSS);
+    }
+    // Central hexagonal Piazza Grande + Duomo bell tower.
+    add(new THREE.CylinderGeometry(36, 36, 0.8, 6), 0, h + 0.4, 0, piazza, STONE);
+    add(new THREE.BoxGeometry(20, 10.0, 14), 22, h + 5.0, 0, roof, SLATE);
+    add(new THREE.BoxGeometry(4.8, 20.0, 4.8), 32, h + 10.0, 8, stone, STONE);
+    add(new THREE.ConeGeometry(3.2, 6.0, 8), 32, h + 23.0, 8, roof, SLATE);
+    return true;
+  }
+
+  if (key === 'prague_castle') {
+    // Prague Castle (Czechia): sprawling palace wings flanking soaring Gothic St. Vitus Cathedral (96.5 m).
+    const cream = 0xded6c4, darkStone = 0x6f6b64, slate = 0x3b444c, patina = 0x4b756a;
+    // Main Royal Palace courtyard wings running east-west.
+    add(new THREE.BoxGeometry(196, 17.0, 48), 0, 8.5, 0, cream, PLASTER);
+    add(new THREE.BoxGeometry(198, 2.2, 50), 0, 17.8, 0, 0x9b543f, SLATE);
+    // Cutout central courtyard feel (raised terrace rim).
+    add(new THREE.BoxGeometry(58, 17.4, 24), -36, 8.7, 0, 0xc9c0ad, STONE);
+    // St. Vitus Cathedral Gothic nave & choir rising at core.
+    add(new THREE.BoxGeometry(92, 34.0, 32), 18, 17.0, -2, darkStone, STONE);
+    add(new THREE.BoxGeometry(94, 5.5, 22), 18, 36.5, -2, slate, SLATE);
+    // Twin west neo-Gothic spires (82 m).
+    for (const oz of [-10, 6]) {
+      add(new THREE.BoxGeometry(10.5, 52.0, 10.5), -24, 26.0, oz, darkStone, STONE);
+      add(new THREE.ConeGeometry(5.8, 30.0, 8), -24, 67.0, oz, slate, SLATE);
+    }
+    // Great South Tower with iconic green Renaissance onion dome (96.5 m).
+    add(new THREE.BoxGeometry(13.5, 62.0, 13.5), 14, 31.0, 14, cream, STONE);
+    add(new THREE.SphereGeometry(7.2, 16, 10), 14, 67.0, 14, patina, SLATE);
+    add(new THREE.ConeGeometry(3.4, 24.0, 8), 14, 83.5, 14, patina, SLATE);
+    return true;
+  }
+
   return false;
 }
