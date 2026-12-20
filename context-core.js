@@ -520,6 +520,14 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           (l.key==='tokyo_skytree' && Math.hypot(cxs-l.x,czs-l.z)<52) ||
           (l.key==='big_ben' && Math.hypot(cxs-l.x,czs-l.z)<24) ||
           (l.key==='statue_liberty' && Math.hypot(cxs-l.x,czs-l.z)<42) ||
+          (l.key==='giza' && Math.hypot(cxs-l.x,czs-l.z)<130) ||
+          (l.key==='chichen_itza' && Math.hypot(cxs-l.x,czs-l.z)<42) ||
+          (l.key==='colosseum' && Math.hypot(cxs-l.x,czs-l.z)<105) ||
+          (l.key==='pantheon' && Math.hypot(cxs-l.x,czs-l.z)<46) ||
+          (l.key==='parthenon' && Math.hypot(cxs-l.x,czs-l.z)<45) ||
+          (l.key==='taj_mahal' && Math.hypot(cxs-l.x,czs-l.z)<68) ||
+          (l.key==='pont_du_gard' && Math.hypot(cxs-l.x,czs-l.z)<145) ||
+          (l.key==='angkor_wat' && Math.hypot(cxs-l.x,czs-l.z)<125) ||
           (l.key!=='globe' && !p.id && inside(ring,l.x,l.z)));
         const key = (cityMesh && p.key) || site?.key;
         let sh = null;

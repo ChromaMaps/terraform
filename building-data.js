@@ -112,7 +112,15 @@ export const landmarks = [
   ['leg', 'Alberta Legislature Building', -113.50663, 53.53355, 'df69d9c1-d3de-42e6-a364-5d6332e99692'],
   ['arena', 'Rogers Place', -113.49779, 53.54679, 'e16ef00c-ed50-46a4-8c21-d676cd8aa4da'],
   ['glass', 'Muttart Conservatory', -113.47728, 53.53521, null],
-  ['commonwealth', 'Commonwealth Stadium', -113.47625, 53.55965, null]
+  ['commonwealth', 'Commonwealth Stadium', -113.47625, 53.55965, null],
+  ['giza', 'Great Pyramid of Giza', 31.1342, 29.9792, null],
+  ['chichen_itza', 'Chichén Itzá (El Castillo)', -88.5678, 20.6843, null],
+  ['colosseum', 'Colosseum', 12.4922, 41.8902, null],
+  ['pantheon', 'Pantheon', 12.4769, 41.8986, null],
+  ['parthenon', 'Parthenon', 23.7267, 37.9715, null],
+  ['taj_mahal', 'Taj Mahal', 78.0421, 27.1751, null],
+  ['pont_du_gard', 'Pont du Gard', 4.5350, 43.9476, null],
+  ['angkor_wat', 'Angkor Wat', 103.8670, 13.4125, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {
