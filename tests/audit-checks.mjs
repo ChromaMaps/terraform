@@ -68,3 +68,14 @@ test('external CDN imports stay pinned to valid upstream versions', () => {
     assert.ok(read(file).includes('pmtiles@4.3.0/+esm'), `${file} lost pmtiles@4.3.0 pin`);
   }
 });
+
+test('corporate signage registry entries stay wired and valid', () => {
+  const src = read('landmarks/signs.js');
+  const v3 = read('viewer3d.js');
+  assert.ok(v3.includes('buildCorporateSigns'), 'missing buildCorporateSigns wiring in viewer3d.js');
+  const keys = [...src.matchAll(/key:\s*'([^']+)'/g)].map(m => m[1]);
+  assert.ok(keys.length >= 8, `expected >=8 corporate signs, got ${keys.length}`);
+  assert.equal(new Set(keys).size, keys.length, 'duplicate corporate sign keys');
+  const texts = [...src.matchAll(/text:\s*'([^']+)'/g)].map(m => m[1]);
+  assert.ok(texts.length >= keys.length * 2, 'expected >=2 faces per corporate sign');
+});
