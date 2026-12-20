@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.1.6 — Stripped GeoTIFFs (newer LidarBC files)
+
+- `cog-lite.js` reads stripped GeoTIFFs (no tiles): the base image's strips are read as full-width tiles. Newer LidarBC deliveries use this layout (e.g. `094/094a/2024`, Fort St John: 348 MB, one-row LZW strips, no overviews). Before, these files opened with no readable level and LidarBC filled nothing.
+- At coarse cells only every n-th row of one-row strips is fetched (n = cell ÷ file resolution), and the rows between repeat it; strips merge into one request only across gaps of 4 KB or less, so skipped rows are not downloaded.
+- Test: a synthetic stripped GeoTIFF read in full and with `step: 4` (80 tests pass).
+
 ## v5.1.4–v5.1.5 — LidarBC on: BC CORS proxy deployed
 
 - Projections: EPSG:6650–6656 (NAD83(CSRS) UTM 7–13 with CGVD2013 heights) added. A sample of the index across BC found 6653 in most files (822 of 1,095), then 3005, 2955, 3156, 3157, 6652 and 6654.

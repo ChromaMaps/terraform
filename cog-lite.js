@@ -1,4 +1,4 @@
-import {readRange} from './read-range.js?v=5.1.5';
+import {readRange} from './read-range.js?v=5.1.6';
 // cog-lite — a small reader for the Cloud Optimized GeoTIFFs that NRCan publishes (CanElevation:
 // HRDEM Mosaic, MRDEM-30). Reads only what a window needs:
 //   - the header and image directories (one or two 64 KB blocks),
@@ -7,13 +7,14 @@ import {readRange} from './read-range.js?v=5.1.5';
 // Why not geotiff.js: on 500 km NRCan tiles it read the whole tile index (about 1 million entries)
 // before the first pixel, so a cold 3 km site took 30–50 s. This reader does the same site in a few seconds.
 //
-// Supports: TIFF and BigTIFF, either byte order; tiled; float32 / int16 / uint16 / int32 / uint8;
+// Supports: TIFF and BigTIFF, either byte order; tiled, or stripped (base image only: each strip read as a
+// full-width tile, and at coarse cells only every n-th row of one-row strips is fetched); float32 / int16 / uint16 / int32 / uint8;
 // compression none, LZW, Deflate; predictor 1, 2 and 3. Anything else throws, and the caller can fall back.
 
 const BLOCK = 65536;
 const HOST_LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 const T = { ImageWidth: 256, ImageLength: 257, BitsPerSample: 258, Compression: 259, Predictor: 317, TileWidth: 322, TileLength: 323,
-  TileOffsets: 324, TileByteCounts: 325, SampleFormat: 339, NewSubfileType: 254, SamplesPerPixel: 277, PlanarConfiguration: 284,
+  TileOffsets: 324, TileByteCounts: 325, StripOffsets: 273, RowsPerStrip: 278, StripByteCounts: 279, SampleFormat: 339, NewSubfileType: 254, SamplesPerPixel: 277, PlanarConfiguration: 284,
   ModelPixelScale: 33550, ModelTiepoint: 33922, GdalNoData: 42113 };
 const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8, 17: 8, 18: 8 };
 
@@ -158,8 +159,13 @@ export class Cog {
       const gk = await c.values(base[34735]);
       for (let i = 4; i + 3 < gk.length; i += 4) if ((gk[i] === 3072 || gk[i] === 2048) && gk[i + 1] === 0 && gk[i + 3] > 1000 && gk[i + 3] < 32767) { c.epsg = gk[i + 3]; if (gk[i] === 3072) break; }
     }
-    c.levels = c.images.map(t => ({ tags: t, w: t[T.ImageWidth].value, h: t[T.ImageLength].value, tw: t[T.TileWidth]?.value, th: t[T.TileLength]?.value }))
+    c.levels = c.images.map(t => ({ tags: t, w: t[T.ImageWidth].value, h: t[T.ImageLength].value, tw: t[T.TileWidth]?.value, th: t[T.TileLength]?.value,
+        offTag: t[T.TileOffsets], cntTag: t[T.TileByteCounts] }))
       .filter(l => l.tw).map(l => ({ ...l, res: c.res * c.width / l.w }));
+    if (!c.levels.length && base[T.StripOffsets]) {                   // stripped file (no tiles): strips as full-width tiles
+      const h = base[T.ImageLength].value;
+      c.levels = [{ tags: base, w: c.width, h, tw: c.width, th: Math.min(h, base[T.RowsPerStrip]?.value || h), offTag: base[T.StripOffsets], cntTag: base[T.StripByteCounts], strips: true, res: c.res }];
+    }
     for (const l of c.levels) {
       const t = l.tags;
       l.comp = t[T.Compression]?.value ?? 1; l.pred = t[T.Predictor]?.value ?? 1;
@@ -224,16 +230,19 @@ export class Cog {
   pick(cell) { let best = this.levels[0]; for (const l of this.levels) if (l.res <= cell * 1.01 && l.res > best.res) best = l; return best; }
 
   // Read pixel window [x0, x1) × [y0, y1) of a level as Float32Array (nodata as NaN).
-  async read(l, x0, y0, x1, y1, { onBytes, onTotal } = {}) {
+  // `step` (one-row strips only): fetch every step-th row and repeat it into the rows between.
+  async read(l, x0, y0, x1, y1, { onBytes, onTotal, step = 1 } = {}) {
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(l.w, x1); y1 = Math.min(l.h, y1);
     const W = x1 - x0, H = y1 - y0, out = new Float32Array(Math.max(0, W * H)).fill(NaN);
     if (W <= 0 || H <= 0) return { data: out, w: 0, h: 0 };
     const tx0 = Math.floor(x0 / l.tw), tx1 = Math.floor((x1 - 1) / l.tw), ty0 = Math.floor(y0 / l.th), ty1 = Math.floor((y1 - 1) / l.th);
-    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 4096) throw new Error('Window too large');
+    step = l.strips && l.th === 1 ? Math.max(1, Math.floor(step)) : 1;
+    if ((tx1 - tx0 + 1) * Math.ceil((ty1 - ty0 + 1) / step) > (l.strips ? 8192 : 4096)) throw new Error('Window too large');
     const first = ty0 * l.across + tx0, n = (ty1 - ty0) * l.across + (tx1 - tx0) + 1;
-    const [offs, cnts] = await Promise.all([this.entries(l.tags[T.TileOffsets], first, n), this.entries(l.tags[T.TileByteCounts], first, n)]);
+    const [offs, cnts] = await Promise.all([this.entries(l.offTag, first, n), this.entries(l.cntTag, first, n)]);
     const tiles = [];
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if ((ty - ty0) % step) continue;
       const k = (ty - ty0) * l.across + (tx - tx0);
       if (cnts[k] > 0 && cnts[k] < 64 * 1048576) tiles.push({ tx, ty, off: offs[k], len: cnts[k] });
     }
@@ -251,7 +260,7 @@ export class Cog {
     const runs = [];
     for (const t of todo) {
       const r = runs[runs.length - 1];
-      if (r && t.off - (r.end) <= 262144 && t.off + t.len - r.start <= 4 * 1048576) { r.end = Math.max(r.end, t.off + t.len); r.tiles.push(t); }
+      if (r && t.off - (r.end) <= (step > 1 ? 4096 : 262144) && t.off + t.len - r.start <= 4 * 1048576) { r.end = Math.max(r.end, t.off + t.len); r.tiles.push(t); }
       else runs.push({ start: t.off, end: t.off + t.len, tiles: [t] });
     }
     for (const r of runs) {
@@ -299,6 +308,9 @@ export class Cog {
         }));
       }),
     ]);
+    if (step > 1) for (let y = y0; y < y1; y++) {                    // rows not fetched: copy the last fetched row
+      const k = (y - y0) % step; if (k) out.copyWithin((y - y0) * W, (y - y0 - k) * W, (y - y0 - k + 1) * W);
+    }
     return { data: out, w: W, h: H };
   }
 }
@@ -328,7 +340,7 @@ function getPool() {
   try {
     const n = Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 1);
     if (typeof Worker === 'undefined' || n < 2) return pool = false;
-    const url = new URL('./decode-worker.js?v=5.1.5', import.meta.url);
+    const url = new URL('./decode-worker.js?v=5.1.6', import.meta.url);
     const active=pool = { ws: [], next: 0, jobs: new Map(), id: 0 };
     for (let i = 0; i < n; i++) {
       const w = new Worker(url, { type: 'module' });

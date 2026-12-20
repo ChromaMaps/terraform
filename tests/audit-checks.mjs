@@ -103,3 +103,38 @@ test('LidarBC: BC frames, proxied object-store URLs, CSRS UTM and BC Albers proj
   assert.match(read('docs/data-sources.md'), /Open Government Licence – British Columbia/);
   assert.match(read('app.js'), /LidarBC © Province of British Columbia/);
 });
+
+test('cog-lite reads stripped GeoTIFFs (LidarBC 2024 layout: one-row strips, no tiles), every n-th row at coarse cells', async () => {
+  // 6 × 8 float32 image, value = row * 10 + col, uncompressed, one row per strip
+  const W = 6, H = 8, tags = [];
+  const pixOff = 1024, rowBytes = W * 4;
+  const tag = (id, type, count, value) => tags.push([id, type, count, value]);
+  const extra = [];   // [offset, bytes]
+  const stripOffs = 512, stripCnts = 768, scaleOff = 900, tieOff = 940;
+  tag(256, 3, 1, W); tag(257, 3, 1, H); tag(258, 3, 1, 32); tag(259, 3, 1, 1); tag(262, 3, 1, 1);
+  tag(273, 4, H, stripOffs); tag(277, 3, 1, 1); tag(278, 3, 1, 1); tag(279, 4, H, stripCnts); tag(339, 3, 1, 3);
+  tag(33550, 12, 3, scaleOff); tag(33922, 12, 6, tieOff);
+  const buf = new ArrayBuffer(pixOff + W * H * 4), dv = new DataView(buf), le = true;
+  dv.setUint16(0, 0x4949); dv.setUint16(2, 42, le); dv.setUint32(4, 8, le);
+  dv.setUint16(8, tags.length, le);
+  tags.forEach(([id, type, count, value], i) => { const o = 10 + i * 12; dv.setUint16(o, id, le); dv.setUint16(o + 2, type, le); dv.setUint32(o + 4, count, le); if (type === 3 && count === 1) dv.setUint16(o + 8, value, le); else dv.setUint32(o + 8, value, le); });
+  dv.setUint32(10 + tags.length * 12, 0, le);
+  for (let y = 0; y < H; y++) { dv.setUint32(stripOffs + 4 * y, pixOff + y * rowBytes, le); dv.setUint32(stripCnts + 4 * y, rowBytes, le); }
+  [1, 1, 0].forEach((v, i) => dv.setFloat64(scaleOff + 8 * i, v, le));
+  [0, 0, 0, 500000, 6000000, 0].forEach((v, i) => dv.setFloat64(tieOff + 8 * i, v, le));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) dv.setFloat32(pixOff + (y * W + x) * 4, y * 10 + x, le);
+  const bytes = new Uint8Array(buf), realFetch = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url, opts) => {
+    const [, a, b] = opts.headers.Range.match(/bytes=(\d+)-(\d+)/); const s = +a, e = Math.min(+b, bytes.length - 1); asked.push([s, e]);
+    return new Response(bytes.slice(s, e + 1), { status: 206, headers: { 'Content-Range': `bytes ${s}-${e}/${bytes.length}` } });
+  };
+  try {
+    const { Cog } = await import('../cog-lite.js');
+    const c = await Cog.open('mem://strips.tif');
+    assert.equal(c.levels.length, 1); assert.equal(c.levels[0].strips, true); assert.equal(c.levels[0].th, 1);
+    const full = await c.read(c.levels[0], 1, 2, 4, 6);
+    assert.deepEqual([...full.data], [21, 22, 23, 31, 32, 33, 41, 42, 43, 51, 52, 53]);
+    const coarse = await c.read(c.levels[0], 0, 0, 2, 8, { step: 4 });   // rows 0 and 4 fetched, repeated below
+    assert.deepEqual([...coarse.data], [0, 1, 0, 1, 0, 1, 0, 1, 40, 41, 40, 41, 40, 41, 40, 41]);
+  } finally { globalThis.fetch = realFetch; }
+});
