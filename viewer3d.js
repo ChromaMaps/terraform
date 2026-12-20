@@ -1,25 +1,26 @@
-import {locator} from './explore.js?v=5.1.7';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.1.7';
-import {bridgeOffsets} from './infrastructure.js?v=5.1.7';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.1.7';
-import {regional} from './regional.js?v=5.1.7';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.1.7';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.1.7';
-import {roofColourOf,exg} from './roof-colour.js?v=5.1.7';
-import {buildingBatches} from './building-batches.js?v=5.1.7';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.1.7';
-import {renderBudget,motionScale} from './render-budget.js?v=5.1.7';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.1.7';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.1.7';
-import {paintLayers} from './terrain-paint.js?v=5.1.7';
-import { coasters, removeKit } from './structures.js?v=5.1.7';
-import { profile } from './profiles.js?v=5.1.7';
-import { projectRoutes } from './rides.js?v=5.1.7';
-import {makeBridges} from './bridge-mesh.js?v=5.1.7';
-import {collectTrees} from './tree-placement.js?v=5.1.7';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.1.7';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.1.7';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.1.7';
+import {locator} from './explore.js?v=5.2.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.2.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.2.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.2.0';
+import {regional} from './regional.js?v=5.2.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.2.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.2.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.2.0';
+import {buildingBatches} from './building-batches.js?v=5.2.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.2.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.2.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.2.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.2.0';
+import {paintLayers} from './terrain-paint.js?v=5.2.0';
+import { coasters, removeKit } from './structures.js?v=5.2.0';
+import { profile } from './profiles.js?v=5.2.0';
+import { projectRoutes } from './rides.js?v=5.2.0';
+import {makeBridges} from './bridge-mesh.js?v=5.2.0';
+import {collectTrees} from './tree-placement.js?v=5.2.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.2.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.2.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.2.0';
+import { contourBands, bandColour } from './contour-stack.js?v=5.2.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -30,8 +31,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.1.7';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.1.7';
+import * as TC from './terrain-core.js?v=5.2.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.2.0';
 
 export function createViewer() {
   return (() => {
@@ -106,6 +107,7 @@ export function createViewer() {
 
   const group = new THREE.Group(); scene.add(group);                // terrain: scaled vertically by the exaggeration
   const things = new THREE.Group(); scene.add(things);              // buildings and trees: true height, placed on the exaggerated ground
+  const stack = new THREE.Group(); stack.visible = false; scene.add(stack);   // exploded contour model: one sheet per band, shown in place of group and things
   const mkMats = () => ({
     model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
@@ -177,7 +179,7 @@ export function createViewer() {
     for (const l of M.cmpLabels || []) l.element.remove();
     disposeBuildings(); disposeTrees();
     disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
-    disposeDetails();
+    disposeDetails(); disposeStack();
     surface.cover.value?.dispose(); surface.cover.value = null;
     surface.aerial.value = null; surface.usePhoto.value = false;
     for (const b of M.bridges || []) b.geometry.dispose();
@@ -322,6 +324,7 @@ export function createViewer() {
     $('cityState').textContent='';
     ctlP.screenSpacePanning=!wide;
     $('focusSite').classList.toggle('hidden',!wide || preview);
+    if (stackOn) buildStack();
     if (preview) { status('Terrain preview · loading final elevation…'); showLoad(22, 'Building final terrain…'); return; }
     status(null);
     showLoad(32, 'Terrain ready · loading buildings & roads…');
@@ -1333,6 +1336,49 @@ export function createViewer() {
   $('chgAuto').onclick = () => { chg.thr = null; try { localStorage.removeItem('terraform.chgThr'); } catch {} redrawChange(); };
   $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
 
+  // ---------- exploded contours: the grid cut into flat sheets at each contour, pulled apart vertically ----------
+  let stackOn = false, explode = 0.5, stackIv = 0;
+  function disposeStack() {
+    stack.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+    stack.clear();
+    if (M) M.stack = null;
+  }
+  function buildStack() {
+    if (!M) return;
+    disposeStack();
+    const r = contourBands(M.g, { interval: stackIv, maxCells: lightweight ? 160 : 256 });
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: 0.55 });
+    for (const b of r.bands) {
+      const sheet = new THREE.Group(); sheet.userData.k = b.index;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.computeBoundingSphere();
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...bandColour(b.index, r.count), THREE.SRGBColorSpace), roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
+      sheet.add(mesh);
+      if (b.lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(b.lines, 3)); sheet.add(new THREE.LineSegments(lg, lineMat)); }
+      stack.add(sheet);
+    }
+    M.stack = { interval: r.interval, count: r.count };
+    $('stackIvVal').textContent = `${r.interval} m`;
+    placeStack();
+  }
+  // Gap between sheets: the whole stack opens to half the model's width at full explode, whatever the band count.
+  function placeStack() {
+    if (!M?.stack) return;
+    stack.scale.y = ex;
+    const S = Math.max(M.m.width, M.m.depth), gap = explode * 0.5 * S / Math.max(1, M.stack.count - 1);
+    for (const sheet of stack.children) sheet.position.y = sheet.userData.k * gap / ex;
+    $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
+    dirty = true;
+  }
+  function setStack(on) {
+    stackOn = on && !!M;
+    if (stackOn && !M.stack) buildStack();
+    stack.visible = stackOn; group.visible = things.visible = !stackOn;
+    $('stackBtn').classList.toggle('on', stackOn);
+    $('stackRow').classList.toggle('hidden', !stackOn);
+    dirty = true;
+  }
+
   function applyLook() {
     if (!M) return;
     let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
@@ -1985,9 +2031,12 @@ export function createViewer() {
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
   let exTimer = 0;
   $('vx').oninput = () => {
-    ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex;
+    ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; placeStack();
     clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
   };
+  $('stackBtn').onclick = () => setStack(!stackOn);
+  $('explode').oninput = () => { explode = +$('explode').value / 100; placeStack(); };
+  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackOn) buildStack(); else if (M) M.stack = null; };
   $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
   $('resetBtn').onclick = () => setView(view);
   $('cmpBtn').onclick = () => setCompare(!compareOn);
@@ -2104,8 +2153,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.1.7'),
-        import('./share-view.js?v=5.1.7'),
+        import('./export-model.js?v=5.2.0'),
+        import('./share-view.js?v=5.2.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

@@ -237,6 +237,10 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #morePanel .gb {padding:0 5px;font-size:13px}
 #morePanel .vx {grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:10px;font-size:13px;}
 #morePanel input {min-width:0;flex:1;accent-color:#b4eddb;}
+#morePanel .stackRow {grid-column:1/-1;display:grid;gap:0;background:#21404b;border-radius:11px}
+#morePanel .stackRow.hidden {display:none}
+#morePanel .stackRow .vx {padding:6px 10px}
+#morePanel .stackRow select {flex:1;min-width:0;background:#182e37;color:#f3f8fa;border:1px solid #36505b;border-radius:8px;padding:4px 6px;font-size:13px}
 #featureCard {left:14px;transform:none;background:white;color:#405460;padding:16px;font:13px/1.55 var(--sans);overflow-wrap:anywhere;z-index:25}
 #featureCard strong {display:block;font-size:16px;color:#152d35}
 #closeFeature,#closeLayers {float:right;background:#eff4f5;border:0;border-radius:50%;width:30px;height:30px;font-size:19px;cursor:pointer;color:#314754}

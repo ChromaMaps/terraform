@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.2.0 — Exploded contours
+
+- New **Contours** button in View settings (`dev.html`): the terrain shown as flat sheets, one per contour band, like a laser-cut layer model. The terrain, buildings and trees hide while it is on.
+- **Explode** slider (0–100 %) pulls the sheets apart; at full explode the stack opens to half the model's width, whatever the band count. Works with the Vertical × slider.
+- **Interval**: Auto (40 bands or fewer), 1, 2, 5, 10, 25, 50 or 100 m. Steps too fine for the relief are raised to keep 80 bands or fewer.
+- `contour-stack.js`: `contourBands()` cuts the height grid into bands (triangles clipped at each level, riser walls one interval deep, outer walls at the frame edge and gaps, contour outlines). Large grids are sampled to 256 cells a side (160 on phones and small machines). Sheets are coloured low to high from dark green through tan to pale grey (`bandColour()`).
+- Plain three.js: no experimental browser features, so it runs wherever the 3D view runs.
+- Test: `tests/contour-stack.mjs` checks band counts, that sheets cover the grid once, gaps, sampling and colours (85 tests pass).
+
 ## v5.1.7 — LidarBC labels
 
 - Source reads `LidarBC 1 m` when HRDEM's mosaic tile is present but empty there (before: "HRDEM 1 m + LidarBC"); `HRDEM … + LidarBC` only when both fill cells. High detail treats LidarBC frames as 1 m.
