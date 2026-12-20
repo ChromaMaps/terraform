@@ -91,3 +91,12 @@ test('curvature is positive on a crest and negative in a hollow', () => {
   const rgba = curvatureRGBA(g);
   assert.ok(rgba[(40 * 81 + 40) * 4] > rgba[(40 * 81 + 40) * 4 + 2]);
 });
+
+import {gridUV, sampleGridUV} from '../contour-stack.js';
+test('sheet UVs match the terrain mesh convention, and grid UV sets interpolate', () => {
+  const g = {nx: 3, ny: 3, cell: 10};
+  const pos = new Float32Array([-10, 0, -10, 10, 0, 10, 0, 5, 0]);
+  assert.deepEqual([...gridUV(pos, g)], [0, 1, 1, 0, 0.5, 0.5]);
+  const grid = new Float32Array(18); for (let k = 0; k < 9; k++) { grid[2 * k] = k % 3; grid[2 * k + 1] = Math.floor(k / 3); }
+  assert.deepEqual([...sampleGridUV(new Float32Array([5, 0, -5]), g, grid)], [1.5, 0.5]);
+});

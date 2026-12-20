@@ -230,6 +230,7 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #bar3d .seg { background:#0a1e26;box-shadow:none;border-radius:13px; }
 #bar3d button:hover,#morePanel button:hover { background:#36505b; }
 #bar3d button.on,#morePanel button.on { background:#b4eddb;color:#10342e; }
+#bar3d .gb.dim { opacity:.45; }
 #bar3d button:disabled { display:none }
 #bar3d .gb .t {display:inline}
 #bar3d select { display:none;appearance:auto;border:0;background:#304851;color:white;font:500 13px var(--sans);border-radius:10px;height:40px;padding:0 6px; }

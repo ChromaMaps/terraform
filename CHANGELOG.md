@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.3.0 — Take it apart from Plan view
+
+- **Contours** and **Layer stack** are now their own buttons in the 3D bar, beside the view buttons (moved out of View settings). They work from **Plan view only**; in other views they are dimmed and say to switch to Plan.
+- Opening hands the plan camera over to a perspective camera straight overhead with the same framing, which tilts down to 38 degrees and turns a little as the sheets rise. Closing swings back overhead from wherever the camera is, then returns to the plan view exactly as it was. Choosing any view button while a view is open closes it at once.
+- While a view is open the **mouse wheel drives Explode** instead of zoom; the Explode slider in View settings follows it.
+- Contour sheets take the **colours of the selected look**: Model (with its map layers), Imagery, Hillshade or Change. Realistic uses imagery when loaded. The elevation ramp is the fallback. Changing the look recolours the sheets.
+- `contour-stack.js`: `gridUV()` and `sampleGridUV()` (sheet texture coordinates, imagery coordinates interpolated from the grid). Test added (89 tests pass).
+
 ## v5.2.4 — Hover a contour sheet
 
 - In Contours, the sheet under the mouse lights up (mint glow, fading in and out over about 0.1 s) and a tag next to the pointer gives its elevation range, e.g. `640 – 650 m`.

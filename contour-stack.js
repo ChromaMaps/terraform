@@ -137,3 +137,24 @@ export function bandColour(k, n) {
   const t = n > 1 ? k / (n - 1) : 0, f = t * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(f)), u = f - i;
   return RAMP[i].map((v, c) => v + u * (RAMP[i + 1][c] - v));
 }
+
+// Grid texture coordinates for any x, z positions (same convention as meshArrays: u east, v = 1 at the north edge).
+export function gridUV(pos, g) {
+  const { nx, ny, cell } = g, cx = (nx - 1) / 2, cz = (ny - 1) / 2, n = pos.length / 3, uv = new Float32Array(n * 2);
+  for (let v = 0; v < n; v++) {
+    uv[2 * v] = (pos[3 * v] / cell + cx) / Math.max(1, nx - 1);
+    uv[2 * v + 1] = 1 - (pos[3 * v + 2] / cell + cz) / Math.max(1, ny - 1);
+  }
+  return uv;
+}
+// A per-grid-vertex UV set (such as the imagery's Mercator UVs), interpolated at any x, z positions.
+export function sampleGridUV(pos, g, grid) {
+  const { nx, ny, cell } = g, cx = (nx - 1) / 2, cz = (ny - 1) / 2, n = pos.length / 3, out = new Float32Array(n * 2);
+  for (let v = 0; v < n; v++) {
+    const fx = Math.max(0, Math.min(nx - 1, pos[3 * v] / cell + cx)), fz = Math.max(0, Math.min(ny - 1, pos[3 * v + 2] / cell + cz));
+    const i = Math.min(nx - 2, Math.floor(fx)), j = Math.min(ny - 2, Math.floor(fz)), a = fx - i, b = fz - j, k = j * nx + i;
+    for (let q = 0; q < 2; q++)
+      out[2 * v + q] = (grid[2 * k + q] * (1 - a) + grid[2 * (k + 1) + q] * a) * (1 - b) + (grid[2 * (k + nx) + q] * (1 - a) + grid[2 * (k + nx + 1) + q] * a) * b;
+  }
+  return out;
+}
