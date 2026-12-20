@@ -382,7 +382,8 @@ export function createViewer() {
       const b = ctx.buildings, w = ctx.lines;
       const dsmTag = M.surfaceCell && TC.dsmProvider(M.g) && !M.g.tiles?.length ? ` · ${TC.dsmProvider(M.g)} (${M.surfaceCell} m)` : '';
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights${dsmTag}, ${fmt(b.stats.osm || 0)} OpenStreetMap footprints, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
-      const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${w.stats.abHydro ? ' (Alberta hydrography)' : ''}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments` : ''}` : 'roads and water unavailable';
+      const hydroTag = w.stats?.abHydro && w.stats?.bcHydro ? ' (Alberta & BC hydrography)' : w.stats?.abHydro ? ' (Alberta hydrography)' : w.stats?.bcHydro ? ' (BC Freshwater Atlas)' : '';
+      const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${hydroTag}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments${w.stats.bcPipelines ? ' (BCER)' : ''}` : ''}` : 'roads and water unavailable';
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
@@ -885,7 +886,7 @@ export function createViewer() {
     const xz = [], col = [], segKey = [], groups = new Map(), c = new THREE.Color();
     for (let i = 0; i < L.lk.length; i++) {
       if (L.lk[i] !== 6 || !matchesPipe(L.lprops?.[i])) continue;
-      const pr = L.lprops?.[i] || null, key = pipeKey(pr), live = !pr?.st || /operat/i.test(pr.st);
+      const pr = L.lprops?.[i] || null, key = pipeKey(pr), live = !pr?.st || /operat|active/i.test(pr.st);
       if (!groups.has(key)) groups.set(key, { props: pr, pieces: [] });
       groups.get(key).pieces.push(polyOf(L, i));
       c.setHex(subColor(pr)); if (!live) c.lerp(new THREE.Color(0xffffff), 0.55);   // abandoned, discontinued: paler

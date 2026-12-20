@@ -11,6 +11,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 //              (surface model minus ground), else the footprint's own height, else 6 m.
 //   Roads, water: OpenStreetMap via OpenFreeMap vector tiles.
 //   Streams, lakes, wetlands in Alberta: Government of Alberta base hydrography (Open Government Licence – Alberta).
+//   Streams, lakes, rivers, wetlands in BC: GeoBC Freshwater Atlas via OGC API Features (Open Government Licence – BC).
+//   Pipelines in BC: BC Energy Regulator PASR_PL_SEGMENT_LN (BC Energy Regulator Open Data Licence).
 // Model coordinates: x east, z south, metres from the grid centre (as terrain-core meshArrays).
 
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
@@ -22,6 +24,8 @@ import { ChunkedSource } from './chunked-source.js?v=5.1.1';
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
 export const AB_HYDRO = 'https://geospatial.alberta.ca/titan/rest/services/environment/base_water_feature/MapServer';
+export const BC_FWA = 'https://features.hillcrestgeo.ca/fwa/collections';
+export const BC_PIPELINES = 'https://geoweb-ags.bc-er.ca/arcgis/rest/services/PASR/PASR_PL_SEGMENT_LN/MapServer/0';
 
 const ROAD_WIDTH = { motorway: 16, trunk: 14, primary: 12, secondary: 10, tertiary: 8, minor: 7, service: 4.5, track: 3.5, path: 1.8, rail: 3, transit: 3 };
 export const AB_CUTLINES = 'https://geospatial.alberta.ca/titan/rest/services/base_access/base_access_cutline_trail/MapServer/0';
@@ -762,6 +766,61 @@ function abHydro(g) {
   return once(`hydro/${env}`, async () => (await Promise.all([72, 77, 107, 108].map(q))).flat());
 }
 
+function inBC(corners) {
+  const lons = corners.map(p => p[0]), lats = corners.map(p => p[1]);
+  return Math.max(...lons) >= -139.1 && Math.min(...lons) <= -114.0 && Math.max(...lats) >= 48.2 && Math.min(...lats) <= 60.1;
+}
+
+export function normalizeBcerPipe(p) {
+  if (!p) return null;
+  const lenM = Number(p.PHYSICAL_PIPE_LENGTH);
+  return {
+    lic: p.PROJECT_NUMBER || '',
+    line: p.SEGMENT_NUMBER != null ? String(p.SEGMENT_NUMBER) : '',
+    co: p.PROPONENT || '',
+    st: p.STATUS || '',
+    sub: p.LINE_TYPE_DESC || p.LINE_TYPE || 'Pipeline',
+    len: Number.isFinite(lenM) && lenM > 0 ? +(lenM / 1000).toFixed(2) : undefined,
+    src: 'BCER',
+  };
+}
+
+function bcPipelines(g) {
+  const c = gridCorners(area(g));
+  if (!inBC(c)) return Promise.resolve([]);
+  const lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+  const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
+  return once(`bcpipe/${env}`, async () => {
+    const out = [];
+    for (let offset = 0; offset < 4000; offset += 1000) {
+      const url = `${BC_PIPELINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=PROJECT_NUMBER,SEGMENT_NUMBER,LINE_TYPE,LINE_TYPE_DESC,PHYSICAL_PIPE_LENGTH,STATUS,PROPONENT&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&resultRecordCount=1000&f=geojson`;
+      const j = await fetch(url, { signal: AbortSignal.timeout(12000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const feats = j?.features || [];
+      for (const f of feats) out.push({ ...f, properties: normalizeBcerPipe(f.properties) });
+      if (feats.length < 1000 || (!j?.exceededTransferLimit && !j?.properties?.exceededTransferLimit)) break;
+    }
+    return out;
+  });
+}
+
+function bcHydro(g) {
+  const c = gridCorners(area(g));
+  if (!inBC(c)) return Promise.resolve([]);
+  const lons = c.map(p => p[0]), lats = c.map(p => p[1]);
+  const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
+  const layers = [
+    ['whse_basemapping.fwa_stream_networks_sp', 'bc_stream', 'gnis_name,edge_type,stream_order'],
+    ['whse_basemapping.fwa_lakes_poly', 'bc_water', 'gnis_name_1'],
+    ['whse_basemapping.fwa_rivers_poly', 'bc_water', 'gnis_name_1'],
+    ['whse_basemapping.fwa_wetlands_poly', 'bc_wetland', 'gnis_name_1'],
+  ];
+  const q = ([col, tag, props]) => fetch(`${BC_FWA}/${col}/items?bbox=${env}&limit=2000&properties=${props}&f=json`, { signal: AbortSignal.timeout(12000) })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => (j?.features || []).map(f => ({ ...f, layer: tag })))
+    .catch(() => []);
+  return once(`bchydro/${env}`, async () => (await Promise.all(layers.map(q))).flat());
+}
+
 // Start every context download for a frame (at Build start), so the context step finds them done.
 // Buildings wait for the lidar surface model; their tiles need not.
 export function prefetch(frame) {
@@ -769,6 +828,7 @@ export function prefetch(frame) {
   const g = { frame };
   for (const [z, x, y] of tileRange(g, 14)) { overtureTile(z, x, y); openFreeMapTile(z, x, y); }
   abHydro(g).catch(() => {}); abCutlines(g).catch(() => {});
+  bcHydro(g).catch(() => {}); bcPipelines(g).catch(() => {});
 }
 
 export async function linesAndWater(g,{maskOnly=false}={}) {
@@ -784,15 +844,17 @@ export async function linesAndWater(g,{maskOnly=false}={}) {
     else if (geom.type === 'MultiPolygon') geom.coordinates.forEach(onPoly);
   };
   const wide=regional(g.frame);
-  const [tiles, hydro, cuts, pipes] = wide ? [
+  const [tiles, hydro, bch, cuts, pipes, bcPipes] = wide ? [
     await mapLimited(tileRange(g,Math.min(11,regionPlan(g.frame,1024).zoom)),4,
-      async ([z,x,y])=>({vt:await openFreeMapTile(z,x,y),z,x,y})),[],[],[]
+      async ([z,x,y])=>({vt:await openFreeMapTile(z,x,y),z,x,y})),[],[],[],[],[]
   ] : await Promise.all([
     Promise.all(tileRange(g, 14).map(([z, x, y]) => openFreeMapTile(z, x, y).then(vt => ({ vt, z, x, y })))),
-    maskOnly?[]:abHydro(g), maskOnly?[]:abCutlines(g).catch(() => []), maskOnly?[]:pipelineLines(g).catch(() => []),
+    maskOnly?[]:abHydro(g), maskOnly?[]:bcHydro(g), maskOnly?[]:abCutlines(g).catch(() => []),
+    maskOnly?[]:pipelineLines(g).catch(() => []), maskOnly?[]:bcPipelines(g).catch(() => []),
   ]);
+  const allPipes = bcPipes.length ? pipes.concat(bcPipes) : pipes;
   for (const f of cuts) geomEach(f.geometry, c => addLine(c, KIND.cutline, ROW_WIDTH.cutline), () => {});
-  for (const f of pipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline, 0, f.properties || null), () => {});   // attributes kept for the 3D pipeline info
+  for (const f of allPipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline, 0, f.properties || null), () => {});   // attributes kept for the 3D pipeline info
   let osmRoads = 0, osmWater = 0;
   for (const { vt, z, x, y } of tiles) {
     if (!vt) continue;
@@ -818,7 +880,8 @@ export async function linesAndWater(g,{maskOnly=false}={}) {
       const f = wa.feature(k); geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => { addPoly(r, KIND.water, f.properties.name); osmWater++; });
     }
     const ww = vt.layers.waterway;
-    if (ww && !hydro.some(f => f.layer === 107 || f.layer === 108)) for (let k = 0; k < ww.length; k++) {
+    const hasProvStreams = hydro.some(f => f.layer === 107 || f.layer === 108) || bch.some(f => f.layer === 'bc_stream');
+    if (ww && !hasProvStreams) for (let k = 0; k < ww.length; k++) {
       const f = ww.feature(k), cls = f.properties.class, w = cls === 'river' ? 8 : cls === 'canal' ? 5 : 2.5;
       geomEach(f.toGeoJSON(x, y, z).geometry, c => addLine(c, f.properties.intermittent ? KIND.intermittent : KIND.stream, w, 0, { name: f.properties.name || '' }), () => {});
     }
@@ -827,6 +890,18 @@ export async function linesAndWater(g,{maskOnly=false}={}) {
     if (f.layer === 72) geomEach(f.geometry, () => {}, r => addPoly(r, KIND.water, f.properties.NAME));
     else if (f.layer === 77) geomEach(f.geometry, () => {}, r => addPoly(r, /WET|MARSH|SWAMP|BOG|FEN/i.test(f.properties.FEATURE_TYPE || '') ? KIND.wetland : KIND.water, f.properties.NAME));
     else geomEach(f.geometry, c => addLine(c, f.layer === 108 ? KIND.intermittent : KIND.stream, f.layer === 108 ? 1.8 : 3, 0, { name: f.properties.NAME || '' }), () => {});
+  }
+  for (const f of bch) {
+    const p = f.properties || {};
+    if (f.layer === 'bc_water') geomEach(f.geometry, () => {}, r => addPoly(r, KIND.water, p.gnis_name_1 || ''));
+    else if (f.layer === 'bc_wetland') geomEach(f.geometry, () => {}, r => addPoly(r, KIND.wetland, p.gnis_name_1 || ''));
+    else if (f.layer === 'bc_stream') {
+      const et = Number(p.edge_type);
+      if (et >= 1400 && et < 2000) continue;   // skip inferred connector arcs inside lakes/wetlands
+      const seasonal = et === 1050 || et === 1100;
+      const w = seasonal ? 1.8 : (Number(p.stream_order) >= 4 ? 5 : 2.8);
+      geomEach(f.geometry, c => addLine(c, seasonal ? KIND.intermittent : KIND.stream, w, 0, { name: p.gnis_name || '' }), () => {});
+    }
   }
   // Pack: lines as flat points with starts, kind and width; polygons as rings with ring starts and a polygon index.
   const pack = () => {
@@ -839,5 +914,5 @@ export async function linesAndWater(g,{maskOnly=false}={}) {
     const lprops = lines.map(l => l.props || null);                 // pipelines: lic, line, co, st, sub, od, maop, mat …
     return { lp, ls, lk, lw, lb, lprops, pp, rs, rpoly, pk, names:polys.map(p=>p.name) };
   };
-  return { ...pack(), partial:tiles.some(t=>!t.vt), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, cutlines: cuts.length, pipelines: pipes.length } };
+  return { ...pack(), partial:tiles.some(t=>!t.vt), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, bcHydro: bch.length, cutlines: cuts.length, pipelines: allPipes.length, bcPipelines: bcPipes.length } };
 }

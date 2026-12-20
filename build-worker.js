@@ -23,7 +23,7 @@ import { terrainOcclusion } from './terrain-mesh.js?v=5.1.1';
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 // Bump when buildings, roads or water are made differently: saved context from older versions is then rebuilt.
-const CTX_VERSION = 37;
+const CTX_VERSION = 38;
 
 function startBuildingSources(g) {
   const pending=import('./context-core.js?v=5.1.1').then(m=>m.buildingSources(g));
