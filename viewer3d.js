@@ -19,7 +19,6 @@ import {makeBridges} from './bridge-mesh.js?v=5.1.1';
 import {collectTrees} from './tree-placement.js?v=5.1.1';
 import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.1.1';
 import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.1.1';
-import { buildCorporateSigns } from './landmarks/signs.js?v=5.1.1';
 import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.1.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
@@ -1583,11 +1582,6 @@ export function createViewer() {
       M.tanks.traverse(c => { c.geometry?.dispose(); c.material?.dispose(); });
       M.tanks = undefined;
     }
-    if (M.corpSigns) {
-      things.remove(M.corpSigns);
-      M.corpSigns.traverse(c => { c.geometry?.dispose(); if (c.material) { c.material.map?.dispose(); c.material.dispose(); } });
-      M.corpSigns = undefined;
-    }
     M.fittings=undefined;
   }
   function plateauCredit(count) {
@@ -1976,20 +1970,6 @@ export function createViewer() {
         M.arenaSign.userData.clipOn = compareOn;
         const wantClip = compareOn ? [planeL] : null;
         M.arenaSign.traverse(c => { if (c.material) c.material.clippingPlanes = wantClip; });
-      }
-    }
-    if (isReal() && layers.buildings && M.g && M.corpSigns === undefined) {
-      M.corpSigns = buildCorporateSigns(M.g, TC.toUTM, groundAt, ex) || null;
-      if (M.corpSigns) things.add(M.corpSigns);
-    }
-    if (M.corpSigns) {
-      const showSigns = isReal() && layers.buildings;
-      if (M.corpSigns.visible !== showSigns) { M.corpSigns.visible = showSigns; dirty = true; }
-      if (M.corpSigns.userData.scale !== ex) { M.corpSigns.userData.scale = ex; M.corpSigns.userData.updateScale(ex); }
-      if (M.corpSigns.userData.clipOn !== compareOn) {
-        M.corpSigns.userData.clipOn = compareOn;
-        const wantClip = compareOn ? [planeL] : null;
-        for (const c of M.corpSigns.children) if (c.material) c.material.clippingPlanes = wantClip;
       }
     }
   }
