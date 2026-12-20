@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.3.1 — One smooth motion, and scroll to take apart
+
+- Taking the model apart is now one motion, as in a physical model: the sheets replace the terrain at once (from overhead they look the same), then the camera tilts and turns while the sheets pull apart together. Before, a half-second flatten phase showed nothing from Plan view, then the sheets rose one after another.
+- Camera and gap run on critically damped springs: quick to start (about 70 % at 0.3 s), settling softly by about 0.7 s, with no overshoot and no jump if reversed half way.
+- **Scroll in Plan view takes the model apart** as contours, no button needed; scrolling back to 0 puts it back together. Ctrl or Cmd + wheel, and trackpad pinch, still zoom.
+- Opening with a button after scrolling back to 0 starts at 50 % explode.
+
 ## v5.3.0 — Take it apart from Plan view
 
 - **Contours** and **Layer stack** are now their own buttons in the 3D bar, beside the view buttons (moved out of View settings). They work from **Plan view only**; in other views they are dimmed and say to switch to Plan.
