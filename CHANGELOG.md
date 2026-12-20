@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.3.2 — Steady take-apart, plan without 3D models
+
+- **No more jumps between plan and 3D.** The perspective camera now starts almost orthographic (a 6 degree lens from far away, framed like the plan) and widens to 35 degrees as it tilts, so the hand-over from the plan shows no pop and the overhead frames no longer show stretched side walls. Closing runs the same path backwards and hands back to the plan as soon as the camera is overhead.
+- Mouse controls wait until the swing ends; a close half way through an opening runs the same path back.
+- **Scroll only explodes once Contours or Layer stack is on** (Plan view, then the button). Scrolling no longer opens or closes a view; it stops at 0 and 100 %. In Plan view without a view open, the wheel zooms as before.
+- **Plan view has no 3D models**: buildings, trees, pipes and other standing models hide in Plan and return in Persp and Axo. Identify skips the hidden models.
+
 ## v5.3.1 — One smooth motion, and scroll to take apart
 
 - Taking the model apart is now one motion, as in a physical model: the sheets replace the terrain at once (from overhead they look the same), then the camera tilts and turns while the sheets pull apart together. Before, a half-second flatten phase showed nothing from Plan view, then the sheets rose one after another.

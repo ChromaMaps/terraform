@@ -1,5 +1,5 @@
-import {SIDE} from './city-stream.js?v=5.3.1';
-import {paintLayers} from './terrain-paint.js?v=5.3.1';
+import {SIDE} from './city-stream.js?v=5.3.2';
+import {paintLayers} from './terrain-paint.js?v=5.3.2';
 
 export function mapPosition(width,depth,x,z) {
   const size=Math.max(width,depth);

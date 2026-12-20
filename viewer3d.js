@@ -1,27 +1,27 @@
-import {locator} from './explore.js?v=5.3.1';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.1';
-import {bridgeOffsets} from './infrastructure.js?v=5.3.1';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.1';
-import {regional} from './regional.js?v=5.3.1';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.1';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.1';
-import {roofColourOf,exg} from './roof-colour.js?v=5.3.1';
-import {buildingBatches} from './building-batches.js?v=5.3.1';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.1';
-import {renderBudget,motionScale} from './render-budget.js?v=5.3.1';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.1';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.1';
-import {paintLayers} from './terrain-paint.js?v=5.3.1';
-import { coasters, removeKit } from './structures.js?v=5.3.1';
-import { profile } from './profiles.js?v=5.3.1';
-import { projectRoutes } from './rides.js?v=5.3.1';
-import {makeBridges} from './bridge-mesh.js?v=5.3.1';
-import {collectTrees} from './tree-placement.js?v=5.3.1';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.1';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.1';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.1';
-import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.1';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.1';
+import {locator} from './explore.js?v=5.3.2';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.2';
+import {bridgeOffsets} from './infrastructure.js?v=5.3.2';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.2';
+import {regional} from './regional.js?v=5.3.2';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.2';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.2';
+import {roofColourOf,exg} from './roof-colour.js?v=5.3.2';
+import {buildingBatches} from './building-batches.js?v=5.3.2';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.2';
+import {renderBudget,motionScale} from './render-budget.js?v=5.3.2';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.2';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.2';
+import {paintLayers} from './terrain-paint.js?v=5.3.2';
+import { coasters, removeKit } from './structures.js?v=5.3.2';
+import { profile } from './profiles.js?v=5.3.2';
+import { projectRoutes } from './rides.js?v=5.3.2';
+import {makeBridges} from './bridge-mesh.js?v=5.3.2';
+import {collectTrees} from './tree-placement.js?v=5.3.2';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.2';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.2';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.2';
+import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.2';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.2';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -32,8 +32,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.3.1';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.1';
+import * as TC from './terrain-core.js?v=5.3.2';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.2';
 
 export function createViewer() {
   return (() => {
@@ -1437,7 +1437,7 @@ export function createViewer() {
   // damped springs: quick to start, settling softly, and smooth if reversed half way. T is the camera's progress
   // (0 overhead plan, 1 tilted); shown is the gap being drawn, chasing the Explode value (0 while closing).
   const W_CAM = matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 8.5, W_GAP = 7.5;
-  let wheelOpening = false, T = 0, vT = 0, Tto = 0, shown = 0, vShown = 0, animFrame = 0, lastTick = 0, tilt = null, stackOpened = false;
+  let planHalf = 1, T = 0, vT = 0, Tto = 0, shown = 0, vShown = 0, animFrame = 0, lastTick = 0, tilt = null, stackOpened = false;
   const clamp01 = t => Math.max(0, Math.min(1, t));
   function spring(x, v, to, w, dt) { const a = -2 * w * v - w * w * (x - to); v += a * dt; return [x + v * dt, v]; }
   function animateStack() { if (!animFrame) { lastTick = performance.now(); animFrame = requestAnimationFrame(tickStack); } }
@@ -1449,7 +1449,7 @@ export function createViewer() {
       [T, vT] = spring(T, vT, Tto, W_CAM, dt / 4);
       [shown, vShown] = spring(shown, vShown, gapTo, W_GAP, dt / 4);
     }
-    const camDone = Math.abs(T - Tto) < 0.0015 && Math.abs(vT) < 0.01, gapDone = Math.abs(shown - gapTo) < 0.0015 && Math.abs(vShown) < 0.01;
+    const camDone = Tto === 0 ? T < 0.01 : Math.abs(T - Tto) < 0.0015 && Math.abs(vT) < 0.01, gapDone = Math.abs(shown - gapTo) < 0.0015 && Math.abs(vShown) < 0.01;
     if (camDone) { T = Tto; vT = 0; }
     if (gapDone) { shown = gapTo; vShown = 0; }
     placeStack(); tiltCamera();
@@ -1461,7 +1461,7 @@ export function createViewer() {
   function placeStack() {
     if (!M) return;
     const apart = !!M.stack && stackOpened;
-    group.visible = !apart; things.visible = !apart; stack.visible = apart;
+    group.visible = !apart; things.visible = !apart && view !== 'plan'; stack.visible = apart;
     if (!apart) group.scale.y = ex;
     $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
     dirty = true;
@@ -1480,50 +1480,46 @@ export function createViewer() {
   // straight overhead with the same framing, which then tilts down and turns a little as the sheets pull apart.
   // Closing swings back to overhead from wherever the camera is, then hands back to the plan camera as it was.
   // Any drag during the opening swing hands the camera to the person.
-  const OVER = 89.4 * Math.PI / 180, END_E = 38 * Math.PI / 180, END_A = -0.3;
+  // Overhead, the perspective camera starts almost orthographic (a 6 degree lens from far away, framed like the plan),
+  // so the hand-over from the plan shows no jump; the lens widens to the normal 35 degrees as it tilts down.
+  // The person's controls wait until the swing ends.
+  const OVER = 89.4 * Math.PI / 180, END_E = 38 * Math.PI / 180, END_A = -0.3, FOV0 = 6, FOV1 = 35;
+  const halfOf = (d, fov) => d * Math.tan(fov * Math.PI / 360);
   function sphereOf(c, target) {
     const off = c.position.clone().sub(target), d = off.length();
-    return { a: Math.atan2(off.x, off.z), e: Math.asin(Math.max(-1, Math.min(1, off.y / d))), d };
+    return { a: Math.atan2(off.x, off.z), e: Math.asin(Math.max(-1, Math.min(1, off.y / d))), half: halfOf(d, c.fov) };
   }
   function toExplodedCamera() {
-    const target = ctlO.target.clone(), half = halfH / ortho.zoom, d = half / Math.tan(persp.fov * Math.PI / 360);
-    cam = persp; ctl = ctlP; ctlO.enabled = false; ctlP.enabled = true; ctlP.enableRotate = true;
+    const target = ctlO.target.clone(), half = halfH / ortho.zoom;
+    cam = persp; ctl = ctlP; ctlO.enabled = false; ctlP.enabled = false; ctlP.enableRotate = true;
     persp.up.set(0, 1, 0); ctlP.target.copy(target);
-    tilt = { from: { a: 0, e: OVER, d }, to: { a: END_A, e: END_E, d: d * 1.12 }, plan: d };
-    setCam(tilt.from);
-  }
-  function setCam({ a, e, d }) {
-    const t = ctl.target;
-    cam.position.set(t.x + Math.sin(a) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(a) * Math.cos(e) * d);
-    cam.lookAt(t); ctl.update(); cameraDirty = dirty = true;
+    tilt = { from: { a: 0, e: OVER, half }, to: { a: END_A, e: END_E, half: half * 1.12 }, plan: half };
+    tiltCamera();
   }
   function tiltCamera() {
     if (!tilt || cam !== persp) return;
-    const f = T, { from, to } = tilt;
+    const f = clamp01(T), { from, to } = tilt;
     let da = to.a - from.a; da = Math.atan2(Math.sin(da), Math.cos(da));
-    setCam({ a: from.a + da * f, e: from.e + (to.e - from.e) * f, d: from.d + (to.d - from.d) * f });
-    if (T === 1 && Tto === 1) tilt = null;
+    const a = from.a + da * f, e = from.e + (to.e - from.e) * f, half = from.half + (to.half - from.half) * f;
+    const fov = FOV0 + (FOV1 - FOV0) * f, d = half / Math.tan(fov * Math.PI / 360), t = ctl.target;
+    if (persp.fov !== fov) { persp.fov = fov; persp.updateProjectionMatrix(); }
+    cam.position.set(t.x + Math.sin(a) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(a) * Math.cos(e) * d);
+    cam.lookAt(t); cameraDirty = dirty = true;
+    if (T === 1 && Tto === 1) { tilt = null; ctlP.enabled = true; ctlP.update(); }
   }
   function toPlanCamera() {
     tilt = null;
-    cam = ortho; ctl = ctlO; ctlP.enabled = false; ctlO.enabled = true;
+    persp.fov = FOV1; persp.updateProjectionMatrix();
+    cam = ortho; ctl = ctlO; ctlP.enabled = true; ctlO.enabled = true;
     resize(); dirty = cameraDirty = true;
   }
-  for (const c of [ctlP, ctlO]) c.addEventListener('start', () => { if (Tto === 1) tilt = null; });
-  // In Plan view, and while a view is open, the mouse wheel drives Explode: scrolling up from a plan takes the
-  // model apart as contours, scrolling back to 0 puts it back together. Ctrl or Cmd + wheel (and trackpad pinch)
-  // still zooms.
+  // While a view is open, the mouse wheel drives Explode (it stops at 0 and 100 %; it never opens or closes a view).
+  // Ctrl or Cmd + wheel, and trackpad pinch, still zoom.
   el.addEventListener('wheel', e => {
-    if (!M || e.ctrlKey || e.metaKey || (!stackMode && view !== 'plan')) return;
+    if (!M || !stackMode || e.ctrlKey || e.metaKey) return;
     e.preventDefault(); e.stopPropagation();
-    const step = -e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012);
-    if (!stackMode) {
-      if (step <= 0) return;
-      explode = 0; wheelOpening = true; setStack('contours'); wheelOpening = false;
-    }
-    explode = clamp01(explode + step);
-    $('explode').value = Math.round(explode * 100);
-    if (explode === 0 && stackMode) setStack(null); else animateStack();
+    explode = clamp01(explode - e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012));
+    $('explode').value = Math.round(explode * 100); animateStack();
   }, { capture: true, passive: false });
 
   // Hover a contour sheet: it lights up warm and a tag gives its elevation range. Fades in and out.
@@ -1594,7 +1590,7 @@ export function createViewer() {
     if (cam === persp && stackOpened) toPlanCamera();
     stackOpened = false; T = vT = Tto = shown = vShown = 0;
     disposeStack();
-    group.scale.y = ex; group.visible = things.visible = true; stack.visible = false;
+    group.scale.y = ex; group.visible = true; things.visible = view !== 'plan'; stack.visible = false;
     dirty = true;
   }
   function setStack(mode) {
@@ -1605,12 +1601,15 @@ export function createViewer() {
       buildStack();
       if (was) shown = vShown = 0;                     // switching views: the new sheets pull apart from together
     }
-    if (stackMode && !stackOpened) { toExplodedCamera(); stackOpened = true; T = vT = 0; }
-    if (stackMode && !was && explode < 0.02 && !wheelOpening) { explode = 0.5; $('explode').value = 50; }
+    if (stackMode && !stackOpened) { toExplodedCamera(); planHalf = tilt.plan; stackOpened = true; T = vT = 0; }
+    if (stackMode && !was && explode < 0.02) { explode = 0.5; $('explode').value = 50; }
     if (!stackMode && was && stackOpened && cam === persp) {
-      const now = sphereOf(persp, ctlP.target);
-      tilt = { from: { a: 0, e: OVER, d: tilt?.plan ?? now.d }, to: now, plan: tilt?.plan ?? now.d };
-      T = 1; vT = Math.min(0, vT);                       // retrace from where the camera is now
+      if (!tilt) {                                      // camera settled (maybe moved by the person): retrace from where it is
+        const now = sphereOf(persp, ctlP.target);
+        tilt = { from: { a: 0, e: OVER, half: planHalf }, to: now, plan: planHalf };
+        T = 1; vT = 0;
+      }                                                 // still swinging: the same path runs backwards
+      ctlP.enabled = false;
     }
     Tto = stackMode ? 1 : 0;
     if (!stackMode && !M) finishStack();
@@ -1707,7 +1706,7 @@ export function createViewer() {
   function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return w / Math.max(1, h); }   // el is 0 × 0 while hidden
   function setView(v) {
     if (stackMode || stackOpened) { stackMode = null; finishStack(); setStack(null); }
-    view = v;
+    view = v; things.visible = v !== 'plan';                // Plan view is a map: no buildings, trees or pipes standing up in it
     for (const id of ['stackBtn', 'layerStackBtn']) { $(id).classList.toggle('dim', v !== 'plan'); $(id).title = v === 'plan' ? $(id).dataset.tip : 'Switch to Plan view to take the model apart'; }
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
     if (!M) return;
@@ -2406,8 +2405,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.3.1'),
-        import('./share-view.js?v=5.3.1'),
+        import('./export-model.js?v=5.3.2'),
+        import('./share-view.js?v=5.3.2'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
