@@ -31,18 +31,19 @@ function archedTier(width, height, depth, arches, archW, archH) {
 
 export function buildAncient(key, add) {
   if (key === 'giza') {
-    // Great Pyramid of Giza: 230.4 m square base, 138.8 m tall.
+    // Great Pyramid of Giza: 230.4 m square base, 138.8 m tall + 3 flanking Queen's pyramids.
     const lim = 0xd6c39c, cap = 0xefe2c0, shade = 0xbda77f;
-    // Slight stepped plinth apron representing surviving base courses.
+    // Slight stepped plinth apron representing surviving base courses (+ buried desert skirt).
+    add(new THREE.BoxGeometry(240, 8.0, 240), 0, -4.0, 0, shade, STONE);
     add(new THREE.BoxGeometry(236, 2.2, 236), 0, 1.1, 0, shade, STONE);
     // Main limestone core pyramid rotated 45 deg so corners align to N/E/S/W.
     const core = new THREE.ConeGeometry(162.9, 138.8, 4, 1);
     core.rotateY(Math.PI / 4);
     add(core, 0, 69.4, 0, lim, STONE);
     // Subtle recessed course bands for scale reading at medium zoom.
-    for (let i = 1; i <= 5; i++) {
-      const f = i / 6, w = 230.4 * (1 - f) + 0.8, y = 138.8 * f;
-      add(new THREE.BoxGeometry(w, 1.1, w), 0, y, 0, shade, STONE);
+    for (let i = 1; i <= 6; i++) {
+      const f = i / 7, w = 230.4 * (1 - f) + 0.6, y = 138.8 * f;
+      add(new THREE.BoxGeometry(w, 0.95, w), 0, y, 0, shade, STONE);
     }
     // Bright surviving upper casing mantle near the truncated apex.
     const tip = new THREE.ConeGeometry(28, 22, 4, 1);
@@ -50,6 +51,12 @@ export function buildAncient(key, add) {
     add(tip, 0, 127.8, 0, cap, STONE);
     // North entrance chevron mark.
     add(new THREE.BoxGeometry(10, 7, 3.2), 0, 16.5, -99.5, 0x5c4f3b, DARK);
+    // Three flanking Queen's Pyramids along the east edge (G1-a, G1-b, G1-c).
+    for (const qz of [-52, 0, 52]) {
+      const q = new THREE.ConeGeometry(33.5, 30.0, 4, 1);
+      q.rotateY(Math.PI / 4);
+      add(q, 148, 15.0, qz, shade, STONE);
+    }
     return true;
   }
 
@@ -135,7 +142,19 @@ export function buildAncient(key, add) {
         band.rotateY(yaw);
         add(band, Math.cos(am) * (rx - 2.6), ly + lh / 2, Math.sin(am) * (rz - 2.6), trav, STONE);
       }
+      // Subtle attic pilasters & velarium mast sockets along intact upper rim.
+      if (!damaged && i % 2 === 0) {
+        const px = Math.cos(am) * (rx - 0.8), pz = Math.sin(am) * (rz - 0.8);
+        const pil = new THREE.BoxGeometry(0.9, 12.8, 1.4);
+        pil.rotateY(yaw);
+        add(pil, px, 42.0, pz, trav, STONE);
+        add(new THREE.CylinderGeometry(0.28, 0.32, 3.2, 6), px, 50.0, pz, 0x6b5c47, STONE);
+      }
     }
+    // Buried perimeter foundation skirt.
+    const skirt = new THREE.CylinderGeometry(1, 1, 8.0, 36);
+    skirt.scale(rx + 2, 1, rz + 2);
+    add(skirt, 0, -4.0, 0, travDark, STONE);
     return true;
   }
 
@@ -239,19 +258,35 @@ export function buildAncient(key, add) {
       const iv = new THREE.BoxGeometry(13.5, 21.0, 2.8); iv.rotateY(a);
       add(iv, fx, baseY + 10.5, fz, dark, DARK);
     }
-    // Cylindrical drum + iconic bulbous onion dome + golden lotus finial.
+    // Cylindrical drum + iconic lathe-profiled bulbous onion dome + golden lotus finial.
     add(new THREE.CylinderGeometry(11.4, 11.8, 12.5, 32), 0, baseY + 30.0, 0, white, MARBLE);
-    const dome = new THREE.SphereGeometry(12.2, 32, 20);
-    dome.scale(1.0, 1.24, 1.0);
-    add(dome, 0, baseY + 42.5, 0, white, MARBLE);
-    const tip = new THREE.ConeGeometry(4.2, 8.0, 24);
-    add(tip, 0, baseY + 57.5, 0, white, MARBLE);
-    add(new THREE.CylinderGeometry(0.28, 0.45, 9.2, 10), 0, baseY + 62.5, 0, gold, { r: 0.25, m: 0.85 });
-    // Four corner rooftop chatris (domed kiosks).
+    add(new THREE.CylinderGeometry(12.2, 12.2, 1.1, 32), 0, baseY + 36.2, 0, trim, MARBLE);
+    const domePts = [
+      new THREE.Vector2(11.3, 0.0),
+      new THREE.Vector2(12.5, 3.8),
+      new THREE.Vector2(13.2, 8.4),
+      new THREE.Vector2(12.6, 13.0),
+      new THREE.Vector2(10.8, 17.5),
+      new THREE.Vector2(7.6, 21.8),
+      new THREE.Vector2(3.6, 25.4),
+      new THREE.Vector2(0.9, 28.4),
+      new THREE.Vector2(0.01, 29.5),
+    ];
+    add(new THREE.LatheGeometry(domePts, 32), 0, baseY + 36.2, 0, white, MARBLE);
+    add(new THREE.CylinderGeometry(0.26, 0.45, 9.6, 10), 0, baseY + 69.2, 0, gold, { r: 0.25, m: 0.85 });
+    add(new THREE.SphereGeometry(0.85, 10, 8), 0, baseY + 68.5, 0, gold, { r: 0.25, m: 0.85 });
+    // Four corner rooftop chatris (domed kiosks with tapered spires).
+    const chatriPts = [
+      new THREE.Vector2(3.7, 0.0),
+      new THREE.Vector2(4.2, 1.5),
+      new THREE.Vector2(3.6, 3.4),
+      new THREE.Vector2(1.8, 5.2),
+      new THREE.Vector2(0.01, 6.2),
+    ];
     for (const sx of [-17.5, 17.5]) for (const sz of [-17.5, 17.5]) {
       add(new THREE.CylinderGeometry(4.0, 4.2, 6.2, 8), sx, baseY + 27.6, sz, trim, MARBLE);
-      add(new THREE.SphereGeometry(4.2, 16, 10), sx, baseY + 31.8, sz, white, MARBLE);
-      add(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), sx, baseY + 36.2, sz, gold, { r: 0.25, m: 0.85 });
+      add(new THREE.LatheGeometry(chatriPts, 16), sx, baseY + 30.7, sz, white, MARBLE);
+      add(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), sx, baseY + 38.0, sz, gold, { r: 0.25, m: 0.85 });
     }
     // Four slender 40 m corner minarets standing on plinth corners.
     for (const sx of [-44, 44]) for (const sz of [-44, 44]) {

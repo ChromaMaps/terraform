@@ -165,8 +165,9 @@ export function buildCastles(key, add) {
   if (key === 'naarden') {
     // Naarden (Netherlands): textbook 6-pointed geometric star fort with brick ramparts & wide outer moat.
     const grass = 0x5b7a44, brick = 0xa66348, roof = 0xb05c43, white = 0xe8e4dc;
-    // Six-pointed bastion geometry (outer radius ~180 m).
+    // Six-pointed bastion geometry (outer radius ~180 m) surrounded by wide dark-teal water moat.
     const outerR = 165, innerR = 112, h = 8.0;
+    add(new THREE.CylinderGeometry(196, 198, 1.2, 12), 0, 0.6, 0, 0x2c6478, { r: 0.14, m: 0.28 });
     // Inner fortified town earthworks platform.
     add(new THREE.CylinderGeometry(innerR, innerR + 6, h, 12), 0, h / 2, 0, grass, MOSS);
     // Six projecting arrowhead bastions with brick revetments.
@@ -308,6 +309,7 @@ export function buildCastles(key, add) {
     // Palmanova (Italy): iconic 9-pointed Venetian star fortress city with radial plaza core.
     const grass = 0x5c7a45, stone = 0xc9beaa, roof = 0xa95b40, piazza = 0xd8d0c0;
     const innerR = 128, h = 7.5;
+    add(new THREE.CylinderGeometry(192, 194, 1.2, 18), 0, 0.6, 0, 0x2f687a, { r: 0.14, m: 0.28 });
     add(new THREE.CylinderGeometry(innerR, innerR + 6, h, 18), 0, h / 2, 0, grass, MOSS);
     // 9 symmetrical projecting arrowhead bastions.
     for (let i = 0; i < 9; i++) {
@@ -330,7 +332,8 @@ export function buildCastles(key, add) {
   if (key === 'prague_castle') {
     // Prague Castle (Czechia): sprawling palace wings flanking soaring Gothic St. Vitus Cathedral (96.5 m).
     const cream = 0xded6c4, darkStone = 0x6f6b64, slate = 0x3b444c, patina = 0x4b756a;
-    // Main Royal Palace courtyard wings running east-west.
+    // Main Royal Palace courtyard wings running east-west (+ buried Hradčany ridge skirt).
+    add(new THREE.BoxGeometry(200, 12.0, 52), 0, -6.0, 0, darkStone, STONE);
     add(new THREE.BoxGeometry(196, 17.0, 48), 0, 8.5, 0, cream, PLASTER);
     add(new THREE.BoxGeometry(198, 2.2, 50), 0, 17.8, 0, 0x9b543f, SLATE);
     // Cutout central courtyard feel (raised terrace rim).
@@ -338,6 +341,13 @@ export function buildCastles(key, add) {
     // St. Vitus Cathedral Gothic nave & choir rising at core.
     add(new THREE.BoxGeometry(92, 34.0, 32), 18, 17.0, -2, darkStone, STONE);
     add(new THREE.BoxGeometry(94, 5.5, 22), 18, 36.5, -2, slate, SLATE);
+    // Flying buttress piers along north & south flanks of St. Vitus.
+    for (let bx = -12; bx <= 52; bx += 12) {
+      for (const bz of [-19.2, 15.2]) {
+        add(new THREE.BoxGeometry(2.2, 27.0, 4.4), bx, 18.0, bz, darkStone, STONE);
+        add(new THREE.ConeGeometry(1.5, 6.2, 4), bx, 34.6, bz, darkStone, STONE);
+      }
+    }
     // Twin west neo-Gothic spires (82 m).
     for (const oz of [-10, 6]) {
       add(new THREE.BoxGeometry(10.5, 52.0, 10.5), -24, 26.0, oz, darkStone, STONE);
