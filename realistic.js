@@ -5,20 +5,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {noise} from './surface-noise.js?v=5.1.1';
 
 import { buildLandmark } from './landmarks/index.js?v=5.1.1';
+import { terrainOcclusion } from './terrain-mesh.js?v=5.1.1';
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
-  const { z,nx,ny,cell } = g;
-  const ao = new Uint8Array(z.length).fill(255);
-  for (let y=1; y<ny-1; y++) for (let x=1; x<nx-1; x++) {
-    const i = y*nx+x;
-    let sum = 0;
-    for (let r=1; r<=8 && x>=r && x+r<nx && y>=r && y+r<ny; r*=2) {
-      const d = z[i-r]+z[i+r]+z[i-r*nx]+z[i+r*nx]-4*z[i];
-      if (d>0) sum += Math.min(.1, .09*d/(cell*r));
-    }
-    ao[i]=Math.round(255*(1-sum));
-  }
-  return new THREE.BufferAttribute(ao,1,true);
+  return new THREE.BufferAttribute(terrainOcclusion(g), 1, true);
 }
 
 export function groundMaterial() {
@@ -201,53 +191,80 @@ export function tankFarmDetail(B, hide, isCheecham = false, extraTanks = []) {
   }
   if (!tanks.length) return null;
   const group = new THREE.Group();
-  const push = (arr, g) => arr.push(g.index ? g.toNonIndexed() : g);
-  const addBatch = (arr, color, opts = {}) => {
-    if (!arr.length) return;
-    const m = new THREE.Mesh(mergeGeometries(arr), new THREE.MeshStandardMaterial({ color, ...opts }));
-    arr.forEach(g => g.dispose());
+  const addBatch = (entries, color, opts = {}) => {
+    if (!entries.length) return;
+    const geos = entries.map(e => e.g);
+    const merged = mergeGeometries(geos);
+    const pos = merged.attributes.position;
+    const origY = new Float32Array(pos.count);
+    const ranges = [];
+    let vOff = 0;
+    for (const e of entries) {
+      const cnt = e.g.attributes.position.count;
+      ranges.push([vOff, vOff + cnt, e.bb]);
+      vOff += cnt;
+      e.g.dispose();
+    }
+    for (let i = 0; i < pos.count; i++) origY[i] = pos.array[3 * i + 1];
+    const m = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color, ...opts }));
+    m.userData = { origY, ranges };
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   };
-  group.userData.build = scale => {
-    while (group.children.length) {
-      const c = group.children.pop();
-      c.geometry.dispose(); c.material.dispose();
+  let built = false;
+  const applyScale = scale => {
+    for (const m of group.children) {
+      const { origY, ranges } = m.userData;
+      const arr = m.geometry.attributes.position.array;
+      for (let r = 0; r < ranges.length; r++) {
+        const [start, end, bb] = ranges[r], dy = bb * scale;
+        for (let i = start; i < end; i++) arr[3 * i + 1] = origY[i] + dy;
+      }
+      m.geometry.attributes.position.needsUpdate = true;
+      m.geometry.computeBoundingSphere();
     }
+  };
+  group.userData.build = scale => {
+    if (built) { applyScale(scale); return; }
+    built = true;
     const sh = [], tr = [], dk = [], dm = [], vn = [];
+    const up = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4();
+    const pushE = (arr, g, bb) => arr.push({ g: g.index ? g.toNonIndexed() : g, bb });
     for (const tk of tanks) {
-      const { cx, cz, r, h, bb } = tk, y0 = bb * scale;
+      const { cx, cz, r, h, bb } = tk;
       const hasDome = tk.dome !== undefined ? tk.dome : isCheecham
         ? (cz < -40 || cx > 130 || (cx < -160 && cz > 50) || h >= 17.5)
         : (r >= 22 && h >= 14.5);
-      push(sh, new THREE.CylinderGeometry(r, r, h, 36, 1, !hasDome).translate(cx, y0 + h / 2, cz));
-      push(tr, new THREE.CylinderGeometry(r + 0.45, r + 0.45, 0.7, 36, 1, true).translate(cx, y0 + h - 0.35, cz));
-      push(tr, new THREE.CylinderGeometry(r + 0.55, r + 0.85, 0.65, 36).translate(cx, y0 + 0.32, cz));
+      pushE(sh, new THREE.CylinderGeometry(r, r, h, 36, 1, !hasDome).translate(cx, h / 2, cz), bb);
+      pushE(tr, new THREE.CylinderGeometry(r + 0.45, r + 0.45, 0.7, 36, 1, true).translate(cx, h - 0.35, cz), bb);
+      pushE(tr, new THREE.CylinderGeometry(r + 0.55, r + 0.85, 0.65, 36).translate(cx, 0.32, cz), bb);
       // Continuous helical steel exterior stairway ramp + outer handrail wrapping up the white tank shell.
       const segs = 16, a0 = 0.55, a1 = 1.95;
       for (let s = 0; s < segs; s++) {
         const t0 = s / segs, t1 = (s + 1) / segs;
         const aa = a0 + (a1 - a0) * t0, ab = a0 + (a1 - a0) * t1;
-        const p0 = new THREE.Vector3(cx + Math.cos(aa) * (r + 0.65), y0 + t0 * (h - 0.6), cz + Math.sin(aa) * (r + 0.65));
-        const p1 = new THREE.Vector3(cx + Math.cos(ab) * (r + 0.65), y0 + t1 * (h - 0.6), cz + Math.sin(ab) * (r + 0.65));
+        const p0 = new THREE.Vector3(cx + Math.cos(aa) * (r + 0.65), t0 * (h - 0.6), cz + Math.sin(aa) * (r + 0.65));
+        const p1 = new THREE.Vector3(cx + Math.cos(ab) * (r + 0.65), t1 * (h - 0.6), cz + Math.sin(ab) * (r + 0.65));
         const v = p1.clone().sub(p0), len = v.length();
         const ramp = new THREE.BoxGeometry(0.95, len + 0.25, 0.35);
-        ramp.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())));
+        tmpQ.setFromUnitVectors(up, v.normalize());
+        tmpM.makeRotationFromQuaternion(tmpQ);
+        ramp.applyMatrix4(tmpM);
         const mid = p0.add(p1).multiplyScalar(0.5);
-        push(tr, ramp.translate(mid.x, mid.y, mid.z));
+        pushE(tr, ramp.translate(mid.x, mid.y, mid.z), bb);
       }
       if (hasDome) {
         const domeH = Math.max(5.5, Math.min(16, r * 0.42));
         const d = new THREE.SphereGeometry(r * 1.015, 22, 6, 0, Math.PI * 2, 0, Math.PI * 0.44);
         d.scale(1, domeH / (r * 1.015 * Math.cos(Math.PI * 0.06)), 1);
-        d.translate(cx, y0 + h - domeH * 0.22, cz);
-        push(dm, d);
+        d.translate(cx, h - domeH * 0.22, cz);
+        pushE(dm, d, bb);
         for (let v = 0; v < 4; v++) {
           const va = v * Math.PI / 2 + 0.4, vr = r * 0.45;
-          push(vn, new THREE.BoxGeometry(r * 0.08, 0.9, r * 0.08).rotateY(va).translate(cx + Math.cos(va) * vr, y0 + h + domeH * 0.62, cz + Math.sin(va) * vr));
+          pushE(vn, new THREE.BoxGeometry(r * 0.08, 0.9, r * 0.08).rotateY(va).translate(cx + Math.cos(va) * vr, h + domeH * 0.62, cz + Math.sin(va) * vr), bb);
         }
       } else {
-        push(dk, new THREE.CylinderGeometry(r - 0.35, r - 0.35, 0.5, 36).translate(cx, y0 + h - 2.2, cz));
+        pushE(dk, new THREE.CylinderGeometry(r - 0.35, r - 0.35, 0.5, 36).translate(cx, h - 2.2, cz), bb);
       }
     }
     addBatch(sh, 0xf2f4f5, { roughness: 0.50, metalness: 0.08, side: THREE.DoubleSide });
@@ -256,6 +273,7 @@ export function tankFarmDetail(B, hide, isCheecham = false, extraTanks = []) {
     addBatch(dm, 0xa3c2d9, { roughness: 0.20, metalness: 0.72, flatShading: true });
     addBatch(vn, 0x262d34, { roughness: 0.55, metalness: 0.25 });
     group.position.y = 0;
+    applyScale(scale);
   };
   return group;
 }

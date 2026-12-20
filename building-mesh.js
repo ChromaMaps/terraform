@@ -42,6 +42,14 @@ function partMesh(B, b, bb, quad, tri, pos, base, top, idx) {
   for (let i = 0; i < n; i++) tri(prev[i], prev[(i + 1) % n], [cx, cz, topH], bb);
 }
 
+export const REALISTIC_LANDMARKS = new Set([
+  'glass', 'commonwealth', 'saddledome', 'rogers_to', 'bc_place', 'canada_place', 'olympic_mtl',
+  'biosphere', 'oslo_opera', 'atomium', 'sky_tower_ak', 'cologne_dom', 'louvre_pyramid',
+  'arc_triomphe', 'notre_dame', 'grossmunster', 'hanover_rathaus', 'parliament_ott', 'frontenac',
+  'space_needle', 'transamerica', 'sydney_opera', 'tokyo_tower', 'tokyo_skytree', 'big_ben',
+  'statue_liberty',
+]);
+
 export function buildingGeometry(B,hidden,structures,realistic) {
 // Triangulate each part and retain picking IDs.
   const pos = [], base = [], top = [], idx = [], who = [];
@@ -52,7 +60,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     if (hidden?.has(b)) continue;
     const key=B.landmark?.[b];
     if ((key==='cn' || key==='calgary' || key==='eiffel') && structures?.some(st=>st.profile===key)) continue;
-    if (['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree','big_ben','statue_liberty'].includes(key) && realistic) continue;
+    if (realistic && REALISTIC_LANDMARKS.has(key)) continue;
     cur = b;
     const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
     if(t===5) {
@@ -146,13 +154,20 @@ export function buildingGeometry(B,hidden,structures,realistic) {
   geo.setAttribute('rcol', new THREE.BufferAttribute(new Uint16Array(pos.length).fill(65535), 3, true));
   // One byte per vertex. Keep finishes stable during movement and layer changes.
   const finish=new Uint8Array(who.length);
-  const tones=Uint8Array.from(B.base,(_,b)=>{
-    const id=String(B.info?.[b]?.name || B.info?.[b]?.address ||
-      [Math.round(B.pts[2*B.starts[b]]),Math.round(B.pts[2*B.starts[b]+1])]);
+  const bCount=B.base.length, tones=new Uint8Array(bCount);
+  for (let b=0; b<bCount; b++) {
+    const info=B.info?.[b], name=info?.name || info?.address;
     let hash=0;
-    for (let j=0;j<id.length;j++) hash=Math.imul(hash^id.charCodeAt(j),16777619);
-    return (hash^(hash>>>8))&255;
-  });
+    if (name) {
+      const id=String(name);
+      for (let j=0; j<id.length; j++) hash=Math.imul(hash^id.charCodeAt(j),16777619);
+    } else {
+      const s=2*B.starts[b];
+      const id=Math.round(B.pts[s])+','+Math.round(B.pts[s+1]);
+      for (let j=0; j<id.length; j++) hash=Math.imul(hash^id.charCodeAt(j),16777619);
+    }
+    tones[b]=(hash^(hash>>>8))&255;
+  }
   const details = new Float32Array(3*who.length);
   for (let i=0; i<who.length; i++) {
     finish[i]=tones[who[i]];

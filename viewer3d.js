@@ -9,7 +9,7 @@ import {roofColourOf,exg} from './roof-colour.js?v=5.1.1';
 import {buildingBatches} from './building-batches.js?v=5.1.1';
 import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.1.1';
 import {renderBudget,motionScale} from './render-budget.js?v=5.1.1';
-import {buildingGeometry} from './building-mesh.js?v=5.1.1';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.1.1';
 import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.1.1';
 import {paintLayers} from './terrain-paint.js?v=5.1.1';
 import { coasters, removeKit } from './structures.js?v=5.1.1';
@@ -444,7 +444,7 @@ export function createViewer() {
   }
   function paintSurface() {
     const geo = M.mesh.geometry;
-    if (!geo.hasAttribute('occlusion')) geo.setAttribute('occlusion',terrainShade(M.g));
+    if (!geo.hasAttribute('occlusion')) geo.setAttribute('occlusion', M.m.occlusion ? new THREE.BufferAttribute(M.m.occlusion, 1, true) : terrainShade(M.g));
     geo.setAttribute('aerialUV',geo.attributes.uv1 || geo.attributes.uv);
     surface.aerial.value = mats.imagery.map;
     surface.usePhoto.value = !!(mats.imagery.map && geo.attributes.uv1);
@@ -1360,7 +1360,7 @@ export function createViewer() {
     $('realNote').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
-      if (M.ctx?.buildings?.landmark?.some(k=>['glass','commonwealth','saddledome','rogers_to','bc_place','canada_place','olympic_mtl','biosphere','oslo_opera','atomium','sky_tower_ak','cologne_dom','louvre_pyramid','arc_triomphe','notre_dame','grossmunster','hanover_rathaus','parliament_ott','frontenac','space_needle','transamerica','sydney_opera','tokyo_tower','tokyo_skytree','big_ben','statue_liberty'].includes(k)) || M.ctx?.buildings?.meshes?.some(m=>m?.roof) || M.ctx?.buildings?.type?.some(t=>t===2)) {
+      if (M.ctx?.buildings?.landmark?.some(k=>REALISTIC_LANDMARKS.has(k)) || M.ctx?.buildings?.meshes?.some(m=>m?.roof) || M.ctx?.buildings?.type?.some(t=>t===2)) {
         if (M.bld) { disposeBuildings(); }
         makeBuildings();
       }
@@ -1926,9 +1926,14 @@ export function createViewer() {
       else M.tanks = null;
     }
     if (M.tanks) {
-      if (M.tanks.userData.scale !== ex) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; }
+      const rebuilt = M.tanks.userData.scale !== ex;
+      if (rebuilt) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; }
       M.tanks.visible = isReal() && layers.buildings;
-      for (const m of M.tanks.children) { m.material.clippingPlanes = compareOn ? [planeL] : null; m.castShadow = !compareOn; }
+      if (rebuilt || M.tanks.userData.clipOn !== compareOn) {
+        M.tanks.userData.clipOn = compareOn;
+        const wantClip = compareOn ? [planeL] : null, wantShadow = !compareOn;
+        for (const m of M.tanks.children) { m.material.clippingPlanes = wantClip; m.castShadow = wantShadow; }
+      }
     }
     if (isReal() && layers.buildings && B?.base && M.fittings===undefined) {
       M.fittings=fittings(B,M.hideB,inside);
@@ -1937,15 +1942,18 @@ export function createViewer() {
     if (M.fittings) {
       const m=M.fittings;
       if (m.userData.scale!==ex) { m.userData.place(ex); m.userData.scale=ex; }
-      if (m.visible!==(isReal() && layers.buildings)) dirty=true;
-      m.visible=isReal() && layers.buildings;
-      m.material.clippingPlanes=compareOn ? [planeL] : null;
-      m.castShadow=!compareOn;
+      const showFit = isReal() && layers.buildings;
+      if (m.visible!==showFit) { m.visible=showFit; dirty=true; }
+      if (m.userData.clipOn !== compareOn) {
+        m.userData.clipOn = compareOn;
+        m.material.clippingPlanes=compareOn ? [planeL] : null;
+        m.castShadow=!compareOn;
+      }
     }
     for (const o of M.details || []) {
       const st=o.userData;
       o.visible=isReal() && layers.buildings;
-      o.position.set(st.x,st.y*ex,st.z);
+      if (st.posEx !== ex) { st.posEx = ex; o.position.set(st.x,st.y*ex,st.z); }
       const wantClip = compareOn ? [planeL] : null, wantShadow = !compareOn;
       if (st.clipOn !== compareOn) {
         st.clipOn = compareOn;
@@ -1957,8 +1965,12 @@ export function createViewer() {
     }
     if (M.arenaSign) {
       M.arenaSign.visible = isReal() && layers.buildings;
-      M.arenaSign.position.y = M.arenaSign.userData.base * ex;
-      M.arenaSign.traverse(c => { if (c.material) c.material.clippingPlanes = compareOn ? [planeL] : null; });
+      if (M.arenaSign.userData.posEx !== ex) { M.arenaSign.userData.posEx = ex; M.arenaSign.position.y = M.arenaSign.userData.base * ex; }
+      if (M.arenaSign.userData.clipOn !== compareOn) {
+        M.arenaSign.userData.clipOn = compareOn;
+        const wantClip = compareOn ? [planeL] : null;
+        M.arenaSign.traverse(c => { if (c.material) c.material.clippingPlanes = wantClip; });
+      }
     }
   }
   for (const id of ['azimuth','shadows','reflections','allLookLight']) $(id).onchange=placeSun;

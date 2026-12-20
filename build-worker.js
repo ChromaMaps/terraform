@@ -18,6 +18,7 @@ let localFootprints=null;
 import * as TC from './terrain-core.js?v=5.1.1';
 import * as SS from './site-store.js?v=5.1.1';
 import { cacheStats, clearCache } from './cog-lite.js?v=5.1.1';
+import { terrainOcclusion } from './terrain-mesh.js?v=5.1.1';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
@@ -31,9 +32,14 @@ function startBuildingSources(g) {
   return pending;
 }
 
-function meshPack(g) {
+function meshPack(g, withOcclusion = false) {
   const hs = TC.hillshade(g, { exaggeration: 1.5 }), m = TC.meshArrays(g,{compact:true});
-  return { hs, m, buffers: [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer] };
+  const buffers = [g.z.buffer, hs.buffer, m.pos.buffer, m.nor.buffer, m.uv.buffer, m.index.buffer, m.wallPos.buffer, m.wallNor.buffer];
+  if (withOcclusion) {
+    m.occlusion = terrainOcclusion(g);
+    buffers.push(m.occlusion.buffer);
+  }
+  return { hs, m, buffers };
 }
 const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'lidarShare', 'source', 'via'];
 const pickGrid = g => Object.fromEntries(GRID_FIELDS.map(k => [k, g[k]]));
@@ -99,13 +105,14 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
           .then(g => { if(!pending) return; delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
           .catch(() => {});
         try { g=await full; } finally { pending=false; }  // a slow preview cannot delay or replace the result
-        SS.patch(key, { grid: { ...pickGrid(g), z: g.z.slice() } }, { frame, maxCells: opts.maxCells || 1024 });
       }
       send({ id, step: ['mesh', 'run'] });
       const xy = g.xy; delete g.xy;                                // projected cells stay here, for the extras
-      last = { ...g, z: rec?.grid?.z ?? g.z.slice(), xy, key, saved: rec, buildingData, earlySurface, earlyLines, earlyStructures };
+      const zKeep = rec?.grid?.z ?? g.z.slice();
+      if (!rec?.grid) SS.patch(key, { grid: { ...pickGrid(g), z: zKeep } }, { frame, maxCells: opts.maxCells || 1024 });
+      last = { ...g, z: zKeep, xy, key, saved: rec, buildingData, earlySurface, earlyLines, earlyStructures };
       const ponds = regional(frame) ? {count:0,mask:new Uint8Array(0)} : TC.findPonds(g);
-      const p = meshPack(g);
+      const p = meshPack(g, !regional(frame));
       if(regional(frame)) {
         p.m.overview=overviewIndices(g,p.m.index.length);
         if(p.m.overview) p.buffers.push(p.m.overview.buffer);

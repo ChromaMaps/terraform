@@ -11,12 +11,14 @@ export function buildingBatches(full, who) {
   const output = new index.constructor(index.length);
   moving.setIndex(new THREE.BufferAttribute(output,1).setUsage(THREE.DynamicDrawUsage));
   const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  const box = new THREE.Box3(), center = new THREE.Vector3();
   for (let i=0; i<index.length;) {
-    const start=i, id=who[index[i]], box=new THREE.Box3();
+    const start=i, id=who[index[i]];
+    box.makeEmpty();
     do {
       box.expandByPoint(point.fromBufferAttribute(pos,index[i++]));
     } while (i<index.length && who[index[i]]===id);
-    const center=box.getCenter(new THREE.Vector3());
+    box.getCenter(center);
     const key=Math.floor(center.x/160)+','+Math.floor(center.z/160);
     if (!cells.has(key)) cells.set(key,{box:new THREE.Box3(),parts:[]});
     const cell=cells.get(key);

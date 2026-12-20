@@ -11,35 +11,45 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
   let complete=true,low=0,high=0;
   // Comparison surfaces use the same grid. Reuse connectivity only for identical gap masks.
   let shareIndex = comparison;
-  const ok = k => !Number.isNaN(z[k]);
-  const h = (i, j) => { const k = j * nx + i; return ok(k) ? z[k] - zmin : NaN; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, c = h(i, j), y = Number.isNaN(c) ? 0 : c;
-    pos[3 * k] = (i - cx) * cell; pos[3 * k + 1] = y; pos[3 * k + 2] = (j - cz) * cell;
-    if(Number.isNaN(c)) complete=false;
-    if(y<low) low=y;
-    if(y>high) high=y;
-    if (shareIndex && Number.isNaN(z[k]) !== Number.isNaN(g.z[k])) shareIndex = false;
-    if (uv) {
-      const u=nx>1?i/(nx-1):0, v=ny>1?1-j/(ny-1):0;
-      uv[2*k]=compact?Math.round(u*65535):u;
-      uv[2*k+1]=compact?Math.round(v*65535):v;
+  const ok = k => { const v = z[k]; return v === v; };
+  const h = (i, j) => { const v = z[j * nx + i]; return v === v ? v - zmin : NaN; };
+  for (let j = 0; j < ny; j++) {
+    const row = j * nx;
+    const ju = j > 0 ? j - 1 : j, jd = j < ny - 1 ? j + 1 : j;
+    const rowU = ju * nx, rowD = jd * nx;
+    const vUv = compact ? Math.round((ny > 1 ? 1 - j / (ny - 1) : 0) * 65535) : (ny > 1 ? 1 - j / (ny - 1) : 0);
+    const pz = (j - cz) * cell;
+    for (let i = 0; i < nx; i++) {
+      const k = row + i, zv = z[k], isNan = zv !== zv, y = isNan ? 0 : zv - zmin;
+      pos[3 * k] = (i - cx) * cell; pos[3 * k + 1] = y; pos[3 * k + 2] = pz;
+      if (isNan) complete = false;
+      if (y < low) low = y;
+      if (y > high) high = y;
+      if (shareIndex && isNan !== (g.z[k] !== g.z[k])) shareIndex = false;
+      if (uv) {
+        const u = nx > 1 ? i / (nx - 1) : 0;
+        uv[2 * k] = compact ? Math.round(u * 65535) : u;
+        uv[2 * k + 1] = vUv;
+      }
+      // Central differences, falling back to one side at edges and gaps.
+      let il = i > 0 ? i - 1 : i, ir = i < nx - 1 ? i + 1 : i;
+      let j0 = ju, j1 = jd;
+      let hl = z[row + il], hr = z[row + ir], hu = z[rowU + i], hd = z[rowD + i];
+      hl = hl === hl ? hl - zmin : (il = i, y);
+      hr = hr === hr ? hr - zmin : (ir = i, y);
+      hu = hu === hu ? hu - zmin : (j0 = j, y);
+      hd = hd === hd ? hd - zmin : (j1 = j, y);
+      const dx = ir > il ? (hr - hl) / ((ir - il) * cell) : 0, dz = j1 > j0 ? (hd - hu) / ((j1 - j0) * cell) : 0;
+      const len = Math.sqrt(dx * dx + 1 + dz * dz);
+      if (compact) {
+        const scale = 32767 / len;
+        nor[3 * k] = Math.round(-dx * scale);
+        nor[3 * k + 1] = Math.round(scale);
+        nor[3 * k + 2] = Math.round(-dz * scale);
+        continue;
+      }
+      nor[3 * k] = -dx / len; nor[3 * k + 1] = 1 / len; nor[3 * k + 2] = -dz / len;
     }
-    // Central differences, falling back to one side at edges and gaps.
-    let il = i > 0 ? i - 1 : i, ir = i < nx - 1 ? i + 1 : i, ju = j > 0 ? j - 1 : j, jd = j < ny - 1 ? j + 1 : j;
-    let hl = h(il, j), hr = h(ir, j), hu = h(i, ju), hd = h(i, jd);
-    if (Number.isNaN(hl)) { hl = y; il = i; } if (Number.isNaN(hr)) { hr = y; ir = i; }
-    if (Number.isNaN(hu)) { hu = y; ju = j; } if (Number.isNaN(hd)) { hd = y; jd = j; }
-    const dx = ir > il ? (hr - hl) / ((ir - il) * cell) : 0, dz = jd > ju ? (hd - hu) / ((jd - ju) * cell) : 0;
-    const len=Math.sqrt(dx*dx+1+dz*dz);
-    if(compact) {
-      const scale=32767/len;
-      nor[3*k]=Math.round(-dx*scale);
-      nor[3*k+1]=Math.round(scale);
-      nor[3*k+2]=Math.round(-dz*scale);
-      continue;
-    }
-    nor[3 * k] = -dx / len; nor[3 * k + 1] = 1 / len; nor[3 * k + 2] = -dz / len;
   }
   // Centered regular grids have known horizontal bounds. Avoid scanning the
   // full position array twice on the UI thread to obtain a culling sphere.
@@ -50,9 +60,24 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
   let nq = complete?(nx-1)*(ny-1):0;
   if(!complete) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) if (quad(i, j)) nq++;
   const index = compact && N<=65535 ? new Uint16Array(nq*6) : new Uint32Array(nq*6); let p = 0;
-  const wp = [], wn = [];
+  const wallFloats = complete && !comparison ? 2 * (nx + ny - 2) * 18 : 0;
+  const wpArr = wallFloats ? new Float32Array(wallFloats) : null;
+  const wnArr = wallFloats ? new Float32Array(wallFloats) : null;
+  let wOff = 0;
+  const wp = wpArr ? null : [], wn = wnArr ? null : [];
   const wall = (ka, kb, nxv, nzv) => {                               // two top vertices, outward normal
     const ax = pos[3 * ka], ay = pos[3 * ka + 1], az = pos[3 * ka + 2], bx = pos[3 * kb], by = pos[3 * kb + 1], bz = pos[3 * kb + 2];
+    if (wpArr) {
+      wpArr[wOff] = ax; wpArr[wOff + 1] = ay; wpArr[wOff + 2] = az;
+      wpArr[wOff + 3] = bx; wpArr[wOff + 4] = by; wpArr[wOff + 5] = bz;
+      wpArr[wOff + 6] = bx; wpArr[wOff + 7] = base; wpArr[wOff + 8] = bz;
+      wpArr[wOff + 9] = ax; wpArr[wOff + 10] = ay; wpArr[wOff + 11] = az;
+      wpArr[wOff + 12] = bx; wpArr[wOff + 13] = base; wpArr[wOff + 14] = bz;
+      wpArr[wOff + 15] = ax; wpArr[wOff + 16] = base; wpArr[wOff + 17] = az;
+      for (let t = 0; t < 18; t += 3) { wnArr[wOff + t] = nxv; wnArr[wOff + t + 1] = 0; wnArr[wOff + t + 2] = nzv; }
+      wOff += 18;
+      return;
+    }
     wp.push(ax, ay, az, bx, by, bz, bx, base, bz, ax, ay, az, bx, base, bz, ax, base, az);
     for (let t = 0; t < 6; t++) wn.push(nxv, 0, nzv);
   };
@@ -67,7 +92,7 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
     if (complete ? i===nx-2 : !quad(i + 1, j)) wall(d, b, 1, 0);
   }
   if (comparison) return { pos, nor, uv, index, bounds };
-  return { pos, nor, uv, index, bounds, wallPos: new Float32Array(wp), wallNor: new Float32Array(wn), base, relief,
+  return { pos, nor, uv, index, bounds, wallPos: wpArr || new Float32Array(wp), wallNor: wnArr || new Float32Array(wn), base, relief,
     width: (nx - 1) * cell, depth: (ny - 1) * cell };
 }
 
@@ -93,4 +118,20 @@ export function hillshade(g,{azimuth=315,altitude=45,exaggeration=1,z=g.z}={}) {
     }
   }
   return out;
+}
+
+// Local horizon occlusion from opposite samples. Ignore missing cells and edges.
+export function terrainOcclusion(g) {
+  const { z, nx, ny, cell } = g;
+  const ao = new Uint8Array(z.length).fill(255);
+  for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+    const i = y * nx + x;
+    let sum = 0;
+    for (let r = 1; r <= 8 && x >= r && x + r < nx && y >= r && y + r < ny; r *= 2) {
+      const d = z[i - r] + z[i + r] + z[i - r * nx] + z[i + r * nx] - 4 * z[i];
+      if (d > 0) sum += Math.min(.1, .09 * d / (cell * r));
+    }
+    ao[i] = Math.round(255 * (1 - sum));
+  }
+  return ao;
 }

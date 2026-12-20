@@ -60,7 +60,7 @@ export async function collectTrees(M,canopyColour,current) {
       const k = j * g.nx + i, d = g.dsm, c = d[k] - g.z[k]; if (!(c >= 2)) continue;
       if (Math.abs(4 * d[k] - d[k - 1] - d[k + 1] - d[k - g.nx] - d[k + g.nx]) < rough) struct[k] = 1;
     }
-    const minS = Math.max(3, Math.ceil(25 / (g.cell * g.cell))), pad = Math.max(1, Math.round(3 / g.cell));
+    const minS = Math.max(3, Math.ceil(25 / (g.cell * g.cell))), pad = Math.max(1, Math.round(3 / g.cell)), nx = g.nx;
     for (let k0 = 0; k0 < N; k0++) {                              // keep smooth patches of 25 m² or more, then pad them
       if(!(k0%16384) && performance.now()-slice>10) {
         await pause();
@@ -68,10 +68,18 @@ export async function collectTrees(M,canopyColour,current) {
       }
       if (!struct[k0] || seenS[k0]) continue;
       const stack = [k0], cells = []; seenS[k0] = 1;
-      while (stack.length) { const k = stack.pop(); cells.push(k); for (const dd of [1, -1, g.nx, -g.nx]) { const n = k + dd; if (n >= 0 && n < N && struct[n] && !seenS[n]) { seenS[n] = 1; stack.push(n); } } }
+      while (stack.length) {
+        const k = stack.pop(); cells.push(k);
+        const n0 = k + 1, n1 = k - 1, n2 = k + nx, n3 = k - nx;
+        if (n0 < N && struct[n0] && !seenS[n0]) { seenS[n0] = 1; stack.push(n0); }
+        if (n1 >= 0 && struct[n1] && !seenS[n1]) { seenS[n1] = 1; stack.push(n1); }
+        if (n2 < N && struct[n2] && !seenS[n2]) { seenS[n2] = 1; stack.push(n2); }
+        if (n3 >= 0 && struct[n3] && !seenS[n3]) { seenS[n3] = 1; stack.push(n3); }
+      }
       if (cells.length < minS) continue;
-      for (const k of cells) { const ci = k % g.nx, cj = (k / g.nx) | 0;
-        for (let b = -pad; b <= pad; b++) for (let a = -pad; a <= pad; a++) { const ii = ci + a, jj = cj + b; if (ii >= 0 && jj >= 0 && ii < g.nx && jj < g.ny) block[jj * g.nx + ii] = 1; } }
+      for (const k of cells) { const ci = k % nx, cj = (k / nx) | 0;
+        for (let b = -pad; b <= pad; b++) { const jj = cj + b; if (jj < 0 || jj >= g.ny) continue;
+          for (let a = -pad; a <= pad; a++) { const ii = ci + a; if (ii >= 0 && ii < nx) block[jj * nx + ii] = 1; } } }
     }
     const chm = new Float32Array(N);
     for (let k = 0; k < N; k++) { const c = g.dsm[k] - g.z[k]; chm[k] = c === c && !block[k] ? c : 0; }
@@ -97,8 +105,18 @@ export async function collectTrees(M,canopyColour,current) {
       if (!peak) continue;
       // a crown rises above its surroundings; a flat roof or plateau does not
       let ring = 0, nr = 0;
-      for (let a = -r; a <= r; a++) for (const [ii, jj] of [[i + a, j - r], [i + a, j + r], [i - r, j + a], [i + r, j + a]]) {
-        if (ii >= 0 && jj >= 0 && ii < g.nx && jj < g.ny) { ring += chm[jj * g.nx + ii]; nr++; } }
+      const ny1 = g.ny, nx1 = g.nx;
+      for (let a = -r; a <= r; a++) {
+        const ia = i + a, ja = j + a;
+        if (ia >= 0 && ia < nx1) {
+          if (j - r >= 0) { ring += chm[(j - r) * nx1 + ia]; nr++; }
+          if (j + r < ny1) { ring += chm[(j + r) * nx1 + ia]; nr++; }
+        }
+        if (ja >= 0 && ja < ny1) {
+          if (i - r >= 0) { ring += chm[ja * nx1 + (i - r)]; nr++; }
+          if (i + r < nx1) { ring += chm[ja * nx1 + (i + r)]; nr++; }
+        }
+      }
       if (nr && h - ring / nr < 0.3) continue;
       const c = rgb(k), rnd = hash(k);
       // conifer: dark and blue-green in the imagery; leafy: brighter, yellower
