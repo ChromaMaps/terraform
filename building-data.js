@@ -132,7 +132,14 @@ export const landmarks = [
   ['pompeii', 'Pompeii Amphitheatre', 14.4950, 40.7513, null],
   ['segovia_aqueduct', 'Aqueduct of Segovia', -4.1177, 40.9481, null],
   ['pula_arena', 'Pula Arena', 13.8501, 44.8732, null],
-  ['ephesus', 'Library of Celsus (Ephesus)', 27.3409, 37.9390, null]
+  ['ephesus', 'Library of Celsus (Ephesus)', 27.3409, 37.9390, null],
+  ['neuschwanstein', 'Neuschwanstein Castle', 10.7498, 47.5576, null],
+  ['himeji_castle', 'Himeji Castle', 134.6939, 34.8394, null],
+  ['osaka_castle', 'Osaka Castle', 135.5262, 34.6873, null],
+  ['mont_saint_michel', 'Mont-Saint-Michel', -1.5115, 48.6361, null],
+  ['tower_of_london', 'Tower of London', -0.0759, 51.5081, null],
+  ['castel_sant_angelo', 'Castel Sant\'Angelo', 12.4663, 41.9031, null],
+  ['naarden', 'Naarden Star Fort', 5.1620, 52.2952, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {

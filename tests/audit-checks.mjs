@@ -6,14 +6,14 @@ import {paintLayers} from '../terrain-paint.js';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
-test('all 60 landmarks stay registered across landmarks/*, viewer3d, building-mesh and context-core', () => {
-  const rl = ['landmarks/na.js','landmarks/eu.js','landmarks/apac.js','landmarks/ancient.js'].map(read).join('\n');
+test('all 67 landmarks stay registered across landmarks/*, viewer3d, building-mesh and context-core', () => {
+  const rl = ['landmarks/na.js','landmarks/eu.js','landmarks/apac.js','landmarks/ancient.js','landmarks/castles.js'].map(read).join('\n');
   const v3 = read('viewer3d.js');
   const bm = read('building-mesh.js');
   const cc = read('context-core.js');
   const special = new Set(['eiffel','calgary','cn','bow','brook','library','telus','arena']);
   const bridges = new Set(['peace','lions_gate','sydney_harbour','tower_bridge']);
-  assert.equal(landmarks.length, 60);
+  assert.equal(landmarks.length, 67);
   for (const [key] of landmarks) {
     if (special.has(key)) continue;
     assert.ok(rl.includes(`'${key}'`), `missing in landmarks/*: ${key}`);
