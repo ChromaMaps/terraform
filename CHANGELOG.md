@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.2.2 — Smooth exploded views
+
+- Opening Contours or Layer stack now animates over 2 s: the terrain flattens to a map (first half second), then the sheets rise out of it, higher sheets a little later, with ease-in-out. Closing plays it backwards; switching between the two views raises the new sheets from the map.
+- The Explode slider eases to its new value (about 0.1 s time constant) instead of jumping.
+- Buildings and trees hide while the views open and return once the terrain is back.
+- With the system's reduce-motion setting on, the views switch at once.
+
 ## v5.2.1 — Layer stack
 
 - New **Layer stack** button in View settings, beside Contours: the terrain drawn once per map layer, each copy floating above the last. Bottom to top: Imagery, Hillshade, Slope, Curvature, Infrastructure (roads, pipelines, cutlines and other painted layers). Imagery and infrastructure join the stack when they finish loading. Each sheet carries its name.
