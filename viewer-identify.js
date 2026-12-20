@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.1.3';
-import { fromUTM } from './terrain-core.js?v=5.1.3';
-import { groundFeature } from './map-tools.js?v=5.1.3';
-import { trackTap } from './pointer-tap.js?v=5.1.3';
+import { $, fmt } from './app-shared.js?v=5.1.4';
+import { fromUTM } from './terrain-core.js?v=5.1.4';
+import { groundFeature } from './map-tools.js?v=5.1.4';
+import { trackTap } from './pointer-tap.js?v=5.1.4';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 

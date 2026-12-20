@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.1.4 — LidarBC on: BC CORS proxy deployed
+
+- `tools/bc-cors-proxy` deployed as the Cloudflare Worker `terraform-bc-proxy` (`https://terraform-bc-proxy.josephdtnguyen.workers.dev`); `BC_PROXY` set in `terrain-core.js`.
+- Checked from `https://chromamaps.github.io`: `Range: bytes=0-65535` on `bc_092g075_xl1m_utm10_170601.tif` returns `206`, `bytes 0-65535/81646732`, with CORS. The file is a tiled COG (512 × 512 tiles, Deflate, float32, overviews), which cog-lite reads.
+
 ## v5.1.3 — LidarBC 1 m DEM for British Columbia (through the BC CORS proxy)
 
 - `terrain-core.js`: `BC_LIDAR_STAC`, `BC_PROXY`, `inBC()`, `bcProxied()` and `findBcLidarTiles()`. Tiles come from the STAC index `images.a11s.one` (collection `stac-elevation-bc`); 1 m tiles rank before the older 2 m BC Albers compilation, newest survey first, unknown dates last. Object-store URLs are rewritten through the proxy.

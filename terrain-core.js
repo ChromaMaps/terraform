@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.3';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.1.4';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.1.3';
+import {RequestCache} from './request-cache.js?v=5.1.4';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=5.1.3';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.1.3';
+import { Cog } from './cog-lite.js?v=5.1.4';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '5.1.3';
+export const VERSION = '5.1.4';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -323,7 +323,7 @@ async function readProjected(hrefs, f, nx, ny, cell, z, prog, { readCell = cell,
 // CORS header, so files are read through our own proxy (tools/bc-cors-proxy, a Cloudflare Worker locked to that host
 // and to this site). Used where NRCan HRDEM does not cover the frame. Open Government Licence – British Columbia.
 export const BC_LIDAR_STAC = 'https://images.a11s.one/search';
-export const BC_PROXY = '';                                         // set to the deployed worker URL; empty turns LidarBC off
+export const BC_PROXY = 'https://terraform-bc-proxy.josephdtnguyen.workers.dev';   // tools/bc-cors-proxy, deployed 2026-12-20; empty turns LidarBC off
 export const inBC = f => f.lat >= 48.2 && f.lat <= 60.1 && f.lon >= -139.1 && f.lon <= -114.0;
 export const bcProxied = href => BC_PROXY && /^https:\/\/nrs\.objectstore\.gov\.bc\.ca\//.test(href) ? `${BC_PROXY}?url=${encodeURIComponent(href)}` : href;
 // Tiles over a lon/lat box, best first: 1 m before the older 2 m Albers compilation, newest survey first, unknown dates last.
@@ -872,7 +872,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.1.3';
+export {hillshade} from './terrain-mesh.js?v=5.1.4';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -880,7 +880,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.1.3';
+export {meshArrays} from './terrain-mesh.js?v=5.1.4';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

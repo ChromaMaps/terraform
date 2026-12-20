@@ -1,6 +1,6 @@
 // Terraform decode thread: decompresses COG tiles for cog-lite (LZW, Deflate, predictors), so a large
 // window decodes on several cores. Started by cog-lite's pool; one message per tile.
-import { decodeTile } from './cog-lite.js?v=5.1.3';
+import { decodeTile } from './cog-lite.js?v=5.1.4';
 
 onmessage = async ({ data: { id, job } }) => {
   try {
