@@ -79,6 +79,7 @@ Replanned 2026-12-14: refine the 3D model further before slope analysis.
 - [ ] Ambient occlusion and sky light
 - [ ] Contours in the terrain shader, user interval, labelled index contours
 - [x] Exploded contours: terrain as stacked contour sheets with an Explode slider and interval choice (v5.2.0)
+- [x] Layer stack: imagery, hillshade, slope, curvature and infrastructure as floating sheets with the Explode slider (v5.2.1)
 - [ ] Full-resolution normal map for sharper relief
 
 ### 2E — Pipelines in 3D

@@ -62,3 +62,32 @@ test('band colours run from the low ramp end to the high end', () => {
   assert.deepEqual(bandColour(0, 5), [0.20, 0.36, 0.31]);
   assert.deepEqual(bandColour(4, 5).map(v => +v.toFixed(2)), [0.91, 0.89, 0.85]);
 });
+
+import {sheetGrid, slopeDegrees, slopeRGBA, curvature, curvatureRGBA} from '../layer-stack.js';
+test('layer sheet samples the grid and drops quads with gaps', () => {
+  const g = hill(), sg = sheetGrid(g, 40);
+  assert.equal(sg.step, 4);
+  assert.equal(sg.sx, 41);
+  assert.equal(sg.pos.length, sg.sx * sg.sy * 3);
+  assert.ok(sg.index.length > 0 && sg.index.length < (sg.sx - 1) * (sg.sy - 1) * 6);
+  for (const v of sg.index) assert.ok(g.z[sg.src[v]] === g.z[sg.src[v]]);
+});
+test('slope of a 1 in 1 plane is 45 degrees, and gaps stay empty', () => {
+  const n = 20, z = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) z[j * n + i] = i * 2;
+  z[0] = NaN;
+  const g = { z, nx: n, ny: n, cell: 2, zmin: 0, zmax: 38 }, sl = slopeDegrees(g);
+  assert.ok(Math.abs(sl[5 * n + 5] - 45) < 1e-4);
+  assert.ok(Number.isNaN(sl[0]));
+  const rgba = slopeRGBA(g);
+  assert.equal(rgba[3], 0);
+  assert.deepEqual([...rgba.slice((5 * n + 5) * 4, (5 * n + 5) * 4 + 3)], [120, 26, 40]);
+});
+test('curvature is positive on a crest and negative in a hollow', () => {
+  const g = hill(81, false), c = curvature(g, 2);
+  assert.ok(c[40 * 81 + 40] > 0);
+  const bowl = { ...g, z: g.z.map(v => -v) };
+  assert.ok(curvature(bowl, 2)[40 * 81 + 40] < 0);
+  const rgba = curvatureRGBA(g);
+  assert.ok(rgba[(40 * 81 + 40) * 4] > rgba[(40 * 81 + 40) * 4 + 2]);
+});

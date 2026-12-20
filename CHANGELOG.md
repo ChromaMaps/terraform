@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.2.1 — Layer stack
+
+- New **Layer stack** button in View settings, beside Contours: the terrain drawn once per map layer, each copy floating above the last. Bottom to top: Imagery, Hillshade, Slope, Curvature, Infrastructure (roads, pipelines, cutlines and other painted layers). Imagery and infrastructure join the stack when they finish loading. Each sheet carries its name.
+- The **Explode** slider is shared with Contours. Each sheet clears the relief below it, plus up to a fifth of the model's width; at 0 only the top sheet shows. The Interval control shows only for Contours.
+- Slope classes for geohazard screening (degrees): 0–5, 5–15, 15–25, 25–35, 35–45, 45+, from pale to dark red. Curvature: concave (hollows, channels, scarp toes) blue, convex (crests, noses, scarp tops) red, from the Laplacian over about 4 m, scaled to the 98th percentile. Key shown in View settings.
+- `layer-stack.js`: `sheetGrid()` (sampled sheet mesh, 256 cells a side, 160 on phones and small machines), `slopeDegrees()`, `slopeRGBA()`, `curvature()`, `curvatureRGBA()`.
+- Tests: sheet sampling, slope of a 1 in 1 plane, curvature sign on a crest and a hollow (88 tests pass).
+
 ## v5.2.0 — Exploded contours
 
 - New **Contours** button in View settings (`dev.html`): the terrain shown as flat sheets, one per contour band, like a laser-cut layer model. The terrain, buildings and trees hide while it is on.

@@ -1,26 +1,27 @@
-import {locator} from './explore.js?v=5.2.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.2.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.2.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.2.0';
-import {regional} from './regional.js?v=5.2.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.2.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.2.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.2.0';
-import {buildingBatches} from './building-batches.js?v=5.2.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.2.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.2.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.2.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.2.0';
-import {paintLayers} from './terrain-paint.js?v=5.2.0';
-import { coasters, removeKit } from './structures.js?v=5.2.0';
-import { profile } from './profiles.js?v=5.2.0';
-import { projectRoutes } from './rides.js?v=5.2.0';
-import {makeBridges} from './bridge-mesh.js?v=5.2.0';
-import {collectTrees} from './tree-placement.js?v=5.2.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.2.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.2.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.2.0';
-import { contourBands, bandColour } from './contour-stack.js?v=5.2.0';
+import {locator} from './explore.js?v=5.2.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.2.1';
+import {bridgeOffsets} from './infrastructure.js?v=5.2.1';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.2.1';
+import {regional} from './regional.js?v=5.2.1';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.2.1';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.2.1';
+import {roofColourOf,exg} from './roof-colour.js?v=5.2.1';
+import {buildingBatches} from './building-batches.js?v=5.2.1';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.2.1';
+import {renderBudget,motionScale} from './render-budget.js?v=5.2.1';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.2.1';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.2.1';
+import {paintLayers} from './terrain-paint.js?v=5.2.1';
+import { coasters, removeKit } from './structures.js?v=5.2.1';
+import { profile } from './profiles.js?v=5.2.1';
+import { projectRoutes } from './rides.js?v=5.2.1';
+import {makeBridges} from './bridge-mesh.js?v=5.2.1';
+import {collectTrees} from './tree-placement.js?v=5.2.1';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.2.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.2.1';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.2.1';
+import { contourBands, bandColour } from './contour-stack.js?v=5.2.1';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.2.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -31,8 +32,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.2.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.2.0';
+import * as TC from './terrain-core.js?v=5.2.1';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.2.1';
 
 export function createViewer() {
   return (() => {
@@ -324,7 +325,7 @@ export function createViewer() {
     $('cityState').textContent='';
     ctlP.screenSpacePanning=!wide;
     $('focusSite').classList.toggle('hidden',!wide || preview);
-    if (stackOn) buildStack();
+    if (stackMode) buildStack();
     if (preview) { status('Terrain preview · loading final elevation…'); showLoad(22, 'Building final terrain…'); return; }
     status(null);
     showLoad(32, 'Terrain ready · loading buildings & roads…');
@@ -418,6 +419,7 @@ export function createViewer() {
     mats.model.map=mats30.model.map=mats.hillshade.map=mats30.hillshade.map=null;
     M.coverDirty=true;
     ensureTextures();
+    queueLayers();
   }
   function ensureTextures() {
     const { g } = M, ov = M.overlay;
@@ -1336,16 +1338,19 @@ export function createViewer() {
   $('chgAuto').onclick = () => { chg.thr = null; try { localStorage.removeItem('terraform.chgThr'); } catch {} redrawChange(); };
   $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
 
-  // ---------- exploded contours: the grid cut into flat sheets at each contour, pulled apart vertically ----------
-  let stackOn = false, explode = 0.5, stackIv = 0;
+  // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
+  // 'contours': the grid cut into flat sheets at each contour. 'layers': the terrain drawn once per map layer.
+  // Both pull apart vertically with the Explode slider.
+  let stackMode = null, explode = 0.5, stackIv = 0, stackTimer = 0;
   function disposeStack() {
-    stack.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+    stack.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     stack.clear();
     if (M) M.stack = null;
   }
   function buildStack() {
     if (!M) return;
     disposeStack();
+    if (stackMode === 'layers') return buildLayers();
     const r = contourBands(M.g, { interval: stackIv, maxCells: lightweight ? 160 : 256 });
     const lineMat = new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: 0.55 });
     for (const b of r.bands) {
@@ -1357,25 +1362,75 @@ export function createViewer() {
       if (b.lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(b.lines, 3)); sheet.add(new THREE.LineSegments(lg, lineMat)); }
       stack.add(sheet);
     }
-    M.stack = { interval: r.interval, count: r.count };
+    M.stack = { mode: 'contours', interval: r.interval, count: r.count };
     $('stackIvVal').textContent = `${r.interval} m`;
     placeStack();
   }
-  // Gap between sheets: the whole stack opens to half the model's width at full explode, whatever the band count.
+  // Raster (RGBA per grid cell, row 0 north) to a texture on the sheet's grid UVs.
+  function rasterTex(rgba) {
+    const { nx, ny } = M.g, cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+    cv.getContext('2d').putImageData(new ImageData(rgba, nx, ny), 0, 0);
+    return canvasTex(cv);
+  }
+  function buildLayers() {
+    const { g } = M, sg = sheetGrid(g, lightweight ? 160 : 256);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(sg.pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(sg.uv, 2));
+    if (M.uv1) { const u = new Float32Array(sg.src.length * 2); sg.src.forEach((k, v) => { u[2 * v] = M.uv1[2 * k]; u[2 * v + 1] = M.uv1[2 * k + 1]; }); geo.setAttribute('uv1', new THREE.BufferAttribute(u, 2)); }
+    geo.setIndex(new THREE.BufferAttribute(sg.index, 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const lit = map => new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    const flat = map => new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide, transparent: true });
+    // Bottom to top. Imagery and infrastructure only when they have loaded; they rebuild the stack when they arrive.
+    const sheets = [];
+    if (mats.imagery.map && geo.attributes.uv1) { const t = mats.imagery.map.clone(); t.needsUpdate = true; sheets.push(['Imagery', lit(t)]); }
+    sheets.push(['Hillshade', flat(canvasTex(M.hsCanvas()))]);
+    sheets.push(['Slope', lit(rasterTex(slopeRGBA(g)))]);
+    sheets.push(['Curvature', lit(rasterTex(curvatureRGBA(g)))]);
+    if (M.overlay) {
+      const ov = M.overlay, cv = document.createElement('canvas'); cv.width = ov.w; cv.height = ov.h;
+      const c = cv.getContext('2d'); c.fillStyle = '#ebeef0'; c.fillRect(0, 0, ov.w, ov.h);
+      c.setTransform(ov.w / M.m.width, 0, 0, ov.h / M.m.depth, ov.w / 2, ov.h / 2); paintInto(c, { ...layers, landuse: false });
+      sheets.push(['Infrastructure', lit(canvasTex(cv))]);
+    }
+    const corner = groundAt(-M.m.width / 2 + g.cell, M.m.depth / 2 - g.cell);
+    sheets.forEach(([label, mat], k) => {
+      const sheet = new THREE.Group(); sheet.userData.k = k;
+      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
+      const d = document.createElement('div'); d.className = 'lbl cmp'; d.textContent = label;
+      const tag = new CSS2DObject(d); tag.position.set(-M.m.width / 2, Number.isFinite(corner) ? corner : 0, M.m.depth / 2);
+      sheet.add(mesh, tag); stack.add(sheet);
+    });
+    M.stack = { mode: 'layers', count: sheets.length };
+    if (!mats.imagery.map && !M.stackImgWait) { M.stackImgWait = true; loadImagery().then(() => queueLayers()).catch(() => {}); }
+    placeStack();
+  }
+  function queueLayers() { if (stackMode !== 'layers' || !M) return; clearTimeout(stackTimer); stackTimer = setTimeout(() => { if (stackMode === 'layers' && M) buildStack(); }, 80); }
+  // Contours: the whole stack opens to half the model's width at full explode, whatever the band count.
+  // Layers: each sheet clears the relief below it, plus up to a fifth of the model's width.
   function placeStack() {
     if (!M?.stack) return;
     stack.scale.y = ex;
-    const S = Math.max(M.m.width, M.m.depth), gap = explode * 0.5 * S / Math.max(1, M.stack.count - 1);
-    for (const sheet of stack.children) sheet.position.y = sheet.userData.k * gap / ex;
+    const S = Math.max(M.m.width, M.m.depth), n = M.stack.count;
+    const gap = M.stack.mode === 'layers' ? explode * ((M.g.zmax - M.g.zmin) * ex * 1.1 + S * 0.2) : explode * 0.5 * S / Math.max(1, n - 1);
+    for (const sheet of stack.children) {
+      sheet.position.y = sheet.userData.k * gap / ex;
+      if (M.stack.mode === 'layers') sheet.visible = gap > 0.5 || sheet.userData.k === n - 1;   // together, only the top sheet shows
+    }
     $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
     dirty = true;
   }
-  function setStack(on) {
-    stackOn = on && !!M;
-    if (stackOn && !M.stack) buildStack();
-    stack.visible = stackOn; group.visible = things.visible = !stackOn;
-    $('stackBtn').classList.toggle('on', stackOn);
-    $('stackRow').classList.toggle('hidden', !stackOn);
+  function setStack(mode) {
+    const was = stackMode;
+    stackMode = M ? mode : null;
+    if (stackMode && (stackMode !== was || !M.stack)) buildStack();
+    if (!stackMode) disposeStack();
+    stack.visible = !!stackMode; group.visible = things.visible = !stackMode;
+    $('stackBtn').classList.toggle('on', stackMode === 'contours');
+    $('layerStackBtn').classList.toggle('on', stackMode === 'layers');
+    $('stackRow').classList.toggle('hidden', !stackMode);
+    $('stackIvRow').classList.toggle('hidden', stackMode !== 'contours');
+    $('slopeKey').classList.toggle('hidden', stackMode !== 'layers');
     dirty = true;
   }
 
@@ -2034,9 +2089,12 @@ export function createViewer() {
     ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; placeStack();
     clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
   };
-  $('stackBtn').onclick = () => setStack(!stackOn);
+  $('stackBtn').onclick = () => setStack(stackMode === 'contours' ? null : 'contours');
+  $('slopeKey').innerHTML = 'Slope, degrees ' + SLOPE_CLASSES.map(([top, c], i) => `<span><i style="background:rgb(${c})"></i>${i ? SLOPE_CLASSES[i - 1][0] : 0}${top > 90 ? '+' : '–' + top}</span>`).join('')
+    + '<br>Curvature <span><i style="background:rgb(40,92,168)"></i>hollow</span><span><i style="background:rgb(196,52,40)"></i>crest</span>';
+  $('layerStackBtn').onclick = () => setStack(stackMode === 'layers' ? null : 'layers');
   $('explode').oninput = () => { explode = +$('explode').value / 100; placeStack(); };
-  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackOn) buildStack(); else if (M) M.stack = null; };
+  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackMode === 'contours') buildStack(); };
   $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
   $('resetBtn').onclick = () => setView(view);
   $('cmpBtn').onclick = () => setCompare(!compareOn);
@@ -2153,8 +2211,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.2.0'),
-        import('./share-view.js?v=5.2.0'),
+        import('./export-model.js?v=5.2.1'),
+        import('./share-view.js?v=5.2.1'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
