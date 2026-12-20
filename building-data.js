@@ -126,7 +126,13 @@ export const landmarks = [
   ['borobudur', 'Borobudur', 110.2038, -7.6079, null],
   ['prambanan', 'Prambanan', 110.4915, -7.7520, null],
   ['ziggurat_ur', 'Great Ziggurat of Ur', 46.1031, 30.9628, null],
-  ['machu_picchu', 'Machu Picchu', -72.5450, -13.1631, null]
+  ['machu_picchu', 'Machu Picchu', -72.5450, -13.1631, null],
+  ['roman_forum', 'Roman Forum', 12.4853, 41.8925, null],
+  ['epidaurus', 'Ancient Theatre of Epidaurus', 23.0792, 37.5960, null],
+  ['pompeii', 'Pompeii Amphitheatre', 14.4950, 40.7513, null],
+  ['segovia_aqueduct', 'Aqueduct of Segovia', -4.1177, 40.9481, null],
+  ['pula_arena', 'Pula Arena', 13.8501, 44.8732, null],
+  ['ephesus', 'Library of Celsus (Ephesus)', 27.3409, 37.9390, null]
 ];
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id]) => {

@@ -475,5 +475,170 @@ export function buildAncient(key, add) {
     return true;
   }
 
+  if (key === 'roman_forum') {
+    // Roman Forum cluster: Temple of Saturn portico, Arch of Septimius Severus, Column of Phocas, Basilica of Maxentius.
+    const trav = 0xd6c6a8, marble = 0xebe3d3, brick = 0xb58667, dark = 0x4b4137;
+    // Paved Via Sacra plaza slab.
+    add(new THREE.BoxGeometry(140, 0.8, 70), 0, 0.4, 0, 0x9b907f, STONE);
+    // Temple of Saturn (west): tall podium + 8 surviving Ionic columns + entablature & pediment.
+    add(new THREE.BoxGeometry(24, 5.5, 16), -44, 3.1, 8, trav, STONE);
+    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.65, 0.78, 11.0, 12), -53 + i * 3.6, 11.3, 14, marble, MARBLE);
+    add(new THREE.BoxGeometry(22.5, 2.2, 5.0), -44, 17.8, 13.5, trav, STONE);
+    // Arch of Septimius Severus (triple triumphal arch).
+    add(new THREE.BoxGeometry(23.2, 20.8, 11.8), -12, 10.4, -14, marble, MARBLE);
+    for (const [ox, w, h] of [[0, 6.2, 11.8], [-7.2, 3.8, 8.2], [7.2, 3.8, 8.2]]) {
+      add(new THREE.BoxGeometry(w, h, 12.6), -12 + ox, h / 2, -14, dark, DARK);
+    }
+    add(new THREE.BoxGeometry(24.4, 3.2, 12.8), -12, 19.6, -14, trav, STONE);
+    // Column of Phocas (13.6 m Corinthian column on stepped pedestal).
+    add(new THREE.BoxGeometry(5.2, 4.2, 5.2), 10, 2.1, -2, trav, STONE);
+    add(new THREE.CylinderGeometry(0.62, 0.72, 13.6, 14), 10, 11.0, -2, marble, MARBLE);
+    // Basilica of Maxentius (three monumental brick-vaulted northern bays).
+    add(new THREE.BoxGeometry(46, 26.0, 22), 42, 13.0, -10, brick, STONE);
+    for (const ox of [-14, 0, 14]) {
+      add(new THREE.BoxGeometry(10.5, 19.5, 23.0), 42 + ox, 9.75, -10, dark, DARK);
+    }
+    add(new THREE.BoxGeometry(47.2, 2.4, 23.0), 42, 25.5, -10, trav, STONE);
+    return true;
+  }
+
+  if (key === 'epidaurus') {
+    // Ancient Theatre of Epidaurus: semicircular 118 m limestone seating bowl (cavea) + 20 m circular orchestra.
+    const stone = 0xd9cfb9, trim = 0xc2b59c, earth = 0x8f826c;
+    // Circular orchestra floor.
+    add(new THREE.CylinderGeometry(10.2, 10.2, 0.9, 32), 0, 0.45, 0, earth, STONE);
+    // Low skene stage building ruins across south edge.
+    add(new THREE.BoxGeometry(28, 3.6, 5.2), 0, 1.8, 16.5, trim, STONE);
+    // Stepped semicircular cavea tiers rising ~24 m into the hillside (-Z semicircle).
+    const tiers = 10, segs = 22;
+    for (let t = 0; t < tiers; t++) {
+      const rIn = 12.0 + t * 4.7, rMid = rIn + 2.35, h = (t + 1) * 2.35;
+      for (let i = 0; i < segs; i++) {
+        const a0 = Math.PI + (i / segs) * Math.PI;
+        const a1 = Math.PI + ((i + 1) / segs) * Math.PI;
+        const am = (a0 + a1) / 2;
+        const segLen = Math.hypot((Math.cos(a1) - Math.cos(a0)) * rMid, (Math.sin(a1) - Math.sin(a0)) * rMid) + 0.4;
+        const yaw = -Math.atan2(Math.sin(a1) - Math.sin(a0), Math.cos(a1) - Math.cos(a0));
+        const b = new THREE.BoxGeometry(segLen, h, 4.9);
+        b.rotateY(yaw);
+        add(b, Math.cos(am) * rMid, h / 2, Math.sin(am) * rMid, t % 2 ? trim : stone, STONE);
+      }
+    }
+    return true;
+  }
+
+  if (key === 'pompeii') {
+    // Pompeii Amphitheatre: 135 m x 104 m intact ancient oval arena with outer earthen berm wall & double stairs.
+    const stone = 0xcab999, dark = 0xa69374, sand = 0xc2ab84;
+    const rx = 67.5, rz = 52.0, segs = 32;
+    const floor = new THREE.CylinderGeometry(1, 1, 1.0, 32);
+    floor.scale(33.5, 1, 17.5);
+    add(floor, 0, 0.5, 0, sand, STONE);
+    // Two concentric oval cavea rings.
+    for (let t = 0; t < 3; t++) {
+      const ox = 38 + t * 12, oz = 22 + t * 12, h = 4.5 + t * 4.8;
+      for (let i = 0; i < segs; i++) {
+        const a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2, am = (a0 + a1) / 2;
+        const dx = (Math.cos(a1) - Math.cos(a0)) * ox, dz = (Math.sin(a1) - Math.sin(a0)) * oz;
+        const segLen = Math.hypot(dx, dz) + 0.7;
+        const b = new THREE.BoxGeometry(segLen, h, 9.5);
+        b.rotateY(-Math.atan2(dz, dx));
+        add(b, Math.cos(am) * ox, h / 2, Math.sin(am) * oz, t % 2 ? dark : stone, STONE);
+      }
+    }
+    // Outer stone facade ring (16 m tall).
+    for (let i = 0; i < segs; i++) {
+      const a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2, am = (a0 + a1) / 2;
+      const dx = (Math.cos(a1) - Math.cos(a0)) * rx, dz = (Math.sin(a1) - Math.sin(a0)) * rz;
+      const segLen = Math.hypot(dx, dz) + 0.6;
+      const w = new THREE.BoxGeometry(segLen, 16.0, 3.8);
+      w.rotateY(-Math.atan2(dz, dx));
+      add(w, Math.cos(am) * (rx - 1.9), 8.0, Math.sin(am) * (rz - 1.9), stone, STONE);
+    }
+    return true;
+  }
+
+  if (key === 'segovia_aqueduct') {
+    // Aqueduct of Segovia (Spain): double-tiered unmortared granite arcade (~28.5 m high, 220 m central span).
+    const gran = 0xc2b093, trim = 0x9f8d70, dark = 0x4b4238;
+    const span = 220, bays = 26, bayW = span / bays;
+    // Lower tier piers & cornice (16 m tall).
+    add(new THREE.BoxGeometry(span, 2.0, 3.6), 0, 15.6, 0, trim, STONE);
+    for (let i = 0; i <= bays; i++) {
+      const px = -span / 2 + i * bayW;
+      add(new THREE.BoxGeometry(2.4, 16.0, 3.8), px, 8.0, 0, gran, STONE);
+    }
+    // Upper tier piers & water channel deck (y = 16..28.5 m).
+    add(new THREE.BoxGeometry(span, 2.6, 2.8), 0, 27.2, 0, gran, STONE);
+    for (let i = 0; i <= bays; i++) {
+      const px = -span / 2 + i * bayW;
+      add(new THREE.BoxGeometry(1.8, 10.6, 3.0), px, 21.3, 0, gran, STONE);
+    }
+    add(new THREE.BoxGeometry(span, 0.8, 1.3), 0, 28.9, 0, dark, DARK);
+    return true;
+  }
+
+  if (key === 'pula_arena') {
+    // Pula Arena (Croatia): intact 132 m x 105 m Istrian limestone oval amphitheatre + 4 projecting stair towers.
+    const stone = 0xe2dac8, trim = 0xc7bea9, dark = 0x474139, sand = 0xcbb48e;
+    const rx = 66, rz = 52.5, segs = 36, h = 32.4;
+    const floor = new THREE.CylinderGeometry(1, 1, 1.0, 32);
+    floor.scale(34, 1, 20.5);
+    add(floor, 0, 0.5, 0, sand, STONE);
+    for (let i = 0; i < segs; i++) {
+      const a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2, am = (a0 + a1) / 2;
+      const dx = (Math.cos(a1) - Math.cos(a0)) * rx, dz = (Math.sin(a1) - Math.sin(a0)) * rz;
+      const segLen = Math.hypot(dx, dz) + 0.5;
+      const yaw = -Math.atan2(dz, dx);
+      // Outer limestone ring with 2 arched tiers + attic.
+      for (let lv = 0; lv < 3; lv++) {
+        const lh = lv === 2 ? 7.4 : 12.5, ly = lv === 2 ? 25.0 + lh / 2 : lv * 12.5 + lh / 2;
+        const w = new THREE.BoxGeometry(segLen, lh, 3.8);
+        w.rotateY(yaw);
+        add(w, Math.cos(am) * (rx - 1.9), ly, Math.sin(am) * (rz - 1.9), lv % 2 ? trim : stone, STONE);
+        if (lv < 2) {
+          const arch = new THREE.BoxGeometry(segLen * 0.55, lh * 0.62, 4.4);
+          arch.rotateY(yaw);
+          add(arch, Math.cos(am) * (rx - 1.9), ly - 0.5, Math.sin(am) * (rz - 1.9), dark, DARK);
+        }
+      }
+    }
+    // Four iconic projecting square stairwell towers.
+    for (const a of [0.7, 2.44, -0.7, -2.44]) {
+      const tx = Math.cos(a) * (rx + 1.8), tz = Math.sin(a) * (rz + 1.8);
+      const tw = new THREE.BoxGeometry(8.5, h + 1.6, 7.5);
+      tw.rotateY(-a);
+      add(tw, tx, (h + 1.6) / 2, tz, stone, STONE);
+    }
+    return true;
+  }
+
+  if (key === 'ephesus') {
+    // Library of Celsus (Ephesus): iconic 21 m x 17 m two-tiered Roman marble facade on stepped podium.
+    const marble = 0xede5d4, warm = 0xd6c4a3, dark = 0x433b32;
+    // Broad marble forecourt + 9-stepped podium.
+    add(new THREE.BoxGeometry(36, 0.9, 24), 0, 0.45, 0, warm, STONE);
+    add(new THREE.BoxGeometry(23, 2.2, 8.5), 0, 1.8, 0, marble, STONE);
+    // Main rear masonry wall & 3 deep recessed lower doorways.
+    add(new THREE.BoxGeometry(21.5, 16.5, 3.6), 0, 11.1, 2.2, warm, STONE);
+    for (const ox of [-5.8, 0, 5.8]) {
+      add(new THREE.BoxGeometry(3.2, 5.8, 4.2), ox, 5.8, 2.2, dark, DARK);
+      add(new THREE.BoxGeometry(3.0, 4.4, 4.2), ox, 13.6, 2.2, dark, DARK);
+    }
+    // Lower paired Corinthian columns (4 pairs) + entablature.
+    for (const ox of [-8.8, -6.6, -3.2, -1.0, 1.0, 3.2, 6.6, 8.8]) {
+      add(new THREE.CylinderGeometry(0.38, 0.44, 7.6, 10), ox, 6.7, -1.2, marble, MARBLE);
+    }
+    add(new THREE.BoxGeometry(22.2, 1.6, 4.2), 0, 11.2, 0.2, marble, STONE);
+    // Upper paired columns (3 central pairs) + triangular & curved aedicula pediments.
+    for (const ox of [-7.6, -5.6, -2.0, 2.0, 5.6, 7.6]) {
+      add(new THREE.CylinderGeometry(0.32, 0.38, 6.2, 10), ox, 15.1, -1.2, marble, MARBLE);
+    }
+    for (const ox of [-6.6, 0, 6.6]) {
+      add(new THREE.BoxGeometry(4.8, 1.4, 2.4), ox, 18.8, -0.6, marble, STONE);
+    }
+    return true;
+  }
+
   return false;
 }

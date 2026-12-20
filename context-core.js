@@ -534,6 +534,12 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           (l.key==='prambanan' && Math.hypot(cxs-l.x,czs-l.z)<68) ||
           (l.key==='ziggurat_ur' && Math.hypot(cxs-l.x,czs-l.z)<45) ||
           (l.key==='machu_picchu' && Math.hypot(cxs-l.x,czs-l.z)<85) ||
+          (l.key==='roman_forum' && Math.hypot(cxs-l.x,czs-l.z)<78 && area>180) ||
+          (l.key==='epidaurus' && Math.hypot(cxs-l.x,czs-l.z)<65) ||
+          (l.key==='pompeii' && Math.hypot(cxs-l.x,czs-l.z)<78) ||
+          (l.key==='segovia_aqueduct' && Math.hypot(cxs-l.x,czs-l.z)<115 && area>80) ||
+          (l.key==='pula_arena' && Math.hypot(cxs-l.x,czs-l.z)<78) ||
+          (l.key==='ephesus' && Math.hypot(cxs-l.x,czs-l.z)<30) ||
           (l.key!=='globe' && !p.id && inside(ring,l.x,l.z)));
         const key = (cityMesh && p.key) || site?.key;
         let sh = null;
