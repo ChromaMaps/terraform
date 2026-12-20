@@ -546,13 +546,13 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           (l.key==='mont_saint_michel' && Math.hypot(cxs-l.x,czs-l.z)<65) ||
           (l.key==='tower_of_london' && Math.hypot(cxs-l.x,czs-l.z)<72) ||
           (l.key==='castel_sant_angelo' && Math.hypot(cxs-l.x,czs-l.z)<64) ||
-          (l.key==='naarden' && Math.hypot(cxs-l.x,czs-l.z)<175 && area>200) ||
+          (l.key==='naarden' && Math.hypot(cxs-l.x,czs-l.z)<32) ||
           (l.key==='edinburgh_castle' && Math.hypot(cxs-l.x,czs-l.z)<68) ||
           (l.key==='alhambra' && Math.hypot(cxs-l.x,czs-l.z)<105) ||
           (l.key==='chambord' && Math.hypot(cxs-l.x,czs-l.z)<90) ||
           (l.key==='windsor_castle' && Math.hypot(cxs-l.x,czs-l.z)<115) ||
           (l.key==='carcassonne' && Math.hypot(cxs-l.x,czs-l.z)<135 && area>200) ||
-          (l.key==='palmanova' && Math.hypot(cxs-l.x,czs-l.z)<148 && area>300) ||
+          (l.key==='palmanova' && Math.hypot(cxs-l.x,czs-l.z)<38) ||
           (l.key==='prague_castle' && Math.hypot(cxs-l.x,czs-l.z)<115 && area>200) ||
           (l.key!=='globe' && !p.id && inside(ring,l.x,l.z)));
         const key = (cityMesh && p.key) || site?.key;

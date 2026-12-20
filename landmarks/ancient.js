@@ -1,9 +1,19 @@
 import * as THREE from 'three';
 
-const STONE = { r: 0.88, m: 0.02 };
-const MARBLE = { r: 0.42, m: 0.06 };
-const DARK = { r: 0.92, m: 0.0 };
+const STONE = { r: 0.62, m: 0.03 };
+const MARBLE = { r: 0.34, m: 0.08 };
+const DARK = { r: 0.85, m: 0.0 };
 const WATER = { r: 0.16, m: 0.25 };
+
+// Wrap add() with a compass bearing rotation so landmarks align with real satellite footprints.
+function oriented(add, rad) {
+  if (!rad) return add;
+  const c = Math.cos(rad), s = Math.sin(rad);
+  return (geo, x, y, z, color, matOpts) => {
+    geo.rotateY(rad);
+    add(geo, x * c + z * s, y, -x * s + z * c, color, matOpts);
+  };
+}
 
 // Extruded solid Roman arcade with true semicircular arch cutouts.
 function archedTier(width, height, depth, arches, archW, archH) {
@@ -33,9 +43,8 @@ export function buildAncient(key, add) {
   if (key === 'giza') {
     // Great Pyramid of Giza: 230.4 m square base, 138.8 m tall + 3 flanking Queen's pyramids.
     const lim = 0xd6c39c, cap = 0xefe2c0, shade = 0xbda77f;
-    // Slight stepped plinth apron representing surviving base courses (+ buried desert skirt).
-    add(new THREE.BoxGeometry(240, 8.0, 240), 0, -4.0, 0, shade, STONE);
-    add(new THREE.BoxGeometry(236, 2.2, 236), 0, 1.1, 0, shade, STONE);
+    // Tight 2.5 m seating base under the pyramid footprint (no protruding oversized slab).
+    add(new THREE.BoxGeometry(231, 3.0, 231), 0, -1.2, 0, shade, STONE);
     // Main limestone core pyramid rotated 45 deg so corners align to N/E/S/W.
     const core = new THREE.ConeGeometry(162.9, 138.8, 4, 1);
     core.rotateY(Math.PI / 4);
@@ -61,7 +70,8 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'chichen_itza') {
-    // El Castillo (Temple of Kukulcan): 55.3 m square, 9 stepped talud terraces, 4 axial stairs, upper temple.
+    // El Castillo (Temple of Kukulcan): rotated ~18° east of north to match real plaza alignment.
+    add = oriented(add, -0.31);
     const stone = 0xcfbda0, trim = 0xb5a182, dark = 0x4b4135;
     const tiers = 9, tierH = 2.65;
     for (let i = 0; i < tiers; i++) {
@@ -95,7 +105,8 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'colosseum') {
-    // Flavian Amphitheatre: 188 m x 156 m oval, 48.5 m high, 4 tiered travertine facade + sunken arena.
+    // Flavian Amphitheatre: 188 m x 156 m oval aligned WNW-ESE (~-22°), 48.5 m high.
+    add = oriented(add, -0.38);
     const trav = 0xdac8aa, travDark = 0xb9a484, voidCol = 0x453b31, sand = 0xcbb48c;
     const rx = 94, rz = 78, segs = 40;
     // Arena sand floor.
@@ -151,10 +162,10 @@ export function buildAncient(key, add) {
         add(new THREE.CylinderGeometry(0.28, 0.32, 3.2, 6), px, 50.0, pz, 0x6b5c47, STONE);
       }
     }
-    // Buried perimeter foundation skirt.
-    const skirt = new THREE.CylinderGeometry(1, 1, 8.0, 36);
-    skirt.scale(rx + 2, 1, rz + 2);
-    add(skirt, 0, -4.0, 0, travDark, STONE);
+    // Tight 2.5 m seating ring under the outer perimeter wall only (no oversized slab).
+    const skirt = new THREE.CylinderGeometry(1, 1, 2.6, 36);
+    skirt.scale(rx, 1, rz);
+    add(skirt, 0, -1.3, 0, travDark, STONE);
     return true;
   }
 
@@ -200,10 +211,11 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'parthenon') {
-    // Parthenon (Athens): 69.5 m x 30.9 m crepidoma, 8x17 Doric peristyle, cella, pediments.
+    // Parthenon (Athens): 69.5 m x 30.9 m crepidoma aligned ~13° ENE-WSW on the Acropolis.
+    add = oriented(add, 0.22);
     const marble = 0xeadec4, marbleWarm = 0xd9c7a3, dark = 0x5c5142;
-    // 3-stepped stylobate platform with buried hillside skirt so edges never float on the Acropolis rock.
-    add(new THREE.BoxGeometry(73.0, 8.0, 34.4), 0, -4.0, 0, marbleWarm, STONE);
+    // Tight 3 m foundation seating directly under the stylobate footprint.
+    add(new THREE.BoxGeometry(72.0, 3.0, 33.4), 0, -1.5, 0, marbleWarm, STONE);
     add(new THREE.BoxGeometry(72.0, 1.0, 33.4), 0, 0.5, 0, marbleWarm, STONE);
     add(new THREE.BoxGeometry(70.7, 1.0, 32.1), 0, 1.5, 0, marble, STONE);
     add(new THREE.BoxGeometry(69.5, 1.0, 30.9), 0, 2.5, 0, marble, STONE);
@@ -300,10 +312,10 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'pont_du_gard') {
-    // Pont du Gard (France): 3-tier Roman limestone aqueduct with true semicircular arch cutouts (~275 m).
+    // Pont du Gard (France): 3-tier Roman limestone aqueduct crossing Gardon gorge (~45° NE-SW).
+    add = oriented(add, 0.78);
     const stone = 0xd7be93, trim = 0xc2a87c, dark = 0x5c4c36;
-    // Lower tier: 6 wide Roman arches, 144 m wide, 21.8 m tall (+ buried gorge skirt).
-    add(new THREE.BoxGeometry(148, 8.0, 7.0), 0, -4.0, 0, trim, STONE);
+    // Lower tier: 6 wide Roman arches, 144 m wide, 21.8 m tall.
     add(archedTier(144, 21.8, 6.4, 6, 18.2, 18.6), 0, 0, 0, stone, STONE);
     add(new THREE.BoxGeometry(146, 1.2, 7.2), 0, 21.6, 0, trim, STONE);
     // Middle tier: 11 arches, 242 m wide, 19.5 m tall (y = 21.8..41.3).
@@ -349,7 +361,8 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'teotihuacan') {
-    // Teotihuacan: Pyramid of the Sun (223 m base, 65.5 m tall) with 5 stepped talud-tablero tiers & west staircase.
+    // Teotihuacan: Pyramid of the Sun (223 m base, 65.5 m tall), rotated 15.5° east of north.
+    add = oriented(add, -0.27);
     const stone = 0xb9a282, trim = 0x9b8669, dark = 0x4c4237;
     const tiers = [
       [223, 18.0],
@@ -462,7 +475,8 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'ziggurat_ur') {
-    // Great Ziggurat of Ur (Iraq): Neo-Sumerian stepped mudbrick platform (64 m x 45 m), triple monumental stairways.
+    // Great Ziggurat of Ur (Iraq): corners aligned to cardinal directions (45° rotation).
+    add = oriented(add, 0.78);
     const brick = 0xc9a574, warm = 0xb48c59, dark = 0x6e5436;
     // Lower main battered terrace (64 m x 45 m x 11 m).
     add(new THREE.BoxGeometry(64, 11.0, 45), 0, 5.5, 0, brick, STONE);
@@ -489,47 +503,37 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'machu_picchu') {
-    // Machu Picchu (Peru): stepped agricultural terraces (andenes), central plaza, Temple of the Sun & Intihuatana hillock.
-    const grass = 0x5c7542, stone = 0x9b988e, roof = 0x766c5a, shade = 0x757268;
-    // Buried mountain-saddle rock skirt so terraces anchor cleanly on steep Andean slopes.
-    add(new THREE.BoxGeometry(142, 14.0, 120), 2, -7.0, 6, shade, STONE);
-    // Lower sweeping stepped agricultural terraces on east/south slope.
-    for (let i = 0; i < 6; i++) {
-      const y = i * 2.1, w = 135 - i * 8, d = 22;
-      add(new THREE.BoxGeometry(w, 2.2, d), 8 + i * 2, y + 1.1, 46 - i * 9.5, i % 2 ? grass : stone, STONE);
-      add(new THREE.BoxGeometry(w, 0.7, 1.4), 8 + i * 2, y + 2.0, 56 - i * 9.5, shade, STONE);
+    // Machu Picchu (Peru): preserve real mountain-saddle terrain; place Inca stone enclosures, Torreón & Intihuatana directly on ground.
+    const stone = 0x9b988e, roof = 0x766c5a, shade = 0x757268;
+    // Low retaining stone wall bands following the terrace contour (no giant artificial ground block).
+    for (let i = 0; i < 4; i++) {
+      add(new THREE.BoxGeometry(88 - i * 8, 2.2, 1.8), 10, 1.1 + i * 0.6, 36 - i * 9.5, shade, STONE);
     }
-    // Central grassy Sacred Plaza terrace.
-    add(new THREE.BoxGeometry(72, 2.4, 42), -14, 12.6, -6, grass, STONE);
-    // Urban sector stone walls and gabled Inca compound enclosures.
+    // Urban sector stone walls and gabled Inca compound enclosures seated directly on terrain.
     const huts = [
-      [18, 2, 16, 5.2, 8], [18, -12, 18, 5.0, 8], [34, -4, 14, 4.8, 9],
-      [-26, -28, 20, 5.6, 8], [-4, -30, 14, 5.4, 9], [-40, -6, 12, 5.2, 12],
-      [6, -34, 16, 4.6, 7], [28, -22, 12, 4.8, 8],
+      [18, 2, 16, 4.6, 8], [18, -12, 18, 4.4, 8], [34, -4, 14, 4.2, 9],
+      [-26, -28, 20, 4.8, 8], [-4, -30, 14, 4.6, 9], [-40, -6, 12, 4.6, 12],
+      [6, -34, 16, 4.2, 7], [28, -22, 12, 4.4, 8],
     ];
     for (const [hx, hz, w, h, d] of huts) {
-      add(new THREE.BoxGeometry(w, h, d), hx, 12.6 + h / 2, hz, stone, STONE);
-      // Steep stone gable ridge.
-      const r = new THREE.CylinderGeometry(0.4, Math.max(w, d) * 0.56, 2.6, 4);
+      add(new THREE.BoxGeometry(w, h + 2.0, d), hx, h / 2 - 1.0, hz, stone, STONE);
+      const r = new THREE.CylinderGeometry(0.4, Math.max(w, d) * 0.56, 2.4, 4);
       r.rotateY(Math.PI / 4);
       r.scale(w / Math.max(w, d), 1, d / Math.max(w, d));
-      add(r, hx, 12.6 + h + 1.2, hz, roof, STONE);
+      add(r, hx, h + 1.1, hz, roof, STONE);
     }
     // Temple of the Sun curved masonry bastion (Torreón).
-    add(new THREE.CylinderGeometry(6.2, 6.8, 8.2, 16), 24, 16.2, 10, stone, STONE);
-    add(new THREE.CylinderGeometry(4.8, 4.8, 2.0, 16), 24, 20.6, 10, shade, STONE);
-    // Intihuatana stepped granite hillock & carved ritual pillar.
-    add(new THREE.BoxGeometry(22, 5.5, 18), -38, 16.0, -24, shade, STONE);
-    add(new THREE.BoxGeometry(12, 4.0, 10), -38, 20.5, -24, stone, STONE);
-    add(new THREE.BoxGeometry(1.4, 2.6, 1.4), -38, 23.8, -24, stone, STONE);
+    add(new THREE.CylinderGeometry(6.2, 6.8, 8.2, 16), 24, 3.1, 10, stone, STONE);
+    add(new THREE.CylinderGeometry(4.8, 4.8, 2.0, 16), 24, 7.6, 10, shade, STONE);
+    // Intihuatana carved granite ritual pillar.
+    add(new THREE.BoxGeometry(12, 3.6, 10), -38, 1.2, -24, shade, STONE);
+    add(new THREE.BoxGeometry(1.4, 2.4, 1.4), -38, 4.2, -24, stone, STONE);
     return true;
   }
 
   if (key === 'roman_forum') {
-    // Roman Forum cluster: Temple of Saturn portico, Arch of Septimius Severus, Column of Phocas, Basilica of Maxentius.
+    // Roman Forum cluster: omit artificial plaza slab so real terrain & aerial imagery stay visible.
     const trav = 0xd6c6a8, marble = 0xebe3d3, brick = 0xb58667, dark = 0x4b4137;
-    // Paved Via Sacra plaza slab.
-    add(new THREE.BoxGeometry(140, 0.8, 70), 0, 0.4, 0, 0x9b907f, STONE);
     // Temple of Saturn (west): tall podium + 8 surviving Ionic columns + entablature & pediment.
     add(new THREE.BoxGeometry(24, 5.5, 16), -44, 3.1, 8, trav, STONE);
     for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.65, 0.78, 11.0, 12), -53 + i * 3.6, 11.3, 14, marble, MARBLE);
@@ -609,10 +613,10 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'segovia_aqueduct') {
-    // Aqueduct of Segovia (Spain): double-tiered unmortared granite arcade with true semicircular arches (~28.5 m high).
+    // Aqueduct of Segovia (Spain): double-tiered granite arcade aligned ~NW-SE (-43°).
+    add = oriented(add, -0.75);
     const gran = 0xc2b093, trim = 0x9f8d70, dark = 0x4b4238;
     const span = 220;
-    add(new THREE.BoxGeometry(span, 6.0, 4.2), 0, -3.0, 0, trim, STONE);
     // Lower tier: 22 tall granite arches (16 m tall).
     add(archedTier(span, 16.0, 3.6, 22, 6.4, 13.6), 0, 0, 0, gran, STONE);
     add(new THREE.BoxGeometry(span + 2, 1.2, 4.4), 0, 15.8, 0, trim, STONE);
@@ -623,7 +627,8 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'pula_arena') {
-    // Pula Arena (Croatia): intact 132 m x 105 m Istrian limestone oval amphitheatre + 4 projecting stair towers.
+    // Pula Arena (Croatia): intact 132 m x 105 m oval amphitheatre aligned NNE-SSW (~73°).
+    add = oriented(add, 1.28);
     const stone = 0xe2dac8, trim = 0xc7bea9, dark = 0x474139, sand = 0xcbb48e;
     const rx = 66, rz = 52.5, segs = 36, h = 32.4;
     const floor = new THREE.CylinderGeometry(1, 1, 1.0, 32);
