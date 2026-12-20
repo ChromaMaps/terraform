@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.2.2';
+import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.2.3';
 
 export function buildNA(key, add, extraSigns) {
   if (key === 'glass') {

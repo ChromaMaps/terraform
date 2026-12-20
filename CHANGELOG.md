@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.2.3 — Camera tilt on opening exploded views
+
+- Opening Contours or Layer stack swings the camera to near overhead (84 degrees) while the terrain flattens to a map, then down to a viewing angle while the sheets rise. The end angle is the one the camera had, kept between 30 and 55 degrees; direction and distance stay the same.
+- Plan view stays overhead. Switching between the two views, or closing one, does not move the camera.
+- Any drag, pan or zoom during the animation hands the camera straight back.
+
 ## v5.2.2 — Smooth exploded views
 
 - Opening Contours or Layer stack now animates over 2 s: the terrain flattens to a map (first half second), then the sheets rise out of it, higher sheets a little later, with ease-in-out. Closing plays it backwards; switching between the two views raises the new sheets from the map.
