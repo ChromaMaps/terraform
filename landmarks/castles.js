@@ -11,7 +11,8 @@ export function buildCastles(key, add) {
   if (key === 'neuschwanstein') {
     // Neuschwanstein Castle (Germany): white limestone palace wings, red gatehouse, steep blue slate turrets (~65 m).
     const white = 0xebe8e0, slate = 0x3b4d63, red = 0x9b4638, stone = 0xa9a295;
-    // Stepped bedrock plinth.
+    // Stepped bedrock plinth with buried Alpine-spur skirt.
+    add(new THREE.BoxGeometry(110, 14.0, 48), 0, -7.0, 0, stone, STONE);
     add(new THREE.BoxGeometry(106, 6.0, 44), 0, 3.0, 0, stone, STONE);
     // Gatehouse (east, red brick) & flanking wing.
     add(new THREE.BoxGeometry(22, 16.0, 24), 40, 14.0, 0, red, STONE);
@@ -54,7 +55,9 @@ export function buildCastles(key, add) {
     let y = 14.8;
     for (const [w, d, h] of tiers) {
       add(new THREE.BoxGeometry(w, h, d), 0, y + h / 2, 0, white, PLASTER);
-      add(new THREE.BoxGeometry(w + 4.8, 1.35, d + 4.8), 0, y + 0.5, 0, tile, SLATE);
+      const eave = new THREE.CylinderGeometry((w * 0.72), (w * 0.86), 1.85, 4);
+      eave.rotateY(Math.PI / 4); eave.scale(1, 1, d / w);
+      add(eave, 0, y + 0.65, 0, tile, SLATE);
       y += h;
     }
     // Top gabled roof + golden shachihoko ridge ornaments.
@@ -84,8 +87,10 @@ export function buildCastles(key, add) {
     for (let i = 0; i < tiers.length; i++) {
       const [w, h] = tiers[i];
       add(new THREE.BoxGeometry(w, h, w), 0, y + h / 2, 0, white, PLASTER);
-      // Iconic green copper-patina overhanging eaves.
-      add(new THREE.BoxGeometry(w + 5.6, 1.5, w + 5.6), 0, y + 0.6, 0, green, SLATE);
+      // Iconic green copper-patina flared overhanging eaves.
+      const eave = new THREE.CylinderGeometry(w * 0.72, w * 0.90, 2.0, 4);
+      eave.rotateY(Math.PI / 4);
+      add(eave, 0, y + 0.75, 0, green, SLATE);
       if (i === 4) add(new THREE.BoxGeometry(w + 0.5, 1.8, w + 0.5), 0, y + h - 1.0, 0, 0x26292c, DARK);
       y += h;
     }
@@ -100,7 +105,8 @@ export function buildCastles(key, add) {
   if (key === 'mont_saint_michel') {
     // Mont-Saint-Michel (France): tiered granite ramparts, abbey complex & soaring neo-Gothic spire (92 m).
     const rock = 0x77736a, stone = 0xb9b0a1, slate = 0x454e59, gold = 0xdcbf5f;
-    // Lower fortified island ring & clustered village terraces.
+    // Lower fortified island ring & clustered village terraces (+ tidal skirt).
+    add(new THREE.CylinderGeometry(56, 62, 10.0, 20), 0, -5.0, 0, rock, STONE);
     add(new THREE.CylinderGeometry(46, 56, 12.0, 20), 0, 6.0, 0, rock, STONE);
     add(new THREE.CylinderGeometry(32, 42, 16.0, 18), 0, 20.0, 0, stone, STONE);
     // Massive abbey fortress block (La Merveille).
@@ -186,7 +192,8 @@ export function buildCastles(key, add) {
   if (key === 'edinburgh_castle') {
     // Edinburgh Castle (Scotland): fortified dark stone complex atop volcanic plug (Crown Square + Half Moon Battery).
     const stone = 0x6f6c66, light = 0x8f8b82, slate = 0x3d444a, red = 0x8c453a;
-    // Steep stepped volcanic rock skirt + upper esplanade wall.
+    // Steep stepped volcanic rock skirt + upper esplanade wall (+ buried plug skirt).
+    add(new THREE.CylinderGeometry(72, 82, 12.0, 12), 0, -6.0, 0, 0x57544d, STONE);
     add(new THREE.CylinderGeometry(58, 72, 10.0, 12), 0, 5.0, 0, 0x57544d, STONE);
     add(new THREE.BoxGeometry(92, 10.0, 58), -6, 15.0, 0, stone, STONE);
     // Iconic curved Half Moon Battery (east).
@@ -205,7 +212,8 @@ export function buildCastles(key, add) {
   if (key === 'alhambra') {
     // Alhambra (Spain): terracotta Moorish hilltop fortress, Alcazaba watchtowers & Nasrid palace courtyards.
     const clay = 0xc27b5b, pale = 0xd9a882, roof = 0x9b5438, grass = 0x587243;
-    // Long defensive ridge platform & perimeter ramparts.
+    // Long defensive ridge platform & perimeter ramparts (+ buried hill skirt).
+    add(new THREE.BoxGeometry(190, 12.0, 66), 0, -6.0, 0, clay, STONE);
     add(new THREE.BoxGeometry(186, 8.0, 62), 0, 4.0, 0, clay, STONE);
     for (const sz of [-30, 30]) add(new THREE.BoxGeometry(186, 10.0, 3.6), 0, 9.0, sz, clay, STONE);
     // Alcazaba citadel watchtowers (west): Torre de la Vela (26.8 m).

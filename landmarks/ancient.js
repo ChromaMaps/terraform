@@ -5,6 +5,30 @@ const MARBLE = { r: 0.42, m: 0.06 };
 const DARK = { r: 0.92, m: 0.0 };
 const WATER = { r: 0.16, m: 0.25 };
 
+// Extruded solid Roman arcade with true semicircular arch cutouts.
+function archedTier(width, height, depth, arches, archW, archH) {
+  const s = new THREE.Shape();
+  s.moveTo(-width / 2, 0);
+  s.lineTo(width / 2, 0);
+  s.lineTo(width / 2, height);
+  s.lineTo(-width / 2, height);
+  s.closePath();
+  const r = archW / 2, springY = Math.max(0.5, archH - r), step = width / arches;
+  for (let i = 0; i < arches; i++) {
+    const cx = -width / 2 + step * (i + 0.5);
+    const hole = new THREE.Path();
+    hole.moveTo(cx - r, 0);
+    hole.lineTo(cx - r, springY);
+    hole.absarc(cx, springY, r, Math.PI, 0, true);
+    hole.lineTo(cx + r, 0);
+    hole.closePath();
+    s.holes.push(hole);
+  }
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
 export function buildAncient(key, add) {
   if (key === 'giza') {
     // Great Pyramid of Giza: 230.4 m square base, 138.8 m tall.
@@ -159,7 +183,8 @@ export function buildAncient(key, add) {
   if (key === 'parthenon') {
     // Parthenon (Athens): 69.5 m x 30.9 m crepidoma, 8x17 Doric peristyle, cella, pediments.
     const marble = 0xeadec4, marbleWarm = 0xd9c7a3, dark = 0x5c5142;
-    // 3-stepped stylobate platform.
+    // 3-stepped stylobate platform with buried hillside skirt so edges never float on the Acropolis rock.
+    add(new THREE.BoxGeometry(73.0, 8.0, 34.4), 0, -4.0, 0, marbleWarm, STONE);
     add(new THREE.BoxGeometry(72.0, 1.0, 33.4), 0, 0.5, 0, marbleWarm, STONE);
     add(new THREE.BoxGeometry(70.7, 1.0, 32.1), 0, 1.5, 0, marble, STONE);
     add(new THREE.BoxGeometry(69.5, 1.0, 30.9), 0, 2.5, 0, marble, STONE);
@@ -240,31 +265,19 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'pont_du_gard') {
-    // Pont du Gard (France): 3-tier Roman limestone aqueduct spanning ~275 m across Gardon river.
-    const stone = 0xd7be93, dark = 0x5c4c36;
-    // Lower tier: 6 wide arches, 142 m wide, 21.8 m tall.
-    const t1W = 144, t1H = 21.8, t1Arches = 6;
-    add(new THREE.BoxGeometry(t1W, 3.2, 6.4), 0, t1H - 1.6, 0, stone, STONE);
-    for (let i = 0; i <= t1Arches; i++) {
-      const px = -t1W / 2 + i * (t1W / t1Arches);
-      add(new THREE.BoxGeometry(4.6, t1H, 6.6), px, t1H / 2, 0, stone, STONE);
-    }
+    // Pont du Gard (France): 3-tier Roman limestone aqueduct with true semicircular arch cutouts (~275 m).
+    const stone = 0xd7be93, trim = 0xc2a87c, dark = 0x5c4c36;
+    // Lower tier: 6 wide Roman arches, 144 m wide, 21.8 m tall (+ buried gorge skirt).
+    add(new THREE.BoxGeometry(148, 8.0, 7.0), 0, -4.0, 0, trim, STONE);
+    add(archedTier(144, 21.8, 6.4, 6, 18.2, 18.6), 0, 0, 0, stone, STONE);
+    add(new THREE.BoxGeometry(146, 1.2, 7.2), 0, 21.6, 0, trim, STONE);
     // Middle tier: 11 arches, 242 m wide, 19.5 m tall (y = 21.8..41.3).
-    const t2W = 242, t2H = 19.5, t2Y = t1H, t2Arches = 11;
-    add(new THREE.BoxGeometry(t2W, 2.6, 4.6), 0, t2Y + t2H - 1.3, 0, stone, STONE);
-    for (let i = 0; i <= t2Arches; i++) {
-      const px = -t2W / 2 + i * (t2W / t2Arches);
-      add(new THREE.BoxGeometry(3.4, t2H, 4.8), px, t2Y + t2H / 2, 0, stone, STONE);
-    }
+    add(archedTier(242, 19.5, 4.6, 11, 16.5, 16.6), 0, 21.8, 0, stone, STONE);
+    add(new THREE.BoxGeometry(244, 1.1, 5.4), 0, 41.2, 0, trim, STONE);
     // Upper tier: 35 smaller arches + enclosed specus water channel (275 m wide, 7.5 m tall).
-    const t3W = 275, t3H = 7.5, t3Y = t1H + t2H, t3Arches = 35;
-    add(new THREE.BoxGeometry(t3W, 2.4, 3.2), 0, t3Y + t3H - 1.2, 0, stone, STONE);
-    for (let i = 0; i <= t3Arches; i++) {
-      const px = -t3W / 2 + i * (t3W / t3Arches);
-      add(new THREE.BoxGeometry(1.8, t3H - 1.4, 3.3), px, t3Y + (t3H - 1.4) / 2, 0, stone, STONE);
-    }
+    add(archedTier(275, 7.5, 3.2, 35, 4.8, 5.2), 0, 41.3, 0, stone, STONE);
     // Dark recessed specus slot cap along top.
-    add(new THREE.BoxGeometry(t3W, 0.8, 1.5), 0, t3Y + t3H + 0.3, 0, dark, DARK);
+    add(new THREE.BoxGeometry(275, 0.8, 1.5), 0, 49.1, 0, dark, DARK);
     return true;
   }
 
@@ -443,6 +456,8 @@ export function buildAncient(key, add) {
   if (key === 'machu_picchu') {
     // Machu Picchu (Peru): stepped agricultural terraces (andenes), central plaza, Temple of the Sun & Intihuatana hillock.
     const grass = 0x5c7542, stone = 0x9b988e, roof = 0x766c5a, shade = 0x757268;
+    // Buried mountain-saddle rock skirt so terraces anchor cleanly on steep Andean slopes.
+    add(new THREE.BoxGeometry(142, 14.0, 120), 2, -7.0, 6, shade, STONE);
     // Lower sweeping stepped agricultural terraces on east/south slope.
     for (let i = 0; i < 6; i++) {
       const y = i * 2.1, w = 135 - i * 8, d = 22;
@@ -559,21 +574,15 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'segovia_aqueduct') {
-    // Aqueduct of Segovia (Spain): double-tiered unmortared granite arcade (~28.5 m high, 220 m central span).
+    // Aqueduct of Segovia (Spain): double-tiered unmortared granite arcade with true semicircular arches (~28.5 m high).
     const gran = 0xc2b093, trim = 0x9f8d70, dark = 0x4b4238;
-    const span = 220, bays = 26, bayW = span / bays;
-    // Lower tier piers & cornice (16 m tall).
-    add(new THREE.BoxGeometry(span, 2.0, 3.6), 0, 15.6, 0, trim, STONE);
-    for (let i = 0; i <= bays; i++) {
-      const px = -span / 2 + i * bayW;
-      add(new THREE.BoxGeometry(2.4, 16.0, 3.8), px, 8.0, 0, gran, STONE);
-    }
-    // Upper tier piers & water channel deck (y = 16..28.5 m).
-    add(new THREE.BoxGeometry(span, 2.6, 2.8), 0, 27.2, 0, gran, STONE);
-    for (let i = 0; i <= bays; i++) {
-      const px = -span / 2 + i * bayW;
-      add(new THREE.BoxGeometry(1.8, 10.6, 3.0), px, 21.3, 0, gran, STONE);
-    }
+    const span = 220;
+    add(new THREE.BoxGeometry(span, 6.0, 4.2), 0, -3.0, 0, trim, STONE);
+    // Lower tier: 22 tall granite arches (16 m tall).
+    add(archedTier(span, 16.0, 3.6, 22, 6.4, 13.6), 0, 0, 0, gran, STONE);
+    add(new THREE.BoxGeometry(span + 2, 1.2, 4.4), 0, 15.8, 0, trim, STONE);
+    // Upper tier: 22 upper granite arches + water channel deck (y = 16..28.5 m).
+    add(archedTier(span, 12.5, 2.8, 22, 6.4, 9.8), 0, 16.0, 0, gran, STONE);
     add(new THREE.BoxGeometry(span, 0.8, 1.3), 0, 28.9, 0, dark, DARK);
     return true;
   }
