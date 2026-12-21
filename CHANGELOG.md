@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.3.4 — Honest build progress
+
+- The full-screen "Preparing 3D model" overlay with made-up percentages is replaced by a small card above the 3D bar. The model stays visible and usable underneath while the rest arrives.
+- It lists the real steps: **Terrain**, **Imagery**, **Roads, water & buildings** (Roads & water on regional sites) and **Trees** (only when the Trees layer is on). Each shows waiting, running (with seconds once past 2 s), done with what it made (grid size and cell, building and road counts, tree count and source) or unavailable.
+- The bar is the share of steps finished. "Model ready" shows for 1.6 s, or 4.5 s when something was unavailable, then the card fades. The close button hides it until the next build.
+
 ## v5.3.3 — Clean hand-over when closing
 
 - **Fixed the beige flash in Realistic**: the narrow overhead lens sits far away, so the haze turned the model to fog colour near the plan. Haze now thins by the same ratio while the camera swings, and is restored after.

@@ -1,27 +1,27 @@
-import {locator} from './explore.js?v=5.3.3';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.3';
-import {bridgeOffsets} from './infrastructure.js?v=5.3.3';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.3';
-import {regional} from './regional.js?v=5.3.3';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.3';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.3';
-import {roofColourOf,exg} from './roof-colour.js?v=5.3.3';
-import {buildingBatches} from './building-batches.js?v=5.3.3';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.3';
-import {renderBudget,motionScale} from './render-budget.js?v=5.3.3';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.3';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.3';
-import {paintLayers} from './terrain-paint.js?v=5.3.3';
-import { coasters, removeKit } from './structures.js?v=5.3.3';
-import { profile } from './profiles.js?v=5.3.3';
-import { projectRoutes } from './rides.js?v=5.3.3';
-import {makeBridges} from './bridge-mesh.js?v=5.3.3';
-import {collectTrees} from './tree-placement.js?v=5.3.3';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.3';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.3';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.3';
-import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.3';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.3';
+import {locator} from './explore.js?v=5.3.4';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.4';
+import {bridgeOffsets} from './infrastructure.js?v=5.3.4';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.4';
+import {regional} from './regional.js?v=5.3.4';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.4';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.4';
+import {roofColourOf,exg} from './roof-colour.js?v=5.3.4';
+import {buildingBatches} from './building-batches.js?v=5.3.4';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.4';
+import {renderBudget,motionScale} from './render-budget.js?v=5.3.4';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.4';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.4';
+import {paintLayers} from './terrain-paint.js?v=5.3.4';
+import { coasters, removeKit } from './structures.js?v=5.3.4';
+import { profile } from './profiles.js?v=5.3.4';
+import { projectRoutes } from './rides.js?v=5.3.4';
+import {makeBridges} from './bridge-mesh.js?v=5.3.4';
+import {collectTrees} from './tree-placement.js?v=5.3.4';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.4';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.4';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.4';
+import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.4';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.4';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -32,8 +32,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.3.3';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.3';
+import * as TC from './terrain-core.js?v=5.3.4';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.4';
 
 export function createViewer() {
   return (() => {
@@ -262,26 +262,49 @@ export function createViewer() {
   };
   const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy()); t.channel = channel; return t; };
 
-  let loadTimer = null;
-  function showLoad(pct, label) {
-    const el = $('loadScreen'); if (!el) return;
-    clearTimeout(loadTimer);
-    el.classList.remove('hidden', 'fade');
-    $('lsStage').textContent = label;
-    $('lsFill').style.width = `${Math.max(5, Math.min(100, pct))}%`;
-    if (pct >= 100) {
-      loadTimer = setTimeout(() => { el.classList.add('fade'); setTimeout(() => el.classList.add('hidden'), 360); }, 180);
-    } else {
-      loadTimer = setTimeout(() => hideLoad(), 14000);
-    }
+  // Build progress: a small card over the model listing the real steps, each with its state and, when done,
+  // what it made (counts, cell size) or, while running, how long it has been going. No made-up percentages:
+  // the bar is the share of steps finished. The model stays visible and usable underneath.
+  const LOAD_STEPS = [['terrain', 'Terrain'], ['imagery', 'Imagery'], ['context', 'Roads, water & buildings'], ['trees', 'Trees']];
+  let loadState = null, loadTick = 0, loadHide = 0, loadClosed = false;
+  function startLoad(withTrees, regionalSite) {
+    clearTimeout(loadHide); loadClosed = false;
+    loadState = Object.fromEntries(LOAD_STEPS.map(([k]) => [k, { state: 'wait', detail: '', t0: 0 }]));
+    if (!withTrees) loadState.trees.state = 'off';
+    loadState.context.label = regionalSite ? 'Roads & water' : null;
+    renderLoad();
+  }
+  function stepLoad(key, state, detail = '') {
+    if (!loadState?.[key] || loadState[key].state === 'off') return;
+    const st = loadState[key];
+    if (state === 'run' && st.state !== 'run') st.t0 = performance.now();
+    st.state = state; st.detail = detail;
+    renderLoad();
+  }
+  function renderLoad() {
+    const el = $('loadScreen'); if (!el || !loadState) return;
+    const steps = LOAD_STEPS.filter(([k]) => loadState[k].state !== 'off');
+    const done = steps.filter(([k]) => ['done', 'err'].includes(loadState[k].state)).length, all = done === steps.length;
+    $('lsSteps').innerHTML = steps.map(([k, label]) => {
+      const st = loadState[k], secs = st.state === 'run' ? Math.floor((performance.now() - st.t0) / 1000) : 0;
+      const note = st.state === 'run' ? (st.detail || '') + (secs >= 2 ? `${st.detail ? ' · ' : ''}${secs} s` : '') : st.detail;
+      return `<li class="${st.state}"><i></i><span>${st.label || (k === 'context' && loadState.context.label) || label}</span><small>${note}</small></li>`;
+    }).join('');
+    $('lsFill').style.width = `${Math.round(done / steps.length * 100)}%`;
+    $('lsTitle').textContent = all ? 'Model ready' : 'Building model';
+    clearInterval(loadTick);
+    const missed = steps.some(([k]) => loadState[k].state === 'err');
+    if (all) { clearTimeout(loadHide); loadHide = setTimeout(hideLoad, missed ? 4500 : 1600); }   // longer when something is missing
+    else loadTick = setInterval(renderLoad, 1000);
+    if (!loadClosed && !all) el.classList.remove('hidden', 'fade');
   }
   function hideLoad() {
-    clearTimeout(loadTimer);
-    const el = $('loadScreen'); if (!el) return;
+    clearInterval(loadTick); clearTimeout(loadHide);
+    const el = $('loadScreen'); if (!el || el.classList.contains('hidden')) return;
     el.classList.add('fade');
     setTimeout(() => el.classList.add('hidden'), 360);
   }
-  $('lsDismiss')?.addEventListener('click', hideLoad);
+  $('lsDismiss')?.addEventListener('click', () => { loadClosed = true; hideLoad(); });
 
   function setModel(g, m, hsCanvas, m30, hs30Canvas, survey, { preview = false, keepCamera = false, savedImagery = null } = {}) {
     const cam0 = keepCamera && M ? { p: cam.position.clone(), t: ctl.target.clone(), zoom: cam.zoom } : null;
@@ -326,11 +349,19 @@ export function createViewer() {
     ctlP.screenSpacePanning=!wide;
     $('focusSite').classList.toggle('hidden',!wide || preview);
     if (stackMode) buildStack();
-    if (preview) { status('Terrain preview · loading final elevation…'); showLoad(22, 'Building final terrain…'); return; }
+    if (preview) {
+      status('Terrain preview · loading final elevation…');
+      startLoad(!wide && layers.trees, wide); stepLoad('terrain', 'run', 'preview shown, refining');
+      return;
+    }
     status(null);
-    showLoad(32, 'Terrain ready · loading buildings & roads…');
+    if (!loadState || loadState.terrain.state === 'done') startLoad(!wide && layers.trees, wide);
+    stepLoad('terrain', 'done', `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`);
     loadContext();
-    loadImagery().then(() => { if (M && !M.ctx) showLoad(48, 'Imagery ready · loading buildings & roads…'); }).catch(() => {});
+    const model = M;
+    stepLoad('imagery', 'run');
+    loadImagery().then(() => { if (M === model) stepLoad('imagery', mats.imagery.map ? 'done' : 'err', mats.imagery.map ? '' : 'unavailable'); })
+      .catch(() => { if (M === model) stepLoad('imagery', 'err', 'unavailable'); });
   }
 
   // Lidar surface model and the 30 m comparison model, which arrive after the ground model.
@@ -362,6 +393,7 @@ export function createViewer() {
     const model = M, revision = (M.revision || 0) + 1;
     const wide=regional(model.g.frame);
     M.revision = revision; status(wide?'Loading regional roads and water…':'Loading buildings, roads and water…');
+    stepLoad('context', 'run');
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
     const surface = wide ? 0 : requestedSurface();
     try {
@@ -376,7 +408,7 @@ export function createViewer() {
         $('info3d').innerHTML+='<br>Regional · '+fmt(w.lines)+' lines · '+fmt(w.polys)+' areas · OpenStreetMap'+(ctx.lines.partial?' (partial coverage)':'');
         diagnostics.record('context');
         status(null);
-        showLoad(100, 'Ready');
+        stepLoad('context', 'done', `${fmt(w.lines)} lines · ${fmt(w.polys)} areas`);
         return;
       }
       M.ctx = ctx; M.greenChecked = false; M.hideB = null; paintOverlay(); composeTextures(); hideGreenStructures(); makeBuildings(); makePipes();
@@ -400,9 +432,9 @@ export function createViewer() {
       if (b.stats?.city || b.stats?.cityHeights) $('info3d').innerHTML += `<br>Edmonton rooflines (2019) · ${b.stats.city || 0} added, ${b.stats.cityHeights || 0} matched heights`;
       applyLook();
       diagnostics.record('context');
-      if (M === model && layers.trees) { showLoad(82, 'Placing trees & details…'); loadTrees(); }
-      else showLoad(100, 'Ready');
-    } catch (err) { if(M!==model || revision!==M.revision) return; console.error(err); status('Could not load buildings, roads and water', 4000); hideLoad(); }
+      stepLoad('context', 'done', [b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings` : '', w.stats ? `${fmt(w.stats.lines)} roads & streams` : ''].filter(Boolean).join(' · ') || 'none here');
+      if (M === model && layers.trees) loadTrees();
+    } catch (err) { if(M!==model || revision!==M.revision) return; console.error(err); status('Could not load buildings, roads and water', 4000); stepLoad('context', 'err', 'unavailable'); stepLoad('trees', 'err', 'skipped'); }
   }
 
   // Overlay size: up to 4 px per grid cell, at most 4096 px a side.
@@ -820,14 +852,14 @@ export function createViewer() {
     const model = M, revision=M.revision;
     await loadImagery().catch(() => {});
     if (M !== model || revision!==M.revision) return;
-    status('Placing trees…');
+    status('Placing trees…'); stepLoad('trees', 'run');
     await new Promise(r => setTimeout(r, 30));
     if (M !== model || revision!==M.revision) return;
     const current=()=>M===model && revision===M.revision;
     let result;
     try { result=await collectTrees(model,canopyColour,current); }
     catch(error) {
-      if(current()) { M.treesLoading=false; status('Tree placement failed',3000); hideLoad(); }
+      if(current()) { M.treesLoading=false; status('Tree placement failed',3000); stepLoad('trees', 'err', 'failed'); }
       console.error(error);
       return;
     }
@@ -835,7 +867,7 @@ export function createViewer() {
     const {keep,source,mapped}=result;
     if(mapped) $('info3d').innerHTML+='<br>'+mapped+' city tree locations · sizes estimated';
     installTrees(keep);
-    M.treesLoading = false; status(null); showLoad(100, 'Ready');
+    M.treesLoading = false; status(null); stepLoad('trees', 'done', `${fmt(keep.length)} from ${source === 'lidar' ? 'lidar' : 'imagery'}`);
     const nCon = keep.filter(t => t.conifer).length;
     const dsmCredit = source === 'lidar' && TC.dsmProvider(M.g) && !M.g.tiles?.length ? ` · ${TC.dsmProvider(M.g)}` : '';
     $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? `lidar canopy (${M.surfaceCell} m surface${dsmCredit})` : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
@@ -2423,8 +2455,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.3.3'),
-        import('./share-view.js?v=5.3.3'),
+        import('./export-model.js?v=5.3.4'),
+        import('./share-view.js?v=5.3.4'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
