@@ -1,27 +1,27 @@
-import {locator} from './explore.js?v=5.3.2';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.2';
-import {bridgeOffsets} from './infrastructure.js?v=5.3.2';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.2';
-import {regional} from './regional.js?v=5.3.2';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.2';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.2';
-import {roofColourOf,exg} from './roof-colour.js?v=5.3.2';
-import {buildingBatches} from './building-batches.js?v=5.3.2';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.2';
-import {renderBudget,motionScale} from './render-budget.js?v=5.3.2';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.2';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.2';
-import {paintLayers} from './terrain-paint.js?v=5.3.2';
-import { coasters, removeKit } from './structures.js?v=5.3.2';
-import { profile } from './profiles.js?v=5.3.2';
-import { projectRoutes } from './rides.js?v=5.3.2';
-import {makeBridges} from './bridge-mesh.js?v=5.3.2';
-import {collectTrees} from './tree-placement.js?v=5.3.2';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.2';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.2';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.2';
-import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.2';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.2';
+import {locator} from './explore.js?v=5.3.3';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.3.3';
+import {bridgeOffsets} from './infrastructure.js?v=5.3.3';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.3.3';
+import {regional} from './regional.js?v=5.3.3';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.3.3';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.3.3';
+import {roofColourOf,exg} from './roof-colour.js?v=5.3.3';
+import {buildingBatches} from './building-batches.js?v=5.3.3';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.3.3';
+import {renderBudget,motionScale} from './render-budget.js?v=5.3.3';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.3.3';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.3.3';
+import {paintLayers} from './terrain-paint.js?v=5.3.3';
+import { coasters, removeKit } from './structures.js?v=5.3.3';
+import { profile } from './profiles.js?v=5.3.3';
+import { projectRoutes } from './rides.js?v=5.3.3';
+import {makeBridges} from './bridge-mesh.js?v=5.3.3';
+import {collectTrees} from './tree-placement.js?v=5.3.3';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.3.3';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.3.3';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.3.3';
+import { contourBands, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.3.3';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.3.3';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -32,8 +32,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.3.2';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.2';
+import * as TC from './terrain-core.js?v=5.3.3';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.3.3';
 
 export function createViewer() {
   return (() => {
@@ -1359,7 +1359,7 @@ export function createViewer() {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.computeBoundingSphere();
       geo.setAttribute('uv', new THREE.BufferAttribute(gridUV(b.pos, M.g), 2));
       if (M.uv1) geo.setAttribute('uv1', new THREE.BufferAttribute(sampleGridUV(b.pos, M.g, M.uv1), 2));
-      const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+      const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide, transparent: true });
       mat.userData.ramp = bandColour(b.index, r.count);
       const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
       sheet.add(mesh);
@@ -1405,7 +1405,7 @@ export function createViewer() {
     if (M.uv1) { const u = new Float32Array(sg.src.length * 2); sg.src.forEach((k, v) => { u[2 * v] = M.uv1[2 * k]; u[2 * v + 1] = M.uv1[2 * k + 1]; }); geo.setAttribute('uv1', new THREE.BufferAttribute(u, 2)); }
     geo.setIndex(new THREE.BufferAttribute(sg.index, 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const own = m => { m.userData.ownMap = true; return m; };
-    const lit = map => own(new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+    const lit = map => own(new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, transparent: true }));
     const flat = map => own(new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
     // Bottom to top. Imagery and infrastructure only when they have loaded; they rebuild the stack when they arrive.
     const sheets = [];
@@ -1460,8 +1460,10 @@ export function createViewer() {
   // Layers: each sheet clears the relief below it, plus up to a fifth of the model's width.
   function placeStack() {
     if (!M) return;
-    const apart = !!M.stack && stackOpened;
-    group.visible = !apart; things.visible = !apart && view !== 'plan'; stack.visible = apart;
+    // Hand-over: near the plan the sheets fade in over the terrain (and out again when closing), painted in order
+    // from the lowest sheet up, so the swap between terrain and sheets never shows.
+    const apart = !!M.stack && stackOpened, fade = apart ? clamp01(T / 0.18) : 0;
+    group.visible = !apart || fade < 1; things.visible = !apart && view !== 'plan'; stack.visible = apart && fade > 0;
     if (!apart) group.scale.y = ex;
     $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
     dirty = true;
@@ -1472,6 +1474,13 @@ export function createViewer() {
     for (const sheet of stack.children) {
       const k = sheet.userData.k;
       sheet.scale.y = 1;
+      for (const o of sheet.children) if (o.material) {
+        o.material.opacity = (o.isLineSegments ? 0.55 : 1) * fade; o.material.depthTest = fade >= 1;
+        if (o.isMesh) {                                                 // no sheet shadows on the terrain mid-swap
+          o.renderOrder = fade < 1 ? k : 0;
+          if (o.castShadow !== (fade >= 1)) { o.castShadow = fade >= 1; forceShadow = true; }
+        }
+      }
       sheet.position.y = k * gap / ex;
       if (M.stack.mode === 'layers') sheet.visible = gap > 0.5 || k === n - 1;   // together, only the top sheet shows
     }
@@ -1493,7 +1502,7 @@ export function createViewer() {
     const target = ctlO.target.clone(), half = halfH / ortho.zoom;
     cam = persp; ctl = ctlP; ctlO.enabled = false; ctlP.enabled = false; ctlP.enableRotate = true;
     persp.up.set(0, 1, 0); ctlP.target.copy(target);
-    tilt = { from: { a: 0, e: OVER, half }, to: { a: END_A, e: END_E, half: half * 1.12 }, plan: half };
+    tilt = { from: { a: 0, e: OVER, half }, to: { a: END_A, e: END_E, half: half * (stackMode === 'layers' ? 1.6 : 1.12) }, plan: half };   // the layer stack stands taller
     tiltCamera();
   }
   function tiltCamera() {
@@ -1503,13 +1512,21 @@ export function createViewer() {
     const a = from.a + da * f, e = from.e + (to.e - from.e) * f, half = from.half + (to.half - from.half) * f;
     const fov = FOV0 + (FOV1 - FOV0) * f, d = half / Math.tan(fov * Math.PI / 360), t = ctl.target;
     if (persp.fov !== fov) { persp.fov = fov; persp.updateProjectionMatrix(); }
+    // The narrow lens sits far away: thin the haze by the same ratio, or Realistic turns to fog colour overhead.
+    if (scene.fog?.isFogExp2) {
+      if (fogHeld.fog !== scene.fog) { restoreFog(); fogHeld.fog = scene.fog; fogHeld.base = scene.fog.density; }
+      scene.fog.density = fogHeld.base * (half / Math.tan(FOV1 * Math.PI / 360)) / d;
+    }
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(a) * Math.cos(e) * d);
     cam.lookAt(t); cameraDirty = dirty = true;
-    if (T === 1 && Tto === 1) { tilt = null; ctlP.enabled = true; ctlP.update(); }
+    if (T === 1 && Tto === 1) { tilt = null; ctlP.enabled = true; ctlP.update(); restoreFog(); }
   }
+  const fogHeld = { fog: null, base: 0 };
+  function restoreFog() { if (fogHeld.fog) fogHeld.fog.density = fogHeld.base; fogHeld.fog = null; }
   function toPlanCamera() {
     tilt = null;
     persp.fov = FOV1; persp.updateProjectionMatrix();
+    restoreFog();
     cam = ortho; ctl = ctlO; ctlP.enabled = true; ctlO.enabled = true;
     resize(); dirty = cameraDirty = true;
   }
@@ -1591,6 +1608,7 @@ export function createViewer() {
     stackOpened = false; T = vT = Tto = shown = vShown = 0;
     disposeStack();
     group.scale.y = ex; group.visible = true; things.visible = view !== 'plan'; stack.visible = false;
+    forceShadow = true;                                                  // redraw shadows now, without the sheets
     dirty = true;
   }
   function setStack(mode) {
@@ -1781,7 +1799,7 @@ export function createViewer() {
     geo.boundingSphere=M.mesh.geometry.boundingSphere;
     return geo;
   }
-  let previousFrame=0,slowFrames=0,shadowPending=false,damping=false,verySlow=0;
+  let previousFrame=0,slowFrames=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
@@ -1796,7 +1814,7 @@ export function createViewer() {
     previousFrame=now;
     if(M?.starting && (interacting || wheelActive || compareOn || look!=='model')) finishStartup();
     const startup=M?.starting || M?.preview;
-    const moving=!!M && !compareOn && !M.preview && (wheelActive || ((moved || cameraDirty) && (interacting || inMotion)));
+    const moving=!!M && !compareOn && !M.preview && (wheelActive || animFrame!==0 || ((moved || cameraDirty) && (interacting || inMotion)));   // a take-apart in progress renders like a drag
     if (!moved && !dirty && !cameraDirty && moving===inMotion) return;
     diagnostics.frame(moving, now);
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
@@ -1809,7 +1827,7 @@ export function createViewer() {
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
     // Preserve scene invalidations during drags. Orbit alone doesn't change sunlight.
     shadowPending ||= dirty;
-    renderer.shadowMap.needsUpdate = !moving && !startup && shadowPending;
+    renderer.shadowMap.needsUpdate = forceShadow || (!moving && !startup && shadowPending); forceShadow = false;
     if(!moving && !startup) shadowPending=false;
     const full=M?.mesh.geometry;
     let reduced;
@@ -2405,8 +2423,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.3.2'),
-        import('./share-view.js?v=5.3.2'),
+        import('./export-model.js?v=5.3.3'),
+        import('./share-view.js?v=5.3.3'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

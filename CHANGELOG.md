@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.3.3 — Clean hand-over when closing
+
+- **Fixed the beige flash in Realistic**: the narrow overhead lens sits far away, so the haze turned the model to fog colour near the plan. Haze now thins by the same ratio while the camera swings, and is restored after.
+- **Crossfade between terrain and sheets**: near the plan the sheets fade in over the terrain when opening and fade out when closing (painted lowest sheet first), so the swap never shows.
+- **No stale shadows**: sheets stop casting shadows during the crossfade and the shadow map redraws at once, so the plan no longer shows dark contour shadows after closing.
+- While a take-apart runs it renders like a drag (no shadow redraw each frame), so it stays smooth on big sites.
+- Layer stack frames wider (it stands taller than the contour stack).
+- Checked in the real viewer with a synthetic site: open and close in Model and Realistic, Layer stack open and close.
+
 ## v5.3.2 — Steady take-apart, plan without 3D models
 
 - **No more jumps between plan and 3D.** The perspective camera now starts almost orthographic (a 6 degree lens from far away, framed like the plan) and widens to 35 degrees as it tilts, so the hand-over from the plan shows no pop and the overhead frames no longer show stretched side walls. Closing runs the same path backwards and hands back to the plan as soon as the camera is overhead.
