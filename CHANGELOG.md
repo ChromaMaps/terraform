@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.3.5 — Roads first, and load times
+
+- **Roads and water show as soon as they arrive**, painted on the terrain while the lidar surface downloads and buildings are fitted. Before, they waited for the buildings. The worker sends them ahead (a copy); the final result still carries them.
+- The progress card splits **Roads & water** and **Buildings** into their own steps, and done steps show how long they took (from 1 s).
+- **Load times** line in Model details (and the console): lidar surface, roads & water, footprints, building fit, structures, 3D meshes, imagery and trees. Worker parts run side by side and count from the start of the roads-and-buildings step; a site opened from storage says so. Used to find what to speed up next.
+
 ## v5.3.4 — Honest build progress
 
 - The full-screen "Preparing 3D model" overlay with made-up percentages is replaced by a small card above the 3D bar. The model stays visible and usable underneath while the rest arrives.
