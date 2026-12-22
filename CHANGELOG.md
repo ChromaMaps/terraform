@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.6.1 — Solid from every side
+
+- Each contour sheet now rests on a **core** set back under its whole outline (`shrinkField()`, `coreWalls()`), not only along the model's edge, so nothing shows through the stack at low angles and no wall ends stick out. This replaces the edge walls of v5.6.0.
+- The lower stack height now also applies to sites where about half the sheets reach the edge.
+
 ## v5.6.0 — Explode reads as land
 
 - **Plateau and valley sites** no longer look like a stack of shelves. Where most sheets run out to the model's edge, the slots between them are closed by a wall just inside the edge, and the stack stands lower (about 0.3 of its width rather than 0.6). Lone peaks keep the open, taller stack.

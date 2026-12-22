@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contourSheets, coreWalls, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
+import {contourSheets, coreWalls, shrinkField, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
 
 // A round hill on a 2 m grid, with a gap ring outside radius 70 cells.
 function hill(n = 161, gap = true) {
@@ -128,16 +128,18 @@ test('a plateau cut by a valley reaches the edges, a lone peak does not', () => 
   assert.ok(peak.edgeShare < 0.1, `peak ${peak.edgeShare}`);
 });
 
-test('core walls stand inside the edge, only under ground at or above the contour', () => {
-  const r = contourSheets(siteGrid(x => 600 + 60 * Math.min(1, Math.abs(x - 0.5) / 0.2))), inset = 8, level = 630.5, { pos, nor } = coreWalls(r.field, level, inset);
+test('the core is a closed wall set back under its sheet, facing out', () => {
+  const r = contourSheets(siteGrid((x, y) => 600 + 60 * Math.min(1, Math.abs(x - 0.5 + 0.08 * Math.sin(y * 6)) / 0.2))), inset = 20, level = 630.5;
+  const { pos, nor } = coreWalls(shrinkField(r.field, inset), level), ends = new Map(), key = (x, z) => `${x.toFixed(2)},${z.toFixed(2)}`;
   assert.ok(pos.length > 0 && pos.length === nor.length);
-  let length = 0;
   for (let i = 0; i < pos.length; i += 18) {
-    const mx = (pos[i] + pos[i + 6]) / 2, mz = (pos[i + 2] + pos[i + 8]) / 2;
-    assert.ok(Math.abs(Math.max(Math.abs(mx), Math.abs(mz)) - (300 - inset)) < 1e-3, 'on the inset line');
-    assert.ok(fieldAt(r.field, mx, mz) >= level - 0.5, 'under high ground');
-    assert.ok(mx * nor[i] + mz * nor[i + 2] > 0, 'faces out');
-    length += Math.hypot(pos[i + 6] - pos[i], pos[i + 8] - pos[i + 2]);
+    const a = [pos[i], pos[i + 2]], b = [pos[i + 6], pos[i + 8]], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (const p of [a, b]) ends.set(key(...p), (ends.get(key(...p)) || 0) + 1);
+    for (let t = 0; t < 8; t++) { const x = mx + Math.cos(t * Math.PI / 4) * inset * 0.6, z = mz + Math.sin(t * Math.PI / 4) * inset * 0.6; assert.ok(fieldAt(r.field, x, z) >= level - 0.5, 'high ground all round'); }
+    if (l > 0.5) {                                                    // front face and normal agree: cross of (down, along) points out
+      const face = [-(b[1] - a[1]), b[0] - a[0]];
+      assert.ok(face[0] * nor[i] + face[1] * nor[i + 2] > 0, 'wound to its normal');
+    }
   }
-  assert.ok(length > 4 * 584 * 0.75 && length < 4 * 584 * 0.98, `${length}`);
+  for (const [p, n] of ends) assert.equal(n % 2, 0, `open end at ${p}`);
 });

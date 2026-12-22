@@ -1,28 +1,28 @@
-import {locator} from './explore.js?v=5.6.0';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.6.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.0';
-import {regional} from './regional.js?v=5.6.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.6.0';
-import {buildingBatches} from './building-batches.js?v=5.6.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.6.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.0';
-import {paintLayers} from './terrain-paint.js?v=5.6.0';
-import { coasters, removeKit } from './structures.js?v=5.6.0';
-import { profile } from './profiles.js?v=5.6.0';
-import { projectRoutes } from './rides.js?v=5.6.0';
-import {makeBridges} from './bridge-mesh.js?v=5.6.0';
-import {collectTrees} from './tree-placement.js?v=5.6.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.0';
-import { contourSheets, coreWalls, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.0';
+import {locator} from './explore.js?v=5.6.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.1';
+import {bridgeOffsets} from './infrastructure.js?v=5.6.1';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.1';
+import {regional} from './regional.js?v=5.6.1';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.1';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.1';
+import {roofColourOf,exg} from './roof-colour.js?v=5.6.1';
+import {buildingBatches} from './building-batches.js?v=5.6.1';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.1';
+import {renderBudget,motionScale} from './render-budget.js?v=5.6.1';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.1';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.1';
+import {paintLayers} from './terrain-paint.js?v=5.6.1';
+import { coasters, removeKit } from './structures.js?v=5.6.1';
+import { profile } from './profiles.js?v=5.6.1';
+import { projectRoutes } from './rides.js?v=5.6.1';
+import {makeBridges} from './bridge-mesh.js?v=5.6.1';
+import {collectTrees} from './tree-placement.js?v=5.6.1';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.1';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.1';
+import { contourSheets, coreWalls, shrinkField, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.1';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.1';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -33,8 +33,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.6.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.0';
+import * as TC from './terrain-core.js?v=5.6.1';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.1';
 
 export function createViewer() {
   return (() => {
@@ -1441,6 +1441,7 @@ export function createViewer() {
     if (!r.sheets.length) return;
     const uni = sheetUniforms(THREE, r), line = o => new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: o, depthWrite: false });   // faded lines must not hide the rim under them
     const lineMats = [line(0.6), line(1)];                                // every fifth contour stronger
+    const core = shrinkField(r.field, Math.max(M.m.width, M.m.depth) * 0.016);
     r.sheets.forEach((b, k) => {
       const sheet = new THREE.Group(); Object.assign(sheet.userData, { k, level: b.level, box: b.box });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
@@ -1454,8 +1455,8 @@ export function createViewer() {
         const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(b.lines, 3));
         const o = new THREE.LineSegments(lg, lineMats[Math.round(b.level / r.interval) % 5 ? 0 : 1]); o.frustumCulled = false; sheet.add(o);
       }
-      if (k && r.edgeShare > 0.45) {                                    // the slot under this sheet, closed just inside the model's edge; a lone peak needs none
-        const w = coreWalls(r.field, b.level, Math.max(M.m.width, M.m.depth) * 0.012);
+      if (k) {                                                          // a core set back under the sheet, so nothing shows through the stack
+        const w = coreWalls(core, b.level);
         if (w.pos.length) {
           const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(w.pos, 3)); cg.setAttribute('normal', new THREE.BufferAttribute(w.nor, 3));
           cg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(w.pos.length / 3 * 2), 2)); cg.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(w.pos.length / 3 * 2), 2));
@@ -1584,7 +1585,7 @@ export function createViewer() {
   // Card about a hundredth of the model wide. At the middle of the slider a peak stands about half as tall as it is wide;
   // ground that mostly runs out to the edges (a plateau cut by a valley) stays lower, so it reads as land and not as shelving.
   function contourSizes(x, S, n) {
-    const wide = smooth((M.stack.edgeShare - 0.3) / 0.45), pitch = Math.min(0.046, (0.5 - 0.2 * wide) / Math.max(1, n - 1)), thick = Math.min(0.0115, pitch * 0.45);
+    const wide = smooth((M.stack.edgeShare - 0.2) / 0.35), pitch = Math.min(0.046, (0.5 - 0.2 * wide) / Math.max(1, n - 1)), thick = Math.min(0.0115, pitch * 0.45);
     return { S, thick: S * thick, gap: 2 * x * S * (pitch - thick) };
   }
   const backdrop = document.createElement('div'); backdrop.className = 'backdrop'; el.prepend(backdrop);
@@ -1628,7 +1629,7 @@ export function createViewer() {
       for (const o of sheet.children) {
         if (o.userData.core) {                                          // fills the gap below; hidden while there is none
           const below = at.top[k - 1] + (k - 1) * lift, th = sheet.scale.y, slot = sheet.position.y - below;
-          o.visible = whole && slot > lift; o.scale.y = Math.max(1e-6, slot / th); o.position.y = -slot / th; o.castShadow = o.receiveShadow = true; o.renderOrder = -1 - k;
+          o.visible = whole && slot > lift; o.scale.y = Math.max(1e-6, slot / th); o.position.y = -slot / th; o.castShadow = false; o.receiveShadow = true; o.renderOrder = -1 - k;
         } else if (o.isMesh) {                                                 // while fading: painted lowest first, no shadows
           o.visible = c > 0 || warm; o.material.opacity = c;
           o.material.depthTest = o.material.depthWrite = whole; o.renderOrder = whole ? -1 - k : k;   // apart: top sheet first, so hidden ground is skipped, not shaded
@@ -2611,8 +2612,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.6.0'),
-        import('./share-view.js?v=5.6.0'),
+        import('./export-model.js?v=5.6.1'),
+        import('./share-view.js?v=5.6.1'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
