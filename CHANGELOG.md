@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.3.6 — Roads and buildings sooner
+
+- **OpenStreetMap roads, rail, land use and water show as soon as their tiles arrive**, before Alberta and BC hydrography, cutlines and pipelines; the full set replaces them when it comes. `linesAndWater()` takes `onEarly` and reports `stats.timing` per source.
+- **Buildings show as soon as they are fitted**, no longer waiting for towers, power lines and rides from Overpass. They are made again (about 0.1 s) when the structures arrive. Trees start from the early buildings.
+- Model details adds **Roads & water sources** with the time each source took, slowest first.
+
 ## v5.3.5 — Roads first, and load times
 
 - **Roads and water show as soon as they arrive**, painted on the terrain while the lidar surface downloads and buildings are fitted. Before, they waited for the buildings. The worker sends them ahead (a copy); the final result still carries them.

@@ -2,7 +2,7 @@
 // each copy floating above the last. This module holds the parts that need no three.js: a light sampled sheet mesh
 // and the slope and curvature rasters. Coordinates match terrain-core meshArrays: x east, y up (metres above zmin), z south.
 
-import { sampleStep } from './contour-stack.js?v=5.3.5';
+import { sampleStep } from './contour-stack.js?v=5.3.6';
 
 // Sampled terrain sheet: positions, grid UVs (same convention as meshArrays) and the full-grid index of each vertex,
 // so per-vertex attributes of the full grid (imagery UVs) can be picked out. Quads with a gap corner are left out.
