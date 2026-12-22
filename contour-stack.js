@@ -161,55 +161,6 @@ export function contourSheets(g, { interval = 0, maxCells = 320, maxSheets = 40,
   return { interval: iv, first, field: f, sheets, edgeShare: seen && count > 1 ? reach / seen / (count - 1) : 0 };
 }
 
-// The ground pulled in by `inset` metres on every side: each node takes the lowest ground within reach, and there is none
-// past the model's edge or in gaps. A contour of this field is the same contour of the ground, moved inward and closed.
-export function shrinkField(f, inset) {
-  const { h, sx, sy, cellX, cellY } = f, LOW = -1e4, n = sx * sy, rx = Math.max(1, Math.round(inset / cellX)), ry = Math.max(1, Math.round(inset / cellY));
-  let v = new Float32Array(n); for (let k = 0; k < n; k++) v[k] = h[k] === h[k] ? h[k] : LOW;
-  // Reach along rows and columns, then along both diagonals: close to a circle.
-  const pass = (di, dj, r) => {
-    const o = new Float32Array(n);
-    for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) {
-      let m = Infinity;
-      for (let d = -r; d <= r; d++) { const x = i + d * di, y = j + d * dj, q = x < 0 || y < 0 || x >= sx || y >= sy ? LOW : v[y * sx + x]; if (q < m) m = q; }
-      o[j * sx + i] = m;
-    }
-    v = o;
-  };
-  const line = Math.SQRT2 - 1, part = r => Math.max(1, Math.round(r * line)), diag = Math.max(1, Math.round(Math.min(rx, ry) * (1 - line) / 2 * Math.SQRT2 / 1.2));
-  pass(1, 0, part(rx)); pass(0, 1, part(ry)); pass(1, 1, diag); pass(1, -1, diag);
-  return { h: v, sx, sy, cellX, cellY };
-}
-
-// The core under a sheet: an upright wall along a contour of the shrunk ground, drawn in the gap below the sheet so that
-// nothing shows through the stack from any side. One unit tall (y 0 to 1), facing out. Returns { pos, nor }.
-export function coreWalls(core, level) {
-  const { h, sx, sy, cellX, cellY } = core, X = i => (i - (sx - 1) / 2) * cellX, Z = j => (j - (sy - 1) / 2) * cellY, pos = [], nor = [];
-  const at = (i, j) => h[Math.max(0, Math.min(sy - 1, j)) * sx + Math.max(0, Math.min(sx - 1, i))], lim = v => Math.max(level - 50, Math.min(level + 50, v));
-  const slope = (x, z) => {                                          // outward direction, from a wide stencil so the wall shades as a curve
-    const i = Math.round(x / cellX + (sx - 1) / 2), j = Math.round(z / cellY + (sy - 1) / 2); let gx = 0, gz = 0;
-    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const v = lim(at(i + a, j + b)); gx -= a * v; gz -= b * v; }
-    const l = Math.hypot(gx, gz); return l > 1e-6 ? [gx / l, gz / l] : null;
-  };
-  for (let j = 0; j < sy - 1; j++) for (let i = 0; i < sx - 1; i++) {
-    const q = j * sx + i, m = (h[q] >= level) + (h[q + 1] >= level) + (h[q + sx] >= level) + (h[q + sx + 1] >= level);
-    if (!m || m === 4) continue;
-    const c = [[X(i), Z(j), h[q]], [X(i), Z(j + 1), h[q + sx]], [X(i + 1), Z(j + 1), h[q + sx + 1]], [X(i + 1), Z(j), h[q + 1]]];
-    for (const t of [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]) {
-      const cut = [];
-      for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3]; if ((a[2] >= level) !== (b[2] >= level)) { const u = (level - a[2]) / (b[2] - a[2]); cut.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])]); } }
-      if (cut.length !== 2) continue;
-      let [a, b] = cut; const inside = t.find(v => v[2] >= level), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < 1e-9) continue;
-      let face = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-      if (face[0] * (inside[0] - a[0]) + face[1] * (inside[1] - a[1]) > 0) { face = [-face[0], -face[1]]; [a, b] = [b, a]; }
-      const pick = p => { const d = slope(p[0], p[1]); return d && d[0] * face[0] + d[1] * face[1] > 0.2 ? d : face; }, na = pick(a), nb = pick(b);
-      for (const [v, y, d] of [[a, 1, na], [a, 0, na], [b, 0, nb], [a, 1, na], [b, 0, nb], [b, 1, nb]]) { pos.push(v[0], y, v[1]); nor.push(d[0], 0, d[1]); }
-    }
-  }
-  return { pos: new Float32Array(pos), nor: new Float32Array(nor) };
-}
-
 // Smoothed ground height at x, z (metres from the centre), or NaN off the model.
 export function fieldAt(f, x, z) {
   const fx = x / f.cellX + (f.sx - 1) / 2, fz = z / f.cellY + (f.sy - 1) / 2;

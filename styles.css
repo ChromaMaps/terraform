@@ -244,6 +244,7 @@ body:has(#cmpBar:not(.hidden)) #realNote { bottom:120px; }
 #morePanel .stackRow {grid-column:1/-1;display:grid;gap:0;background:#21404b;border-radius:11px}
 #morePanel .stackRow.hidden {display:none}
 #morePanel .stackRow .vx {padding:6px 10px}
+#morePanel .stackRow .vx input[type=checkbox] {flex:none;width:16px;height:16px;margin:0}
 #morePanel .stackKey {padding:4px 10px 8px;font-size:11.5px;line-height:1.7;color:#cfe0e6}
 #morePanel .stackKey span {display:inline-flex;align-items:center;gap:3px;margin:0 7px 0 4px;white-space:nowrap}
 #morePanel .stackKey i {display:inline-block;width:10px;height:10px;border-radius:3px}

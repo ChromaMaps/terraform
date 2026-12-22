@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.6.2 — Open gaps, and the spring on every computer
+
+- **Explode now always animates.** It used to jump straight to the end where the system asks for reduced motion (Windows: Animation effects off). "Animate Explode" under More turns the motion off; the choice is remembered.
+- **Gaps are open again**: the core under each sheet (v5.6.1) is gone, and gaps are about two and a half times the sheet thickness.
+- A little more bounce at the end of the motion.
+
 ## v5.6.1 — Solid from every side
 
 - Each contour sheet now rests on a **core** set back under its whole outline (`shrinkField()`, `coreWalls()`), not only along the model's edge, so nothing shows through the stack at low angles and no wall ends stick out. This replaces the edge walls of v5.6.0.

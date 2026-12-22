@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contourSheets, coreWalls, shrinkField, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
+import {contourSheets, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
 
 // A round hill on a 2 m grid, with a gap ring outside radius 70 cells.
 function hill(n = 161, gap = true) {
@@ -126,20 +126,4 @@ test('a plateau cut by a valley reaches the edges, a lone peak does not', () => 
   const peak = contourSheets(siteGrid((x, y) => 600 + 60 * Math.max(0, 1 - Math.hypot(x - 0.5, y - 0.5) * 2)));
   assert.ok(valley.edgeShare > 0.7, `valley ${valley.edgeShare}`);
   assert.ok(peak.edgeShare < 0.1, `peak ${peak.edgeShare}`);
-});
-
-test('the core is a closed wall set back under its sheet, facing out', () => {
-  const r = contourSheets(siteGrid((x, y) => 600 + 60 * Math.min(1, Math.abs(x - 0.5 + 0.08 * Math.sin(y * 6)) / 0.2))), inset = 20, level = 630.5;
-  const { pos, nor } = coreWalls(shrinkField(r.field, inset), level), ends = new Map(), key = (x, z) => `${x.toFixed(2)},${z.toFixed(2)}`;
-  assert.ok(pos.length > 0 && pos.length === nor.length);
-  for (let i = 0; i < pos.length; i += 18) {
-    const a = [pos[i], pos[i + 2]], b = [pos[i + 6], pos[i + 8]], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    for (const p of [a, b]) ends.set(key(...p), (ends.get(key(...p)) || 0) + 1);
-    for (let t = 0; t < 8; t++) { const x = mx + Math.cos(t * Math.PI / 4) * inset * 0.6, z = mz + Math.sin(t * Math.PI / 4) * inset * 0.6; assert.ok(fieldAt(r.field, x, z) >= level - 0.5, 'high ground all round'); }
-    if (l > 0.5) {                                                    // front face and normal agree: cross of (down, along) points out
-      const face = [-(b[1] - a[1]), b[0] - a[0]];
-      assert.ok(face[0] * nor[i] + face[1] * nor[i + 2] > 0, 'wound to its normal');
-    }
-  }
-  for (const [p, n] of ends) assert.equal(n % 2, 0, `open end at ${p}`);
 });
