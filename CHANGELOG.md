@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.4.1 — Bar fits narrower windows
+
+- Layers and Identify show icons only under 1160 px, so View settings stays on the bar beside the new Explode button.
+
 ## v5.4.0 — Contours on the plan, then Explode
 
 - **Contours** now draws contour lines on the plan (light lines on Imagery and Realistic); hover gives the elevation range. The wheel still zooms.

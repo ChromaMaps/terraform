@@ -427,3 +427,6 @@ body.exploring #cityHere {display:none}
 .lall { display:flex; gap:6px; margin:2px 0 8px; }
 .lall button { flex:1; border:1px solid var(--line); background:#fff; color:#1d2a31; border-radius:8px; padding:4px 8px; font-size:11.5px; font-weight:600; cursor:pointer; }
 .lall button:hover { background:#eef4f5; }
+
+/* Room for Explode: Layers and Identify show icons only on narrower windows, so View settings stays in reach */
+@media (max-width:1160px) { #bar3d #layersBtn .t, #bar3d #identifyBtn .t {display:none} }
