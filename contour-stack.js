@@ -1,15 +1,15 @@
-// Exploded contour model: the height grid cut into flat sheets, one per contour band, like a laser-cut layer model.
-// contourBands(g) returns one entry per band with a triangle soup for the sheet (top face plus riser walls) and the
-// contour outline segments. Coordinates match terrain-core meshArrays: x east, y up (metres above zmin), z south.
-// Sheet k covers ground with level <= h < level + interval; its top face sits at the band's lower level and its
-// walls drop one interval, so with no gap the sheets close into a terraced model of the terrain.
+// Contour sheets: the height grid as a stack of solid sheets, like a laser-cut card model. Sheet k is all the ground
+// at or above its contour, so each sheet runs on under the ones above it and nothing shows through when they part.
+// Coordinates match terrain-core meshArrays: x east, z south, metres from the model's centre. Heights are left to the
+// viewer: a sheet is one unit thick (top at y = 1, underside at y = 0) and is scaled and placed as it moves.
+// Contours are drawn from a lightly smoothed copy of the grid without specks, so they read as clean curves.
 // No three.js here: the viewer turns the arrays into meshes, and the tests run it in Node.
 
 export const CONTOUR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
 
-// Smallest step that keeps the band count at or under maxBands.
-export function autoInterval(relief, maxBands = 40) {
-  for (const s of CONTOUR_STEPS) if (relief / s <= maxBands) return s;
+// Smallest step that keeps the sheet count at or under max.
+export function autoInterval(relief, max = 14) {
+  for (const s of CONTOUR_STEPS) if (relief / s <= max) return s;
   return CONTOUR_STEPS[CONTOUR_STEPS.length - 1];
 }
 
@@ -18,23 +18,56 @@ export function sampleStep(nx, ny, maxCells) {
   return Math.max(1, Math.ceil((Math.max(nx, ny) - 1) / maxCells));
 }
 
-// Clip a polygon (flat arrays of x, h, z) to h >= cut (keep = 1) or h < cut (keep = -1).
-function clip(px, ph, pz, cut, keep) {
-  const ox = [], oh = [], oz = [], n = px.length;
-  for (let a = 0; a < n; a++) {
-    const b = (a + 1) % n;
-    const ina = keep > 0 ? ph[a] >= cut : ph[a] < cut, inb = keep > 0 ? ph[b] >= cut : ph[b] < cut;
-    if (ina) { ox.push(px[a]); oh.push(ph[a]); oz.push(pz[a]); }
-    if (ina !== inb) {
-      const t = (cut - ph[a]) / (ph[b] - ph[a]);
-      ox.push(px[a] + t * (px[b] - px[a])); oh.push(cut); oz.push(pz[a] + t * (pz[b] - pz[a]));
-    }
+// The grid resampled to at most maxCells a side over the same ground, averaged and smoothed (sigma in new cells).
+// { h, sx, sy, cell } with h NaN in gaps; node (0, 0) and the last node sit on the corners of the original grid.
+export function smoothField(g, maxCells = 320, sigma = 1.3) {
+  const { z, nx, ny } = g, s = sampleStep(nx, ny, maxCells);
+  const sx = Math.max(2, Math.round((nx - 1) / s) + 1), sy = Math.max(2, Math.round((ny - 1) / s) + 1), fx = (nx - 1) / (sx - 1), fy = (ny - 1) / (sy - 1);
+  const n = sx * sy, r = s >> 1, valid = new Uint8Array(n);
+  let v = new Float32Array(n), w = new Float32Array(n);
+  for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) {
+    const cx = Math.round(i * fx), cy = Math.round(j * fy), c = z[cy * nx + cx], k = j * sx + i;
+    if (c !== c) continue;
+    let sum = 0, m = 0;
+    for (let b = Math.max(0, cy - r); b <= Math.min(ny - 1, cy + r); b++) for (let a = Math.max(0, cx - r); a <= Math.min(nx - 1, cx + r); a++) { const q = z[b * nx + a]; if (q === q) { sum += q; m++; } }
+    valid[k] = 1; v[k] = sum / m; w[k] = 1;
   }
-  return [ox, oh, oz];
+  const R = Math.ceil(sigma * 2.5), kern = Array.from({ length: R + 1 }, (_, d) => Math.exp(-d * d / (2 * sigma * sigma)));
+  for (const [step, len, other] of [[1, sx, sy], [sx, sy, sx]]) {              // one pass each way; gaps carry no weight
+    const v2 = new Float32Array(n), w2 = new Float32Array(n), across = step === 1 ? sx : 1;
+    for (let o = 0; o < other; o++) for (let i = 0; i < len; i++) {
+      const k = o * across + i * step; let sum = 0, m = 0;
+      for (let d = -R; d <= R; d++) { const q = i + d; if (q < 0 || q >= len) continue; const p = o * across + q * step, c = kern[Math.abs(d)] * w[p]; sum += c * v[p]; m += c; }
+      if (m > 0) { v2[k] = sum / m; w2[k] = 1; }
+    }
+    v = v2; w = w2;
+  }
+  for (let k = 0; k < n; k++) if (!valid[k]) v[k] = NaN;
+  return { h: v, sx, sy, cellX: fx * g.cell, cellY: fy * g.cell };
+}
+
+// Level off islands and hollows of fewer than minCells nodes at a contour, so no specks float or gape.
+export function dropSpecks(f, level, minCells) {
+  const { h, sx, sy } = f, seen = new Uint8Array(h.length), stack = [], eps = Math.max(1e-3, Math.abs(level) * 1e-6);
+  for (let k0 = 0; k0 < h.length; k0++) {
+    if (seen[k0] || h[k0] !== h[k0]) continue;
+    const above = h[k0] >= level, part = [k0]; let edge = false;
+    seen[k0] = 1; stack.push(k0);
+    while (stack.length) {
+      const k = stack.pop(), i = k % sx, j = (k - i) / sx;
+      if (i === 0 || j === 0 || i === sx - 1 || j === sy - 1) edge = true;
+      for (const q of [i > 0 ? k - 1 : -1, i < sx - 1 ? k + 1 : -1, j > 0 ? k - sx : -1, j < sy - 1 ? k + sx : -1]) {
+        if (q < 0 || seen[q] || h[q] !== h[q] || (h[q] >= level) !== above) continue;
+        seen[q] = 1; stack.push(q); if (part.length < minCells) part.push(q); else part.big = true;
+      }
+    }
+    if (part.big || part.length >= minCells * (edge ? 0.5 : 1)) continue;
+    for (const k of part) h[k] = above ? level - eps : level + eps;
+  }
 }
 
 class Buf {
-  constructor() { this.a = new Float32Array(1024); this.n = 0; }
+  constructor() { this.a = new Float32Array(4096); this.n = 0; }
   push3(x, y, z) {
     if (this.n + 3 > this.a.length) { const b = new Float32Array(this.a.length * 2); b.set(this.a); this.a = b; }
     this.a[this.n++] = x; this.a[this.n++] = y; this.a[this.n++] = z;
@@ -42,96 +75,112 @@ class Buf {
   out() { return this.a.slice(0, this.n); }
 }
 
-// g: { z, nx, ny, cell, zmin, zmax }. Options: interval in metres (0 = auto), maxCells per side, maxBands.
-export function contourBands(g, { interval = 0, maxCells = 256, maxBands = 80 } = {}) {
-  const { z, nx, ny, cell, zmin, zmax } = g;
-  const relief = zmax - zmin;
-  if (!(relief > 0) || nx < 2 || ny < 2) return { interval: 0, step: 1, bands: [] };
-  let step0 = interval > 0 ? interval : autoInterval(relief);
-  while (relief / step0 > maxBands) step0 = CONTOUR_STEPS.find(s => s > step0) ?? step0 * 2;
-  const iv = step0;
-  const s = sampleStep(nx, ny, maxCells);
-  const sx = Math.floor((nx - 1) / s) + 1, sy = Math.floor((ny - 1) / s) + 1;
-  const cx = (nx - 1) / 2, cz = (ny - 1) / 2;
-  const first = Math.floor(zmin / iv) * iv;                 // absolute elevation of band 0's lower level
-  const count = Math.floor((zmax - first) / iv) + 1;
-  const sheets = Array.from({ length: count }, () => new Buf()), lines = Array.from({ length: count }, () => new Buf());
-  const H = (i, j) => z[(j * s) * nx + i * s];              // absolute height at a sampled node
-  const okQuad = (i, j) => {
-    if (i < 0 || j < 0 || i >= sx - 1 || j >= sy - 1) return false;
-    const a = H(i, j), b = H(i + 1, j), c = H(i, j + 1), d = H(i + 1, j + 1);
-    return a === a && b === b && c === c && d === d;
+// g: { z, nx, ny, cell, zmin, zmax }. Returns { interval, first, field, sheets: [{ index, level, pos, nor, lines, box }] },
+// lowest first. Sheet 0 is the whole ground. pos and nor are triangles (tops face up, edges face out); lines are the
+// contour itself as segments at y = 1; box is [x0, z0, x1, z1].
+export function contourSheets(g, { interval = 0, maxCells = 320, maxSheets = 40, sigma = 1.3, minCells = 40 } = {}) {
+  const f = smoothField(g, maxCells, sigma), { h, sx, sy, cellX, cellY } = f;
+  let lo = Infinity, hi = -Infinity;
+  for (const v of h) if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!(hi > lo)) return { interval: 0, first: 0, field: f, sheets: [] };
+  let iv = interval > 0 ? interval : autoInterval(hi - lo);
+  while ((hi - lo) / iv > maxSheets - 2) iv = CONTOUR_STEPS.find(s => s > iv) ?? iv * 2;
+  const first = Math.floor(lo / iv) * iv, count = Math.floor((hi - first) / iv) + 1;
+  for (let k = 1; k < count; k++) dropSpecks(f, first + k * iv, minCells);
+  const X = i => (i - (sx - 1) / 2) * cellX, Z = j => (j - (sy - 1) / 2) * cellY;
+  const whole = new Uint8Array(sx * sy);                            // cells with ground at all four corners
+  for (let j = 0; j < sy - 1; j++) for (let i = 0; i < sx - 1; i++) { const q = j * sx + i, t = h[q] + h[q + 1] + h[q + sx] + h[q + sx + 1]; whole[q] = t === t ? 1 : 0; }
+  const quad = (i, j) => i >= 0 && j >= 0 && i < sx - 1 && j < sy - 1 && whole[j * sx + i] === 1;
+  // Outward direction at a contour point: downhill, blended between nodes so edges are lit as smooth curves.
+  const grad = (i, j) => {
+    const c = h[j * sx + i], at = (a, b) => { const v = h[Math.max(0, Math.min(sy - 1, b)) * sx + Math.max(0, Math.min(sx - 1, a))]; return v === v ? v : c; };
+    return [(at(i - 1, j) - at(i + 1, j)) / cellX, (at(i, j - 1) - at(i, j + 1)) / cellY];
   };
-  const top = k => Math.max(first + k * iv, zmin) - zmin;  // sheet top, metres above zmin
-  // Riser wall under a segment of sheet k, plus its outline.
-  const wall = (k, x0, z0, x1, z1) => {
-    const y = top(k), yb = y - iv, b = sheets[k];
-    b.push3(x0, y, z0); b.push3(x1, y, z1); b.push3(x1, yb, z1);
-    b.push3(x0, y, z0); b.push3(x1, yb, z1); b.push3(x0, yb, z0);
-    lines[k].push3(x0, y, z0); lines[k].push3(x1, y, z1);
-  };
-  const band = h => Math.min(count - 1, Math.max(0, Math.floor((h - first) / iv)));
-  const tri = (ax, ah, az, bx, bh, bz, cxx, ch, czz, edgeOut) => {
-    const lo = Math.min(ah, bh, ch), hi = Math.max(ah, bh, ch);
-    const k0 = band(lo), k1 = band(hi);
-    for (let k = k0; k <= k1; k++) {
-      const L = first + k * iv, U = L + iv, y = top(k), b = sheets[k];
-      let [px, ph, pz] = [[ax, bx, cxx], [ah, bh, ch], [az, bz, czz]];
-      if (k > k0) [px, ph, pz] = clip(px, ph, pz, L, 1);
-      if (k < k1) [px, ph, pz] = clip(px, ph, pz, U, -1);
-      for (let t = 1; t + 1 < px.length; t++) { b.push3(px[0], y, pz[0]); b.push3(px[t], y, pz[t]); b.push3(px[t + 1], y, pz[t + 1]); }
-    }
-    // Contour crossings inside the triangle: each level is the outer edge of the band above and the inner edge of the band below.
-    const P = [[ax, ah, az], [bx, bh, bz], [cxx, ch, czz]];
-    for (let k = k0 + 1; k <= k1; k++) {
-      const L = first + k * iv, pts = [];
-      for (let e = 0; e < 3; e++) {
-        const p = P[e], q = P[(e + 1) % 3];
-        if ((p[1] < L) !== (q[1] < L)) { const t = (L - p[1]) / (q[1] - p[1]); pts.push(p[0] + t * (q[0] - p[0]), p[2] + t * (q[2] - p[2])); }
-      }
-      if (pts.length === 4) { wall(k, pts[0], pts[1], pts[2], pts[3]); wall(k - 1, pts[0], pts[1], pts[2], pts[3]); }
-    }
-    // Outer edges of the model (frame edge or a gap): walls for every band the edge passes through.
-    for (const e of edgeOut) {
-      const p = P[e], q = P[(e + 1) % 3];
-      const kk0 = band(Math.min(p[1], q[1])), kk1 = band(Math.max(p[1], q[1]));
-      for (let k = kk0; k <= kk1; k++) {
-        const L = first + k * iv, U = L + iv;
-        let t0 = 0, t1 = 1;
-        if (q[1] !== p[1]) {
-          const tl = (L - p[1]) / (q[1] - p[1]), tu = (U - p[1]) / (q[1] - p[1]);
-          if (k > kk0) { if (q[1] > p[1]) t0 = Math.max(t0, tl); else t1 = Math.min(t1, tl); }
-          if (k < kk1) { if (q[1] > p[1]) t1 = Math.min(t1, tu); else t0 = Math.max(t0, tu); }
-        }
-        if (t1 <= t0) continue;
-        wall(k, p[0] + t0 * (q[0] - p[0]), p[2] + t0 * (q[2] - p[2]), p[0] + t1 * (q[0] - p[0]), p[2] + t1 * (q[2] - p[2]));
-      }
-    }
-  };
-  const X = i => (i * s - cx) * cell, Z = j => (j * s - cz) * cell;
-  for (let j = 0; j < sy - 1; j++) for (let i = 0; i < sx - 1; i++) {
-    if (!okQuad(i, j)) continue;
-    const x0 = X(i), x1 = X(i + 1), z0 = Z(j), z1 = Z(j + 1);
-    const h00 = H(i, j), h10 = H(i + 1, j), h01 = H(i, j + 1), h11 = H(i + 1, j + 1);
-    // Triangle A: 00, 10, 11 (edges: 00-10 north side, 10-11 east side). Triangle B: 00, 11, 01 (11-01 south, 01-00 west).
-    const outA = [], outB = [];
-    if (!okQuad(i, j - 1)) outA.push(0);
-    if (!okQuad(i + 1, j)) outA.push(1);
-    if (!okQuad(i, j + 1)) outB.push(1);
-    if (!okQuad(i - 1, j)) outB.push(2);
-    tri(x0, h00, z0, x1, h10, z0, x1, h11, z1, outA);
-    tri(x0, h00, z0, x1, h11, z1, x0, h01, z1, outB);
-  }
-  const bands = [];
+  const sheets = [];
   for (let k = 0; k < count; k++) {
-    const pos = sheets[k].out();
-    if (!pos.length) continue;
-    bands.push({ index: k, level: first + k * iv, top: top(k), pos, lines: lines[k].out() });
+    const L = k ? first + k * iv : -Infinity, pos = new Buf(), nor = new Buf(), lines = new Buf(), box = [Infinity, Infinity, -Infinity, -Infinity];
+    const top = (a, b, c) => { for (const p of [a, b, c]) { pos.push3(p[0], 1, p[1]); nor.push3(0, 1, 0); if (p[0] < box[0]) box[0] = p[0]; if (p[1] < box[1]) box[1] = p[1]; if (p[0] > box[2]) box[2] = p[0]; if (p[1] > box[3]) box[3] = p[1]; } };
+    // Edge from p to q, with outward directions np and nq; wound to face outward.
+    const side = (p, q, np, nq) => {
+      if ((q[1] - p[1]) * (np[0] + nq[0]) - (q[0] - p[0]) * (np[1] + nq[1]) > 0) { [p, q] = [q, p]; [np, nq] = [nq, np]; }
+      for (const [v, y, m] of [[p, 1, np], [p, 0, np], [q, 0, nq], [p, 1, np], [q, 0, nq], [q, 1, nq]]) { pos.push3(v[0], y, v[1]); nor.push3(m[0], 0, m[1]); }
+    };
+    const unit = (x, y) => { const l = Math.hypot(x, y); return l > 1e-9 ? [x / l, y / l] : null; };
+    const outer = (A, B, m) => {                                    // frame edge or gap: where the ground is at or above L
+      const a = A[2] >= L, b = B[2] >= L; if (!a && !b) return;
+      const cut = () => { const t = (L - A[2]) / (B[2] - A[2]); return [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]; };
+      side(a ? A : cut(), b ? B : cut(), m, m);
+    };
+    for (let j = 0; j < sy - 1; j++) {
+      let run = -1;
+      const flush = i => { if (run < 0) return; const e = 0.03 * cellY, x0 = X(run), x1 = X(i), z0 = Z(j) - e, z1 = Z(j + 1) + e; top([x0, z0], [x0, z1], [x1, z1]); top([x0, z0], [x1, z1], [x1, z0]); run = -1; };   // a hair of overlap between rows: no pinholes
+      for (let i = 0; i < sx - 1; i++) {
+        if (!quad(i, j)) { flush(i); continue; }
+        const q = j * sx + i, n = (h[q] >= L) + (h[q + sx] >= L) + (h[q + sx + 1] >= L) + (h[q + 1] >= L);
+        if (!n) { flush(i); continue; }
+        if (n === 4 && quad(i - 1, j) && quad(i + 1, j) && quad(i, j - 1) && quad(i, j + 1)) { if (run < 0) run = i; else if (i - run >= 24) flush(i), run = i; continue; }
+        const c = [[X(i), Z(j), h[q], i, j], [X(i), Z(j + 1), h[q + sx], i, j + 1], [X(i + 1), Z(j + 1), h[q + sx + 1], i + 1, j + 1], [X(i + 1), Z(j), h[q + 1], i + 1, j]];
+        if (!quad(i - 1, j)) outer(c[0], c[1], [-1, 0]);
+        if (!quad(i + 1, j)) outer(c[2], c[3], [1, 0]);
+        if (!quad(i, j - 1)) outer(c[3], c[0], [0, -1]);
+        if (!quad(i, j + 1)) outer(c[1], c[2], [0, 1]);
+        if (n === 4) { if (run < 0) run = i; continue; }
+        flush(i);
+        for (const t of [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]) {
+          const keep = [], cuts = [];
+          for (let e = 0; e < 3; e++) {
+            const p = t[e], r = t[(e + 1) % 3], a = p[2] >= L, b = r[2] >= L;
+            if (a) keep.push(p);
+            if (a !== b) {
+              const u = (L - p[2]) / (r[2] - p[2]), ga = grad(p[3], p[4]), gb = grad(r[3], r[4]);
+              const x = [p[0] + u * (r[0] - p[0]), p[1] + u * (r[1] - p[1])];
+              x.out = unit(ga[0] + u * (gb[0] - ga[0]), ga[1] + u * (gb[1] - ga[1]));
+              keep.push(x); cuts.push(x);
+            }
+          }
+          for (let v = 1; v + 1 < keep.length; v++) top(keep[0], keep[v], keep[v + 1]);
+          if (cuts.length === 2) {
+            const [p, r] = cuts, inside = t.find(v => v[2] >= L), flat = unit(r[1] - p[1], p[0] - r[0]);
+            if (!flat) continue;
+            const s = flat[0] * (inside[0] - p[0]) + flat[1] * (inside[1] - p[1]) > 0 ? -1 : 1, face = [flat[0] * s, flat[1] * s];
+            const pick = d => d && d[0] * face[0] + d[1] * face[1] > 0.2 ? d : face;
+            side(p, r, pick(p.out), pick(r.out));
+            lines.push3(p[0], 1, p[1]); lines.push3(r[0], 1, r[1]);
+          }
+        }
+      }
+      flush(sx - 1);
+    }
+    if (pos.n) sheets.push({ index: k, level: first + k * iv, pos: pos.out(), nor: nor.out(), lines: lines.out(), box });
   }
-  return { interval: iv, step: s, first, count, bands };
+  return { interval: iv, first, field: f, sheets };
 }
 
-// Hypsometric colour for band k of n: low ground dark green, through tan, to pale grey at the top. Returns [r, g, b] 0–1.
+// Smoothed ground height at x, z (metres from the centre), or NaN off the model.
+export function fieldAt(f, x, z) {
+  const fx = x / f.cellX + (f.sx - 1) / 2, fz = z / f.cellY + (f.sy - 1) / 2;
+  if (!(fx >= 0 && fz >= 0 && fx <= f.sx - 1 && fz <= f.sy - 1)) return NaN;
+  const i = Math.min(f.sx - 2, Math.floor(fx)), j = Math.min(f.sy - 2, Math.floor(fz)), a = fx - i, b = fz - j, k = j * f.sx + i;
+  return (f.h[k] * (1 - a) + f.h[k + 1] * a) * (1 - b) + (f.h[k + f.sx] * (1 - a) + f.h[k + f.sx + 1] * a) * b;
+}
+
+// How a stack of n sheets comes apart, for progress p: 0 together and flat, 1 apart, a little over 1 while it bounces.
+// The sheets first gain their thickness, lowest first; then gaps open from the top down. Returns the top of each sheet
+// and its thickness, given a full thickness and a full gap.
+const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+export function stackHeights(n, p, thick, gap) {
+  const top = new Float32Array(n), th = new Float32Array(n);
+  let y = 0;
+  for (let k = 0; k < n; k++) {
+    const u = n > 1 ? k / (n - 1) : 0;
+    th[k] = thick * ease((p - 0.2 * u) / 0.34);
+    y += th[k] + (k ? gap * (ease((p - 0.24 - 0.26 * (1 - u)) / 0.5) + Math.max(0, p - 1) * 1.4) : 0);
+    top[k] = y;
+  }
+  return { top, th };
+}
+
+// Elevation colour for sheet k of n: low ground dark green, through tan, to pale grey at the top. Returns [r, g, b] 0–1.
 const RAMP = [[0.20, 0.36, 0.31], [0.42, 0.55, 0.36], [0.72, 0.69, 0.48], [0.78, 0.63, 0.47], [0.91, 0.89, 0.85]];
 export function bandColour(k, n) {
   const t = n > 1 ? k / (n - 1) : 0, f = t * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(f)), u = f - i;
@@ -155,29 +204,6 @@ export function sampleGridUV(pos, g, grid) {
     const i = Math.min(nx - 2, Math.floor(fx)), j = Math.min(ny - 2, Math.floor(fz)), a = fx - i, b = fz - j, k = j * nx + i;
     for (let q = 0; q < 2; q++)
       out[2 * v + q] = (grid[2 * k + q] * (1 - a) + grid[2 * (k + 1) + q] * a) * (1 - b) + (grid[2 * (k + nx) + q] * (1 - a) + grid[2 * (k + nx + 1) + q] * a) * b;
-  }
-  return out;
-}
-
-// Normals for a sheet's triangles, so a sheet is lit like the terrain it was cut from: flat tops take the terrain's
-// own slope at each corner, riser walls their facing. Each normal points to its triangle's front face, because
-// double-sided materials turn it round for the back.
-export function sheetNormals(pos, g) {
-  const { z, nx, ny, cell } = g, cx = (nx - 1) / 2, cz = (ny - 1) / 2, out = new Float32Array(pos.length);
-  const at = (i, j, h) => { const v = z[Math.max(0, Math.min(ny - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))]; return v === v ? v : h; };
-  for (let t = 0; t < pos.length; t += 9) {
-    if (pos[t + 1] === pos[t + 4] && pos[t + 1] === pos[t + 7]) {
-      const up = (pos[t + 5] - pos[t + 2]) * (pos[t + 6] - pos[t]) - (pos[t + 3] - pos[t]) * (pos[t + 8] - pos[t + 2]) >= 0 ? 1 : -1;
-      for (let v = t; v < t + 9; v += 3) {
-        const i = Math.round(pos[v] / cell + cx), j = Math.round(pos[v + 2] / cell + cz), h = at(i, j, 0);
-        const dx = (at(i + 1, j, h) - at(i - 1, j, h)) / (2 * cell), dz = (at(i, j + 1, h) - at(i, j - 1, h)) / (2 * cell), l = up / Math.hypot(dx, 1, dz);
-        out[v] = -dx * l; out[v + 1] = l; out[v + 2] = -dz * l;
-      }
-    } else {
-      const ax = pos[t + 3] - pos[t], ay = pos[t + 4] - pos[t + 1], az = pos[t + 5] - pos[t + 2], bx = pos[t + 6] - pos[t], by = pos[t + 7] - pos[t + 1], bz = pos[t + 8] - pos[t + 2];
-      const x = ay * bz - az * by, y = az * bx - ax * bz, w = ax * by - ay * bx, l = Math.hypot(x, y, w) || 1;
-      for (let v = t; v < t + 9; v += 3) { out[v] = x / l; out[v + 1] = y / l; out[v + 2] = w / l; }
-    }
   }
   return out;
 }

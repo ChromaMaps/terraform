@@ -113,7 +113,9 @@
 
   /* 3D view: light studio, as Slope Walk's cards */
   #view3d { position:fixed; inset:0; z-index:10; background:linear-gradient(180deg, #eef3f4, #dfe6e8); }
-  #view3d canvas { display:block; outline:none; touch-action:none; }
+  /* behind the canvas: the room darkens as the model comes apart */
+  #view3d .backdrop { position:absolute; inset:0; opacity:0; pointer-events:none; background:radial-gradient(ellipse 85% 75% at 50% 46%, #6a7280, #4b5261 62%, #373d4a); }
+  #view3d canvas { position:relative; display:block; outline:none; touch-action:none; }
   #view3d .labels { position:absolute; inset:0; pointer-events:none; }
   #view3d .stackTip { position:absolute; z-index:2; pointer-events:none; font-family:var(--mono); box-shadow:0 2px 8px #09212d33; }
   .lbl { font:500 10.5px var(--mono); color:var(--ink2); background:rgba(255,255,255,.82); padding:1px 6px; border-radius:6px; white-space:nowrap; }

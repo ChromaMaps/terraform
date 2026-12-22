@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.5.0 — Solid card model
+
+- Contour sheets are now **solid sheets of card**: each is all the ground at or above its contour and runs on under the ones above, with thickness and pale cut edges. Before, they were thin rings with the background showing through.
+- **Fewer, cleaner sheets**: Auto interval aims for 14 or fewer. Contours come from a lightly smoothed copy of the grid (about 1.3 cells of at most 340 a side) without specks, so fine detail such as small berms can drop out of the lines; the terrain itself is unchanged. Every fifth contour is stronger on the plan.
+- **One lightly bouncing spring** drives everything: camera, thickness (lowest sheet first), gaps (from the top down), shade and backdrop.
+- **Soft contact shade** where a sheet sits under a higher one (`sheet-material.js`), a shadow under the model, and a backdrop that darkens as it opens. In Model, Imagery and Hillshade the map light swings to the front left while apart.
+- The camera fits the whole stack to the window, clear of the bars, and refits as the gap changes, until dragged or zoomed.
+- About a tenth of the triangles, so steadier frames.
+- `contour-stack.js`: `contourSheets()`, `smoothField()`, `dropSpecks()`, `stackHeights()`, `fieldAt()` replace `contourBands()` and `sheetNormals()`.
+
 ## v5.4.1 — Bar fits narrower windows
 
 - Layers and Identify show icons only under 1160 px, so View settings stays on the bar beside the new Explode button.
