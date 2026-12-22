@@ -1,28 +1,28 @@
-import {locator} from './explore.js?v=5.6.3';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.3';
-import {bridgeOffsets} from './infrastructure.js?v=5.6.3';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.3';
-import {regional} from './regional.js?v=5.6.3';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.3';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.3';
-import {roofColourOf,exg} from './roof-colour.js?v=5.6.3';
-import {buildingBatches} from './building-batches.js?v=5.6.3';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.3';
-import {renderBudget,motionScale} from './render-budget.js?v=5.6.3';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.3';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.3';
-import {paintLayers} from './terrain-paint.js?v=5.6.3';
-import { coasters, removeKit } from './structures.js?v=5.6.3';
-import { profile } from './profiles.js?v=5.6.3';
-import { projectRoutes } from './rides.js?v=5.6.3';
-import {makeBridges} from './bridge-mesh.js?v=5.6.3';
-import {collectTrees} from './tree-placement.js?v=5.6.3';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.3';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.3';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.3';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.3';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.3';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.3';
+import {locator} from './explore.js?v=5.6.4';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.4';
+import {bridgeOffsets} from './infrastructure.js?v=5.6.4';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.4';
+import {regional} from './regional.js?v=5.6.4';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.4';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.4';
+import {roofColourOf,exg} from './roof-colour.js?v=5.6.4';
+import {buildingBatches} from './building-batches.js?v=5.6.4';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.4';
+import {renderBudget,motionScale} from './render-budget.js?v=5.6.4';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.4';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.4';
+import {paintLayers} from './terrain-paint.js?v=5.6.4';
+import { coasters, removeKit } from './structures.js?v=5.6.4';
+import { profile } from './profiles.js?v=5.6.4';
+import { projectRoutes } from './rides.js?v=5.6.4';
+import {makeBridges} from './bridge-mesh.js?v=5.6.4';
+import {collectTrees} from './tree-placement.js?v=5.6.4';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.4';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.4';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.4';
+import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.4';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.4';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.4';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -33,8 +33,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.6.3';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.3';
+import * as TC from './terrain-core.js?v=5.6.4';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.4';
 
 export function createViewer() {
   return (() => {
@@ -1708,17 +1708,18 @@ export function createViewer() {
     placeSun(); resize(); dirty = cameraDirty = true;
   }
   // While the model is apart, the mouse wheel drives Explode. Scrolling down narrows the gaps and then carries on back to
-  // the plan with its contours, from any camera angle; scrolling up on the way back opens it again. It never opens the
-  // view from the plan. Ctrl or Cmd + wheel, and trackpad pinch, still zoom.
+  // the plan with its contours, from any camera angle. With Contours on, scrolling up on the plan, or on the
+  // way back to it, opens the model again. Without Contours the wheel zooms as usual. Ctrl or Cmd + wheel, and trackpad
+  // pinch, always zoom.
   let wheelHeld = 0, thenContours = false;
   el.addEventListener('wheel', e => {
     if (!M || e.ctrlKey || e.metaKey) return;
-    const now = performance.now(), going = stackCam && !opened;
-    if (!opened && !going && now - wheelHeld > 250) return;            // on the plan the wheel zooms, once the scroll that closed the model has run out
+    const now = performance.now(), going = stackCam && !opened, ready = !opened && stackMode === 'contours' && !!M.stack;
+    if (!opened && !going && !ready && now - wheelHeld > 250) return;            // on the plan the wheel zooms, once the scroll that closed the model has run out
     e.preventDefault(); e.stopPropagation(); wheelHeld = now;
     if (!e.deltaY) return;
-    if (going) { if (e.deltaY < 0 && stackMode === 'contours') setStack('contours', true); return; }
-    if (!opened) return;
+    if (!opened) { if (e.deltaY < 0 && ready) setStack('contours', true); return; }
+    if (e.deltaY < 0 && P < 0.9) return;                               // the rest of the scroll that opened it does not also widen the gaps
     letGo(); explode = clamp01(explode - e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012));
     if (e.deltaY > 0 && explode < 0.06) {
       explode = 0; thenContours = stackMode === 'layers';
@@ -2493,7 +2494,13 @@ export function createViewer() {
     clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
   };
   const needs = id => { if (!$(id).classList.contains('dim')) return false; status($(id).title, 2600); return true; };
-  $('stackBtn').onclick = () => { if (!needs('stackBtn')) stackMode === 'contours' ? setStack(null, false) : setStack('contours', opened); };
+  let wheelHint = matchMedia('(hover: hover)').matches;                // once a visit: the wheel changes its job while Contours is on
+  $('stackBtn').onclick = () => {
+    if (needs('stackBtn')) return;
+    if (stackMode === 'contours') return setStack(null, false);
+    setStack('contours', opened);
+    if (wheelHint && stackMode === 'contours' && !opened) { wheelHint = false; status('Scroll up to explode · Ctrl + scroll to zoom', 3600); }
+  };
   $('explodeBtn').onclick = () => { if (!needs('explodeBtn')) setStack(opened && stackMode === 'layers' ? null : stackMode, !opened); };
   $('slopeKey').innerHTML = 'Slope, degrees ' + SLOPE_CLASSES.map(([top, c], i) => `<span><i style="background:rgb(${c})"></i>${i ? SLOPE_CLASSES[i - 1][0] : 0}${top > 90 ? '+' : '–' + top}</span>`).join('')
     + '<br>Curvature <span><i style="background:rgb(40,92,168)"></i>hollow</span><span><i style="background:rgb(196,52,40)"></i>crest</span>';
@@ -2616,8 +2623,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.6.3'),
-        import('./share-view.js?v=5.6.3'),
+        import('./export-model.js?v=5.6.4'),
+        import('./share-view.js?v=5.6.4'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.6.4 — Scroll to explode
+
+- With **Plan and Contours on, scrolling up explodes** the model and scrolling down brings it back, as often as you like. One scroll opens it to its normal gap; scrolling again widens it.
+- While Contours is on, zoom the plan with Ctrl or Cmd + scroll, a trackpad pinch, or the + and − buttons. A short note says so the first time. With Contours off the wheel zooms as before.
+
 ## v5.6.3 — Scroll back to the plan
 
 - **Scroll down to close**: while a model is apart, scrolling down narrows the gaps and then carries on into one smooth return to the plan with its contours, whatever angle the camera is at. Scrolling up on the way back opens it again. From Layer stack it also ends on the plan with contours.
