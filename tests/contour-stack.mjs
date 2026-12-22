@@ -100,3 +100,18 @@ test('sheet UVs match the terrain mesh convention, and grid UV sets interpolate'
   const grid = new Float32Array(18); for (let k = 0; k < 9; k++) { grid[2 * k] = k % 3; grid[2 * k + 1] = Math.floor(k / 3); }
   assert.deepEqual([...sampleGridUV(new Float32Array([5, 0, -5]), g, grid)], [1.5, 0.5]);
 });
+
+import {sheetNormals} from '../contour-stack.js';
+test('sheet tops take the terrain slope, pointing up once the back face is turned round', () => {
+  const n = 41, z = new Float32Array(n * n); for (let k = 0; k < n * n; k++) z[k] = (k % n) * 1;       // rises 1 in 2 to the east
+  const g = {z, nx: n, ny: n, cell: 2, zmin: 0, zmax: 40}, b = contourBands(g, {interval: 10}).bands[1], N = sheetNormals(b.pos, g);
+  let tops = 0;
+  for (let t = 0; t < b.pos.length; t += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = b.pos.slice(t, t + 9);
+    const face = [(by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)];
+    if (Math.hypot(...face) < 1e-3) continue;
+    assert.ok(face[0] * N[t] + face[1] * N[t + 1] + face[2] * N[t + 2] > 0, 'normal on the front side');
+    if (ay === by && ay === cy) { tops++; const s = Math.sign(N[t + 1]); assert.ok(Math.abs(N[t] * s + 0.4472) < 1e-3 && Math.abs(N[t + 1] * s - 0.8944) < 1e-3); }
+  }
+  assert.ok(tops > 50);
+});

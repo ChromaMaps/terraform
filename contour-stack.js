@@ -158,3 +158,26 @@ export function sampleGridUV(pos, g, grid) {
   }
   return out;
 }
+
+// Normals for a sheet's triangles, so a sheet is lit like the terrain it was cut from: flat tops take the terrain's
+// own slope at each corner, riser walls their facing. Each normal points to its triangle's front face, because
+// double-sided materials turn it round for the back.
+export function sheetNormals(pos, g) {
+  const { z, nx, ny, cell } = g, cx = (nx - 1) / 2, cz = (ny - 1) / 2, out = new Float32Array(pos.length);
+  const at = (i, j, h) => { const v = z[Math.max(0, Math.min(ny - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))]; return v === v ? v : h; };
+  for (let t = 0; t < pos.length; t += 9) {
+    if (pos[t + 1] === pos[t + 4] && pos[t + 1] === pos[t + 7]) {
+      const up = (pos[t + 5] - pos[t + 2]) * (pos[t + 6] - pos[t]) - (pos[t + 3] - pos[t]) * (pos[t + 8] - pos[t + 2]) >= 0 ? 1 : -1;
+      for (let v = t; v < t + 9; v += 3) {
+        const i = Math.round(pos[v] / cell + cx), j = Math.round(pos[v + 2] / cell + cz), h = at(i, j, 0);
+        const dx = (at(i + 1, j, h) - at(i - 1, j, h)) / (2 * cell), dz = (at(i, j + 1, h) - at(i, j - 1, h)) / (2 * cell), l = up / Math.hypot(dx, 1, dz);
+        out[v] = -dx * l; out[v + 1] = l; out[v + 2] = -dz * l;
+      }
+    } else {
+      const ax = pos[t + 3] - pos[t], ay = pos[t + 4] - pos[t + 1], az = pos[t + 5] - pos[t + 2], bx = pos[t + 6] - pos[t], by = pos[t + 7] - pos[t + 1], bz = pos[t + 8] - pos[t + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, w = ax * by - ay * bx, l = Math.hypot(x, y, w) || 1;
+      for (let v = t; v < t + 9; v += 3) { out[v] = x / l; out[v + 1] = y / l; out[v + 2] = w / l; }
+    }
+  }
+  return out;
+}

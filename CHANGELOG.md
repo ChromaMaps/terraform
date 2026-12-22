@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.4.0 — Contours on the plan, then Explode
+
+- **Contours** now draws contour lines on the plan (light lines on Imagery and Realistic); hover gives the elevation range. The wheel still zooms.
+- New **Explode** button pulls the contour sheets apart and puts them back, returning to the contour plan. Layer stack still opens in one click, and Explode closes it. The wheel changes the gap only while apart. Pressing Plan while apart also closes smoothly.
+- Smoother motion: sheets are built and sent to the graphics card when Contours is pressed, not as the motion starts; full resolution is kept throughout (it dropped to 0.8x while moving, then snapped sharp); camera and gap share one speed with an eased start; sheet shadows grow as the sheets part instead of popping in at the end; sheets are lit with the terrain's own slopes (`sheetNormals()`), so the swap from terrain does not show.
+- The hand-over lens is narrower (2 degrees) and exactly overhead; Realistic haze matches the plan; closing after a pan glides back instead of jumping; the layer stack is centred in the view.
+
 ## v5.3.6 — Roads and buildings sooner
 
 - **OpenStreetMap roads, rail, land use and water show as soon as their tiles arrive**, before Alberta and BC hydrography, cutlines and pipelines; the full set replaces them when it comes. `linesAndWater()` takes `onEarly` and reports `stats.timing` per source.

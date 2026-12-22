@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=5.3.6">
+<link rel="stylesheet" href="./styles.css?v=5.4.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -229,9 +229,11 @@
     <button type="button" data-view="axo" title="Axonometric">Axo</button>
     <button type="button" data-view="plan" title="Plan, north up">Plan</button>
   </div>
-  <button type="button" id="stackBtn" class="gb dim" data-tip="Take the model apart into contour sheets. Scroll to pull them apart." title="Switch to Plan view to take the model apart">
+  <button type="button" id="stackBtn" class="gb dim" data-tip="Contour lines on the plan. Then press Explode to pull them apart." title="Switch to Plan view for contours">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 15.5l7 2.5 7-2.5-7-2.5z M5 10.5l5 1.8 5-1.8-5-1.8z M7 5.5l3 1.1 3-1.1-3-1.1z"/></svg><span class="t">Contours</span></button>
-  <button type="button" id="layerStackBtn" class="gb dim" data-tip="Take the model apart into map layers: imagery, hillshade, slope, curvature, infrastructure. Scroll to pull them apart." title="Switch to Plan view to take the model apart">
+  <button type="button" id="explodeBtn" class="gb dim" data-tip="Pull the sheets apart, or put them back together. Scroll to change the gap." title="Turn on Contours first">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7V2 M7.5 4.2L10 1.8l2.5 2.4 M10 13v5 M7.5 15.8l2.5 2.4 2.5-2.4 M3 10h14"/></svg><span class="t">Explode</span></button>
+  <button type="button" id="layerStackBtn" class="gb dim" data-tip="Take the model apart into map layers: imagery, hillshade, slope, curvature, infrastructure. Scroll to pull them apart." title="Switch to Plan view for the layer stack">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 15l7.5 3 7.5-3-7.5-3z M2.5 9.5l7.5 3 7.5-3-7.5-3z M2.5 4l7.5 3 7.5-3-7.5-3z"/></svg><span class="t">Layer stack</span></button>
   <button type="button" id="layersBtn" class="gb" aria-label="Layers" aria-expanded="false" aria-controls="layersPnl" title="Layers">
     <svg viewBox="0 0 20 20"><path d="M10 2l8 4-8 4-8-4z M2 10l8 4 8-4 M2 14l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Layers</span></button>
@@ -281,4 +283,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=5.3.6"></script>
+<script type="module" src="./app.js?v=5.4.0"></script>
