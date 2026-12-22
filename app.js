@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.5.0';
-import * as TC from './terrain-core.js?v=5.5.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.5.0';
-import { bindPipes } from './map-tools.js?v=5.5.0';
-import { createViewer } from './viewer3d.js?v=5.5.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.5.0';
+import {regional,regionPlan} from './regional.js?v=5.5.1';
+import * as TC from './terrain-core.js?v=5.5.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks } from './app-shared.js?v=5.5.1';
+import { bindPipes } from './map-tools.js?v=5.5.1';
+import { createViewer } from './viewer3d.js?v=5.5.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.5.1';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.5.0';
+import { ChunkedSource } from './chunked-source.js?v=5.5.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };

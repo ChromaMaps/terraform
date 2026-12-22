@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.5.1 — Clean rims
+
+- Fixed dark flecks along the rims of exploded contour sheets. The printed contour lines, though faded out, still wrote depth and cut a hairline slot through which the shaded sheet below showed.
+
 ## v5.5.0 — Solid card model
 
 - Contour sheets are now **solid sheets of card**: each is all the ground at or above its contour and runs on under the ones above, with thickness and pale cut edges. Before, they were thin rings with the background showing through.
