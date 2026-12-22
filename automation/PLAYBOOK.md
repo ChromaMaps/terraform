@@ -48,7 +48,14 @@ Follow `task`. Open data only, with its licence in `docs/data-sources.md`. Large
 2. If a core file changed (anything outside `landmarks/packs`, `automation`, `docs` and `tests`): raise the patch version everywhere (`VERSION` in `app-shared.js` and `terrain-core.js`, and every `?v=`) and add a short changelog entry. Packs alone need neither.
 3. Commit, then `git push -f origin HEAD:claude/auto`.
 4. Wait in one command for the Health check on that commit, for up to 12 minutes, checking once a minute with `gh run list -R ChromaMaps/terraform -b claude/auto -w "Health check" -L 1`.
-5. Passed: `git fetch origin main`, rebase if it moved, run the offline tests again if so, and `git push origin HEAD:main` (never forced). Failed: read the last comment on the "Health log" issue, fix once, push again. Failed twice: do not touch main; from a clean `main`, record `try` with the reason and push only `automation/queue.json`.
+5. Passed: `git fetch origin main`, rebase if it moved, run the offline tests again if so, and `git push origin HEAD:main` (never forced). Failed: read the log (below), fix once, push again. Failed twice: do not touch main; from a clean `main`, record `try` with the reason and push only `automation/queue.json`.
+
+Reading the health log (`gh issue` does not work in these sessions; `gh api` does):
+
+    n=$(gh api 'repos/ChromaMaps/terraform/issues?state=open' -q '.[]|select(.title=="Health log")|.number')
+    gh api "repos/ChromaMaps/terraform/issues/$n/comments?per_page=100&since=$(date -d '-16 days' +%F)T00:00:00Z" -q '.[].body' | tail -c 7000
+
+Each comment starts with PASS or FAIL, then the branch and commit.
 
 ## Health run, every third day
 

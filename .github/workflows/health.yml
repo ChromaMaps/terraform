@@ -39,7 +39,7 @@ jobs:
           set +e
           fail=0
           if [ "$GITHUB_REF_NAME" = "claude/auto" ]; then
-            for id in $(git diff --name-only origin/main HEAD -- landmarks/packs | sed -n 's#landmarks/packs/\(.*\)\.js$#\1#p'); do
+            for id in $(git diff --name-only origin/main HEAD -- landmarks/packs | sed -n 's#landmarks/packs/\(..-.*\)\.js.*$#\1#p' | sort -u); do
               python tools/health.py --pack "$id" | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
             done
             if ! git diff --quiet origin/main HEAD -- '*.js' ':!landmarks/packs'; then python tools/health.py | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; fi
