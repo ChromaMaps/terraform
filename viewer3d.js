@@ -1,28 +1,28 @@
-import {locator} from './explore.js?v=5.6.2';
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.2';
-import {bridgeOffsets} from './infrastructure.js?v=5.6.2';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.2';
-import {regional} from './regional.js?v=5.6.2';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.2';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.2';
-import {roofColourOf,exg} from './roof-colour.js?v=5.6.2';
-import {buildingBatches} from './building-batches.js?v=5.6.2';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.2';
-import {renderBudget,motionScale} from './render-budget.js?v=5.6.2';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.2';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.2';
-import {paintLayers} from './terrain-paint.js?v=5.6.2';
-import { coasters, removeKit } from './structures.js?v=5.6.2';
-import { profile } from './profiles.js?v=5.6.2';
-import { projectRoutes } from './rides.js?v=5.6.2';
-import {makeBridges} from './bridge-mesh.js?v=5.6.2';
-import {collectTrees} from './tree-placement.js?v=5.6.2';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.2';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.2';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.2';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.2';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.2';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.2';
+import {locator} from './explore.js?v=5.6.3';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.6.3';
+import {bridgeOffsets} from './infrastructure.js?v=5.6.3';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.6.3';
+import {regional} from './regional.js?v=5.6.3';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.6.3';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.6.3';
+import {roofColourOf,exg} from './roof-colour.js?v=5.6.3';
+import {buildingBatches} from './building-batches.js?v=5.6.3';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.6.3';
+import {renderBudget,motionScale} from './render-budget.js?v=5.6.3';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.6.3';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.6.3';
+import {paintLayers} from './terrain-paint.js?v=5.6.3';
+import { coasters, removeKit } from './structures.js?v=5.6.3';
+import { profile } from './profiles.js?v=5.6.3';
+import { projectRoutes } from './rides.js?v=5.6.3';
+import {makeBridges} from './bridge-mesh.js?v=5.6.3';
+import {collectTrees} from './tree-placement.js?v=5.6.3';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.6.3';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.6.3';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.6.3';
+import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.6.3';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.6.3';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.6.3';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -33,8 +33,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.6.2';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.2';
+import * as TC from './terrain-core.js?v=5.6.3';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.6.3';
 
 export function createViewer() {
   return (() => {
@@ -1553,7 +1553,7 @@ export function createViewer() {
     else {
       lineA = toward(lineA, lineTo, dt / 0.25);
       for (let n = 0; n < 4; n++) {
-        if (!opened || cover >= 0.5) [P, vP] = spring(P, vP, want, SPEED, dt / 4, DAMP);   // the sheets cover the terrain before they stir
+        if (!opened || cover >= 0.5) [P, vP] = spring(P, vP, want, opened ? SPEED : 4.6, dt / 4, opened ? DAMP : 0.9);   // the sheets cover the terrain before they stir
         [X, vX] = spring(X, vX, explode, 11, dt / 4);
       }
     }
@@ -1566,7 +1566,7 @@ export function createViewer() {
     placeStack(); tiltCamera();
     if (!opened && P === 0 && stackCam) toPlanCamera();
     const settled = !moved && !gapping && cover === coverTo && lineA === lineTo;
-    if (settled && !stackMode) { finishStack(); return; }
+    if (settled && !stackMode) { finishStack(); if (thenContours) { thenContours = false; setStack('contours', false); } return; }
     if (!settled) animFrame = requestAnimationFrame(tickStack);
     else dirty = true;
   }
@@ -1679,7 +1679,7 @@ export function createViewer() {
     if (!tilt || cam !== persp) return;
     if (opened && P === 1 && !vP && X === explode && tilt.done) return;
     if (tilt.auto && opened) tilt.to = fitPose(X);
-    const f = smooth(P / 0.68), { from, to } = tilt;
+    const f = smooth(P / (tilt.span || 0.68)), { from, to } = tilt;
     let da = to.a - from.a; da = Math.atan2(Math.sin(da), Math.cos(da));
     const a = from.a + da * f, e = from.e + (to.e - from.e) * f, half = from.half + (to.half - from.half) * f;
     const fov = FOV0 + (APART - FOV0) * f, d = half / Math.tan(fov * Math.PI / 360), t = ctl.target.lerpVectors(from.at, to.at, f);
@@ -1707,12 +1707,23 @@ export function createViewer() {
     cam = ortho; ctl = ctlO; ctlP.enabled = true; ctlO.enabled = true;
     placeSun(); resize(); dirty = cameraDirty = true;
   }
-  // While the model is apart, the mouse wheel drives Explode (it stops at 0 and 100 %; it never opens or closes a view).
-  // Ctrl or Cmd + wheel, and trackpad pinch, still zoom.
+  // While the model is apart, the mouse wheel drives Explode. Scrolling down narrows the gaps and then carries on back to
+  // the plan with its contours, from any camera angle; scrolling up on the way back opens it again. It never opens the
+  // view from the plan. Ctrl or Cmd + wheel, and trackpad pinch, still zoom.
+  let wheelHeld = 0, thenContours = false;
   el.addEventListener('wheel', e => {
-    if (!M || !opened || e.ctrlKey || e.metaKey) return;
-    e.preventDefault(); e.stopPropagation();
+    if (!M || e.ctrlKey || e.metaKey) return;
+    const now = performance.now(), going = stackCam && !opened;
+    if (!opened && !going && now - wheelHeld > 250) return;            // on the plan the wheel zooms, once the scroll that closed the model has run out
+    e.preventDefault(); e.stopPropagation(); wheelHeld = now;
+    if (!e.deltaY) return;
+    if (going) { if (e.deltaY < 0 && stackMode === 'contours') setStack('contours', true); return; }
+    if (!opened) return;
     letGo(); explode = clamp01(explode - e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012));
+    if (e.deltaY > 0 && explode < 0.06) {
+      explode = 0; thenContours = stackMode === 'layers';
+      setStack(thenContours ? null : stackMode, false);
+    }
     $('explode').value = Math.round(explode * 100); animateStack();
   }, { capture: true, passive: false });
 
@@ -1786,7 +1797,7 @@ export function createViewer() {
   // mode: 'contours', 'layers' or null (none). open: apart or together. Plan view only.
   function setStack(mode, open) {
     if (!M || (mode && view !== 'plan')) mode = null;
-    const was = stackMode;
+    const was = stackMode; if (mode) thenContours = false;
     stackMode = mode; opened = !!mode && open;
     if (mode && (mode !== was || !M.stack)) {
       buildStack();
@@ -1798,6 +1809,7 @@ export function createViewer() {
     if (!opened && stackCam) {
       // Once the person has moved the camera, go back from where it is; otherwise the same path runs backwards.
       if (!tilt || (tilt.done && tilt.last.distanceToSquared(persp.position) > 1e-6)) tilt = { from: { a: 0, e: OVER, half: planHalf, at: planAt.clone() }, to: { ...sphereOf(persp, ctlP.target), at: ctlP.target.clone() }, last: new THREE.Vector3() };
+      if (P > 0.98) tilt.span = 1;                                     // on the way back the camera turns through the whole motion, not its last part
       tilt.done = false;
       ctlP.enabled = false;
     }
@@ -2604,8 +2616,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.6.2'),
-        import('./share-view.js?v=5.6.2'),
+        import('./export-model.js?v=5.6.3'),
+        import('./share-view.js?v=5.6.3'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

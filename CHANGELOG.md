@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.6.3 — Scroll back to the plan
+
+- **Scroll down to close**: while a model is apart, scrolling down narrows the gaps and then carries on into one smooth return to the plan with its contours, whatever angle the camera is at. Scrolling up on the way back opens it again. From Layer stack it also ends on the plan with contours.
+- The way back is slower and more even: the camera turns through the whole motion rather than its last part.
+- The rest of the scroll that closed the model no longer zooms the plan.
+
 ## v5.6.2 — Open gaps, and the spring on every computer
 
 - **Explode now always animates.** It used to jump straight to the end where the system asks for reduced motion (Windows: Animation effects off). "Animate Explode" under More turns the motion off; the choice is remembered.
