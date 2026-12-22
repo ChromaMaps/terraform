@@ -1,16 +1,16 @@
-# Explore a neighbourhood
+# Load a neighbourhood in a large model
 
-[Try downtown Edmonton](https://chromamaps.github.io/terraform/dev.html?release=5.1.1&explore=1#53.54592,-113.4968,640,640,rect) or search on **Map** and select **Explore**. This opens a 6 km region. From **3D**, Explore keeps your current model. For a small site, select **Explore nearby** to open the wider region.
+Models over 5 km on either axis start with regional terrain. [Try central Edmonton](https://chromamaps.github.io/terraform/dev.html#53.54592,-113.4968,6000,6000,rect).
 
-1. The square on the mini map shows the detailed area. The dot marks the centre of your view.
-2. Tap the mini map or right-drag the scene to move. On a touchscreen, pan with two fingers. Zoom freely. Buildings and roofs stay in place.
-3. Select **Load here** to move the detailed area. A dashed square marks the requested area. Click a building to see available names, addresses and heights.
-4. Switch to **3D** to hide Explore. **Overview** releases the detailed area. **Map** returns to your original frame.
+1. Build the model, then select **Zoom to city** for the first detailed neighbourhood.
+2. Right-drag to move. On a touchscreen, pan with two fingers. Zoom freely. Buildings and roofs stay in place.
+3. Away from the loaded area, **Load here** appears. Select it to move the detailed area. Click a building to see available names, addresses and heights.
+4. **Overview** releases the detailed area. **Map** returns to your frame.
 
 ## How it works
 
-1. Explore opens a single 1,536 m square of detail. A regular 3D build over 5 km on either axis starts with regional terrain. Select **Zoom to city** for the first neighbourhood. Pan, zoom and arrow movements leave the selection unchanged, including at the edge of the region.
-2. **Load here** snaps to a 512 m grid and keeps the square within the terrain where possible. To go farther, search for another place in Explore. A 180 ms delay combines rapid requests. Only one neighbourhood request runs at once. Superseded requests cannot install their results.
+1. One 1,536 m square of detail is loaded at a time. Panning and zooming leave the selection unchanged, including at the edge of the region.
+2. **Load here** snaps to a 512 m grid and keeps the square within the terrain where possible. To go farther, build a model of another place. A 180 ms delay combines rapid requests. Only one neighbourhood request runs at once. Superseded requests cannot install their results.
 3. The worker uses a 4 m working grid for placement and masking. It samples the finer local terrain where available and otherwise interpolates the original regional triangles. It reads nearby building records, roads and water masks, plus the Edmonton relative surface where available. Up to two eligible neighbourhoods are cached in worker memory per regional grid. No city packets are saved to the recent-site store.
 4. The viewer estimates vegetation from surface or imagery and uses mapped city trees where available. It translates local positions into the regional grid, releases the old objects and installs one neighbourhood. Hiding both layers, switching to Map or returning to overview clears the active objects.
 

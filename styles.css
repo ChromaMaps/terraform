@@ -133,9 +133,11 @@
   #info3d { margin-top:6px; padding:9px 13px; border-radius:16px; max-height:calc(100vh - 220px); overflow:auto;
             background:var(--card); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid #fff; box-shadow:0 18px 40px -22px rgba(29,42,49,.4); color:var(--haze); font-size:12px; line-height:1.55; }
   #info3d b { color:var(--ink); font-weight:500; }
-  #compass { position:fixed; z-index:24; top:calc(80px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); width:52px; height:52px; border-radius:50%;
-             background:var(--card); border:1px solid #fff; box-shadow:0 18px 40px -22px rgba(29,42,49,.4); display:grid; place-items:center; }
-  #compass svg { width:40px; height:40px; transition:transform .05s linear; }
+  #compass { position:fixed; z-index:24; top:calc(80px + env(safe-area-inset-top)); right:calc(14px + env(safe-area-inset-right)); box-sizing:border-box; width:50px; height:50px; border-radius:50%;
+             background:#102832ee; border:1px solid #ffffff50; box-shadow:0 4px 18px #09212d38; display:grid; place-items:center; }
+  #compass svg { width:48px; height:48px; transition:transform .05s linear; }
+  #compass text { font:700 9.5px/1 var(--sans); fill:#fff; }
+  #compass .ticks { stroke:#ffffff70; stroke-width:1.5; stroke-linecap:round; }
   #imgNote { position:fixed; z-index:25; left:50%; transform:translateX(-50%); bottom:calc(122px + env(safe-area-inset-bottom)); padding:6px 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font-size:12px; color:var(--ink); }
   body.mode3d #framePnl, body.mode3d #buildPnl { display:none !important; }
   body:not(.mode3d) #cmpBar, body:not(.mode3d) #layersPnl { display:none !important; }
@@ -333,22 +335,17 @@ body:not(.mode3d) #rideKey {display:none}
 #layersPnl.regional .lsub :is(.opt:has([data-for="fitBld"],[data-for="surface1m"],#footprints),#fileStatus,#clearFootprints) {display:none}
 @media(max-width:480px) {#infoBox:has(#cityTools:not([hidden])) {max-width:calc(100vw - 92px)} #cityZoom {padding:0 8px}}
 
-/* Exploration controls use the same colours as the display and camera dock. */
-body:not(.mode3d) #explorePad, #explorePad[hidden], #fineRow[hidden] {display:none}
-#explorePad {
-  position:fixed;z-index:23;right:calc(14px + env(safe-area-inset-right));top:calc(146px + env(safe-area-inset-top));
-  display:grid;grid-template-columns:repeat(3,34px);gap:2px;padding:5px;border-radius:22px;
+/* North arrow and view buttons: one column in the colours of the display dock. */
+body:not(.mode3d) #navPad, #navPad[hidden], #fineRow[hidden] {display:none}
+#navPad {
+  position:fixed;z-index:23;right:calc(14px + env(safe-area-inset-right));top:calc(140px + env(safe-area-inset-top));
+  box-sizing:border-box;width:50px;display:grid;gap:2px;padding:5px;border-radius:25px;
   background:#102832ee;box-shadow:0 4px 18px #09212d38;border:1px solid #ffffff50;
 }
-#explorePad button {font:500 21px/1 system-ui;color:#edf9f6;border:0;border-radius:14px;background:transparent;cursor:pointer;height:34px;touch-action:manipulation}
-#explorePad button:first-child {grid-column:2}
-#explorePad button:nth-child(2) {grid-column:1}
-#explorePad button:nth-child(5) {grid-column:2}
-#explorePad button:nth-child(6) {grid-area:3/3}
-#explorePad button:nth-child(7) {grid-area:3/1}
-#explorePad button[data-scale] {background:#304851}
-#explorePad #home3d {color:#a4edda}
-#explorePad button:is(:hover,:focus-visible) {background:#a4edda;color:#102832}
+#navPad button {height:38px;padding:0;border:0;border-radius:19px;background:transparent;color:#edf9f6;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+#navPad svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#navPad #home3d {color:#a4edda}
+#navPad button:is(:hover,:focus-visible) {background:#a4edda;color:#102832}
 #fineRow {display:flex;align-items:center;gap:7px;padding:9px 0;font-weight:600}
 #fineRow small {margin-left:auto;color:#267969}
 #infoBtn,#cityZoom {height:36px;font-size:13px}
@@ -358,48 +355,22 @@ body:not(.mode3d) #explorePad, #explorePad[hidden], #fineRow[hidden] {display:no
 #bar3d {background:#102832f5;border:1px solid #ffffff45;box-shadow:0 6px 24px #09212d45}
 #bar3d .seg {background:#061a22}
 #bar3d button.on {background:#aff1dc}
-#bar3d button:focus-visible,#explorePad button:focus-visible {outline:2px solid #fff;outline-offset:1px}
+#bar3d button:focus-visible,#navPad button:focus-visible {outline:2px solid #fff;outline-offset:1px}
 @media (max-width:620px),(max-height:470px) {
-  #explorePad {grid-template-columns:40px;right:10px;padding:3px;top:140px}
-  #explorePad button[data-step] {display:none}
-  #explorePad button:nth-child(n) {grid-area:auto;height:38px}
-  #explorePad button[data-scale] {border-radius:18px}
+  #navPad,#compass {right:calc(10px + env(safe-area-inset-right))}
   #cityState:not(:empty) {max-width:calc(100vw - 112px)}
 }
-@media(max-height:370px) {#explorePad {display:none}}
+@media(max-height:370px) {#navPad {display:none}}
 @media(max-width:620px) {#infoBtn,#cityZoom {height:34px;padding:0 9px;font-size:12px}}
 
-/* Explore uses the current scene and a compact, north-up locator. */
-#modeSeg [data-mode=explore].on {background:#aff1dc;color:#123b34}
-#locator:not([hidden]) {margin-top:9px;width:204px;border-radius:18px;background:#102832f5;color:white;box-shadow:0 5px 20px #0b253336;border:1px solid #ffffff50;overflow:hidden}
-#infoBox:has(#infoBtn[aria-expanded=true]) #locator {display:none}
-#foldLocator {display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;width:100%;padding:7px 13px;background:none;border:0;cursor:pointer}
-#foldLocator span {font-size:16px;line-height:1}
-#locatorBody {padding:0 10px 10px}
-#locatorMap {position:relative}
-#miniMap {display:block;width:100%;height:auto;border-radius:10px;cursor:crosshair}
-#locatorMap b {position:absolute;right:5px;top:5px;color:#10362f;background:#ffffffed;border-radius:6px;padding:2px 5px;pointer-events:none;font:11px var(--mono)}
-#mapLegend,#exploreActions {display:flex;justify-content:space-between;align-items:center}
-#mapLegend {font-size:11px;margin:8px 1px;color:#e8f3f3}
-#mapLegend span:before {content:"";display:inline-block;width:8px;height:8px;border:2px solid #8be9cf;margin-right:5px;vertical-align:-1px}
-#mapLegend span+span:before {border-color:white;border-radius:50%;width:6px;height:6px}
-#loadHere,#cityHere {border:0;background:#aff1dc;color:#10382e;font-weight:600;border-radius:12px;padding:8px 12px;cursor:pointer}
+#cityHere {border:0;background:#aff1dc;color:#10382e;font-weight:600;border-radius:12px;padding:8px 12px;cursor:pointer}
 #cityHere {margin-left:5px}
-body.exploring #cityHere {display:none}
-#loadHere {width:100%}
-#loadHere:disabled {opacity:.6;cursor:default}
-#exploreHint {display:block;font-size:11.5px;line-height:1.3;color:#d2e2e5;margin:7px 2px 0}
-#locatorBody {max-height:calc(100dvh - 295px);overflow:auto}
 @media(max-width:650px) {
  #top .sp,#top .brand {display:none}
  #top .search {min-width:0;flex:1}
  #modeSeg button {padding:0 9px}
- #locator:not([hidden]) {width:174px}
- #miniMap {width:116px;margin:auto}
- #mapLegend {font-size:10px}
- #loadHere,#cityHere {padding:7px 8px;font-size:12px}
+ #cityHere {padding:7px 8px;font-size:12px}
  #cityHere {margin-left:2px}
- #locator {max-width:calc(100vw - 120px)}
 }
 
 /* 3D model build progress: a small card above the 3D bar; the model stays visible and usable */

@@ -70,7 +70,7 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 
 **v2.2.0** makes neighbourhood changes manual. Pan to a new location and choose **Load here**. The renderer reuses unchanged geometry and shadows, and temporarily reduces resolution during slow movement. [Performance checks](docs/performance.md)
 
-**v2.1.0** adds [Explore in Edmonton](https://chromamaps.github.io/terraform/dev.html?release=5.1.1&explore=1#53.54592,-113.4968,640,640,rect). Tap the mini map to move, then select **Load here** to replace the detailed neighbourhood. Zooming keeps the same buildings and roofs. [Explore guide](docs/city-streaming.md)
+**v2.1.0** added an Explore mode with a mini map (removed in v5.7.0). In models over 5 km, use **Zoom to city** and **Load here** instead. [Guide](docs/city-streaming.md)
 
 **v2.0.0** adds [regional exploration](docs/city-streaming.md). Build [Edmonton](https://chromamaps.github.io/terraform/dev.html?release=5.1.1#53.54592,-113.4968,6000,6000,rect) or [Paris](https://chromamaps.github.io/terraform/dev.html?release=5.1.1#48.85826,2.29450,5200,5200,rect), then choose **Zoom to city**. [Midtown Manhattan](https://chromamaps.github.io/terraform/dev.html?release=5.1.1#40.7484,-73.9857,6000,6000,rect) adds NYC municipal gap filling.
 

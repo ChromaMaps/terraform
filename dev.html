@@ -11,7 +11,7 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="./styles.css?v=5.6.4">
+<link rel="stylesheet" href="./styles.css?v=5.7.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
@@ -30,7 +30,6 @@
   <div class="seg" id="modeSeg" role="group" aria-label="Viewer mode">
     <button type="button" data-mode="map" class="on">Map</button>
     <button type="button" data-mode="3d" disabled title="Build a model first">3D</button>
-    <button type="button" data-mode="explore" title="Explore around the selected place">Explore</button>
   </div>
 </header>
 
@@ -111,26 +110,19 @@
   <small id="trackNote">Plan overlay · Heights unknown · Dashes mark tunnels</small>
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </div>
-<div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><span id="cityTools" hidden><button type="button" id="cityZoom">Zoom to city</button><button type="button" id="cityHere" hidden>Load here</button><span id="cityState" role="status"></span></span><section id="locator" hidden aria-label="Explore neighbourhoods">
-  <button id="foldLocator" aria-expanded="true" aria-controls="locatorBody">Explore <span aria-hidden="true">−</span></button>
-  <div id="locatorBody">
-    <div id="locatorMap"><canvas id="miniMap" width="360" height="360" aria-label="North-up map. Click to pan or use the direction buttons."></canvas><b>N ↑</b></div>
-    <div id="mapLegend"><span>Loaded area</span><span>View centre</span></div>
-    <div id="exploreActions"><button type="button" id="loadHere">Load here</button></div>
-    <small id="exploreHint">Pan or click the map, then load here.</small>
-  </div>
-</section><div id="info3d" class="hidden"></div></div>
-<nav id="explorePad" hidden aria-label="Explore the model">
-  <button data-step="0,-1" aria-label="North" title="Move north">↑</button>
-  <button data-step="-1,0" aria-label="West" title="Move west">←</button>
-  <button id="home3d" aria-label="Fit model" title="Fit model">⌂</button>
-  <button data-step="1,0" aria-label="East" title="Move east">→</button>
-  <button data-step="0,1" aria-label="South" title="Move south">↓</button>
-  <button data-scale="1.5" aria-label="Zoom in" title="Zoom in">+</button>
-  <button data-scale="0.66666667" aria-label="Zoom out" title="Zoom out">−</button>
+<div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><span id="cityTools" hidden><button type="button" id="cityZoom">Zoom to city</button><button type="button" id="cityHere" hidden>Load here</button><span id="cityState" role="status"></span></span><div id="info3d" class="hidden"></div></div>
+<nav id="navPad" hidden aria-label="Move the view">
+  <button id="home3d" aria-label="Fit model" title="Fit model"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 9.5 10 4l6.5 5.5M5.5 8.5V16h9V8.5"/></svg></button>
+  <button data-scale="1.5" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg></button>
+  <button data-scale="0.66666667" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11"/></svg></button>
 </nav>
 <div id="compass" class="hidden" title="North">
-  <svg viewBox="0 0 40 40" aria-label="North arrow"><path d="M20 4 L26 22 L20 19 L14 22 Z" fill="#e0a43a"/><path d="M20 36 L26 22 L20 25 L14 22 Z" fill="#b8c2c6"/><text x="20" y="13.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1d2a31" font-family="system-ui">N</text></svg>
+  <svg viewBox="0 0 48 48" role="img" aria-label="North arrow">
+    <path class="ticks" d="M42.5 24h-3.4M5.5 24h3.4"/>
+    <text x="24" y="12.4" text-anchor="middle">N</text>
+    <path d="M24 14.6 16.8 27H24z" fill="#ffc56b"/><path d="M24 14.6 31.2 27H24z" fill="#e0922f"/>
+    <path d="M24 41 16.8 27H24z" fill="#e4eef0"/><path d="M24 41 31.2 27H24z" fill="#a3b7be"/>
+  </svg>
 </div>
 <div id="imgNote" class="hidden" role="status"></div>
 <div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
@@ -284,4 +276,4 @@
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=5.6.4"></script>
+<script type="module" src="./app.js?v=5.7.0"></script>

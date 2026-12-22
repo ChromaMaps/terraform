@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.7.0 — Explore removed, new north arrow
+
+- **Explore mode is gone**: its button, mini map panel and code. Old links with `explore=1` open the map at the same place. Models over 5 km keep Zoom to city, Load here and Overview.
+- **View buttons** are one slim column on every screen: fit, zoom in, zoom out. The four move arrows are gone; right-drag, or drag with two fingers, to move.
+- **New north arrow**: a two-tone needle with N at its tip on a dark disc that matches the other controls.
+
 ## v5.6.4 — Scroll to explode
 
 - With **Plan and Contours on, scrolling up explodes** the model and scrolling down brings it back, as often as you like. One scroll opens it to its normal gap; scrolling again widens it.

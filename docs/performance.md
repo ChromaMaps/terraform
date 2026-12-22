@@ -5,7 +5,7 @@
 Build a model, orbit it for several seconds, and open **… → Performance**. **Save diagnostics** downloads a local JSON file. Terraform sends no report. The file omits location, search history, feature names, stack traces and raw error text.
 
 - **Terrain** runs from the build command to placement of the final elevation grid. Imagery, trees and city features can finish later.
-- **Layers** measures time from the same build command to the first installed map layers. In Explore this is the regional overview. Detailed neighbourhoods, trees and imagery can finish later.
+- **Layers** measures time from the same build command to the first installed map layers. In models over 5 km this is the regional overview. Detailed neighbourhoods, trees and imagery can finish later.
 - **Terrain buffers** counts the typed array storage for the primary terrain mesh, including walls, overview and movement indices. Shared buffers count once. The figure excludes textures, buildings, comparison meshes, the worker and driver allocations.
 - **Orbit p95** uses the 95th percentile of the most recent 120 consecutive moving frame intervals since the last build. Lower is better. Idle gaps are excluded. A dash indicates no sample. Use at least 60 samples for device comparisons.
 - **Triangles and draws** describe the most recently rendered frame. The JSON field `lastOrbit` records building counts during movement in dense scenes. The figures can differ because full detail returns at rest.

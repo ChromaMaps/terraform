@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.6.4';
-import * as TC from './terrain-core.js?v=5.6.4';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.6.4';
-import { bindPipes } from './map-tools.js?v=5.6.4';
-import { createViewer } from './viewer3d.js?v=5.6.4';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.6.4';
+import {regional,regionPlan} from './regional.js?v=5.7.0';
+import * as TC from './terrain-core.js?v=5.7.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.7.0';
+import { bindPipes } from './map-tools.js?v=5.7.0';
+import { createViewer } from './viewer3d.js?v=5.7.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.7.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.6.4';
+import { ChunkedSource } from './chunked-source.js?v=5.7.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -264,7 +264,6 @@ function parseCoords(s) {
 }
 function goTo(lat, lon) {
   $('results').classList.add('hidden');
-  if(isExploring()) return exploreAt(lat,lon);
   if(document.body.classList.contains('mode3d')) setMode('map');
   setFrame({ lat, lon });
   fitFrame();
@@ -333,7 +332,6 @@ const matchPresets = q => {
 function jumpPreset([name, lat, lon, size]) {
   $('q').value = name;
   $('results').classList.add('hidden');
-  if (isExploring()) return exploreAt(lat, lon);
   setFrame({ lat, lon, width: size, height: size, shape: 'rect' });
   if (document.body.classList.contains('mode3d')) setMode('map');
   fitFrame();
@@ -408,7 +406,7 @@ $('q').addEventListener('keydown', async e => {
   const exact = SEARCH_PRESETS.find(([n]) => foldSearch(n) === f);
   if (exact) { jumpPreset(exact); return; }
   const c = parseCoords(q);
-  if (c) { goTo(c.lat, c.lon); if (!isExploring()) toast(`Frame moved to ${c.label}`); return; }
+  if (c) { goTo(c.lat, c.lon); toast(`Frame moved to ${c.label}`); return; }
   const hits = matchPresets(q);
   if (hits.length === 1) { jumpPreset(hits[0]); return; }
   await renderResults(q, true);
@@ -486,16 +484,9 @@ $('buildBtn').onclick = () => build();
 try { $('fastSrc').checked = localStorage.getItem('terraform.fastSource') !== '0'; } catch { $('fastSrc').checked = true; }
 $('fastSrc').onchange = () => { try { localStorage.setItem('terraform.fastSource', $('fastSrc').checked ? '1' : '0'); } catch {} };
 // keepView: rebuild from the 3D view (High detail) without the preview, keeping the camera.
-async function build({ maxCells: forceCells, keepView = false, explore=false, target=null } = {}) {
+async function build({ maxCells: forceCells, keepView = false, target=null } = {}) {
   if (building) return;
   const f = target || frame;
-  const exploreMode=explore || (keepView && isExploring());
-  const tab=document.querySelector('[data-mode=explore]');
-  tab.disabled=true;
-  if(explore) {
-    tab.textContent='Loading…';
-    if(V.model) V.status('Opening Explore…');
-  }
   V.diagnostics.record('build');
   building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
 
@@ -508,7 +499,7 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     const maxCells = forceCells || maxCellsFor();
     let previewShown = false;
     if (keepView) V.status('Building at High detail…');
-    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, surface:V.requestedSurface(), preview: !keepView && !explore, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
+    const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, surface:V.requestedSurface(), preview: !keepView, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
       if (building !== f) return;
       V.diagnostics.record('preview');
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
@@ -534,9 +525,8 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     setupCompare(g, f); setupHigh(g, maxCells);
     $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
-    setMode(exploreMode?'explore':'3d');
-    if (pendingView && !explore) { V.applyViewState(pendingView); pendingView = null; }
-    if(explore) $('cityZoom').click();
+    setMode('3d');
+    if (pendingView) { V.applyViewState(pendingView); pendingView = null; }
   } catch (err) {
     console.error(err);
     V.diagnostics.record('build failed');
@@ -547,7 +537,6 @@ async function build({ maxCells: forceCells, keepView = false, explore=false, ta
     stepUI(current, 'err', err.message || 'Something went wrong');
     toast('Build failed. Check your connection and try again.');
   } finally {
-    tab.textContent='Explore'; tab.disabled=false;
     building = false; $('buildBtn').disabled = false; $('hiBtn').disabled = false; }
 }
 
@@ -591,14 +580,6 @@ function setupCompare(g, f) {
 // ---------- 3D viewer ----------
 if ($('ver')) $('ver').textContent = `dev · v${VERSION}`;
 const V = createViewer();
-const isExploring=()=>document.body.classList.contains('exploring');
-function exploreAt(lat,lon) {
-  if(building) {toast('Please wait for the current model to finish.');return;}
-  // Exploration has its own extent. Keep the user's map selection intact.
-  const target=TC.makeFrame({lat,lon,width:6000,height:6000,shape:'rect'});
-  return build({explore:true,target});
-}
-hooks.exploreAt=exploreAt;
 $('focusSite').onclick=()=>{
   if (!V.model || building) return;
   const {lat,lon}=V.focusPoint();
@@ -663,17 +644,6 @@ for (const input of document.querySelectorAll('.lrow input')) {
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m !== 'map';
-  const explore=m==='explore';
-  if(!explore && isExploring()) {
-    const url=new URL(location.href);
-    url.searchParams.delete('explore');
-    if(url.href!==location.href) history.replaceState(history.state,'',url);
-  }
-  if(explore && (!V.model || !document.body.classList.contains('mode3d')) && !building)
-    return exploreAt(frame.lat,frame.lon);
-  document.body.classList.toggle('exploring',explore);
-  V.setExplore(explore);
-  if(explore) closePanels();
   document.body.classList.toggle('mode3d', is3d);
   document.querySelectorAll('#modeSeg button').forEach(b => {
     b.classList.toggle('on',b.dataset.mode===m);
@@ -689,7 +659,6 @@ function setMode(m) {
   }
   if (!is3d) { V.stopCity(); closePanels(); }
   if (is3d) V.wake(); else map.resize();
-  if(explore && !building && regional(V.model.g.frame) && !V.model.cityWanted) $('cityZoom').click();
 }
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
 addEventListener('keydown', e => {
@@ -741,5 +710,4 @@ for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb']]) 
 }
 
 let pendingView = decodeViewState(new URLSearchParams(location.search).get('v'));
-if(new URLSearchParams(location.search).get('explore')==='1') exploreAt(frame.lat,frame.lon);
-else if(pendingView) build();
+if(pendingView) build();
