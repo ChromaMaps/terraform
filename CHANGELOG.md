@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.6.0 — Explode reads as land
+
+- **Plateau and valley sites** no longer look like a stack of shelves. Where most sheets run out to the model's edge, the slots between them are closed by a wall just inside the edge, and the stack stands lower (about 0.3 of its width rather than 0.6). Lone peaks keep the open, taller stack.
+- Sheets are thicker compared with their gaps, and the shade in the slots is lighter.
+- **Smoother on phones**: sheets are drawn from the top down, so ground hidden under higher sheets is skipped rather than shaded.
+- Contour lines no longer turn blotchy in the last moments of closing.
+- `contour-stack.js`: new `coreWalls()`; `contourSheets()` also returns `edgeShare`.
+- The badge beside the logo now shows the real version.
+
 ## v5.5.1 — Clean rims
 
 - Fixed dark flecks along the rims of exploded contour sheets. The printed contour lines, though faded out, still wrote depth and cut a hairline slot through which the shaded sheet below showed.

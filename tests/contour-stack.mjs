@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contourSheets, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
+import {contourSheets, coreWalls, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
 
 // A round hill on a 2 m grid, with a gap ring outside radius 70 cells.
 function hill(n = 161, gap = true) {
@@ -117,4 +117,27 @@ test('sheet UVs match the terrain mesh convention, and grid UV sets interpolate'
   assert.deepEqual([...gridUV(pos, g)], [0, 1, 1, 0, 0.5, 0.5]);
   const grid = new Float32Array(18); for (let k = 0; k < 9; k++) { grid[2 * k] = k % 3; grid[2 * k + 1] = Math.floor(k / 3); }
   assert.deepEqual([...sampleGridUV(new Float32Array([5, 0, -5]), g, grid)], [1.5, 0.5]);
+});
+
+const siteGrid = f => { const n = 121, z = new Float32Array(n * n); let zmin = Infinity, zmax = -Infinity; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = z[j * n + i] = f(i / (n - 1), j / (n - 1)); zmin = Math.min(zmin, v); zmax = Math.max(zmax, v); } return { z, nx: n, ny: n, cell: 5, zmin, zmax }; };
+
+test('a plateau cut by a valley reaches the edges, a lone peak does not', () => {
+  const valley = contourSheets(siteGrid(x => 600 + 60 * Math.min(1, Math.abs(x - 0.5) / 0.2)));
+  const peak = contourSheets(siteGrid((x, y) => 600 + 60 * Math.max(0, 1 - Math.hypot(x - 0.5, y - 0.5) * 2)));
+  assert.ok(valley.edgeShare > 0.7, `valley ${valley.edgeShare}`);
+  assert.ok(peak.edgeShare < 0.1, `peak ${peak.edgeShare}`);
+});
+
+test('core walls stand inside the edge, only under ground at or above the contour', () => {
+  const r = contourSheets(siteGrid(x => 600 + 60 * Math.min(1, Math.abs(x - 0.5) / 0.2))), inset = 8, level = 630.5, { pos, nor } = coreWalls(r.field, level, inset);
+  assert.ok(pos.length > 0 && pos.length === nor.length);
+  let length = 0;
+  for (let i = 0; i < pos.length; i += 18) {
+    const mx = (pos[i] + pos[i + 6]) / 2, mz = (pos[i + 2] + pos[i + 8]) / 2;
+    assert.ok(Math.abs(Math.max(Math.abs(mx), Math.abs(mz)) - (300 - inset)) < 1e-3, 'on the inset line');
+    assert.ok(fieldAt(r.field, mx, mz) >= level - 0.5, 'under high ground');
+    assert.ok(mx * nor[i] + mz * nor[i + 2] > 0, 'faces out');
+    length += Math.hypot(pos[i + 6] - pos[i], pos[i + 8] - pos[i + 2]);
+  }
+  assert.ok(length > 4 * 584 * 0.75 && length < 4 * 584 * 0.98, `${length}`);
 });

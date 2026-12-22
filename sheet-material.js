@@ -40,14 +40,14 @@ float contactShade(vec2 p, float y) {
     float up = uTops[int(clamp(floor(hq), 0.0, uCount - 1.0))] - y;
     occ += max(0.0, up) / (max(0.0, up) + r);
   }
-  return 1.0 - 0.78 * occ / 14.0;
+  return 1.0 - 0.62 * occ / 14.0;
 }`)
       .replace('#include <map_fragment>', '#include <map_fragment>\nif (vTop < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.93, 0.89), 0.8);')
       // Flat on the plan the sheets carry the terrain's own relief shading, so nothing shows as they take over; apart they turn to plain card.
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 if (vTop > 0.5) { vec4 fl = fieldTex(vSheet.xz); vec3 nw = normalize(mix(normalize(vec3(-fl.x * uEx, 1.0, -fl.y * uEx)), vec3(0.0, 1.0, 0.0), 0.8 * uApart)); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); nonPerturbedNormal = normal; }`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-if (uApart > 0.001) { float sh = mix(1.0, contactShade(vSheet.xz, vWorldY), uApart); reflectedLight.indirectDiffuse *= sh * sh; reflectedLight.directDiffuse *= mix(1.0, sh, 0.45); }`);
+if (uApart > 0.001) { float sh = mix(1.0, contactShade(vSheet.xz, vWorldY), uApart); reflectedLight.indirectDiffuse *= sh * mix(1.0, sh, 0.5); reflectedLight.directDiffuse *= mix(1.0, sh, 0.45); }`);
   };
   return m;
 }

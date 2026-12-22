@@ -153,7 +153,34 @@ export function contourSheets(g, { interval = 0, maxCells = 320, maxSheets = 40,
     }
     if (pos.n) sheets.push({ index: k, level: first + k * iv, pos: pos.out(), nor: nor.out(), lines: lines.out(), box });
   }
-  return { interval: iv, first, field: f, sheets };
+  // How much of the model's outer edge the sheets reach on average: near 0 for a lone peak, near 1 for a plateau.
+  let reach = 0, seen = 0;
+  const rim = q => { const v = h[q]; if (v !== v) return; seen++; reach += Math.max(0, Math.min(count - 1, Math.floor((v - first) / iv))); };
+  for (let i = 0; i < sx; i++) { rim(i); rim((sy - 1) * sx + i); }
+  for (let j = 1; j < sy - 1; j++) { rim(j * sx); rim(j * sx + sx - 1); }
+  return { interval: iv, first, field: f, sheets, edgeShare: seen && count > 1 ? reach / seen / (count - 1) : 0 };
+}
+
+// Walls just inside the model's outer edge, wherever the ground is at or above `level`. Drawn in the gap under that sheet,
+// they close the view through the block, so ground that runs out to the edge reads as solid with a slot between sheets.
+// One unit tall (y 0 to 1), facing out. Returns { pos, nor }.
+export function coreWalls(f, level, inset) {
+  const { h, sx, sy, cellX, cellY } = f, W = (sx - 1) * cellX / 2, D = (sy - 1) * cellY / 2, pos = [], nor = [];
+  const wall = (ax, az, bx, bz, nx, nz) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / Math.max(cellX, cellY))), at = t => [ax + (bx - ax) * t, az + (bz - az) * t];
+    const put = (t0, t1) => { const p = at(t0), q = at(t1); for (const [v, y] of [[p, 1], [p, 0], [q, 0], [p, 1], [q, 0], [q, 1]]) { pos.push(v[0], y, v[1]); nor.push(nx, 0, nz); } };
+    let from = null, last = fieldAt(f, ax, az);
+    if (last >= level) from = 0;
+    for (let i = 1; i <= n; i++) {
+      const p = at(i / n), v = fieldAt(f, p[0], p[1]), was = last >= level, is = v >= level;
+      if (was !== is) { const u = last === last && v === v ? (level - last) / (v - last) : is ? 1 : 0, t = (i - 1 + u) / n; if (is) from = t; else { if (t > from) put(from, t); from = null; } }
+      last = v;
+    }
+    if (from !== null && from < 1) put(from, 1);
+  };
+  const w = W - inset, d = D - inset;
+  wall(-w, d, w, d, 0, 1); wall(w, d, w, -d, 1, 0); wall(w, -d, -w, -d, 0, -1); wall(-w, -d, -w, d, -1, 0);
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor) };
 }
 
 // Smoothed ground height at x, z (metres from the centre), or NaN off the model.
