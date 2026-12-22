@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { packModel } from './landmark-packs.js?v=5.8.0';
 
 // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
 // Each vertex keeps its building's base (scaled with the terrain) and its own height above it (true metres).
@@ -65,7 +66,7 @@ export function buildingGeometry(B,hidden,structures,realistic) {
     if (hidden?.has(b)) continue;
     const key=B.landmark?.[b];
     if ((key==='cn' || key==='calgary' || key==='eiffel') && structures?.some(st=>st.profile===key)) continue;
-    if (realistic && REALISTIC_LANDMARKS.has(key)) continue;
+    if (realistic && key && (REALISTIC_LANDMARKS.has(key) || packModel(key))) continue;
     cur = b;
     const t = B.type[b], P = B.params.subarray(b * 8, b * 8 + 8), bb = B.base[b], h = B.height[b];
     if(t===5) {

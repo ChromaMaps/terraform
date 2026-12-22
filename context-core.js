@@ -1,11 +1,12 @@
-import {newYork} from './world-buildings.js?v=5.7.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=5.7.0';
-import {RequestCache} from './request-cache.js?v=5.7.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.7.0';
-import { plateauBuildings } from './plateau.js?v=5.7.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=5.7.0';
-import { supportRuns } from './infrastructure.js?v=5.7.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.7.0';
+import {newYork} from './world-buildings.js?v=5.8.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=5.8.0';
+import {RequestCache} from './request-cache.js?v=5.8.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.8.0';
+import { plateauBuildings } from './plateau.js?v=5.8.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=5.8.0';
+import { supportRuns } from './infrastructure.js?v=5.8.0';
+import { loadPacks } from './landmark-packs.js?v=5.8.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.8.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -18,8 +19,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=5.7.0';
-import { ChunkedSource } from './chunked-source.js?v=5.7.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=5.8.0';
+import { ChunkedSource } from './chunked-source.js?v=5.8.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -191,7 +192,7 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.7.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.8.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
@@ -416,6 +417,7 @@ export async function buildingSources(g) {
 export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null, sources = null } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
   const [tiles, city, plateau, alberta, inventory, nyc] = await (sources || buildingSources(g));
+  await loadPacks(g.frame);
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
   // building parts (towers, spires, domes, wings with their own heights and roofs), by building
@@ -497,6 +499,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         // The fountain sculpture is mapped as a circular building in some sources.
         if(!cityMesh && sites.some(l=>l.key==='globe' && Math.hypot(cxs-l.x,czs-l.z)<4 && area<220)) continue;
         const site = sites.find(l => (l.id && p.id === l.id) ||
+          (l.clear && Math.hypot(cxs-l.x,czs-l.z)<l.clear && area>l.area) ||
           (l.key==='eiffel' && (inside(ring,l.x,l.z) || (/tour eiffel|eiffel tower/i.test(p['@name'] || p.name) && Math.hypot(cxs-l.x,czs-l.z)<85))) ||
           (l.key==='glass' && Math.hypot(cxs-l.x,czs-l.z)<40) ||
           (l.key==='commonwealth' && Math.hypot(cxs-l.x,czs-l.z)<70 && area>6000) ||

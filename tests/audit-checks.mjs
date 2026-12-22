@@ -13,7 +13,7 @@ test('all 74 landmarks stay registered across landmarks/*, viewer3d, building-me
   const cc = read('context-core.js');
   const special = new Set(['eiffel','calgary','cn','bow','brook','library','telus','arena']);
   const bridges = new Set(['peace','lions_gate','sydney_harbour','tower_bridge']);
-  assert.equal(landmarks.length, 74);
+  assert.equal(landmarks.length, 74);   // new landmarks go in landmarks/packs, checked by tests/packs.mjs
   for (const [key] of landmarks) {
     if (special.has(key)) continue;
     assert.ok(rl.includes(`'${key}'`), `missing in landmarks/*: ${key}`);

@@ -149,9 +149,9 @@ export const landmarks = [
   ['prague_castle', 'Prague Castle', 14.4016, 50.0911, null]
 ];
 export function siteLandmarks(loc, w, d) {
-  return landmarks.flatMap(([key,name,lon,lat,id]) => {
+  return landmarks.flatMap(([key,name,lon,lat,id,pack]) => {
     const [x,z] = loc(lon,lat);
-    return Math.abs(x) < w && Math.abs(z) < d ? [{ key,name,id,x,z }] : [];
+    return Math.abs(x) < w && Math.abs(z) < d ? [{ key,name,id,x,z,...pack }] : [];
   });
 }
 export function facade(p, height, key) {

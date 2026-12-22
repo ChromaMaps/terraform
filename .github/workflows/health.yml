@@ -1,0 +1,61 @@
+name: Health check
+# Every third day: build real sites in a browser and test each live elevation source.
+# On the automation branch: build only the city that changed, and test candidate sources.
+on:
+  schedule:
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/auto]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: health-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up
+        run: |
+          npm i --no-save three@0.170.0 >/dev/null
+          pip install -q playwright
+          git fetch -q --depth=1 origin main:refs/remotes/origin/main || true
+      - name: Offline tests
+        run: node --test tests/*.mjs 2>&1 | tail -8
+      - name: Build sites and probe sources
+        id: run
+        run: |
+          set +e
+          fail=0
+          if [ "$GITHUB_REF_NAME" = "claude/auto" ]; then
+            for id in $(git diff --name-only origin/main HEAD -- landmarks/packs | sed -n 's#landmarks/packs/\(.*\)\.js$#\1#p'); do
+              python tools/health.py --pack "$id" | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+            done
+            if ! git diff --quiet origin/main HEAD -- '*.js' ':!landmarks/packs'; then python tools/health.py | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; fi
+            if ! git diff --quiet origin/main HEAD -- automation/sources.json; then node tools/probe-sources.mjs --candidates | tee -a out.txt; fi
+          else
+            python tools/health.py | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+            node tools/probe-sources.mjs | tee -a out.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+          fi
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+      - name: Write to the health log
+        if: always()
+        run: |
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --search 'in:title "Health log"' --state open --json number -q '.[0].number')
+          [ -n "$n" ] || n=$(gh issue create -R "$GITHUB_REPOSITORY" -t "Health log" -b "One comment per automatic health check. Read by the scheduled runs; see automation/PLAYBOOK.md." | grep -o '[0-9]*$')
+          { echo "$([ '${{ steps.run.outputs.fail }}' = 0 ] && echo PASS || echo FAIL) $GITHUB_REF_NAME ${GITHUB_SHA::7}"; echo '```'; tail -c 6000 out.txt 2>/dev/null || echo 'stopped before the site builds'; echo '```'; } > c.md
+          gh issue comment "$n" -R "$GITHUB_REPOSITORY" -F c.md
+      - name: Result
+        if: steps.run.outputs.fail != '0'
+        run: exit 1

@@ -12,5 +12,6 @@ jobs:
           node-version: 24
       - name: Check syntax and run offline regression tests
         run: |
-          for file in *.js; do node --check "$file"; done
+          for file in *.js landmarks/*.js landmarks/packs/*.js; do node --check "$file"; done
+          npm i --no-save three@0.170.0 >/dev/null
           node --test tests/*.mjs

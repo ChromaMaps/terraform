@@ -1,0 +1,18 @@
+{
+ "note":"status: live (used by the tool, checked every third day) | candidate (being tried) | rejected (with why). See PLAYBOOK.md.",
+ "sources":[
+  {"id":"mapterhorn","country":"Global","name":"Mapterhorn terrain tiles","status":"live","probe":"https://tiles.mapterhorn.com/12/754/1319.webp"},
+  {"id":"nrcan-stac","country":"Canada","name":"NRCan HRDEM index","status":"live","probe":"https://datacube.services.geo.ca/stac/api/search?collections=hrdem-mosaic-1m&bbox=-113.6,53.5,-113.5,53.6&limit=1","json":true},
+  {"id":"nrcan-mrdem","country":"Canada","name":"NRCan MRDEM 30 m","status":"live","probe":"https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif","range":true},
+  {"id":"usgs-tnm","country":"United States","name":"USGS National Map index","status":"live","probe":"https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Digital%20Elevation%20Model%20(DEM)%201%20meter&bbox=-74.0,40.7,-73.9,40.8&max=1&outputFormat=JSON","json":true},
+  {"id":"swisstopo","country":"Switzerland","name":"swissSURFACE3D index","status":"live","probe":"https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items?bbox=8.54,47.37,8.55,47.38&limit=1","json":true},
+  {"id":"nl-ahn","country":"Netherlands","name":"AHN surface 0.5 m","status":"live","probe":"https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dsm_05m&subset=X(93000,93100)&subset=Y(437000,437100)&scaleSize=X(100),Y(100)&format=image/tiff"},
+  {"id":"be-dhmv","country":"Belgium","name":"DHMV II surface 1 m","status":"live","probe":"https://geo.api.vlaanderen.be/DHMV/wcs?service=WCS&version=1.0.0&request=GetCoverage&coverage=DHMVII_DSM_1m&crs=EPSG:31370&bbox=152000,212000,152100,212100&width=100&height=100&format=GeoTIFF"},
+  {"id":"de-nrw","country":"Germany","name":"North Rhine-Westphalia DOM1","status":"live","probe":"https://www.wcs.nrw.de/geobasis/wcs_nw_dom?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=nw_dom&FORMAT=image/tiff&SUBSET=x(356000,356100)&SUBSET=y(5645000,5645100)&SCALESIZE=x(100),y(100)"},
+  {"id":"de-ni","country":"Germany","name":"Lower Saxony DOM1","status":"live","probe":"https://opendata.geoservices.lgln.niedersachsen.de/dom_wcs?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=ni_dom1&FORMAT=image/tiff&SUBSET=x(550000,550100)&SUBSET=y(5802000,5802100)&SCALESIZE=x(100),y(100)"},
+  {"id":"no-kartverket","country":"Norway","name":"Kartverket surface 1 m","status":"live","probe":"https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833?service=WCS&version=1.0.0&request=GetCoverage&coverage=nhm_dom_topo_25833&crs=EPSG:25833&bbox=262000,6649000,262100,6649100&width=100&height=100&format=GeoTIFF"},
+  {"id":"gsi-japan","country":"Japan","name":"GSI DEM5A","status":"live","probe":"https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/15/29105/12903.png"},
+  {"id":"cz-dmp","country":"Czechia","name":"DMP OK surface","status":"live","probe":"https://ags.cuzk.gov.cz/arcgis2/rest/services/dmp/ImageServer/exportImage?bbox=1603000,6461000,1603100,6461100&bboxSR=3857&imageSR=3857&size=100,100&format=tiff&pixelType=F32&f=image"},
+  {"id":"fr-lidarhd","country":"France","name":"LiDAR HD surface","status":"live","probe":"https://data.geopf.fr/wms-r/wms?service=WMS&version=1.3.0&request=GetMap&layers=IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&styles=&crs=EPSG:2154&bbox=648000,6862000,648100,6862100&width=100&height=100&format=image/geotiff"}
+ ]
+}

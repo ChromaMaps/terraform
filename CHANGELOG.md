@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.8.0 — City packs
+
+- Landmarks can now be added **one city at a time** in `landmarks/packs`: a small data file and a model file, fetched only when the frame overlaps that city. The app does not get slower to open as cities are added. First pack: New York, with the Empire State Building.
+- **Scheduled building**: `automation/` holds the playbook, the queue of cities and countries, the list of elevation sources and a [progress page](https://chromamaps.github.io/terraform/automation/).
+- **Health check** on GitHub every third day: builds five real sites in a browser, opens and closes Explode, and tests every elevation source.
+- `tools/landmark-shot.py` draws a pack's landmarks to one picture.
+
 ## v5.7.0 — Explore removed, new north arrow
 
 - **Explore mode is gone**: its button, mini map panel and code. Old links with `explore=1` open the map at the same place. Models over 5 km keep Zoom to city, Load here and Overview.
