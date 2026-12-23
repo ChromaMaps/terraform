@@ -10,7 +10,7 @@ const seen = new Map(), bare = new Set();
 const walk = (file, query) => {
   if (seen.has(file)) return; seen.set(file, query);
   const text = readFileSync(join(root, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  for (const [, u] of text.matchAll(/^\s*(?:import|export)\b[^'"();]*?(?:from\s*)?['"]([^'"]+)['"]/gm)) {
+  for (const [, u] of text.matchAll(/^\s*(?:(?:import|export)\b[^'"();=]*?\bfrom|import)\s*['"]([^'"]+)['"]/gm)) {
     if (u.startsWith('.')) { const [path, q = ''] = u.split('?'); walk(normalize(join(dirname(file), path)), q); } else bare.add(u);
   }
 };

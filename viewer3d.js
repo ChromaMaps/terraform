@@ -376,7 +376,7 @@ export function createViewer() {
   async function loadContext() {
     const model = M, revision = (M.revision || 0) + 1;
     const wide=regional(model.g.frame);
-    M.revision = revision; status(wide?'Loading regional roads and water…':'Loading buildings, roads and water…');
+    M.revision = revision; M.allLines = 0; status(wide?'Loading regional roads and water…':'Loading buildings, roads and water…');
     stepLoad('roads', 'run'); stepLoad('buildings', 'run');
     // Lidar surface (building and tree heights) only when buildings or trees are shown: 2 m, or 1 m if chosen.
     const surface = wide ? 0 : requestedSurface();
