@@ -45,7 +45,7 @@ figcaption{padding:10px 14px;font-size:15px;color:var(--soft);border-top:1px sol
 .map{position:relative;aspect-ratio:2880/2040;touch-action:none;background:var(--water)}.map canvas,.map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .map path{fill:none;stroke-linecap:round}#planHalo{stroke:var(--paper);stroke-width:26;opacity:.85}#planLine{stroke:var(--survey);stroke-width:11}#planDot{fill:var(--survey);stroke:#fff;stroke-width:7}
 .end{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #fff;background:var(--survey);color:#fff;font-size:20px;cursor:grab;touch-action:none;padding:0}.end:active{cursor:grabbing}
-.cut svg{display:block;width:100%;flex:1;min-height:320px;touch-action:pan-y;cursor:crosshair}
+.cut svg{display:block;width:100%;flex:1 1 0;height:0;min-height:320px;touch-action:pan-y;cursor:crosshair}
 .cut text{font:500 14px Hanken,sans-serif;fill:var(--soft)}.cut .lab{fill:var(--ink);font-weight:600;font-size:15px}.cut .AA{font:22px Marcellus,serif;fill:var(--survey)}
 .legend{display:flex;gap:20px;flex-wrap:wrap}.legend i{display:inline-block;width:26px;height:0;border-top:3px solid var(--ink);vertical-align:4px;margin-right:7px}.legend .k2{border-top:3px dashed var(--ochre)}#exag{margin-left:auto}
 .under{margin-top:18px;gap:14px 24px}.note{color:var(--soft)}.note b{color:var(--ink);font-weight:600}.small{font-size:15px;margin-top:20px;max-width:64ch}#read{font-variant-numeric:tabular-nums}
