@@ -107,7 +107,7 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
 /* the 3D could not start: the picture stays, controls that would do nothing go */
 .failed .tools,.failed .cut,.failed .slopeKey{display:none}
 @media(max-width:760px){.slopeKey{left:14px;right:14px;bottom:68px;padding:8px 12px;gap:3px 10px;font-size:12px}}
-@media(max-width:1000px) and (min-width:761px){.slopeKey{bottom:72px}}
+@media(max-width:1120px) and (min-width:761px){.slopeKey{bottom:72px}}
 @media(pointer:coarse){.reel button,.modes button{height:42px}.rng input{height:34px}}
 @media(max-width:360px){.brand{font-size:0}.brand svg{width:26px;height:26px}}
 /* phones on their side */

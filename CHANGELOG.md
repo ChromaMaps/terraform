@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.8.5
+
+- Landing page: the slope key no longer touches the view buttons in windows about 1,000 pixels wide.
+
 ## v5.8.4 — Landing page audit
 
 - The slope key now takes its colours from the map's own shader. Before, it was paler than the map.
