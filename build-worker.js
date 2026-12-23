@@ -1,9 +1,9 @@
-import {patchPlan,blendPatch,patchHeight} from './detail-terrain.js?v=5.8.0';
-import {overviewIndices,motionIndices,wideMotion} from './render-budget.js?v=5.8.0';
-import {cityGrid} from './city-stream.js?v=5.8.0';
-import {regional} from './regional.js?v=5.8.0';
-import {surveySurface} from './alberta.js?v=5.8.0';
-import { readFootprints } from './building-data.js?v=5.8.0';
+import {patchPlan,blendPatch,patchHeight} from './detail-terrain.js?v=5.8.1';
+import {overviewIndices,motionIndices,wideMotion} from './render-budget.js?v=5.8.1';
+import {cityGrid} from './city-stream.js?v=5.8.1';
+import {regional} from './regional.js?v=5.8.1';
+import {surveySurface} from './alberta.js?v=5.8.1';
+import { readFootprints } from './building-data.js?v=5.8.1';
 let localFootprints=null;
 // Terraform build worker: coverage checks, grid builds, mesh arrays and context data, off the main thread.
 // One worker per page, so opened COGs, thumbnails and vector tiles stay cached between calls.
@@ -15,10 +15,10 @@ let localFootprints=null;
 // The lidar surface model (building and tree heights) is read only when the context step asks for it,
 // at 2 m unless the page asks for the grid's own cell.
 // A site built before opens from the site store (IndexedDB): no download, no decoding.
-import * as TC from './terrain-core.js?v=5.8.0';
-import * as SS from './site-store.js?v=5.8.0';
-import { cacheStats, clearCache } from './cog-lite.js?v=5.8.0';
-import { terrainOcclusion } from './terrain-mesh.js?v=5.8.0';
+import * as TC from './terrain-core.js?v=5.8.1';
+import * as SS from './site-store.js?v=5.8.1';
+import { cacheStats, clearCache } from './cog-lite.js?v=5.8.1';
+import { terrainOcclusion } from './terrain-mesh.js?v=5.8.1';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
@@ -26,7 +26,7 @@ let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
 const CTX_VERSION = 38;
 
 function startBuildingSources(g) {
-  const pending=import('./context-core.js?v=5.8.0').then(m=>m.buildingSources(g));
+  const pending=import('./context-core.js?v=5.8.1').then(m=>m.buildingSources(g));
   // If terrain fails or gets replaced, the download may never be awaited.
   pending.catch(()=>{});
   return pending;
@@ -82,15 +82,15 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         SS.touch(key);
       } else {
         // Context downloads (buildings, roads, water, cutlines) need only the frame: start them now, beside the lidar.
-        import('./context-core.js?v=5.8.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
+        import('./context-core.js?v=5.8.1').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         // Once the grid dimensions are known, fetch municipal models and
         // footprints concurrently with elevation. Only the final grid does this.
         const full = TC.buildGrid(frame, { ...opts, onStep,
           onLayout:layout=>{
             buildingData=startBuildingSources(layout);
-            earlyStructures=import('./context-core.js?v=5.8.0').then(m=>m.structureSources(layout)).catch(()=>null);
+            earlyStructures=import('./context-core.js?v=5.8.1').then(m=>m.structureSources(layout)).catch(()=>null);
             earlyRoads={value:null,send:null};
-            earlyLines=import('./context-core.js?v=5.8.0').then(m=>m.linesAndWater(layout,{onEarly:r=>{ earlyRoads.value=r; earlyRoads.send?.(r); }})).catch(()=>null);
+            earlyLines=import('./context-core.js?v=5.8.1').then(m=>m.linesAndWater(layout,{onEarly:r=>{ earlyRoads.value=r; earlyRoads.send?.(r); }})).catch(()=>null);
             if(opts.surface && TC.hasSurface(layout)) {
               // Start NRCan surface windows or global open DSMs now. Final ground masking waits for terrain.
               const cell=opts.surface===1 ? layout.cell : Math.max(2,layout.cell);
@@ -162,7 +162,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       localFootprints=opts.file ? readFootprints(JSON.parse(await opts.file.text())) : null;
       send({ id, ok:true, result:localFootprints?.length || 0 });
     } else if (cmd === 'setPipelines') {
-      CC ??= await import('./context-core.js?v=5.8.0');
+      CC ??= await import('./context-core.js?v=5.8.1');
       pipesLoaded = CC.setPipelinesFile(opts.file || null);
       send({ id, ok: true, result: pipesLoaded });
 
@@ -177,7 +177,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         cache.set(key,packet);
       } else {
         const grid=cityGrid(parent,{x,z},TC.fromUTM);
-        CC ??= await import('./context-core.js?v=5.8.0');
+        CC ??= await import('./context-core.js?v=5.8.1');
         const plan=opts.fine!==false && patchPlan(parent,x,z);
         const fine=plan && Promise.race([TC.cityElevation(plan,grid.frame.lat).catch(()=>null),
           new Promise(resolve=>setTimeout(()=>resolve(null),4500))]);
@@ -212,7 +212,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         const grid=last;
         let lines=grid.saved?.regionalLines;
         if (!lines) {
-          CC ??= await import('./context-core.js?v=5.8.0');
+          CC ??= await import('./context-core.js?v=5.8.1');
           lines=await CC.linesAndWater(grid);
           if (last!==grid) throw Error('Replaced by a new build');
           if (!lines.partial) SS.patch(grid.key,{regionalLines:lines});
@@ -235,7 +235,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let linesEarly=null, sentLines=false;
       const sendLines=(lines,stage)=>{ if(lines?.lp && last===g && !sentLines) { if(stage==='full') sentLines=true; send({id,partial:{lines,stage,ms:Math.round(performance.now()-t0)}}); } };
       if(!g.saved?.ctx || localFootprints) {
-        CC ??= await import('./context-core.js?v=5.8.0');
+        CC ??= await import('./context-core.js?v=5.8.1');
         if(roadsReady) { if(roadsReady.value) sendLines(roadsReady.value,'osm'); else roadsReady.send=r=>sendLines(r,'osm'); }
         linesEarly=lap('roads',(linesReady?.then(lines=>lines || CC.linesAndWater(g,{onEarly:r=>sendLines(r,'osm')})) ?? CC.linesAndWater(g,{onEarly:r=>sendLines(r,'osm')})).catch(err => ({ error: err.message })));
         linesEarly.then(lines=>sendLines(lines,'full'));
@@ -253,7 +253,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       let result;
       if (sc && sc.survey===coverage && sc.v === CTX_VERSION && sc.cell === cell && sc.fit === fit && (!pipesLoaded || sc.pipes)) { result = structuredClone(sc.data); times.saved = true; }   // saved with the site
       else {
-        CC ??= await import('./context-core.js?v=5.8.0');
+        CC ??= await import('./context-core.js?v=5.8.1');
         const linesP=linesEarly ?? lap('roads',(linesReady?.then(lines=>lines || CC.linesAndWater(g)) ?? CC.linesAndWater(g)).catch(err => ({ error: err.message })));
         const buildingsP=lap('buildings',CC.buildings(g, { dsm, surfaceCell: cell, fit, extra, sources }).catch(err => ({ error: err.message })));
         // Buildings go ahead too, so they show without waiting for towers, power lines and rides (Overpass is slow).

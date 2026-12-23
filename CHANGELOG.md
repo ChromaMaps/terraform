@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.8.1 — One OpenStreetMap query server
+
+- Towers, masts, turbines and power lines now come only from `overpass-api.de`. The second server, `maps.mail.ru`, is removed, so the map area is no longer sent there. If the main server does not answer, the model builds without those features, as it already did when both failed.
+
 ## v5.8.0 — City packs
 
 - Landmarks can now be added **one city at a time** in `landmarks/packs`: a small data file and a model file, fetched only when the frame overlaps that city. The app does not get slower to open as cities are added. First pack: New York, with the Empire State Building.
