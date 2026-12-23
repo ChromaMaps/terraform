@@ -397,7 +397,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
     if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
     const busy = moving; if (busy) movedAt = t;
-    if (prepared && !still.matches && !touched && q < .6 && sway < SWAY) { lookIn = Math.min(1, lookIn + dt / 2); sway = Math.min(SWAY, sway + dt * smooth(lookIn)); moving = true; }   // one slow look round once everything is ready, then rest: an idle page should not run the graphics card
+    if (prepared && !still.matches && !touched && q < .6 && sway < SWAY) { lookIn = Math.min(1, lookIn + dt / 2); sway = Math.min(SWAY, sway + dt * smooth(lookIn)); moving = true; movedAt = t; }   // one slow look round once everything is ready, then rest: an idle page should not run the graphics card
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
     slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
@@ -455,12 +455,13 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
       dress(true); renderer.shadowMap.needsUpdate = true; pixel(); dress(realOn); realReady = true; dirty = true;
     })();
   }
+  asked = true; ask(5);
   renderer.compileAsync(scene, cam).catch(() => {}).then(async () => {
     renderer.render(scene, cam); last = performance.now(); requestAnimationFrame(frame);
     // Everything heavy happens now, behind the loading picture, so nothing stutters once the model shows.
     const work = (async () => {
       step('Building the terrain', .4); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready; await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
-      asked = true; ask(5); if (!small) askPhoto(); step('Cutting the contours', .55); await firstCut; if (small) return;
+      if (!small) askPhoto(); step('Cutting the contours', .55); await firstCut; if (small) return;
       step('Raising the buildings', .7); await readyRealistic(); step('Almost there', .88); await allCut; step('Almost there', 1);
     })();
     const drawn = 1500 - (performance.now() - OPENED);                 // let the contours finish rising
