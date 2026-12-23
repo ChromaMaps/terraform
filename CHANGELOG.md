@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.8.3 — Faster opening
+
+- **Buildings no longer wait for the lidar surface.** They appear from their mapped outlines and heights, then take their lidar heights when those arrive.
+- **Shorter freezes while a model fills in:** one piece per frame, roads painted once instead of again at the end, and shaders built before Build is pressed.
+- The tool's modules load side by side. `tools/preload-list.mjs` writes the list and a test checks it.
+- `dev.html?build#…` builds at once. The landing page's places use it.
+- Landing page: a picture of the model shows first, its data is 40 % smaller, and only the first view's shaders are built before it opens.
+
 ## v5.8.2 — Smoother tool
 
 - **Realistic opens without a freeze.** Its ground, roof fittings, tree crowns and shaders are prepared while the view is still. On a 2 × 1.6 km Edmonton site the first switch went from 800 ms to 52 ms.

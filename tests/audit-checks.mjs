@@ -138,3 +138,8 @@ test('cog-lite reads stripped GeoTIFFs (LidarBC 2024 layout: one-row strips, no 
     assert.deepEqual([...coarse.data], [0, 1, 0, 1, 0, 1, 0, 1, 40, 41, 40, 41, 40, 41, 40, 41]);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('dev.html preloads exactly the modules the tool needs at start', async () => {
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, [new URL('../tools/preload-list.mjs', import.meta.url).pathname, '--check']);
+});

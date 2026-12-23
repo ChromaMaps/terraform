@@ -1,0 +1,24 @@
+// Writes dev.html's modulepreload list: every module the tool needs at start, so the browser fetches them side by
+// side instead of finding them one after another. Run after adding, removing or renaming a module:
+//   node tools/preload-list.mjs          (write)      node tools/preload-list.mjs --check   (tests)
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), A = '<!-- modules:start -->', Z = '<!-- modules:end -->';
+let html = readFileSync(join(root, 'dev.html'), 'utf8');
+const seen = new Map(), bare = new Set();
+const walk = (file, query) => {
+  if (seen.has(file)) return; seen.set(file, query);
+  const text = readFileSync(join(root, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const [, u] of text.matchAll(/^\s*(?:import|export)\b[^'"();]*?(?:from\s*)?['"]([^'"]+)['"]/gm)) {
+    if (u.startsWith('.')) { const [path, q = ''] = u.split('?'); walk(normalize(join(dirname(file), path)), q); } else bare.add(u);
+  }
+};
+const [, entry, q] = html.match(/type="module" src="\.\/(app\.js)\?([^"]+)"/); walk(entry, q);
+const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+const url = u => /^https:/.test(u) ? u : map[u] ?? (u.startsWith('three/addons/') ? map['three/addons/'] + u.slice(13) : null);
+const list = [...[...bare].map(url).filter(Boolean), ...[...seen].map(([f, v]) => `./${f}${v ? `?${v}` : ''}`)];
+const block = `${A}\n${list.map(u => `<link rel="modulepreload" href="${u}">`).join('\n')}\n${Z}`;
+const next = html.includes(A) ? html.replace(new RegExp(`${A}[\\s\\S]*?${Z}`), () => block) : html.replace('<link rel="stylesheet" href="./styles.css', () => `${block}\n<link rel="stylesheet" href="./styles.css`);
+if (process.argv.includes('--check')) { if (next !== html) { console.error('dev.html module list is out of date: run node tools/preload-list.mjs'); process.exit(1); } }
+else { writeFileSync(join(root, 'dev.html'), next); console.log(list.length, 'modules'); }
