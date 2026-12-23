@@ -1,5 +1,10 @@
 # Changelog
 
+## Landing page — 2026-12-23
+
+- The front page (`index.html`, `landing/`) shows Edmonton's river valley: 30 m model against lidar, a 3D model and contour sheets that pull apart. The tool stays at `dev.html`.
+- **Skip intro next time** sends the main link straight to the tool. The Terraform logo in the tool, now also shown on phones, goes back to the landing page.
+
 ## v5.8.1 — One OpenStreetMap query server
 
 - Towers, masts, turbines and power lines now come only from `overpass-api.de`. The second server, `maps.mail.ru`, is removed, so the map area is no longer sent there. If the main server does not answer, the model builds without those features, as it already did when both failed.

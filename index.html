@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terraform</title>
 <meta name="description" content="Turn public lidar into a 3D terrain model in your browser. See Edmonton's river valley in 30 m and lidar, in 3D and as contours.">
+<script>
+// "Skip intro next time": the bare address goes straight to the tool. index.html itself (the tool's logo) always shows this page.
+try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.endsWith('/') && !location.search && !location.hash) location.replace('dev.html'); } catch (e) {}
+</script>
 <!-- Landing page only. The tool is dev.html. This page's script is landing/landing.js and its data is in landing/. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%231d2a31'/%3E%3Cpath d='M4 21 11 11l4 5 5-8 6 13z' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M6 25h18' stroke='%23e0a43a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +25,8 @@
     <div class="scrim" id="scrim"></div>
 
     <header class="bar">
-      <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 22 10 10l5 6 6-10 7 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>Terraform</a>
+      <a class="brand" href="#top" aria-label="Terraform, back to top"><svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 22 10 10l5 6 6-10 7 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>Terraform</a>
+      <label class="intro" title="Next time, the main link opens the tool. Click the Terraform logo in the tool to come back here."><input type="checkbox" role="switch" id="skipIntro"><i aria-hidden="true"></i>Skip intro next time</label>
       <a class="pill" href="#places">Places to try</a>
       <a class="pill acc" href="dev.html">Open the tool</a>
     </header>

@@ -29,6 +29,12 @@ addEventListener('resize', onScroll);
 for (const b of reel) b.onclick = () => scrollTo({ top: track.offsetTop + b.dataset.p * innerHeight, behavior: still.matches ? 'auto' : 'smooth' });
 onScroll();
 
+{
+  const box = $('skipIntro'), KEY = 'tf.skipIntro';                  // read by the script at the top of index.html
+  try { box.checked = localStorage.getItem(KEY) === '1'; } catch {}
+  box.onchange = () => { try { localStorage.setItem(KEY, box.checked ? '1' : '0'); } catch {} };
+}
+
 const press = (group, btn) => { for (const b of group.children) b.setAttribute('aria-pressed', b === btn); };
 
 async function load() {
