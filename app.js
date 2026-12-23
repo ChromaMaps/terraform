@@ -709,5 +709,8 @@ for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb']]) 
   };
 }
 
-let pendingView = decodeViewState(new URLSearchParams(location.search).get('v'));
-if(pendingView) build();
+// A shared 3D view, or a link with ?build (the landing page's places), builds at once.
+const asked = new URLSearchParams(location.search);
+let pendingView = decodeViewState(asked.get('v'));
+if (asked.has('build')) history.replaceState(null, '', location.pathname + location.hash);
+if(pendingView || asked.has('build')) build();

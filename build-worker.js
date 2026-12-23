@@ -241,7 +241,18 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         linesEarly.then(lines=>sendLines(lines,'full'));
       }
       if(sources) lap('footprints',sources).catch(()=>{});
+      // The lidar surface can take seconds. Until it lands, show the buildings from their mapped outlines and heights.
+      let surfaceIn=false;
+      if(want && sources && !g.saved?.ctx) setTimeout(async()=>{
+        try {
+          if(surfaceIn || last!==g) return;
+          CC ??= await import('./context-core.js?v=5.8.2');
+          const buildings=await CC.buildings(g,{fit:false,surfaceCell:0,extra:localFootprints,sources});
+          if(!surfaceIn && last===g && buildings.base.length) send({id,partial:{buildings,provisional:true}});
+        } catch { /* the full step reports its own errors */ }
+      },250);
       const sampled = want ? await surface(want).catch(() => null) : null;
+      surfaceIn=true;
       // Some survey tiles contain no surface values in the selected frame.
       const original=sampled?.some(Number.isFinite)?sampled:null;
       if(last!==g) throw Error("Replaced by a new build");

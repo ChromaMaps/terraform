@@ -14,13 +14,19 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="landing/landing.css">
+<link rel="preload" as="image" href="landing/poster.webp" fetchpriority="high">
+<link rel="preload" as="fetch" href="landing/edmonton.bin" crossorigin>
+<link rel="preload" as="image" href="landing/detail.webp">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="landing/landing.js"><link rel="modulepreload" href="contour-stack.js"><link rel="modulepreload" href="sheet-material.js"><link rel="modulepreload" href="facade-material.js"><link rel="modulepreload" href="surface-noise.js"><link rel="modulepreload" href="lighting.js">
 </head>
 <body>
 <main id="top">
 <section class="track" id="track" aria-label="Edmonton river valley in 3D">
   <div class="frame"><div class="card" id="card">
     <div class="sky" id="sky"></div>
+    <img class="poster" id="poster" src="landing/poster.webp" alt="" draggable="false">
     <canvas id="gl" aria-label="3D terrain model of the Edmonton river valley, made from public lidar"></canvas>
 
     <header class="bar">
@@ -70,19 +76,26 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
       <button type="button" data-p="0">3D model</button><button type="button" data-p="1.3">30 m or lidar</button><button type="button" data-p="2.65">Contours</button><button type="button" data-p="3.5">Exploded</button>
     </nav>
     <p class="photoNote" id="photoNote" hidden>Imagery © Esri, Maxar, Earthstar Geographics</p>
-    <p class="state" id="state" role="status">Loading the lidar model</p>
+    <p class="state" id="state" role="status">Getting the 3D ready</p>
+    <script>
+    // The picture stands exactly where the 3D model will: the same free space as layout() in landing.js, plus the picture's margin.
+    { const c = document.getElementById('c0'), i = document.getElementById('poster'), card = document.getElementById('card'), put = () => {
+        const w = card.clientWidth, h = card.clientHeight, side = w > 760 && w / h > 1.05, [l, t, r, b] = side ? [c.offsetLeft + 330, 84, w - 26, h - 40] : [14, c.offsetTop + c.offsetHeight + 14, w - 14, h - 74];
+        i.style.cssText += `;left:${l}px;top:${t}px;width:${r - l}px;height:${b - t}px`; };
+      put(); addEventListener('resize', put); document.fonts?.ready.then(put); }
+    </script>
   </div></div>
 </section>
 
 <section class="places" id="places" aria-labelledby="pl-t">
   <h2 id="pl-t">Now try a slope you know</h2>
-  <p class="lede">These open in Terraform with the site already framed. Press Build model when the map loads, or search for anywhere else.</p>
+  <p class="lede">These open in Terraform and build straight away. From there, search for anywhere else.</p>
   <ul>
-    <li><a href="dev.html#53.5385,-113.4940,3000,2200,rect"><b>Edmonton river valley</b><span>The valley on this page, with every layer</span></a></li>
-    <li><a href="dev.html#49.5925,-114.3950,3000,3000,rect"><b>Frank Slide</b><span>The 1903 rock avalanche in Crowsnest Pass</span></a></li>
-    <li><a href="dev.html#56.7267,-111.3810,3000,3000,rect"><b>Fort McMurray</b><span>Athabasca valley walls</span></a></li>
-    <li><a href="dev.html#56.2340,-117.2900,3000,3000,rect"><b>Peace River</b><span>A town built in a deep river valley</span></a></li>
-    <li><a href="dev.html#51.4640,-112.7100,3000,3000,rect"><b>Drumheller</b><span>Badlands gullies and coulees</span></a></li>
+    <li><a href="dev.html?build#53.5385,-113.4940,3000,2200,rect"><b>Edmonton river valley</b><span>The valley on this page, with every layer</span></a></li>
+    <li><a href="dev.html?build#49.5925,-114.3950,3000,3000,rect"><b>Frank Slide</b><span>The 1903 rock avalanche in Crowsnest Pass</span></a></li>
+    <li><a href="dev.html?build#56.7267,-111.3810,3000,3000,rect"><b>Fort McMurray</b><span>Athabasca valley walls</span></a></li>
+    <li><a href="dev.html?build#56.2340,-117.2900,3000,3000,rect"><b>Peace River</b><span>A town built in a deep river valley</span></a></li>
+    <li><a href="dev.html?build#51.4640,-112.7100,3000,3000,rect"><b>Drumheller</b><span>Badlands gullies and coulees</span></a></li>
   </ul>
 </section>
 </main>

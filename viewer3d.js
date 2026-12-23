@@ -394,7 +394,14 @@ export function createViewer() {
           if (part.stage === 'full') stepLoad('roads', 'done', `${fmt(part.lines.stats?.lines || 0)} roads & streams`);
           else stepLoad('roads', 'run', 'roads shown');
         }
+        if (part.buildings?.pts && packsIn && part.provisional) {          // mapped outlines and heights, until the lidar surface lands
+          M.ctx = { lines: M.lines0, buildings: part.buildings, structs: { list: [], power: [], tracks: { ways: [], rides: [] } }, early: true, provisional: true };
+          M.hideB = null; makeBuildings(); applyLook();
+          stepLoad('buildings', 'run', 'outlines shown, reading lidar heights');
+          return;
+        }
         if (part.buildings?.pts && packsIn) {
+          if (M.ctx?.provisional) disposeBuildings();
           M.ctx = { lines: M.lines0, buildings: part.buildings, structs: { list: [], power: [], tracks: { ways: [], rides: [] } }, early: true };
           if (part.dsm) M.g.dsm = part.dsm;
           M.surfaceCell = part.surfaceCell; M.hideB = null; M.greenChecked = false;
@@ -417,13 +424,21 @@ export function createViewer() {
         stepLoad('roads', 'done', `${fmt(w.lines)} lines · ${fmt(w.polys)} areas`);
         return;
       }
-      if (M.ctx?.early) disposeBuildings();                          // the early buildings, made again with the structures
-      M.ctx = ctx; M.lines0 = null; M.greenChecked = false; M.hideB = null; M.ctxDone = true;
+      // The early buildings stay unless a mapped structure (a named tower, say) takes one over.
+      const keep = M.ctx?.early && !M.ctx.provisional && M.bld && M.ctx.buildings.base.length === ctx.buildings?.base?.length && !ctx.structs?.list?.some(s => s.profile);
+      if (M.ctx?.early && !keep) disposeBuildings();
+      M.ctx = ctx; M.lines0 = null; M.ctxDone = true;
+      if (!keep) { M.greenChecked = false; M.hideB = null; }
+      // One piece per frame, so the view keeps moving while the model fills in.
+      const pause = () => new Promise(r => setTimeout(r)), gone = () => M !== model || revision !== M.revision;
       const meshT0 = performance.now();
-      paintOverlay(); composeTextures(); hideGreenStructures(); makeBuildings(); makePipes();
+      paintOverlay(); composeTextures(); await pause(); if (gone()) return;
+      hideGreenStructures(); if (!M.bld) makeBuildings(); await pause(); if (gone()) return;
+      makePipes(); await pause(); if (gone()) return;
       makeBridges(M,group,groundAt,html=>{ $('info3d').innerHTML+=html; });
-      syncTransport();
-      makeStructures(); makePower(); makeRails(); makeRides();
+      syncTransport(); await pause(); if (gone()) return;
+      makeStructures(); makePower(); await pause(); if (gone()) return;
+      makeRails(); makeRides();
       const b = ctx.buildings, w = ctx.lines;
       const dsmTag = M.surfaceCell && TC.dsmProvider(M.g) && !M.g.tiles?.length ? ` · ${TC.dsmProvider(M.g)} (${M.surfaceCell} m)` : '';
       const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights${dsmTag}, ${fmt(b.stats.osm || 0)} OpenStreetMap footprints, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
@@ -876,7 +891,7 @@ export function createViewer() {
     for (const st of sets) st.inst.visible = layers.trees;
   }
   async function loadTrees() {
-    if (!M?.ctx || regional(M.g.frame) || M.trees || M.treesLoading) return;   // early buildings are enough to place trees
+    if (!M?.ctx || M.ctx.provisional || regional(M.g.frame) || M.trees || M.treesLoading) return;   // early buildings are enough to place trees
     M.treesLoading = true;
     const model = M, revision=M.revision;
     await loadImagery().catch(() => {});
@@ -2611,6 +2626,17 @@ export function createViewer() {
       throw err;
     }
   }
+  // Build the shaders every model needs while the person is still choosing a site.
+  setTimeout(() => {
+    if (M) return;
+    const geo = new THREE.BoxGeometry(), n = geo.attributes.position.count, group0 = new THREE.Group(), blankMap = canvasTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }));
+    for (const [name, size] of [['rcol', 3], ['details', 3], ['finishTone', 1], ['aerialUV', 2], ['occlusion', 1]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size));
+    const add = (mat, inst, colour) => { const o = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); if (colour) o.setColorAt(0, new THREE.Color()); o.castShadow = o.receiveShadow = true; group0.add(o); };
+    mats.model.map = blankMap; add(mats.model); add(wallMat); add(bldMat); add(treeMat, true, true); add(trunkMat, true);
+    renderer.compileAsync(group0, persp, scene).catch(() => {}).then(() => { geo.dispose(); blankMap.dispose(); });
+    if (mats.model.map === blankMap) mats.model.map = null;
+  }, 900);
+
   return { diagnostics, requestedSurface, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, getViewState, applyViewState, exportModel, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }

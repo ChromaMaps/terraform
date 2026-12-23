@@ -14,7 +14,7 @@ a{color:inherit}
 .frame{position:sticky;top:0;height:100vh;height:100svh;min-height:480px;padding:12px}
 .card{position:relative;height:100%;border-radius:26px;overflow:hidden;background:#dfe7e8;border:1px solid #fff}
 .card canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;outline:none;cursor:grab;opacity:0;transition:opacity .5s}
-.card canvas.in{opacity:1}.card canvas:active{cursor:grabbing}
+.card.live canvas{opacity:1}.card canvas:active{cursor:grabbing}
 
 .bar{position:absolute;inset:14px 14px auto;z-index:20;height:54px;display:flex;align-items:center;gap:8px;padding:0 7px 0 18px;border-radius:999px;background:rgba(38,48,55,.9);border:1px solid rgba(255,255,255,.16)}
 .brand{display:flex;align-items:center;gap:9px;margin-right:auto;color:#fff;font-weight:600;letter-spacing:-.01em;text-decoration:none}
@@ -67,7 +67,7 @@ a{color:inherit}
 .reel button[aria-current=true]{background:rgba(18,30,36,.92);color:#fff;border-color:#4fd1c5}
 @media(hover:hover){.reel button:hover{color:#fff;background:rgba(24,36,44,.85)}}
 .reel button:focus-visible{outline-offset:-3px;outline-color:#4fd1c5}
-.state{position:absolute;left:0;right:0;top:48%;z-index:5;text-align:center;color:var(--ink2);padding:0 24px;pointer-events:none}
+.state{position:absolute;left:0;right:0;bottom:84px;z-index:5;text-align:center;font-size:14px;animation:late .3s 2.5s both;color:var(--ink2);padding:0 24px;pointer-events:none}
 .state:empty{display:none}
 
 .places{padding:clamp(64px,9vw,120px) max(4vw,20px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr;column-gap:6vw;align-items:start}
@@ -101,3 +101,6 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
 .photoNote{position:absolute;right:24px;bottom:18px;z-index:9;font-size:12px;color:var(--ink2);opacity:0;transition:opacity .3s;pointer-events:none}
 .sky.on~.photoNote{opacity:1}
 @media(max-width:760px){.photoNote{bottom:62px;right:20px}.modes button{padding:0 11px;font-size:13.5px}}
+@keyframes late{from{opacity:0}}
+.poster{position:absolute;object-fit:contain;transform:scale(var(--m,1.08));pointer-events:none;user-select:none;transition:opacity .35s .25s}.live .poster{opacity:0!important}
+@media(max-width:760px){.state{bottom:64px}}

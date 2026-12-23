@@ -27,6 +27,7 @@ let p = 0, dirty = true;
 const chaps = [...document.querySelectorAll('[data-from]')], reel = [...$('reel').children];
 function onScroll() {
   p = clamp(-track.getBoundingClientRect().top / innerHeight, 0, END); dirty = true;
+  if (!card.classList.contains('live')) $('poster').style.opacity = 1 - ease(.1, .45, p);
   for (const c of chaps) { const on = p >= +c.dataset.from && p < +c.dataset.to; if (c.classList.contains('on') !== on) { c.classList.toggle('on', on); c.inert = !on; } }
   const now = p < .65 ? 0 : p < 2 ? 1 : p < EXPLODE_AT ? 2 : 3;
   reel.forEach((b, i) => { if ((b.getAttribute('aria-current') === 'true') === (i === now)) return; b.setAttribute('aria-current', i === now); if (i === now) $('reel').scrollTo({ left: b.offsetLeft - 40, behavior: 'smooth' }); });
@@ -62,13 +63,15 @@ async function load() {
   const raw = zipped[0] === 0x1f && zipped[1] === 0x8b ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
   const n = new Uint32Array(raw, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n)));
   const sec = (k, T, len) => new T(raw, 4 + n + H.secs[k][0], len);
+  // planes: low bytes, high bytes, then zigzag back to signed (see tools/landing-bake.py)
+  const signed = (k, len, n = 2) => { const p = sec(k, Uint8Array, len * n), o = new Int32Array(len); for (let i = 0; i < len; i++) { let u = p[i] | p[i + len] << 8; if (n > 2) u |= p[i + 2 * len] << 16; o[i] = u & 1 ? -(u + 1) / 2 : u / 2; } return o; };
   const undo = (src, scale) => { const o = new Float32Array(src.length); let a = 0; for (let i = 0; i < o.length; i++) { a += src[i]; o[i] = a * scale; } return o; };
-  const { nx, ny } = H, dz = sec('z', Int16Array, nx * ny), z = new Float32Array(nx * ny);
-  for (let j = 0, first = 0; j < ny; j++) { first += dz[j * nx]; let a = first; z[j * nx] = a / H.q; for (let i = 1; i < nx; i++) { a += dz[j * nx + i]; z[j * nx + i] = a / H.q; } }
+  const { nx, ny } = H, zi = signed('z', nx * ny), z = new Float32Array(nx * ny);
+  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) { zi[k] += (i ? zi[k - 1] : 0) + (j ? zi[k - nx] : 0) - (i && j ? zi[k - nx - 1] : 0); z[k] = zi[k] / H.q; }
   const z30 = Float32Array.from(sec('z30', Int16Array, H.n30[0] * H.n30[1]), v => v / H.q);
-  const b = { x: undo(sec('bx', Int16Array, H.verts), .1), y: undo(sec('by', Int16Array, H.verts), .1), z: undo(sec('bz', Int16Array, H.verts), .1) };
-  const df = sec('bf', Int32Array, H.tris * 3), f = new Uint32Array(df.length); for (let i = 0, a = 0; i < f.length; i++) f[i] = a += df[i];
-  const t = { x: undo(sec('tx', Int16Array, H.trees), 2), z: undo(sec('tz', Int16Array, H.trees), 2), h: Float32Array.from(sec('th', Uint8Array, H.trees), v => v / 4) };
+  const b = { x: undo(signed('bx', H.verts), .1), y: undo(signed('by', H.verts), .1), z: undo(signed('bz', H.verts), .1) };
+  const df = signed('bf', H.tris * 3, 3), f = new Uint32Array(df.length); for (let i = 0, a = 0; i < f.length; i++) f[i] = a += df[i];
+  const t = { x: undo(signed('tx', H.trees), 2), z: undo(signed('tz', H.trees), 2), h: Float32Array.from(sec('th', Uint8Array, H.trees), v => v / 4) };
   // three grey tiles to one texture: east, south, water
   const w = img.naturalWidth, h = img.naturalHeight / 3, c = document.createElement('canvas'); c.width = w; c.height = h * 3;
   const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
@@ -178,11 +181,11 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const lidar = surface(gx, gy, cell * step, cell * step, (i, j) => z[j * step * nx + i * step], cell / 2, cell / 2, terrainMaterial(true));
   const s3 = H.s30 * cell, coarse = surface(H.n30[0], H.n30[1], s3, s3, (i, j) => z30[j * H.n30[0] + i], cell / 2, cell / 2, terrainMaterial(false));
   lidar.children[0].castShadow = true;
-  world.add(lidar, coarse);
+  world.add(lidar);                                                  // the 30 m model joins once the first picture is up
 
   // ---------- buildings and trees: rise from the ground with U.grow ----------
   // Ground is stretched by the Height slider; buildings and trees keep their true height.
-  const cover = new THREE.Group(), plain = [], facades = []; world.add(cover); let paintRoofs = null;
+  const cover = new THREE.Group(), plain = [], facades = [], later = []; world.add(cover); let paintRoofs = null;
   const depth = (head, body) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => body; m.onBeforeCompile = s => { s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <begin_vertex>', body); }; return m; };
   {
     const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts);
@@ -194,7 +197,9 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; uniform float grow,ve; ').replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;');
     };
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh); plain.push(mesh);
-    // Realistic: the tool's facades. Flat faces, each with its height above ground, style and tone.
+    mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
+    // Realistic: the tool's facades. Flat faces, each with its height above ground, style and tone. Made after the page is up.
+    later.push(() => {
     const n = f.length, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), D3 = new Float32Array(n * 3), G1 = new Float32Array(n), T1 = new Uint8Array(n), own = new Uint16Array(H.verts), low = new Float32Array(H.buildings), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     for (let k = 0, i = 0; k < H.buildings; k++) { let m = 1e9; for (const e = i + bv[k]; i < e; i++) { own[i] = k; m = Math.min(m, b.y[i]); } low[k] = m + 1; }
     for (let i = 0; i < n; i += 3) {
@@ -214,7 +219,8 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
       for (let i = 0; i < n; i++) { const k = 4 * own[f[i]], m = sum[k + 3] || 1; c.setRGB(sum[k] / m / 255, sum[k + 1] / m / 255, sum[k + 2] / m / 255, THREE.SRGBColorSpace); a[3 * i] = c.r * 255; a[3 * i + 1] = c.g * 255; a[3 * i + 2] = c.b * 255; }
       roof.needsUpdate = true;
     };
-    rm.customDepthMaterial = mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
+    rm.customDepthMaterial = mesh.customDepthMaterial;
+    });
   }
   {
     const g = new THREE.IcosahedronGeometry(1, small ? 0 : 1).translate(0, 1.05, 0), m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff, flatShading: true });
@@ -228,9 +234,11 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     }
     // same trees for Realistic, in the tool's colours; both sets share one shape and one set of positions
     const rm = new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }); rm.onBeforeCompile = m.onBeforeCompile;
-    const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); plain.push(mesh); facades.push(twin);
+    later.push(() => {
+    const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); twin.customDepthMaterial = mesh.customDepthMaterial; facades.push(twin); });
+    plain.push(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; cover.add(mesh);
-    twin.customDepthMaterial = mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
+    mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
   }
 
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
@@ -256,7 +264,6 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     if (iv === wantIv) use(iv);
     const next = [5, 2, 10].find(v => !packs[v]); if (next) setTimeout(ask, 400, next);
   };
-  ask(5);
   function warm(root) {                                              // draw once into a single pixel: buffers and shaders are ready before anything moves
     const was = stack.visible; stack.visible = true; for (const c of stack.children) c.visible = c === root;
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, cam); renderer.setScissorTest(false);
@@ -271,7 +278,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
 
   // ---------- Realistic: a second set of materials and light. The two looks are both drawn while one fades into the other ----------
   const plainGround = lidar.children[0].material, realShadow = { ve: 0 };
-  let realOn = false, realFade = 1, realWanted = false;
+  let realOn = false, realReady = false, realFade = 1, realWanted = false;
   function dress(real) {
     for (const m of plain) m.visible = !real; for (const m of facades) m.visible = real;
     lidar.children[0].material = real ? groundReal : plainGround; lidar.children[1].material = real ? wallReal : wallMat;
@@ -303,13 +310,13 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }
 
   // ---------- state: everything that moves is a spring ----------
-  const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: still.matches ? 1 : 0, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
+  const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: 1, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
   let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, wasPast = p >= EXPLODE_AT;
   const setOpen = v => { opened = v; $('explodeBtn').setAttribute('aria-pressed', v); $('explodeBtn').textContent = v ? 'Put back' : 'Explode'; dirty = true; };
 
   // ---------- controls ----------
   for (const btn of $('looks').children) btn.onclick = () => {
-    const real = btn.dataset.look === '3', was = realWanted; press($('looks'), btn); realWanted = real; if (real) askPhoto();
+    const real = btn.dataset.look === '3', was = realWanted; press($('looks'), btn); realWanted = real; if (real) { askPhoto(); readyRealistic(); }
     if (real !== was) { ve = real ? 1 : 2; $('ve').value = ve; $('veOut').textContent = ve + '×'; }   // Realistic starts at true height, as in the tool
     U.lookWas.value = U.look.value; U.look.value = real ? 0 : +btn.dataset.look; U.lookT.value = was || real ? 1 : 0; $('slopeKey').hidden = btn.dataset.look !== '2'; layout(); };
   $('slopeKey').innerHTML = 'Slope, degrees ' + [['0 to 5', '#eef0e6'], ['5 to 15', '#cfe0a9'], ['15 to 25', '#fbe395'], ['25 to 35', '#f4bb70'], ['35 to 45', '#e47660'], ['Over 45', '#a84450']].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
@@ -389,7 +396,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     moving = run(YAW, yawTo, 10, 1, dt) || moving; moving = run(TIP, tipTo, 10, 1, dt) || moving;
     if (U.lookT.value < 1) { U.lookT.value = Math.min(1, U.lookT.value + dt * 3.5); moving = true; }
     const cover3To = pack && (q > 2.42 || P.x > 0) ? 1 : 0; if (cover3 !== cover3To) { cover3 = cover3To ? Math.min(1, cover3 + dt / .12) : Math.max(0, cover3 - dt / .12); moving = true; }
-    wantReal(realWanted && p < .55 && q < .75);
+    wantReal(realWanted && realReady && p < .55 && q < .75);
     if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
     if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
     if (!still.matches && !touched && q < .6) { sway += dt; moving = true; }
@@ -436,18 +443,41 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
       lidar.visible = true; coarse.visible = false; renderer.setScissor(x, 0, cw - x, ch); renderer.render(scene, cam); renderer.setScissorTest(false);
     } else { lidar.visible = true; coarse.visible = false; if (realFade < 1) drawFade(); else renderer.render(scene, cam); }
   }
-  // Compile and draw once before showing anything, then let the city spring up.
-  coarse.visible = true; renderer.compileAsync(scene, cam).catch(() => {}).then(() => {
-    renderer.render(scene, cam); coarse.visible = false; last = performance.now(); requestAnimationFrame(frame);
-    canvas.classList.add('in'); $('state').textContent = '';
-    // Once the page is up: get Realistic ready out of sight, so the first switch is as smooth as the rest.
-    setTimeout(async () => {
-      dress(true); const ready = renderer.compileAsync(scene, cam).catch(() => {}); dress(realOn); await ready;
-      if (!small) askPhoto();
-      for (const real of [true, false]) { dress(real); renderer.setRenderTarget(held); renderer.render(scene, cam); renderer.setRenderTarget(null); }
-      dress(true); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); renderer.setScissorTest(false); dress(realOn); dirty = true;
-    }, 1600);
+  // First picture: only the shaders this view needs. The rest follows while the page is already in use, one piece at a
+  // time: 30 m model, contour sheets, then Realistic. Asking for Realistic early moves it to the front.
+  const quiet = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 400 }));
+  const pixel = () => { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, cam); renderer.setScissorTest(false); dirty = true; };
+  async function readyRealistic() {
+    if (readyRealistic.p) return readyRealistic.p;
+    return readyRealistic.p = (async () => {
+      for (const make of later) { make(); await quiet(); }
+      dress(true); const ready = renderer.compileAsync(scene, cam).catch(() => {}); dress(realOn); await ready; await quiet();
+      for (const real of [true, false]) { dress(real); renderer.setRenderTarget(held); renderer.render(scene, cam); renderer.setRenderTarget(null); dress(realOn); await quiet(); }
+      dress(true); renderer.shadowMap.needsUpdate = true; pixel(); dress(realOn); realReady = true; dirty = true;
+    })();
+  }
+  renderer.compileAsync(scene, cam).catch(() => {}).then(async () => {
+    renderer.render(scene, cam); last = performance.now(); requestAnimationFrame(frame);
+    card.classList.add('live'); $('state').textContent = '';
+    await quiet(); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready;
+    await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
+    ask(5); await new Promise(r => setTimeout(r, 900)); if (!small) askPhoto(); await readyRealistic();
+    if (!navigator.connection?.saveData) setTimeout(readyTool, 1500);
   });
+}
+
+// Fetch the tool's files while the person looks around, so START opens it at once.
+async function readyTool() {
+  const seen = new Set(), get = async (url, deep) => {
+    if (seen.has(url)) return; seen.add(url);
+    const text = await fetch(url, { priority: 'low' }).then(r => r.ok ? r.text() : ''); if (!deep) return;
+    for (const [, u] of text.matchAll(/from\s*'(\.\/[^']+\.js[^']*)'/g)) await get(new URL(u, url).href, true);
+  };
+  try {
+    const page = new URL('../dev.html', import.meta.url).href, html = await fetch(page, { priority: 'low' }).then(r => r.text());
+    for (const [, u] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:js|css)[^"]*)"/g)) await get(new URL(u, page).href, /\.js/.test(u));
+    await get(new URL(html.match(/['"](\.\/build-worker[^'"]*)/)?.[1] || './build-worker.js', page).href, false);
+  } catch { /* only a head start */ }
 }
 
 load().then(start).catch(err => { console.error(err); $('state').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });

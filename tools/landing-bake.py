@@ -66,14 +66,16 @@ tj,ti=np.nonzero(pk); th=c2[tj,ti]; print('trees',len(th),np.percentile(th,[5,50
 if len(th)>26000:
     k=np.random.default_rng(1).permutation(len(th))[:26000]; tj,ti,th=tj[k],ti[k],th[k]
 # pack: column-split and delta coded, so gzip does well
-def d2(a,bits='<i2'): return np.diff(np.r_[0,a.ravel().astype('i8')]).astype(bits).tobytes()
-q4=np.round((z4-ZB)*50).astype('i8'); dq=q4.copy(); dq[:,1:]-=q4[:,:-1]; dq[1:,0]-=q4[:-1,0]
-q3=np.round((z3-ZB)*50).astype('i8')
-secs={'z':dq.astype('<i2').tobytes(),'z30':q3.astype('<i2').tobytes()}
+def d2(a,n=2): return planes(np.diff(np.r_[0,a.ravel().astype('i8')]),n)
+def planes(d,n=2):                                       # zigzag, then low bytes, then high bytes: about half the size once gzipped
+    u=np.where(d<0,-2*d-1,2*d).astype('<u4'); return b''.join(((u>>(8*k))&255).astype('u1').tobytes() for k in range(n))
+q4=np.round((z4-ZB)*20).astype('i8'); pd=np.pad(q4,((1,0),(1,0))); dq=q4-(pd[1:,:-1]+pd[:-1,1:]-pd[:-1,:-1])   # 5 cm steps, each cell against the plane of its neighbours
+q3=np.round((z3-ZB)*20).astype('i8')
+secs={'z':planes(dq),'z30':q3.astype('<i2').tobytes()}
 for k,n_ in enumerate(('bx','by','bz')): secs[n_]=d2(np.round(P[:,k]*10))
-secs['bf']=d2(F,'<i4'); secs['bv']=np.array(BV,'<u2').tobytes(); secs['bk']=bytes(BK)
+secs['bf']=d2(F,3); secs['bv']=np.array(BV,'<u2').tobytes(); secs['bk']=bytes(BK)
 o=np.lexsort((ti,tj//8)); secs['tx']=d2(ti[o]); secs['tz']=d2(tj[o]); secs['th']=np.round(th[o]*4).astype('u1').tobytes()+b'\0'*(-len(th)%4)
-hdr={'nx':nx,'ny':ny,'cell':4,'zb':ZB,'q':50,'n30':[len(ci),len(cj)],'s30':s,'water':round(float(np.median(dtm[water]))-ZB,2),
+hdr={'nx':nx,'ny':ny,'cell':4,'zb':ZB,'q':20,'n30':[len(ci),len(cj)],'s30':s,'water':round(float(np.median(dtm[water]))-ZB,2),
  'verts':len(P),'tris':len(F),'trees':len(th),'buildings':nb,'cityBuildings':city,'zmin':float(z4.min()),'zmax':float(z4.max()),'secs':{}}
 off=0;body=b''
 for k,v in secs.items():
