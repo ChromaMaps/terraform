@@ -126,3 +126,6 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
   #c1 p{display:block;font-size:14px;margin-top:6px}
 }
 #explodeBtn{min-width:98px}
+/* loading label: clear of the view buttons on phones, and beside them when the phone is on its side */
+@media(max-width:760px){.state{bottom:74px}.poster svg{stroke-width:.8}.poster .dx{stroke-width:1.4}}
+@media(max-height:479px) and (min-aspect-ratio:13/10){.state{left:auto;right:22px;bottom:14px;padding:0;text-align:right}.poster svg{stroke-width:.8}.poster .dx{stroke-width:1.4}}
