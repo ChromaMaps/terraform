@@ -404,7 +404,8 @@ body:not(.mode3d) #navPad, #navPad[hidden], #fineRow[hidden] {display:none}
 .lall button:hover { background:#eef4f5; }
 
 /* Room for Explode: Layers and Identify show icons only on narrower windows, so View settings stays in reach */
-@media (max-width:1160px) { #bar3d #layersBtn .t, #bar3d #identifyBtn .t {display:none} }
+@media (max-width:1290px) { #bar3d #layersBtn .t, #bar3d #identifyBtn .t {display:none} }
+@media (max-width:1190px) { #bar3d .gb .t {display:none} }
 
 /* Cross-section: ends on the model, panel above the bar */
 #view3d .secEnd { position:absolute; z-index:3; left:0; top:0; width:36px; height:36px; margin:-18px 0 0 -18px; padding:0; border-radius:50%; border:2px solid #fff; background:#c2257f; color:#fff; font:600 14px/1 var(--sans); box-shadow:0 4px 12px -3px rgba(29,42,49,.7); cursor:grab; touch-action:none; will-change:transform; }
