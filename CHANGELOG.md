@@ -3,6 +3,7 @@
 ## Landing page — 2026-12-23
 
 - The front page (`index.html`, `landing/`) shows Edmonton's river valley: 30 m model against lidar, a 3D model and contour sheets that pull apart. The tool stays at `dev.html`.
+- It opens on the daytime 3D model. Contours pull apart on the same spring as the tool, and the sheets are cut in the background so scrolling stays smooth.
 - **Skip intro next time** sends the main link straight to the tool. The Terraform logo in the tool, now also shown on phones, goes back to the landing page.
 
 ## v5.8.1 — One OpenStreetMap query server
