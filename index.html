@@ -3,23 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terraform · ChromaMaps</title>
-<style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e1113; color: #e6e9eb; font: 15px/1.6 system-ui, sans-serif; }
-  main { max-width: 520px; padding: 32px; }
-  h1 { font-size: 32px; margin: 0 0 8px; letter-spacing: -.02em; }
-  p { color: #9aa3a8; margin: 0 0 20px; }
-  a.btn { display: inline-block; background: #c8f25a; color: #111; text-decoration: none; font-weight: 600; padding: 10px 20px; border-radius: 999px; }
-  a.link { color: #c8f25a; margin-left: 16px; }
-</style>
+<title>Terraform</title>
+<meta name="description" content="Turn public lidar into a 3D terrain model in your browser. See Edmonton's river valley in 30 m and lidar, in 3D and as contours.">
+<!-- Landing page only. The tool is dev.html. This page's script is landing/landing.js and its data is in landing/. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%231d2a31'/%3E%3Cpath d='M4 21 11 11l4 5 5-8 6 13z' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M6 25h18' stroke='%23e0a43a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="landing/landing.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
 </head>
 <body>
-<main>
-  <h1>Terraform</h1>
-  <p>Explore terrain, buildings and infrastructure worldwide in your browser. Build a 3D model, switch to Realistic or click a building to identify it.</p>
-  <a class="btn" href="dev.html">Open Terraform</a>
-  <a class="link" href="tests/data-test.html">Data test</a>
-  <a class="link" href="https://github.com/ChromaMaps/terraform/blob/main/ROADMAP.md">Roadmap</a>
+<main id="top">
+<section class="track" id="track" aria-label="Edmonton river valley in 3D">
+  <div class="frame"><div class="card" id="card">
+    <div class="dusk" id="dusk"></div>
+    <canvas id="gl" aria-label="3D terrain model of the Edmonton river valley, made from public lidar"></canvas>
+    <div class="scrim" id="scrim"></div>
+
+    <header class="bar">
+      <a class="brand" href="#top"><svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 22 10 10l5 6 6-10 7 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>Terraform</a>
+      <a class="pill" href="#places">Places to try</a>
+      <a class="pill acc" href="dev.html">Open the tool</a>
+    </header>
+
+    <div class="chap hero" data-from="-1" data-to=".45">
+      <h1>See the ground under the city.</h1>
+      <p>Terraform turns public lidar into a 3D terrain model in your browser. This is Edmonton's river valley, from the 2018 survey.</p>
+      <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a>
+    </div>
+
+    <div class="chap top" data-from=".85" data-to="1.85">
+      <h2>What 30 m data misses</h2>
+      <p>Same valley, same light. Drag the line to swap the national 30 m model for lidar, and look for the slumped ground on the south bank.</p>
+    </div>
+    <div class="cut" id="cut" data-from=".85" data-to="1.85">
+      <span class="lab l">30 m model</span><span class="lab r">Lidar</span>
+      <button type="button" id="cutBtn" role="slider" aria-label="Move the line between the 30 m model and lidar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+
+    <div class="chap top" data-from="2.25" data-to="3.25">
+      <h2>Turn it around</h2>
+      <p>Drag to turn the model. Take the buildings and trees away to read the bare slope.</p>
+      <div class="tools">
+        <div class="modes" role="group" aria-label="Look" id="looks">
+          <button type="button" data-look="0" aria-pressed="true">Model</button><button type="button" data-look="1" aria-pressed="false">Hillshade</button><button type="button" data-look="2" aria-pressed="false">Slope</button>
+        </div>
+        <button class="pill" type="button" id="cover" aria-pressed="true">Buildings and trees</button>
+        <label class="rng">Height <output id="veOut">2×</output><input id="ve" type="range" min="1" max="4" step=".5" value="2"></label>
+      </div>
+      <div class="slopeKey" id="slopeKey" hidden></div>
+    </div>
+
+    <div class="chap top" data-from="3.6" data-to="9">
+      <h2>Pull the contours apart</h2>
+      <p>Each sheet is one contour step. Keep scrolling to lift them off the valley floor.</p>
+      <div class="tools">
+        <div class="modes" role="group" aria-label="Contour interval" id="ivs">
+          <button type="button" data-iv="2" aria-pressed="false">2 m</button><button type="button" data-iv="5" aria-pressed="true">5 m</button><button type="button" data-iv="10" aria-pressed="false">10 m</button>
+        </div>
+        <span class="note" id="ivNote" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <nav class="reel" id="reel" aria-label="Views">
+      <button type="button" data-p="0">Valley</button><button type="button" data-p="1.35">30 m or lidar</button><button type="button" data-p="2.75">3D model</button><button type="button" data-p="3.9">Contours</button><button type="button" data-p="5">Exploded</button>
+    </nav>
+    <p class="state" id="state" role="status">Loading the lidar model</p>
+  </div></div>
+</section>
+
+<section class="places" id="places" aria-labelledby="pl-t">
+  <h2 id="pl-t">Now try a slope you know</h2>
+  <p class="lede">These open in Terraform with the site already framed. Press Build model when the map loads, or search for anywhere else.</p>
+  <ul>
+    <li><a href="dev.html#53.5385,-113.4940,3000,2200,rect"><b>Edmonton river valley</b><span>The valley on this page, with every layer</span></a></li>
+    <li><a href="dev.html#49.5925,-114.3950,3000,3000,rect"><b>Frank Slide</b><span>The 1903 rock avalanche in Crowsnest Pass</span></a></li>
+    <li><a href="dev.html#56.7267,-111.3810,3000,3000,rect"><b>Fort McMurray</b><span>Athabasca valley walls</span></a></li>
+    <li><a href="dev.html#56.2340,-117.2900,3000,3000,rect"><b>Peace River</b><span>A town built in a deep river valley</span></a></li>
+    <li><a href="dev.html#51.4640,-112.7100,3000,3000,rect"><b>Drumheller</b><span>Badlands gullies and coulees</span></a></li>
+  </ul>
+</section>
 </main>
+
+<footer>
+  <div class="fr"><p class="big">Terraform</p>
+    <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a></div>
+  <div class="fmeta">
+    <p>Elevation: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018, and MRDEM-30), Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
+    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading. The tool reads the full 1 m data.</p>
+    <p><a href="https://chromamaps.github.io/tools/">More ChromaMaps tools</a></p>
+  </div>
+</footer>
+<script type="module" src="landing/landing.js"></script>
 </body>
 </html>
