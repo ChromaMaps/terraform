@@ -6,11 +6,10 @@
 // Everything here carries the page's version (?v=, the tool's version number), so a release never mixes old and new files.
 const V_ = new URL(import.meta.url).search, here = f => new URL(f + V_, import.meta.url).href;
 // Loaded below, after the page itself works: menus, switch and scrolling must not depend on the 3D library arriving.
-let sampleSection, steepest, rayToGround, drawSection, readSection;
 let THREE, contourSheets, stackHeights, bandColour, sheetUniforms, sheetMaterial, MAX_SHEETS, buildingMaterial, noise, daylight, fogDensity, treeTint;
 async function modules() {
-  const got = await Promise.all([import('three'), ...['../section.js', '../contour-stack.js', '../sheet-material.js', '../facade-material.js', '../surface-noise.js', '../lighting.js'].map(f => import(here(f)))]);
-  THREE = got[0]; ({ sampleSection, steepest, rayToGround, drawSection, readSection, contourSheets, stackHeights, bandColour, sheetUniforms, sheetMaterial, MAX_SHEETS, buildingMaterial, noise, daylight, fogDensity, treeTint } = Object.assign({}, ...got.slice(1)));
+  const got = await Promise.all([import('three'), ...['../contour-stack.js', '../sheet-material.js', '../facade-material.js', '../surface-noise.js', '../lighting.js'].map(f => import(here(f)))]);
+  THREE = got[0]; ({ contourSheets, stackHeights, bandColour, sheetUniforms, sheetMaterial, MAX_SHEETS, buildingMaterial, noise, daylight, fogDensity, treeTint } = Object.assign({}, ...got.slice(1)));
 }
 
 const $ = id => document.getElementById(id);
@@ -24,17 +23,16 @@ const card = $('card'), canvas = $('gl'), track = $('track');
 const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 
 // ---------- page: views follow the scroll position, even before (or without) the 3D ----------
-// scrolled: screens scrolled. p: the same without the section view, which holds the model still at SEC_AT while it is open.
-// p 0 model, 1.3 compare, 2.6 contours, 3.4 exploded.
-const SEC_AT = .25, SEC_LONG = 1.3, END = 4 + SEC_LONG, EXPLODE_AT = 3.05;
-let p = 0, scrolled = 0, dirty = true;
+// p: screens scrolled. 0 model, 1.3 compare, 2.6 contours, 3.4 exploded.
+const END = 4, EXPLODE_AT = 3.05;
+let p = 0, dirty = true;
 const screenful = () => track.offsetHeight / (END + 1);              // not innerHeight: phones change that as their address bar hides
 const chaps = [...document.querySelectorAll('[data-from]')], reel = [...$('reel').children];
 function onScroll() {
-  scrolled = clamp(-track.getBoundingClientRect().top / screenful(), 0, END); p = scrolled < SEC_AT ? scrolled : Math.max(SEC_AT, scrolled - SEC_LONG); dirty = true;
-  if (!card.classList.contains('live') && !card.classList.contains('failed')) $('poster').style.opacity = 1 - ease(.1, .45, scrolled);
-  for (const c of chaps) { const on = scrolled >= +c.dataset.from && scrolled < +c.dataset.to; if (c.classList.contains('on') !== on) { c.classList.toggle('on', on); c.inert = !on; } }
-  const now = scrolled < .5 ? 0 : scrolled < 1.75 ? 1 : p < 2 ? 2 : p < EXPLODE_AT ? 3 : 4;
+  p = clamp(-track.getBoundingClientRect().top / screenful(), 0, END); dirty = true;
+  if (!card.classList.contains('live') && !card.classList.contains('failed')) $('poster').style.opacity = 1 - ease(.1, .45, p);
+  for (const c of chaps) { const on = p >= +c.dataset.from && p < +c.dataset.to; if (c.classList.contains('on') !== on) { c.classList.toggle('on', on); c.inert = !on; } }
+  const now = p < .65 ? 0 : p < 2 ? 1 : p < EXPLODE_AT ? 2 : 3;
   reel.forEach((b, i) => { if ((b.getAttribute('aria-current') === 'true') === (i === now)) return; b.setAttribute('aria-current', i === now); if (i === now) $('reel').scrollTo({ left: b.offsetLeft - 40, behavior: 'smooth' }); });
 }
 addEventListener('scroll', onScroll, { passive: true });
@@ -357,43 +355,6 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }, () => { if (performance.now() - flickAt < 60) yawTo += flick * 9; flick = 0; dirty = true; });
   setCut(.5);
 
-  // ---------- section line: A to A′ lies on the ground in every look, and both surfaces are drawn along it ----------
-  const SEC = { x: 0, v: 0 }, ends = [[1370, 1500], [2300, 2010]], aim = ends.map(e => [...e]), pull = [0, 0, 0, 0], secA = $('secA'), secB = $('secB'), svg = $('secSvg');
-  const near30 = (x, y) => { const s = H.s30 * cell, fx = clamp((x - cell / 2) / s, 0, H.n30[0] - 1.001), fy = clamp((y - cell / 2) / s, 0, H.n30[1] - 1.001), i = fx | 0, j = fy | 0, a = fx - i, k = j * H.n30[0] + i, w = H.n30[0]; return mix(mix(z30[k], z30[k + 1], a), mix(z30[k + w], z30[k + w + 1], a), fy - j); };
-  const RIB = 700, ribbon = new THREE.Group(); let cutData = null, chart = null, reading = -1, lineOld = true, grabbed = false;
-  const strips = [[small ? 26 : 13, 0xffffff, .85], [small ? 15 : 7, 0xc2257f, 1]].map(([half, color, opacity], n) => {
-    const g = new THREE.BufferGeometry(), idx = new Uint16Array((RIB - 1) * 6); for (let i = 0, k = 0; i < RIB - 1; i++) { const a = 2 * i; idx.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], k); k += 6; }
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RIB * 6), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mat = o => new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, toneMapped: false, fog: false, depthWrite: false, ...o }), solid = new THREE.Mesh(g, mat({ opacity })), faint = new THREE.Mesh(g, mat({ opacity: n ? .4 : 0, depthTest: false }));
-    solid.renderOrder = 3 + n; faint.renderOrder = 2; for (const m of [solid, faint]) { m.frustumCulled = false; m.userData.full = m.material.opacity; if (m.userData.full) ribbon.add(m); } return { g, half };
-  });
-  world.add(ribbon);
-  function cutLine() {
-    lineOld = false; const [a, b] = ends, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx_ = -(b[1] - a[1]) / len, ny_ = (b[0] - a[0]) / len;
-    strips.forEach(({ g, half }, n) => { const o = g.attributes.position.array; for (let i = 0, k = 0; i < RIB; i++) { const x = mix(a[0], b[0], i / (RIB - 1)), y = mix(a[1], b[1], i / (RIB - 1)); for (const s of [-half, half]) { const X = clamp(x + nx_ * s, 0, W), Y = clamp(y + ny_ * s, 0, D); o[k++] = X - W / 2; o[k++] = ground(X, Y) + 1.6 + n * .5; o[k++] = Y - D / 2; } } g.attributes.position.needsUpdate = true; });
-    cutData = sampleSection(a, b, [(x, y) => ground(x, y) + H.zb, (x, y) => near30(x, y) + H.zb]); drawChart();
-  }
-  function drawChart() {
-    if (!cutData || !svg.clientWidth) return; chart = drawSection(svg, cutData); reading = -1; $('secRead').textContent = chart ? `Heights drawn ${chart.times.toFixed(1)}×` : '';
-    const [l, c] = cutData.rows.map(r => Math.round(steepest(r, cutData.step))); $('secSay').innerHTML = `Drag A or A′. Steepest 20 m on this line: <b>${l}°</b> in lidar, <b>${c}°</b> in the 30 m model.`;
-  }
-  new ResizeObserver(drawChart).observe(svg);
-  const read = x => { if (!chart) return; reading = readSection(svg, cutData, chart, x); const i = reading, [a, b] = cutData.rows; $('secRead').textContent = i < 0 ? `Heights drawn ${chart.times.toFixed(1)}×` : `At ${Math.round(i * cutData.step)} m: lidar ${a[i].toFixed(1)} m, 30 m model ${b[i].toFixed(1)} m`; dirty = true; };
-  svg.addEventListener('pointermove', e => read(e.clientX - svg.getBoundingClientRect().left)); for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => read(null));
-  const caster = new THREE.Raycaster();
-  function takeEnd(i, x, y) { const o = aim[1 - i]; x = clamp(x, 25, W - 25); y = clamp(y, 25, D - 25); if (Math.hypot(x - o[0], y - o[1]) < 120) return; aim[i] = [x, y]; dirty = true; }
-  [secA, secB].forEach((el, i) => {
-    let off = [0, 0]; el.addEventListener('pointerdown', e => { const r = el.getBoundingClientRect(); off = [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; touched = grabbed = true; });
-    drag(el, e => { const r = canvas.getBoundingClientRect(); caster.setFromCamera({ x: (e.clientX - off[0] - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - off[1] - r.top) / r.height * 2 }, cam); const { origin: o, direction: d } = caster.ray, high = 75 * V.x; if (d.y > -.01) return; o.addScaledVector(d, (high - o.y) / d.y);
-      const q = rayToGround(o, d, (x, y) => x < -W / 2 || y < -D / 2 || x > W / 2 || y > D / 2 ? 0 : ground(x + W / 2, y + D / 2) * V.x, (high + 90) / -d.y); if (q) takeEnd(i, q[0] + W / 2, q[1] + D / 2); }, () => { grabbed = false; });
-    el.addEventListener('keydown', e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d) { e.preventDefault(); takeEnd(i, aim[i][0] + d[0], aim[i][1] + d[1]); } });
-  });
-  const over = (el, x, y, show) => { el.hidden = !show; if (!show) return; fv.set(x - W / 2, (ground(x, y) + 2) * V.x, y - D / 2).project(cam); el.style.transform = `translate(${((fv.x + 1) / 2 * cw).toFixed(1)}px,${((1 - fv.y) / 2 * ch).toFixed(1)}px)`; };
-  function showSection(q) {
-    const k = 1 - ease(.3, .6, q); ribbon.visible = k > 0; for (const m of ribbon.children) m.material.opacity = m.userData.full * k;
-    cam.updateMatrixWorld(); [secA, secB].forEach((el, i) => { over(el, ...ends[i], k > 0); el.style.opacity = k; el.inert = k < .5; }); over($('secDot'), ...(reading < 0 ? [0, 0] : cutData.at(reading)), k > 0 && reading >= 0);
-  }
-
   // ---------- camera: four views, each fitted to the space its text leaves free ----------
   // a turn, e height angle, half: half the height of the picture at the model, fov lens, ox oy: shift of the picture
   let cw = 1, ch = 1, views = null, pxr = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
@@ -419,11 +380,10 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
     const mid = up.at(-1)[1] * .4;
     views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0')), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', -30)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 20)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2'))];
-    { const f = free('cS'), b = $('secBox'); views.section = fit(slab, [0, 40, 0], -.1, .82, 30, [f[0], f[1], f[2], b.offsetTop - 14]); }
     renderer.setPixelRatio(pxr); renderer.setSize(cw, ch, false); dirty = true;
   }
   const blend = (A, B, t) => ({ a: mix(A.a, B.a, t), e: mix(A.e, B.e, t), half: A.half * (B.half / A.half) ** t, fov: mix(A.fov, B.fov, t), at: A.at.map((v, i) => mix(v, B.at[i], t)), ox: mix(A.ox, B.ox, t), oy: mix(A.oy, B.oy, t) });
-  const fitAgain = new ResizeObserver(() => layout()); for (const id of ['card', 'c0', 'c1', 'c2', 'cS', 'secBox']) fitAgain.observe($(id));   // text that wraps moves the model too
+  const fitAgain = new ResizeObserver(() => layout()); for (const id of ['card', 'c0', 'c1', 'c2']) fitAgain.observe($(id));   // text that wraps moves the model too
   document.fonts?.ready.then(layout); layout();
 
   const SWAY = 1.5 * Math.PI / .22;                                 // ends at the far side of the swing, where it is standing still
@@ -441,8 +401,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     // Explode opens and closes by itself as the scroll passes its mark; the button does the same.
     const past = p >= EXPLODE_AT; if (past !== wasPast) { wasPast = past; setOpen(past); } if (p < 2.2 && opened) setOpen(false);
     const holding = P.x > .02, goal = holding ? Math.max(p, 2.5) : p;     // the sheets close before the view moves on
-    let moving = false; const cutTo = ease(.2, .7, scrolled) * (1 - ease(1.6, 2.05, scrolled));
-    if (still.matches) { SEC.x = cutTo; SEC.v = 0; } else moving = run(SEC, cutTo, 9, 1, dt) || moving;
+    let moving = false;
     if (still.matches) { Q.x = goal; Q.v = 0; } else moving = run(Q, goal, 9, 1, dt) || moving;
     const q = Q.x, ready = pack && q > 2.42 && cover3 >= .5;
     if (opened ? ready : true) moving = run(P, opened ? 1 : 0, opened ? 6 : p < 2.3 ? 9 : 4.6, opened ? .6 : .9, dt, 8e-4) || moving;
@@ -450,9 +409,6 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     moving = run(X, gapTo, 11, 1, dt) || moving;
     moving = run(G, coverOn && q < .5 && p < .5 ? 1 : 0, coverOn && p < .5 ? 5.5 : 8, coverOn && p < .5 ? .62 : 1, dt) || moving;
     moving = run(V, ve, 10, .7, dt) || moving;
-    // both ends follow the finger on springs, and a new line settles instead of snapping
-    for (let i = 0; i < 4; i++) { const e = ends[i >> 1], to = aim[i >> 1][i & 1], s = { x: e[i & 1], v: pull[i] }; if (s.x === to && !s.v) continue; if (still.matches) { s.x = to; s.v = 0; } else moving = run(s, to, 22, .7, dt, .3) || moving; e[i & 1] = clamp(s.x, 5, (i & 1 ? D : W) - 5); pull[i] = s.v; lineOld = true; }
-    if (lineOld) { cutLine(); dirty = true; }
     if (p > .6 && !opened) yawTo = tipTo = 0;
     moving = run(YAW, yawTo, 10, 1, dt) || moving; moving = run(TIP, tipTo, 10, 1, dt) || moving;
     if (U.lookT.value < 1) { U.lookT.value = Math.min(1, U.lookT.value + dt * 3.5); moving = true; }
@@ -467,11 +423,9 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
 
     // ---------- camera ----------
     const f = smooth(P.x / .68); let c = q < 1.3 ? blend(views[0], views[1], ease(.25, 1, q)) : blend(views[1], views[2], ease(1.6, 2.4, q));
-    if (SEC.x > 0) c = blend(c, views.section, clamp(SEC.x)); if (f > 0) c = blend(c, views[3], f);
+    if (f > 0) c = blend(c, views[3], f);
     const own = Math.max(1 - ease(.3, .9, q), f), a = c.a + YAW.x * own + Math.sin(sway * .22) * .16 * (1 - ease(.2, .9, q)), e = clamp(c.e + TIP.x * own, .12, 1.5699), d = c.half / Math.tan(c.fov * Math.PI / 360);
     cam.fov = c.fov; cam.aspect = cw / ch; cam.near = Math.max(5, d - 5000); cam.far = d + 6000; cam.setViewOffset(cw, ch, -c.ox * cw / 2, c.oy * ch / 2, cw, ch); stand(cam, c.at, a, e, d);
-
-    showSection(q);
 
     // ---------- terrain ----------
     const fade = smooth(cover3), whole = fade >= 1, grow = Math.max(0, G.x), comparing = q > .6 && q < 1.95;

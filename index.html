@@ -10,7 +10,7 @@
 <meta property="og:description" content="Pick a place, build a 3D terrain model from public lidar and read its slopes, all in your browser.">
 <meta property="og:image" content="https://chromamaps.github.io/terraform/landing/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="3D terrain model of the Edmonton river valley">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Turn public lidar into a 3D terrain model in your browser. Cut a section across Edmonton's river valley, compare 30 m data with lidar and pull the contours apart.">
+<meta name="description" content="Turn public lidar into a 3D terrain model in your browser. See Edmonton's river valley in 30 m and lidar, in 3D and as contours.">
 <script>
 // "Skip intro next time": the bare address goes straight to the tool. index.html itself (the tool's logo) always shows this page.
 try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.endsWith('/') && !location.search && !location.hash) location.replace('dev.html'); } catch (e) {}
@@ -19,21 +19,21 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%231d2a31'/%3E%3Cpath d='M4 21 11 11l4 5 5-8 6 13z' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M6 25h18' stroke='%23e0a43a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="landing/landing.css?v=5.9.0">
-<link rel="preload" as="image" href="landing/poster.webp?v=5.9.0" fetchpriority="high">
-<link rel="preload" as="fetch" href="landing/edmonton.bin?v=5.9.0" crossorigin>
-<link rel="preload" as="image" href="landing/detail.webp?v=5.9.0">
+<link rel="stylesheet" href="landing/landing.css?v=5.9.1">
+<link rel="preload" as="image" href="landing/poster.webp?v=5.9.1" fetchpriority="high">
+<link rel="preload" as="fetch" href="landing/edmonton.bin?v=5.9.1" crossorigin>
+<link rel="preload" as="image" href="landing/detail.webp?v=5.9.1">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
-<link rel="modulepreload" href="landing/landing.js?v=5.9.0"><link rel="modulepreload" href="section.js?v=5.9.0"><link rel="modulepreload" href="contour-stack.js?v=5.9.0"><link rel="modulepreload" href="sheet-material.js?v=5.9.0"><link rel="modulepreload" href="facade-material.js?v=5.9.0"><link rel="modulepreload" href="surface-noise.js?v=5.9.0"><link rel="modulepreload" href="lighting.js?v=5.9.0">
-<noscript><style>.chap{opacity:1!important;visibility:visible!important}#c1,#c2,#cS,.secBox,.cut,.reel,.tools,.intro,.state{display:none!important}.track{height:100vh}.poster{left:380px;top:84px;width:calc(100% - 410px);height:calc(100% - 124px)}@media(max-width:760px){.poster{left:14px;top:50%;width:calc(100% - 28px);height:40%}}</style></noscript>
+<link rel="modulepreload" href="landing/landing.js?v=5.9.1"><link rel="modulepreload" href="contour-stack.js?v=5.9.1"><link rel="modulepreload" href="sheet-material.js?v=5.9.1"><link rel="modulepreload" href="facade-material.js?v=5.9.1"><link rel="modulepreload" href="surface-noise.js?v=5.9.1"><link rel="modulepreload" href="lighting.js?v=5.9.1">
+<noscript><style>.chap{opacity:1!important;visibility:visible!important}#c1,#c2,.cut,.reel,.tools,.intro,.state{display:none!important}.track{height:100vh}.poster{left:380px;top:84px;width:calc(100% - 410px);height:calc(100% - 124px)}@media(max-width:760px){.poster{left:14px;top:50%;width:calc(100% - 28px);height:40%}}</style></noscript>
 </head>
 <body>
 <main id="top">
 <section class="track" id="track" aria-label="Edmonton river valley in 3D">
   <div class="frame"><div class="card" id="card">
     <div class="sky" id="sky"></div>
-    <img class="poster" id="poster" src="landing/poster.webp?v=5.9.0" alt="" draggable="false">
+    <img class="poster" id="poster" src="landing/poster.webp?v=5.9.1" alt="" draggable="false">
     <canvas id="gl" role="img" aria-label="3D terrain model of the Edmonton river valley, made from public lidar"></canvas>
 
     <header class="bar">
@@ -43,7 +43,7 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
       <a class="pill acc" href="dev.html">Open the tool</a>
     </header>
 
-    <div class="chap hero" id="c0" data-from="-1" data-to=".35">
+    <div class="chap hero" id="c0" data-from="-1" data-to=".45">
       <h1>Turn public lidar into 3D terrain</h1>
       <p>Pick a place, build the model and read its slopes, all in your browser.</p>
       <div class="tools">
@@ -56,28 +56,16 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
       <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a>
     </div>
 
-    <button type="button" class="secEnd" id="secA" aria-label="End A of the section line. Drag it, or use the arrow keys." hidden>A</button>
-    <button type="button" class="secEnd" id="secB" aria-label="End A prime of the section line. Drag it, or use the arrow keys." hidden>A′</button>
-    <i class="secDot" id="secDot" hidden></i>
-    <div class="chap" id="cS" data-from=".6" data-to="1.7">
-      <h2>Cut a section anywhere</h2>
-      <p id="secSay">Drag A or A′ across the valley. The ground along the line redraws below.</p>
-    </div>
-    <div class="secBox" id="secBox" data-from=".6" data-to="1.7">
-      <div class="secKey"><span><i></i>Lidar</span><span><i class="k1"></i>30 m model</span><span id="secRead"></span></div>
-      <svg id="secSvg" role="img" aria-label="Ground along the section line, lidar and 30 m model"></svg>
-    </div>
-
-    <div class="chap" id="c1" data-from="2.1" data-to="3.05">
+    <div class="chap" id="c1" data-from=".8" data-to="1.75">
       <h2>What 30 m data misses</h2>
       <p>Drag the line to swap the national 30 m model for lidar. Look for the slumped ground on the south bank.</p>
     </div>
-    <div class="cut" id="cut" data-from="2.15" data-to="3">
+    <div class="cut" id="cut" data-from=".85" data-to="1.7">
       <span class="lab l">30 m model</span><span class="lab r">Lidar</span>
       <button type="button" id="cutBtn" role="slider" aria-label="Move the line between the 30 m model and lidar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
 
-    <div class="chap" id="c2" data-from="3.45" data-to="9">
+    <div class="chap" id="c2" data-from="2.15" data-to="9">
       <h2>Pull the contours apart</h2>
       <p>Each sheet is one contour step. Scroll on, or press Explode.</p>
       <div class="tools">
@@ -90,10 +78,10 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
       <p class="note" id="ivNote" aria-live="polite"></p>
     </div>
 
-    <div class="slopeKey" id="slopeKey" data-from="-1" data-to=".35" hidden></div>
+    <div class="slopeKey" id="slopeKey" data-from="-1" data-to=".45" hidden></div>
 
     <nav class="reel" id="reel" aria-label="Views">
-      <button type="button" data-p="0">3D model</button><button type="button" data-p="1.1">Section</button><button type="button" data-p="2.6">30 m or lidar</button><button type="button" data-p="3.95">Contours</button><button type="button" data-p="4.8">Exploded</button>
+      <button type="button" data-p="0">3D model</button><button type="button" data-p="1.3">30 m or lidar</button><button type="button" data-p="2.65">Contours</button><button type="button" data-p="3.5">Exploded</button>
     </nav>
     <p class="photoNote" id="photoNote" hidden>Imagery © Esri, Maxar, Earthstar Geographics</p>
     <p class="state" id="state" role="status">Getting the 3D ready</p>
@@ -126,10 +114,10 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
     <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a></div>
   <div class="fmeta">
     <p>Elevation: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018, and MRDEM-30), Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
-    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading, so its sections and angles are approximate. The tool reads the full 1 m data. Realistic façades are illustrative. Its aerial photo: Esri, Maxar, Earthstar Geographics.</p>
+    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading. The tool reads the full 1 m data. Realistic façades are illustrative. Its aerial photo: Esri, Maxar, Earthstar Geographics.</p>
     <p><a href="https://chromamaps.github.io/tools/">More ChromaMaps tools</a></p>
   </div>
 </footer>
-<script type="module" src="landing/landing.js?v=5.9.0"></script>
+<script type="module" src="landing/landing.js?v=5.9.1"></script>
 </body>
 </html>

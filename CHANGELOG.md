@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.9.1
+
+- Landing page: the Section view and the line A to A′ are removed. The Section button stays in the tool.
+
 ## v5.9.0 — Cross-sections
 
 - **New Section button in 3D.** It puts a line A to A′ on the model and draws the ground along it. Drag either end, in any look and in Persp, Axo or Plan.
