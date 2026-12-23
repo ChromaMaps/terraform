@@ -58,13 +58,14 @@ onScroll();
 const press = (group, btn) => { for (const b of group.children) b.setAttribute('aria-pressed', b === btn); };
 
 // The model's arrays are built in a worker (model-worker.js), so opening the page never freezes it.
-const builder = (() => { try { return new Worker(here('model-worker.js'), { type: 'module' }); } catch { return null; } })();
+const crew = file => { try { const w = new Worker(here(file), { type: 'module' }); w.onerror = () => { w.broken = true; }; return w; } catch { return { broken: true, postMessage() {}, terminate() {} }; } };   // a worker, or a stand-in that says it is broken
+const builder = crew('model-worker.js');
 async function load() {
   const get = (f, as) => fetch(here(f)).then(r => { if (!r.ok) throw new Error(`${f} ${r.status}`); return r[as](); });
   const three = modules(), [buf, picture] = await Promise.all([get('edmonton.bin', 'arrayBuffer'), get('detail.webp', 'blob')]);
   let gotFront; const fronts = new Promise(ok => { gotFront = ok; });
   const model = await new Promise((ok, no) => {
-    if (!builder) return no(new Error('no worker'));
+    if (builder.broken) return no(new Error('no worker'));
     builder.onmessage = ({ data }) => { if (data.model) ok(data.model); else if (data.front) { gotFront(data.front); builder.terminate(); } else no(new Error(data.error)); };
     builder.onerror = () => no(new Error('worker')); builder.postMessage({ buf, picture, small });
   }).catch(async () => { const D = await import(here('model-data.js')), m = await D.build(buf, picture, small); setTimeout(() => gotFront(D.facades(m.bld)), 2000); return m; });
@@ -221,7 +222,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
   const stack = new THREE.Group(); scene.add(stack);
   const SIZE = Math.max(W, D), packs = {}; let pack = null, wantIv = 5;
-  const worker = new Worker(here('sheets-worker.js'), { type: 'module' });
+  const worker = crew('sheets-worker.js');
   worker.postMessage({ g: { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell } });
   const cells = small ? 240 : 360;
   const asking = new Set(); let ask = iv => { if (asking.has(iv)) return; asking.add(iv); worker.postMessage({ iv, maxCells: cells }); };
@@ -229,7 +230,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     if (ask.here) return; const g = { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell };
     ask = iv => setTimeout(() => worker.onmessage({ data: { iv, c: contourSheets(g, { interval: iv, maxCells: cells, maxSheets: 40 }) } })); ask.here = true; if (asked) ask(wantIv);
   };
-  let asked = false;
+  let asked = false; if (worker.broken) worker.onerror();
   worker.onmessage = async ({ data: { iv, c } }) => {
     await calm(() => iv === wantIv && p > 1);
     const root = new THREE.Group(), n = c.sheets.length, uni = sheetUniforms(THREE, c); uni.uCount.value = n;
@@ -287,7 +288,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   let photoAsked = false, photoTo = 0;
   function askPhoto() {
     if (photoAsked) return; photoAsked = true;
-    const w = new Worker(here('photo-worker.js'), { type: 'module' });
+    const w = crew('photo-worker.js');
     w.onmessage = async ({ data }) => {
       w.terminate(); if (data.error) return console.warn('No aerial photo:', data.error);
       await calm(() => realWanted); if (!paintRoofs) await readyRealistic.made;
@@ -299,7 +300,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
 
   // ---------- state: everything that moves is a spring ----------
   const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: 1, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
-  let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, prepared = false, lookIn = 0, wasPast = p >= EXPLODE_AT;
+  let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, prepared = false, lookIn = 0, wasPast = false;
   const setOpen = v => { opened = v; $('explodeBtn').setAttribute('aria-pressed', v); $('explodeBtn').textContent = v ? 'Put back' : 'Explode'; dirty = true; };
 
   // ---------- controls ----------

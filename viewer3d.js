@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.9.1';
-import {bridgeOffsets} from './infrastructure.js?v=5.9.1';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.9.1';
-import {regional} from './regional.js?v=5.9.1';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.9.1';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.9.1';
-import {roofColourOf,exg} from './roof-colour.js?v=5.9.1';
-import {buildingBatches} from './building-batches.js?v=5.9.1';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.9.1';
-import {renderBudget,motionScale} from './render-budget.js?v=5.9.1';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.9.1';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.9.1';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.9.1';
-import {paintLayers} from './terrain-paint.js?v=5.9.1';
-import { coasters, removeKit } from './structures.js?v=5.9.1';
-import { profile } from './profiles.js?v=5.9.1';
-import { bindSection } from './cross-section.js?v=5.9.1';
-import { projectRoutes } from './rides.js?v=5.9.1';
-import {makeBridges} from './bridge-mesh.js?v=5.9.1';
-import {collectTrees} from './tree-placement.js?v=5.9.1';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.9.1';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.9.1';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.9.1';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.9.1';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.9.1';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.9.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.9.2';
+import {bridgeOffsets} from './infrastructure.js?v=5.9.2';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.9.2';
+import {regional} from './regional.js?v=5.9.2';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.9.2';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.9.2';
+import {roofColourOf,exg} from './roof-colour.js?v=5.9.2';
+import {buildingBatches} from './building-batches.js?v=5.9.2';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.9.2';
+import {renderBudget,motionScale} from './render-budget.js?v=5.9.2';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.9.2';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.9.2';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.9.2';
+import {paintLayers} from './terrain-paint.js?v=5.9.2';
+import { coasters, removeKit } from './structures.js?v=5.9.2';
+import { profile } from './profiles.js?v=5.9.2';
+import { bindSection } from './cross-section.js?v=5.9.2';
+import { projectRoutes } from './rides.js?v=5.9.2';
+import {makeBridges} from './bridge-mesh.js?v=5.9.2';
+import {collectTrees} from './tree-placement.js?v=5.9.2';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.9.2';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.9.2';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey } from './map-tools.js?v=5.9.2';
+import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.9.2';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.9.2';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.9.2';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,8 +34,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.9.1';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.9.1';
+import * as TC from './terrain-core.js?v=5.9.2';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.9.2';
 
 export function createViewer() {
   return (() => {
@@ -2622,8 +2622,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.9.1'),
-        import('./share-view.js?v=5.9.1'),
+        import('./export-model.js?v=5.9.2'),
+        import('./share-view.js?v=5.9.2'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
