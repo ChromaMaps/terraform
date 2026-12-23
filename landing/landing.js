@@ -373,7 +373,8 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   function layout() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
     const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = (cw > 760 && cw / ch > 1.05) || (ch < 480 && cw / ch > 1.3), low = ch < 480;
-    const free = (id, more = 0) => { const c = $(id); return side ? [c.offsetLeft + c.offsetWidth + more, low ? 62 : 84, cw - 26, ch - (low ? 16 : 40)] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74]; };
+    const key = $('slopeKey'), under = id => id === 'c0' && !key.hidden ? key.offsetHeight + 10 : 0;
+    const free = (id, more = 0) => { const c = $(id); return side ? [c.offsetLeft + c.offsetWidth + more, low ? 62 : 84, cw - 26, ch - (low ? 16 : 40) - (low ? 0 : under(id) / 2)] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74 - under(id)]; };
     const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)], city = [...slab, [-300, 200, -600], [500, 230, -500]];
     const flat = box(-w, -d, w, d, 0), up = [...flat];
     if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
