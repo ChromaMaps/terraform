@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform field sheet</title>
+<!-- A second take on the landing page, drawn from the design-references notes. The live landing page is index.html. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Turn public lidar into a 3D terrain model in your browser. Draw a section across Edmonton's river valley and compare lidar with the 30 m model.">
+<meta name="theme-color" content="#edf0e4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%2316382c'/%3E%3Cpath d='M4 21 11 11l4 5 5-8 6 13z' fill='none' stroke='%23edf0e4' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" as="font" type="font/woff2" href="fieldsheet/marcellus.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="fieldsheet/hanken.woff2" crossorigin>
+<link rel="stylesheet" href="fieldsheet/sheet.css">
+<link rel="preload" as="fetch" href="landing/edmonton.bin" crossorigin>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#top"><svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 23 10 10l5 7 6-11 7 17z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Terraform</a>
+  <nav aria-label="On this page"><a href="#top">Model</a><a href="#section">Section</a><a href="#contours">Contours</a><a href="#uses">Uses</a><a href="#places">Places</a></nav>
+  <a class="go" href="dev.html">Open Terraform</a>
+</header>
+
+<main id="top">
+<section class="hero" id="hero" aria-label="Edmonton river valley in 3D">
+  <div class="pin">
+    <div class="slot" id="slotA"><img id="poster" src="fieldsheet/poster.webp" alt="" draggable="false"></div>
+    <span class="mark" id="mA" hidden>A</span><span class="mark" id="mB" hidden>A′</span>
+    <div class="head" id="head">
+      <h1>Turn public lidar into 3D terrain</h1>
+      <div class="say"><p>Pick a place, build the model and read its slopes. Free, no account, in your browser.</p><a class="btn" href="dev.html">Open Terraform</a></div>
+    </div>
+    <div class="base" id="base">
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="Colour" id="looks"><button type="button" data-look="0" aria-pressed="true">Relief</button><button type="button" data-look="1" aria-pressed="false">Slope</button></div>
+        <button type="button" class="tog" id="city" aria-pressed="true">Buildings and trees</button>
+        <p class="slopekey" id="slopekey" hidden></p>
+      </div>
+      <dl class="block"><div><dt>Place</dt><dd>Edmonton river valley</dd></div><div><dt>Frame</dt><dd>2.9 by 2.0 km</dd></div><div><dt>Lidar flown</dt><dd>2018</dd></div></dl>
+    </div>
+    <p class="state" id="state" role="status"></p>
+  </div>
+</section>
+
+<div class="body" id="body">
+<svg class="rail" id="rail" aria-hidden="true"></svg>
+
+<section class="sec" id="section" aria-labelledby="s-t">
+  <h2 id="s-t" aria-live="polite">Draw a line across the valley</h2>
+  <p class="lede">A 30 m model averages a slope away. Drag A or A′ on the map and the section redraws from both surfaces.</p>
+  <div class="draft">
+    <figure class="plan"><div class="map" id="map"><canvas id="planCanvas" width="1440" height="1020"></canvas>
+      <svg viewBox="0 0 2880 2040" id="planSvg" aria-hidden="true"><path id="planHalo"/><path id="planLine"/><circle id="planDot" r="22" hidden/></svg>
+      <button type="button" class="end" id="eA" aria-label="End A of the section line. Arrow keys move it.">A</button><button type="button" class="end" id="eB" aria-label="End A prime of the section line. Arrow keys move it.">A′</button></div>
+      <figcaption>North is up. Contours every 5 m.</figcaption></figure>
+    <figure class="cut"><svg id="cut" role="img" aria-label="Cross-section of the ground"></svg>
+      <figcaption class="legend"><span><i class="k1"></i>Lidar</span><span><i class="k2"></i>30 m model</span><span id="exag"></span></figcaption></figure>
+  </div>
+  <div class="under"><div class="seg" role="group" aria-label="Ready-made lines" id="lines"></div>
+    <p class="note" id="read">Move across the section to read it.</p></div>
+  <p class="note small">This drawing lives on this page only. In Terraform, <b>Before and after</b> compares the same two surfaces in 3D.</p>
+</section>
+
+<section class="sec lift" id="contours" aria-labelledby="c-t">
+  <div class="slot" id="slotB"></div>
+  <div class="lt"><h2 id="c-t">Pull the hill apart</h2><p class="lede">One sheet for each contour step. Drag the handle and let go.</p>
+    <div class="ctl"><button type="button" class="tog" id="explode" aria-pressed="false">Explode</button>
+    <div class="seg" role="group" aria-label="Contour step" id="ivs"><button type="button" data-iv="2" aria-pressed="false">2 m</button><button type="button" data-iv="5" aria-pressed="true">5 m</button><button type="button" data-iv="10" aria-pressed="false">10 m</button></div></div>
+    <p class="note" id="ivNote"></p></div>
+  <div class="pull"><input type="range" id="pull" min="0" max="100" value="0" aria-label="Distance between sheets"></div>
+</section>
+
+<section class="sec" id="uses" aria-labelledby="u-t">
+  <h2 id="u-t">What do you need to know?</h2>
+  <div class="uses">
+    <a href="dev.html?build#53.5325,-113.4830,1500,1500,rect"><img src="fieldsheet/use-slope.webp" alt="Slope map of the south bank, steep ground in red" loading="lazy" width="900" height="600"><h3>Where is it steep?</h3><p>Colour the ground by slope angle.</p></a>
+    <a href="dev.html?build#53.5385,-113.4940,3000,2200,rect"><img src="fieldsheet/use-real.webp" alt="Realistic model of downtown Edmonton above the river" loading="lazy" width="900" height="600"><h3>What would I see there?</h3><p>Switch to Realistic for buildings, trees and low sun.</p></a>
+    <a href="dev.html?build#53.5385,-113.4940,3000,2200,rect"><img src="fieldsheet/use-sheets.webp" alt="Contour sheets of the valley stacked apart" loading="lazy" width="900" height="600"><h3>Can I hold it?</h3><p>Export an STL for 3D printing or a GLB for Blender.</p></a>
+  </div>
+</section>
+
+<section class="sec" id="places" aria-labelledby="p-t">
+  <h2 id="p-t">Now try a slope you know</h2>
+  <p class="lede">These build as soon as they open. From there, search for anywhere else.</p>
+  <ul class="list">
+    <li><a href="dev.html?build#53.5385,-113.4940,3000,2200,rect"><b>Edmonton river valley</b><span>The valley on this page</span><em>53.539° N, 113.494° W</em></a></li>
+    <li><a href="dev.html?build#49.5925,-114.3950,3000,3000,rect"><b>Frank Slide</b><span>The 1903 rock avalanche in Crowsnest Pass</span><em>49.593° N, 114.395° W</em></a></li>
+    <li><a href="dev.html?build#56.7267,-111.3810,3000,3000,rect"><b>Fort McMurray</b><span>Athabasca valley walls</span><em>56.727° N, 111.381° W</em></a></li>
+    <li><a href="dev.html?build#56.2340,-117.2900,3000,3000,rect"><b>Peace River</b><span>A town built in a deep river valley</span><em>56.234° N, 117.290° W</em></a></li>
+    <li><a href="dev.html?build#51.4640,-112.7100,3000,3000,rect"><b>Drumheller</b><span>Badlands gullies and coulees</span><em>51.464° N, 112.710° W</em></a></li>
+  </ul>
+</section>
+</div>
+</main>
+
+<footer>
+  <div class="end-row"><p class="big">You are at the river.</p><a class="btn" href="dev.html">Open Terraform</a></div>
+  <label class="skip"><input type="checkbox" id="skipIntro"> Go straight to the tool next time</label>
+  <div class="credits">
+    <p>Elevation: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018, and MRDEM-30), Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
+    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading, so its sections and angles are approximate. The tool reads the full 1 m data. Realistic façades are illustrative.</p>
+    <p><a href="https://chromamaps.github.io/tools/">More ChromaMaps tools</a></p>
+  </div>
+</footer>
+<script type="module" src="fieldsheet/sheet.js"></script>
+</body>
+</html>
