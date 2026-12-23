@@ -116,7 +116,7 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
   .chap{left:20px;top:60px;width:272px}.chap h1{font-size:25px}.chap h2{font-size:23px}.chap .note{margin-top:6px}
   .chap .tools{margin-top:8px;gap:6px}.hero .rng{display:none}.modes button{height:34px;padding:0 10px;font-size:13px}.chap .pill{height:36px}.rng{height:38px}
   .hero .key{margin-top:14px;font-size:14px}.reel{bottom:12px;left:18px;max-width:300px}.reel button{height:32px;padding:0 11px;font-size:12px}.lab{bottom:56px;font-size:13px;padding:6px 11px}.photoNote{bottom:8px}
-  .slopeKey{left:auto;right:16px;bottom:14px;max-width:320px;font-size:11px;padding:6px 10px}
+  .slopeKey{left:auto;right:16px;bottom:14px;max-width:286px;font-size:11px;padding:6px 10px}
   #c1 p{display:block;font-size:14px;margin-top:6px}
 }
 #explodeBtn{min-width:98px}
