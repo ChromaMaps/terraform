@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.9.0 — Cross-sections
+
+- **New Section button in 3D.** It puts a line A to A′ on the model and draws the ground along it. Drag either end, in any look and in Persp, Axo or Plan.
+- With a comparison model loaded, both surfaces are drawn, with the largest gap marked. That is the 30 m model at first, or another lidar survey from Compare.
+- The panel gives length, relief and the steepest stretch. Move across the chart to read heights and see the same point on the model.
+- **Export CSV** saves distance, easting, northing and elevations.
+- Landing page: the line A to A′ is on the model from the start, and a new Section view shows lidar against the 30 m model along it.
+
 ## v5.8.5
 
 - Landing page: the slope key no longer touches the view buttons in windows about 1,000 pixels wide.
