@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.9.2 — Smoother opening of the landing page
+
+- The model is built in a background worker, so opening or refreshing no longer freezes the page for a quarter of a second.
+- Contours, Realistic and the aerial photo are prepared only while nothing moves. The slow turn starts once they are ready, so it no longer stutters.
+- Scrolling, or asking for a view early, moves that piece to the front.
+- Refreshing on the Exploded view opens the contours again. Before, they came back flat.
+
 ## v5.9.1
 
 - Landing page: the Section view and the line A to A′ are removed. The Section button stays in the tool.

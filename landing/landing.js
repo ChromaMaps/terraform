@@ -57,35 +57,22 @@ onScroll();
 
 const press = (group, btn) => { for (const b of group.children) b.setAttribute('aria-pressed', b === btn); };
 
+// The model's arrays are built in a worker (model-worker.js), so opening the page never freezes it.
+const crew = file => { try { const w = new Worker(here(file), { type: 'module' }); w.onerror = () => { w.broken = true; }; return w; } catch { return { broken: true, postMessage() {}, terminate() {} }; } };   // a worker, or a stand-in that says it is broken
+const builder = crew('model-worker.js');
 async function load() {
-  const [buf, img] = await Promise.all([
-    fetch(here('edmonton.bin')).then(r => { if (!r.ok) throw new Error('data ' + r.status); return r.arrayBuffer(); }),
-    new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('detail image')); i.src = here('detail.webp'); }),
-    modules(),
-  ]);
-  const zipped = new Uint8Array(buf, 0, 2);
-  const raw = zipped[0] === 0x1f && zipped[1] === 0x8b ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
-  const n = new Uint32Array(raw, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n)));
-  const sec = (k, T, len) => new T(raw, 4 + n + H.secs[k][0], len);
-  // planes: low bytes, high bytes, then zigzag back to signed (see tools/landing-bake.py)
-  const signed = (k, len, n = 2) => { const p = sec(k, Uint8Array, len * n), o = new Int32Array(len); for (let i = 0; i < len; i++) { let u = p[i] | p[i + len] << 8; if (n > 2) u |= p[i + 2 * len] << 16; o[i] = u & 1 ? -(u + 1) / 2 : u / 2; } return o; };
-  const undo = (src, scale) => { const o = new Float32Array(src.length); let a = 0; for (let i = 0; i < o.length; i++) { a += src[i]; o[i] = a * scale; } return o; };
-  const { nx, ny } = H, zi = signed('z', nx * ny), z = new Float32Array(nx * ny);
-  for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) { zi[k] += (i ? zi[k - 1] : 0) + (j ? zi[k - nx] : 0) - (i && j ? zi[k - nx - 1] : 0); z[k] = zi[k] / H.q; }
-  const z30 = Float32Array.from(sec('z30', Int16Array, H.n30[0] * H.n30[1]), v => v / H.q);
-  const b = { x: undo(signed('bx', H.verts), .1), y: undo(signed('by', H.verts), .1), z: undo(signed('bz', H.verts), .1) };
-  const df = signed('bf', H.tris * 3, 3), f = new Uint32Array(df.length); for (let i = 0, a = 0; i < f.length; i++) f[i] = a += df[i];
-  const t = { x: undo(signed('tx', H.trees), 2), z: undo(signed('tz', H.trees), 2), h: Float32Array.from(sec('th', Uint8Array, H.trees), v => v / 4) };
-  // three grey tiles to one texture: east, south, water
-  const w = img.naturalWidth, h = img.naturalHeight / 3, c = document.createElement('canvas'); c.width = w; c.height = h * 3;
-  const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
-  const px = cx.getImageData(0, 0, w, h * 3).data, tex = new Uint8Array(w * h * 4), N = w * h;
-  for (let i = 0; i < N; i++) { tex[4 * i] = px[4 * i]; tex[4 * i + 1] = px[4 * (i + N)]; tex[4 * i + 2] = px[4 * (i + 2 * N)]; tex[4 * i + 3] = 255; }
-  const bv = sec('bv', Uint16Array, H.buildings), bk = sec('bk', Uint8Array, H.buildings);
-  return { H, z, z30, b, f, t, tex, w, h, bv, bk };
+  const get = (f, as) => fetch(here(f)).then(r => { if (!r.ok) throw new Error(`${f} ${r.status}`); return r[as](); });
+  const three = modules(), [buf, picture] = await Promise.all([get('edmonton.bin', 'arrayBuffer'), get('detail.webp', 'blob')]);
+  let gotFront; const fronts = new Promise(ok => { gotFront = ok; });
+  const model = await new Promise((ok, no) => {
+    if (builder.broken) return no(new Error('no worker'));
+    builder.onmessage = ({ data }) => { if (data.model) ok(data.model); else if (data.front) { gotFront(data.front); builder.terminate(); } else no(new Error(data.error)); };
+    builder.onerror = () => no(new Error('worker')); builder.postMessage({ buf, picture, small });
+  }).catch(async () => { const D = await import(here('model-data.js')), m = await D.build(buf, picture, small); setTimeout(() => gotFront(D.facades(m.bld)), 2000); return m; });
+  await three; return { ...model, fronts };
 }
 
-function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
+function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, trees, fronts }) {
   const { nx, ny, cell } = H, W = nx * cell, D = ny * cell, BASE = -16;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
@@ -168,23 +155,14 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
         #include <opaque_fragment>`);
   };
   const wallReal = new THREE.MeshStandardMaterial({ color: 0x5b5148, roughness: .95, side: THREE.DoubleSide });
-  const surface = (gx, gy, dx, dz, at, x0, z0, mat) => {
-    const pos = new Float32Array(gx * gy * 3), idx = new Uint32Array((gx - 1) * (gy - 1) * 6);
-    for (let j = 0, k = 0; j < gy; j++) for (let i = 0; i < gx; i++) { pos[k++] = Math.min(W, x0 + i * dx) - W / 2; pos[k++] = at(i, j); pos[k++] = Math.min(D, z0 + j * dz) - D / 2; }
-    for (let j = 0, k = 0; j < gy - 1; j++) for (let i = 0; i < gx - 1; i++) { const a = j * gx + i, c = a + gx; idx[k++] = a; idx[k++] = c; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = c; idx[k++] = c + 1; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
-    // cut faces down to a flat base
-    const e = [], q = (i, j) => { const k = 3 * (j * gx + i); return [pos[k], pos[k + 1], pos[k + 2]]; }, run = [];
-    for (let i = 0; i < gx; i++) run.push(q(i, 0)); for (let j = 1; j < gy; j++) run.push(q(gx - 1, j)); for (let i = gx - 2; i >= 0; i--) run.push(q(i, gy - 1)); for (let j = gy - 2; j >= 0; j--) run.push(q(0, j));
-    for (let i = 0; i + 1 < run.length; i++) { const [a, c] = [run[i], run[i + 1]]; e.push(...a, ...c, a[0], BASE, a[2], ...c, c[0], BASE, c[2], a[0], BASE, a[2]); }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(e, 3)); wg.computeVertexNormals();
-    const group = new THREE.Group(); group.add(m, new THREE.Mesh(wg, wallMat)); return group;
+  const AROUND = new THREE.Sphere(new THREE.Vector3(), 2400);          // everything fits in this, so nothing has to be measured
+  const geometry = (list, index) => { const g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of list) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); if (index) g.setIndex(new THREE.BufferAttribute(index, 1)); g.boundingSphere = AROUND; return g; };
+  const surface = (d, mat) => {
+    const m = new THREE.Mesh(geometry([['position', d.pos, 3], ['normal', d.nor, 3]], d.idx), mat), group = new THREE.Group(); m.receiveShadow = true;
+    group.add(m, new THREE.Mesh(geometry([['position', d.wpos, 3], ['normal', d.wnor, 3]]), wallMat)); return group;
   };
   const wallMat = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide });
-  const step = small ? 2 : 1, gx = Math.floor((nx - 1) / step) + 1, gy = Math.floor((ny - 1) / step) + 1;
-  const lidar = surface(gx, gy, cell * step, cell * step, (i, j) => z[j * step * nx + i * step], cell / 2, cell / 2, terrainMaterial(true));
-  const s3 = H.s30 * cell, coarse = surface(H.n30[0], H.n30[1], s3, s3, (i, j) => z30[j * H.n30[0] + i], cell / 2, cell / 2, terrainMaterial(false));
+  const lidar = surface(lidarGeo, terrainMaterial(true)), coarse = surface(coarseGeo, terrainMaterial(false));
   lidar.children[0].castShadow = true;
   world.add(lidar);                                                  // the 30 m model joins once the first picture is up
 
@@ -193,9 +171,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const cover = new THREE.Group(), plain = [], facades = [], later = []; world.add(cover); let paintRoofs = null;
   const depth = (head, body) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => body; m.onBeforeCompile = s => { s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <begin_vertex>', body); }; return m; };
   {
-    const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts);
-    for (let i = 0; i < H.verts; i++) { pos[3 * i] = b.x[i] - W / 2; pos[3 * i + 1] = b.y[i]; pos[3 * i + 2] = b.z[i] - D / 2; gy0[i] = ground(b.x[i], b.z[i]) - 1.5; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('gy', new THREE.BufferAttribute(gy0, 1)); g.setIndex(new THREE.BufferAttribute(f, 1));
+    const { pos, gy0, own, f } = bld, g = geometry([['position', pos, 3], ['gy', gy0, 1]], f);
     const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.93, .92, .89), flatShading: true, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
@@ -204,24 +180,17 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh); plain.push(mesh);
     mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
     // Realistic: the tool's facades. Flat faces, each with its height above ground, style and tone. Made after the page is up.
-    later.push(() => {
-    const n = f.length, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), D3 = new Float32Array(n * 3), G1 = new Float32Array(n), T1 = new Uint8Array(n), own = new Uint16Array(H.verts), low = new Float32Array(H.buildings), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-    for (let k = 0, i = 0; k < H.buildings; k++) { let m = 1e9; for (const e = i + bv[k]; i < e; i++) { own[i] = k; m = Math.min(m, b.y[i]); } low[k] = m + 1; }
-    for (let i = 0; i < n; i += 3) {
-      for (let c = 0; c < 3; c++) v[c].fromArray(pos, 3 * f[i + c]);
-      e1.subVectors(v[1], v[0]); e2.subVectors(v[2], v[0]); e1.cross(e2).normalize(); const k = own[f[i]], tone = Math.imul(k + 7, 2654435761) >>> 24;
-      for (let c = 0; c < 3; c++) { const q = i + c; v[c].toArray(P3, 3 * q); e1.toArray(N3, 3 * q); D3[3 * q] = v[c].y - low[k]; D3[3 * q + 1] = bk[k]; G1[q] = gy0[f[q]]; T1[q] = tone; }
-    }
-    const rg = new THREE.BufferGeometry(), roof = new THREE.BufferAttribute(new Uint8Array(n * 3).fill(255), 3, true);
-    rg.setAttribute('position', new THREE.BufferAttribute(P3, 3)); rg.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); rg.setAttribute('details', new THREE.BufferAttribute(D3, 3)); rg.setAttribute('gy', new THREE.BufferAttribute(G1, 1)); rg.setAttribute('finishTone', new THREE.BufferAttribute(T1, 1, true)); rg.setAttribute('rcol', roof);
+    later.push(async () => {
+    const F = await fronts, n = f.length, rg = geometry([['position', F.P, 3], ['normal', F.N, 3], ['details', F.D, 3], ['gy', F.G, 1], ['finishTone', F.T, 1, true], ['rcol', new Uint8Array(n * 3).fill(255), 3, true]]), roof = rg.attributes.rcol;
     const fm = buildingMaterial(), tool = fm.onBeforeCompile; fm.userData.horizon.value.setHex(LIGHT.haze); fm.userData.sunColor.value.setHex(LIGHT.sun); fm.userData.sunDir.value.copy(dir2);
     fm.onBeforeCompile = s => { tool(s); s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = 'attribute float gy; uniform float grow,ve;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;'); };
     const rm = new THREE.Mesh(rg, fm); rm.castShadow = rm.receiveShadow = true; rm.visible = false; cover.add(rm); facades.push(rm);
     // roof colours from the photo, one per building, once it has arrived
     paintRoofs = ({ roofs, sw, sh }) => {
       const c = new THREE.Color(), sum = new Float32Array(H.buildings * 4), a = roof.array;
-      for (let i = 0; i < H.verts; i++) { const x = clamp(b.x[i] / W * sw | 0, 0, sw - 1), y = clamp(b.z[i] / D * sh | 0, 0, sh - 1), o = 4 * (y * sw + x), k = 4 * own[i]; sum[k] += roofs[o]; sum[k + 1] += roofs[o + 1]; sum[k + 2] += roofs[o + 2]; sum[k + 3]++; }
-      for (let i = 0; i < n; i++) { const k = 4 * own[f[i]], m = sum[k + 3] || 1; c.setRGB(sum[k] / m / 255, sum[k + 1] / m / 255, sum[k + 2] / m / 255, THREE.SRGBColorSpace); a[3 * i] = c.r * 255; a[3 * i + 1] = c.g * 255; a[3 * i + 2] = c.b * 255; }
+      for (let i = 0; i < H.verts; i++) { const x = clamp((pos[3 * i] / W + .5) * sw | 0, 0, sw - 1), y = clamp((pos[3 * i + 2] / D + .5) * sh | 0, 0, sh - 1), o = 4 * (y * sw + x), k = 4 * own[i]; sum[k] += roofs[o]; sum[k + 1] += roofs[o + 1]; sum[k + 2] += roofs[o + 2]; sum[k + 3]++; }
+      for (let k = 0; k < sum.length; k += 4) { const m = (sum[k + 3] || 1) * 255; c.setRGB(sum[k] / m, sum[k + 1] / m, sum[k + 2] / m, THREE.SRGBColorSpace); sum[k] = c.r * 255; sum[k + 1] = c.g * 255; sum[k + 2] = c.b * 255; }
+      for (let i = 0; i < n; i++) { const k = 4 * own[f[i]]; a[3 * i] = sum[k]; a[3 * i + 1] = sum[k + 1]; a[3 * i + 2] = sum[k + 2]; }
       roof.needsUpdate = true;
     };
     rm.customDepthMaterial = mesh.customDepthMaterial;
@@ -230,35 +199,40 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   {
     const g = new THREE.IcosahedronGeometry(1, small ? 0 : 1).translate(0, 1.05, 0), m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff, flatShading: true });
     m.onBeforeCompile = s => { s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float grow,ve;').replace('#include <begin_vertex>', 'vec3 transformed=position*grow; transformed.y/=ve;'); };
-    const mesh = new THREE.InstancedMesh(g, m, H.trees), M = new THREE.Matrix4(), c = new THREE.Color(), real = new Float32Array(H.trees * 3);
-    for (let i = 0; i < H.trees; i++) {
-      const x = t.x[i], y = t.z[i], hh = t.h[i], r = clamp(hh * .3, 1.8, 5), v = Math.sin(i * 12.9) * .5 + .5;
-      M.makeScale(r, hh * .46, r); M.setPosition(x - W / 2, ground(x, y), y - D / 2); mesh.setMatrixAt(i, M);
-      mesh.setColorAt(i, c.setHSL(.27 + v * .06, .2 + v * .1, .27 + v * .1));
-      c.setHSL(...treeTint(Math.sin(i * 78.2) > .35, v, hh, 53.5, 640)); c.toArray(real, 3 * i);
-    }
+    const mesh = new THREE.InstancedMesh(g, m, H.trees), c = new THREE.Color(), tints = new Float32Array(H.trees * 3), shade = i => Math.sin(i * 12.9) * .5 + .5, greens = Array.from({ length: 64 }, (_, i) => c.setHSL(.27 + i / 63 * .06, .2 + i / 63 * .1, .27 + i / 63 * .1).toArray());
+    mesh.instanceMatrix = new THREE.InstancedBufferAttribute(trees.mat, 16); for (let i = 0; i < H.trees; i++) tints.set(greens[shade(i) * 63 | 0], 3 * i);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(tints, 3); mesh.boundingSphere = AROUND;
     // same trees for Realistic, in the tool's colours; both sets share one shape and one set of positions
     const rm = new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }); rm.onBeforeCompile = m.onBeforeCompile;
     later.push(() => {
-    const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); twin.customDepthMaterial = mesh.customDepthMaterial; facades.push(twin); });
+    const real = new Float32Array(H.trees * 3); for (let i = 0; i < H.trees; i++) c.setHSL(...treeTint(Math.sin(i * 78.2) > .35, shade(i), trees.h[i], 53.5, 640)).toArray(real, 3 * i);
+    const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.boundingSphere = AROUND; twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); twin.customDepthMaterial = mesh.customDepthMaterial; facades.push(twin); });
     plain.push(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; cover.add(mesh);
     mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
   }
 
+  // Preparation waits its turn: only while nothing on the page moves, unless the person is already asking for that piece.
+  let movedAt = performance.now(); addEventListener('scroll', () => { movedAt = performance.now(); }, { passive: true });
+  async function calm(urgent) {
+    const idle = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 200 }));
+    await idle(); while (!urgent?.() && performance.now() - movedAt < 260) await new Promise(r => setTimeout(r, 60));
+  }
+
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
   const stack = new THREE.Group(); scene.add(stack);
   const SIZE = Math.max(W, D), packs = {}; let pack = null, wantIv = 5;
-  const worker = new Worker(here('sheets-worker.js'), { type: 'module' });
+  const worker = crew('sheets-worker.js');
   worker.postMessage({ g: { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell } });
   const cells = small ? 240 : 360;
-  let ask = iv => worker.postMessage({ iv, maxCells: cells });
+  const asking = new Set(); let ask = iv => { if (asking.has(iv)) return; asking.add(iv); worker.postMessage({ iv, maxCells: cells }); };
   worker.onerror = () => {                                            // no worker here: cut them on this thread instead
     if (ask.here) return; const g = { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell };
     ask = iv => setTimeout(() => worker.onmessage({ data: { iv, c: contourSheets(g, { interval: iv, maxCells: cells, maxSheets: 40 }) } })); ask.here = true; if (asked) ask(wantIv);
   };
-  let asked = false;
-  worker.onmessage = ({ data: { iv, c } }) => {
+  let asked = false; if (worker.broken) worker.onerror();
+  worker.onmessage = async ({ data: { iv, c } }) => {
+    await calm(() => iv === wantIv && p > 1);
     const root = new THREE.Group(), n = c.sheets.length, uni = sheetUniforms(THREE, c); uni.uCount.value = n;
     const line = new THREE.LineBasicMaterial({ toneMapped: false, color: 0x24343b, transparent: true });
     const list = c.sheets.map((s, k) => {
@@ -271,17 +245,19 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     // the tool's sizes: card about a hundredth of the model wide, gaps opening to about half the model's width in all
     const wide = smooth((c.edgeShare - .2) / .35), pitch = Math.min(.046, (.5 - .08 * wide) / Math.max(1, n - 1)), thick = Math.min(.0105, pitch * .28);
     packs[iv] = { iv, root, list, n, uni, line, thick: SIZE * thick, gap: x => 2 * x * SIZE * (pitch - thick) };
-    stack.add(root); warm(root);
-    if (iv === wantIv) use(iv);
-    const next = [5, 2, 10].find(v => !packs[v]); if (next) setTimeout(() => ask(next), 400);
+    for (let i = 0; i < n; i += 5) { warm(root, list.slice(i, i + 5)); await calm(() => iv === wantIv && p > 1); }
+    for (const s of list) s.g.visible = true; stack.add(root); packs[iv].ready = true;
+    if (iv === wantIv) use(iv); else root.visible = false;
+    const next = [5, 2, 10].find(v => !packs[v]); if (next) ask(next); else cutAll();
   };
-  function warm(root) {                                              // draw once into a single pixel: buffers and shaders are ready before anything moves
-    const was = stack.visible; stack.visible = true; for (const c of stack.children) c.visible = c === root;
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, cam); renderer.setScissorTest(false);
-    stack.visible = was; for (const c of stack.children) c.visible = c === pack?.root; dirty = true;
+  let cutAll; const allCut = new Promise(ok => { cutAll = ok; });
+  const oven = new THREE.Scene(); oven.add(sun.clone(), sky.clone());  // same kinds of light as the page, so the same shaders
+  function warm(root, some) {                                        // draw a few into a single pixel: buffers are on the graphics card before anything moves
+    oven.add(root); for (const s of root.children) s.visible = some.some(k => k.g === s);
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.autoUpdate = false; const was = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; renderer.render(oven, cam); renderer.shadowMap.needsUpdate = was; renderer.setScissorTest(false); dirty = true;
   }
   function use(iv) {
-    wantIv = iv; if (!packs[iv]) return ask(iv);
+    wantIv = iv; if (!packs[iv]?.ready) return packs[iv] || asking.has(iv) ? 0 : ask(iv);
     if (pack && pack.iv !== iv && P.x > .5) { P.x = .72; P.v = 0; }     // a new set of sheets springs open again
     pack = packs[iv]; for (const c of stack.children) c.visible = c === pack.root;
     U.iv.value = iv; layout(); $('ivNote').textContent = `${pack.n} sheets, ${H.zmin.toFixed(0)} to ${H.zmax.toFixed(0)} m elevation`; dirty = true;
@@ -312,9 +288,10 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   let photoAsked = false, photoTo = 0;
   function askPhoto() {
     if (photoAsked) return; photoAsked = true;
-    const w = new Worker(here('photo-worker.js'), { type: 'module' });
-    w.onmessage = ({ data }) => {
+    const w = crew('photo-worker.js');
+    w.onmessage = async ({ data }) => {
       w.terminate(); if (data.error) return console.warn('No aerial photo:', data.error);
+      await calm(() => realWanted); if (!paintRoofs) await readyRealistic.made;
       const t = new THREE.Texture(data.image); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
       renderer.initTexture(t); RU.photo.value = t; paintRoofs(data); photoTo = 1; $('photoNote').hidden = false; dirty = true;
     };
@@ -323,7 +300,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
 
   // ---------- state: everything that moves is a spring ----------
   const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: 1, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
-  let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, wasPast = p >= EXPLODE_AT;
+  let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, prepared = false, lookIn = 0, wasPast = false;
   const setOpen = v => { opened = v; $('explodeBtn').setAttribute('aria-pressed', v); $('explodeBtn').textContent = v ? 'Put back' : 'Explode'; dirty = true; };
 
   // ---------- controls ----------
@@ -416,7 +393,8 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     wantReal(realWanted && realReady && p < .55 && q < .75);
     if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
     if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
-    if (!still.matches && !touched && q < .6 && sway < SWAY) { sway = Math.min(SWAY, sway + dt); moving = true; }   // one slow look round, then rest: an idle page should not run the graphics card
+    const busy = moving; if (busy) movedAt = t;
+    if (prepared && !still.matches && !touched && q < .6 && sway < SWAY) { lookIn = Math.min(1, lookIn + dt / 2); sway = Math.min(SWAY, sway + dt * smooth(lookIn)); moving = true; }   // one slow look round once everything is ready, then rest: an idle page should not run the graphics card
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
     slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
@@ -462,12 +440,13 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }
   // First picture: only the shaders this view needs. The rest follows while the page is already in use, one piece at a
   // time: 30 m model, contour sheets, then Realistic. Asking for Realistic early moves it to the front.
-  const quiet = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 400 }));
+  const quiet = () => calm(() => realWanted);
   const pixel = () => { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, cam); renderer.setScissorTest(false); dirty = true; };
+  let madeReal; readyRealistic.made = new Promise(ok => { madeReal = ok; });
   async function readyRealistic() {
     if (readyRealistic.p) return readyRealistic.p;
     return readyRealistic.p = (async () => {
-      for (const make of later) { make(); await quiet(); }
+      for (const make of later) { await make(); await quiet(); } madeReal();
       dress(true); const ready = renderer.compileAsync(scene, cam).catch(() => {}); dress(realOn); await ready; await quiet();
       for (const real of [true, false]) { dress(real); renderer.setRenderTarget(held); renderer.render(scene, cam); renderer.setRenderTarget(null); dress(realOn); await quiet(); }
       dress(true); renderer.shadowMap.needsUpdate = true; pixel(); dress(realOn); realReady = true; dirty = true;
@@ -478,7 +457,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     card.classList.add('live'); $('state').textContent = '';
     await quiet(); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready;
     await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
-    asked = true; ask(5); await new Promise(r => setTimeout(r, 900)); if (!small) askPhoto(); await readyRealistic();
+    asked = true; ask(5); await readyRealistic(); if (!small) askPhoto(); await allCut; await calm(); prepared = true;
     if (!navigator.connection?.saveData) setTimeout(readyTool, 1500);
   });
 }
