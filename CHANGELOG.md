@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.10.0 — Landing page opens with its contours
+
+- While the 3D loads, the valley's own 5 m contours rise from the river, drawn from where the model will stand. The 3D then takes over in the same place and the buildings rise.
+- All the heavy preparation now happens behind that drawing, so the page no longer stutters after the model shows.
+- After 6 seconds the model shows even if some preparation is left.
+
 ## v5.9.2 — Smoother opening of the landing page
 
 - The model is built in a background worker, so opening or refreshing no longer freezes the page for a quarter of a second.

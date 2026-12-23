@@ -60,6 +60,7 @@ const press = (group, btn) => { for (const b of group.children) b.setAttribute('
 // The model's arrays are built in a worker (model-worker.js), so opening the page never freezes it.
 const crew = file => { try { const w = new Worker(here(file), { type: 'module' }); w.onerror = () => { w.broken = true; }; return w; } catch { return { broken: true, postMessage() {}, terminate() {} }; } };   // a worker, or a stand-in that says it is broken
 const builder = crew('model-worker.js');
+const OPENED = performance.now(), step = (say, share) => { $('stateSay').textContent = say; $('stateBar').style.transform = `scaleX(${share})`; };
 async function load() {
   const get = (f, as) => fetch(here(f)).then(r => { if (!r.ok) throw new Error(`${f} ${r.status}`); return r[as](); });
   const three = modules(), [buf, picture] = await Promise.all([get('edmonton.bin', 'arrayBuffer'), get('detail.webp', 'blob')]);
@@ -69,7 +70,7 @@ async function load() {
     builder.onmessage = ({ data }) => { if (data.model) ok(data.model); else if (data.front) { gotFront(data.front); builder.terminate(); } else no(new Error(data.error)); };
     builder.onerror = () => no(new Error('worker')); builder.postMessage({ buf, picture, small });
   }).catch(async () => { const D = await import(here('model-data.js')), m = await D.build(buf, picture, small); setTimeout(() => gotFront(D.facades(m.bld)), 2000); return m; });
-  await three; return { ...model, fronts };
+  step('Building the terrain', .25); await three; return { ...model, fronts };
 }
 
 function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, trees, fronts }) {
@@ -213,9 +214,10 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   }
 
   // Preparation waits its turn: only while nothing on the page moves, unless the person is already asking for that piece.
-  let movedAt = performance.now(); addEventListener('scroll', () => { movedAt = performance.now(); }, { passive: true });
+  let revealed = false, movedAt = performance.now(); addEventListener('scroll', () => { movedAt = performance.now(); }, { passive: true });
   async function calm(urgent) {
     const idle = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 200 }));
+    if (!revealed) return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });   // still behind the loading picture: just let it draw
     await idle(); while (!urgent?.() && performance.now() - movedAt < 260) await new Promise(r => setTimeout(r, 60));
   }
 
@@ -247,10 +249,10 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     packs[iv] = { iv, root, list, n, uni, line, thick: SIZE * thick, gap: x => 2 * x * SIZE * (pitch - thick) };
     for (let i = 0; i < n; i += 5) { warm(root, list.slice(i, i + 5)); await calm(() => iv === wantIv && p > 1); }
     for (const s of list) s.g.visible = true; stack.add(root); packs[iv].ready = true;
-    if (iv === wantIv) use(iv); else root.visible = false;
+    if (iv === wantIv) use(iv); else root.visible = false; cutFirst();
     const next = [5, 2, 10].find(v => !packs[v]); if (next) ask(next); else cutAll();
   };
-  let cutAll; const allCut = new Promise(ok => { cutAll = ok; });
+  let cutAll, cutFirst; const allCut = new Promise(ok => { cutAll = ok; }), firstCut = new Promise(ok => { cutFirst = ok; });
   const oven = new THREE.Scene(); oven.add(sun.clone(), sky.clone());  // same kinds of light as the page, so the same shaders
   function warm(root, some) {                                        // draw a few into a single pixel: buffers are on the graphics card before anything moves
     oven.add(root); for (const s of root.children) s.visible = some.some(k => k.g === s);
@@ -286,14 +288,15 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   function wantReal(on) { if (on === realOn) return; realOn = on; realFade = still.matches ? 1 : 0; $('sky').classList.toggle('on', on); dress(on); dirty = true; }
   canvas.addEventListener('webglcontextrestored', () => { shownVe = 0; realShadow.ve = 0; renderer.shadowMap.needsUpdate = true; dirty = true; });
   let photoAsked = false, photoTo = 0;
+  let photoArrived; const photoIn = new Promise(ok => { photoArrived = ok; });
   function askPhoto() {
     if (photoAsked) return; photoAsked = true;
     const w = crew('photo-worker.js');
     w.onmessage = async ({ data }) => {
-      w.terminate(); if (data.error) return console.warn('No aerial photo:', data.error);
+      w.terminate(); if (data.error) { photoArrived(); return console.warn('No aerial photo:', data.error); }
       await calm(() => realWanted); if (!paintRoofs) await readyRealistic.made;
       const t = new THREE.Texture(data.image); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
-      renderer.initTexture(t); RU.photo.value = t; paintRoofs(data); photoTo = 1; $('photoNote').hidden = false; dirty = true;
+      renderer.initTexture(t); RU.photo.value = t; paintRoofs(data); photoTo = 1; $('photoNote').hidden = false; dirty = true; photoArrived();
     };
     w.postMessage({ zoom: small ? 15 : 16 });
   }
@@ -384,7 +387,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     if (opened ? ready : true) moving = run(P, opened ? 1 : 0, opened ? 6 : p < 2.3 ? 9 : 4.6, opened ? .6 : .9, dt, 8e-4) || moving;
     if (!opened && P.x < .012) P.x = P.v = 0;
     moving = run(X, gapTo, 11, 1, dt) || moving;
-    moving = run(G, coverOn && q < .5 && p < .5 ? 1 : 0, coverOn && p < .5 ? 5.5 : 8, coverOn && p < .5 ? .62 : 1, dt) || moving;
+    if (revealed) moving = run(G, coverOn && q < .5 && p < .5 ? 1 : 0, coverOn && p < .5 ? 5.5 : 8, coverOn && p < .5 ? .62 : 1, dt) || moving;
     moving = run(V, ve, 10, .7, dt) || moving;
     if (p > .6 && !opened) yawTo = tipTo = 0;
     moving = run(YAW, yawTo, 10, 1, dt) || moving; moving = run(TIP, tipTo, 10, 1, dt) || moving;
@@ -454,10 +457,16 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   }
   renderer.compileAsync(scene, cam).catch(() => {}).then(async () => {
     renderer.render(scene, cam); last = performance.now(); requestAnimationFrame(frame);
-    card.classList.add('live'); $('state').textContent = '';
-    await quiet(); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready;
-    await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
-    asked = true; ask(5); await readyRealistic(); if (!small) askPhoto(); await allCut; await calm(); prepared = true;
+    // Everything heavy happens now, behind the loading picture, so nothing stutters once the model shows.
+    const work = (async () => {
+      step('Building the terrain', .4); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready; await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
+      asked = true; ask(5); if (!small) askPhoto(); step('Cutting the contours', .55); await firstCut; if (small) return;
+      step('Raising the buildings', .7); await readyRealistic(); step('Almost there', .88); await allCut; step('Almost there', 1);
+    })();
+    const drawn = 1500 - (performance.now() - OPENED);                 // let the contours finish rising
+    await Promise.race([work, new Promise(r => setTimeout(r, 6000))]); await new Promise(r => setTimeout(r, still.matches ? 0 : Math.max(0, drawn)));
+    if (coverOn && p < .5 && !still.matches) { G.x = 0; G.v = 0; } revealed = true; movedAt = performance.now(); dirty = true; card.classList.add('live'); $('stateSay').textContent = '';   // the buildings rise as the model takes over
+    await work; await readyRealistic(); if (!small) await Promise.race([photoIn, new Promise(r => setTimeout(r, 4000))]); await allCut; await calm(); prepared = true;
     if (!navigator.connection?.saveData) setTimeout(readyTool, 1500);
   });
 }
@@ -476,4 +485,4 @@ async function readyTool() {
   } catch { /* only a head start */ }
 }
 
-load().then(start).catch(err => { console.error(err); card.classList.add('failed'); $('poster').style.opacity = ''; $('state').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });
+load().then(start).catch(err => { console.error(err); card.classList.add('failed'); $('poster').style.opacity = ''; $('poster').style.setProperty('--pic', `url(${here('poster.webp')})`); $('stateSay').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });

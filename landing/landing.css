@@ -67,7 +67,8 @@ a{color:inherit}
 .reel button[aria-current=true]{background:rgba(18,30,36,.92);color:#fff;border-color:#4fd1c5}
 @media(hover:hover){.reel button:hover{color:#fff;background:rgba(24,36,44,.85)}}
 .reel button:focus-visible{outline-offset:-3px;outline-color:#4fd1c5}
-.state{position:absolute;left:0;right:0;bottom:84px;z-index:5;text-align:center;font-size:14px;animation:late .3s 2.5s both;color:var(--ink2);padding:0 24px;pointer-events:none}
+.state{position:absolute;left:0;right:0;bottom:84px;z-index:5;text-align:center;font-size:14px;color:var(--ink2);padding:0 24px;pointer-events:none;transition:opacity .3s}.live .state{opacity:0}
+.bar3{display:block;width:180px;height:3px;margin:9px auto 0;border-radius:3px;background:rgba(29,42,49,.16);overflow:hidden}.bar3 b{display:block;height:100%;border-radius:3px;background:var(--teal);transform:scaleX(.04);transform-origin:0 0;transition:transform .35s ease-out}.failed .bar3{display:none}
 .state:empty{display:none}
 
 .places{padding:clamp(64px,9vw,120px) max(4vw,20px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr;column-gap:6vw;align-items:start}
@@ -102,7 +103,12 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
 .sky.on~.photoNote{opacity:1}
 @media(max-width:760px){.photoNote{bottom:62px;right:20px}.modes button{padding:0 11px;font-size:13.5px}}
 @keyframes late{from{opacity:0}}
-.poster{position:absolute;object-fit:contain;transform:scale(var(--m,1.08));pointer-events:none;user-select:none;transition:opacity .35s .25s}.live .poster{opacity:0!important}
+/* loading: contours rise from the river, one height after another, then hand over to the 3D. Only opacity and transform move, so it stays smooth while the page works */
+.poster{position:absolute;transform:scale(1.08);pointer-events:none;user-select:none;transition:opacity .5s .2s}.live .poster{opacity:0!important}
+.poster svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#2f4a46;stroke-width:1.1;stroke-linejoin:round;animation:rise .75s cubic-bezier(.2,1.5,.4,1) calc(var(--i)*70ms) both;will-change:transform,opacity}
+.poster path{vector-effect:non-scaling-stroke}.poster .lb{stroke:#7d8d90;stroke-width:1.2;animation:late .4s both}.poster .rv{fill:#8fb0b8;fill-opacity:.55;stroke:none}.poster .dx{stroke-width:2}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+.failed .poster{background:var(--pic) center/contain no-repeat}.failed .poster svg{display:none}
 @media(max-width:760px){.state{bottom:64px}}
 /* the 3D could not start: the picture stays, controls that would do nothing go */
 .failed .tools,.failed .cut,.failed .slopeKey{display:none}
