@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.9.1 — A real cut on the landing page
+
+- The Section view now cuts the model open along A to A′. The cut face carries the lidar line, the 30 m line and the gap between them, and turns to match the chart below.
+- The cut runs in from the front as the view opens. Buildings and trees in its way sink out of sight.
+- The first line runs from downtown across the river to the top of the south bank.
+
 ## v5.9.0 — Cross-sections
 
 - **New Section button in 3D.** It puts a line A to A′ on the model and draws the ground along it. Drag either end, in any look and in Persp, Axo or Plan.

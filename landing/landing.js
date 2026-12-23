@@ -92,6 +92,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   // Tone mapping is the tool's, for Realistic only: every other material opts out, so switching looks compiles nothing.
+  renderer.localClippingEnabled = true;                              // the Section view cuts the ground open
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.3;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 20, 30000), world = new THREE.Group();
   scene.add(world);
@@ -111,12 +112,14 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
 
   // ---------- materials ----------
   const detail = new THREE.DataTexture(tex, w, h); detail.magFilter = THREE.LinearFilter; detail.minFilter = THREE.LinearMipmapLinearFilter; detail.generateMipmaps = true; detail.anisotropy = 8; detail.needsUpdate = true;
-  const U = { detail: { value: detail }, ve: { value: 2 }, look: { value: 0 }, lookWas: { value: 0 }, lookT: { value: 1 }, grow: { value: 1 }, plan: { value: 0 }, iv: { value: 5 }, size: { value: new THREE.Vector2(W, D) }, zb: { value: H.zb } };
+  const U = { detail: { value: detail }, ve: { value: 2 }, look: { value: 0 }, lookWas: { value: 0 }, lookT: { value: 1 }, grow: { value: 1 }, plan: { value: 0 }, iv: { value: 5 }, size: { value: new THREE.Vector2(W, D) }, zb: { value: H.zb }, cutP: { value: new THREE.Vector3(0, 1, 1e6) } };
+  // Section cut: ground in front of this plane is not drawn; buildings and trees near it or in front of it sink away.
+  const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6), KEEP = 'uniform vec3 cutP; float kept(vec2 c,float r){return smoothstep(r+4.,r+34.,cutP.z-dot(cutP.xy,c));}\n';
   const RAMP = `const vec3 R[5]=vec3[5](vec3(.20,.36,.31),vec3(.42,.55,.36),vec3(.72,.69,.48),vec3(.78,.63,.47),vec3(.91,.89,.85));
     vec3 ramp(float t){float f=clamp(t,0.,1.)*4.;int i=int(min(floor(f),3.));return mix(R[i],R[i+1],f-float(i));}`;
   const SLOPES = [[.86, .88, .80], [.62, .75, .40], [.95, .78, .30], [.90, .50, .17], [.78, .18, .12], [.40, .06, .10]];
   function terrainMaterial(fine) {
-    const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff });
+    const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff, clippingPlanes: [cutPlane] });
     m.customProgramCacheKey = () => 'terrain' + fine;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
@@ -147,7 +150,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   // Realistic ground: the tool's soil, photo and water (realistic.js groundMaterial), on this page's data.
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
   const RU = { photo: { value: blank }, photoOn: { value: 0 }, horizon: { value: new THREE.Color(LIGHT.haze) }, sunDir: { value: dir2 }, sunColor: { value: new THREE.Color(LIGHT.sun) } };
-  const groundReal = new THREE.MeshStandardMaterial({ roughness: .89 });
+  const groundReal = new THREE.MeshStandardMaterial({ roughness: .89, clippingPlanes: [cutPlane] });
   groundReal.onBeforeCompile = s => {
     Object.assign(s.uniforms, { detail: U.detail, ve: U.ve, size: U.size }, RU);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
@@ -169,7 +172,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
           ref+=sunColor*(pow(al,84.)*1.15+pow(al,14.)*.22)*(.75+.5*ripple); outgoingLight=mix(outgoingLight,ref,clamp(wet*(.16+.72*fres),0.,.86)); }
         #include <opaque_fragment>`);
   };
-  const wallReal = new THREE.MeshStandardMaterial({ color: 0x5b5148, roughness: .95, side: THREE.DoubleSide });
+  const wallReal = new THREE.MeshStandardMaterial({ color: 0x5b5148, roughness: .95, side: THREE.DoubleSide, clippingPlanes: [cutPlane] });
   const surface = (gx, gy, dx, dz, at, x0, z0, mat) => {
     const pos = new Float32Array(gx * gy * 3), idx = new Uint32Array((gx - 1) * (gy - 1) * 6);
     for (let j = 0, k = 0; j < gy; j++) for (let i = 0; i < gx; i++) { pos[k++] = Math.min(W, x0 + i * dx) - W / 2; pos[k++] = at(i, j); pos[k++] = Math.min(D, z0 + j * dz) - D / 2; }
@@ -183,7 +186,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(e, 3)); wg.computeVertexNormals();
     const group = new THREE.Group(); group.add(m, new THREE.Mesh(wg, wallMat)); return group;
   };
-  const wallMat = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide, clippingPlanes: [cutPlane] });
   const step = small ? 2 : 1, gx = Math.floor((nx - 1) / step) + 1, gy = Math.floor((ny - 1) / step) + 1;
   const lidar = surface(gx, gy, cell * step, cell * step, (i, j) => z[j * step * nx + i * step], cell / 2, cell / 2, terrainMaterial(true));
   const s3 = H.s30 * cell, coarse = surface(H.n30[0], H.n30[1], s3, s3, (i, j) => z30[j * H.n30[0] + i], cell / 2, cell / 2, terrainMaterial(false));
@@ -193,31 +196,35 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   // ---------- buildings and trees: rise from the ground with U.grow ----------
   // Ground is stretched by the Height slider; buildings and trees keep their true height.
   const cover = new THREE.Group(), plain = [], facades = [], later = []; world.add(cover); let paintRoofs = null;
-  const depth = (head, body) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => body; m.onBeforeCompile = s => { s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <begin_vertex>', body); }; return m; };
+  const depth = (head, body) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => body; m.onBeforeCompile = s => { s.uniforms.ve = U.ve; s.uniforms.cutP = U.cutP; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + KEEP + head).replace('#include <begin_vertex>', body); }; return m; };
   {
-    const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts);
+    const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts), own = new Uint16Array(H.verts), mid = new Float32Array(H.verts * 3);
+    for (let k = 0, i = 0; k < H.buildings; k++) {                      // each building's middle and reach, so it sinks as one piece
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const from = i, end = i + bv[k]; for (; i < end; i++) { own[i] = k; x0 = Math.min(x0, b.x[i]); x1 = Math.max(x1, b.x[i]); y0 = Math.min(y0, b.z[i]); y1 = Math.max(y1, b.z[i]); }
+      for (let j = from; j < end; j++) { mid[3 * j] = (x0 + x1) / 2 - W / 2; mid[3 * j + 1] = (y0 + y1) / 2 - D / 2; mid[3 * j + 2] = Math.hypot(x1 - x0, y1 - y0) / 2; }
+    }
     for (let i = 0; i < H.verts; i++) { pos[3 * i] = b.x[i] - W / 2; pos[3 * i + 1] = b.y[i]; pos[3 * i + 2] = b.z[i] - D / 2; gy0[i] = ground(b.x[i], b.z[i]) - 1.5; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('gy', new THREE.BufferAttribute(gy0, 1)); g.setIndex(new THREE.BufferAttribute(f, 1));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('gy', new THREE.BufferAttribute(gy0, 1)); g.setAttribute('mid', new THREE.BufferAttribute(mid, 3)); g.setIndex(new THREE.BufferAttribute(f, 1));
     const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.93, .92, .89), flatShading: true, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; uniform float grow,ve; ').replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; attribute vec3 mid; uniform float grow,ve;\n' + KEEP).replace('#include <begin_vertex>', 'float up=grow*kept(mid.xy,mid.z); vec3 transformed=position; transformed.y=gy+(position.y-gy)*up/ve-(1.-up)*3.; if(up<.002) transformed=vec3(0.,-9e3,0.);');
     };
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh); plain.push(mesh);
-    mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
+    mesh.customDepthMaterial = depth('attribute float gy; attribute vec3 mid; uniform float ve;', 'float up=kept(mid.xy,mid.z); vec3 transformed=position; transformed.y=gy+(position.y-gy)*up/ve-(1.-up)*3.; if(up<.002) transformed=vec3(0.,-9e3,0.);');
     // Realistic: the tool's facades. Flat faces, each with its height above ground, style and tone. Made after the page is up.
     later.push(() => {
-    const n = f.length, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), D3 = new Float32Array(n * 3), G1 = new Float32Array(n), T1 = new Uint8Array(n), own = new Uint16Array(H.verts), low = new Float32Array(H.buildings), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-    for (let k = 0, i = 0; k < H.buildings; k++) { let m = 1e9; for (const e = i + bv[k]; i < e; i++) { own[i] = k; m = Math.min(m, b.y[i]); } low[k] = m + 1; }
+    const n = f.length, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), D3 = new Float32Array(n * 3), G1 = new Float32Array(n), T1 = new Uint8Array(n), M3 = new Float32Array(n * 3), low = new Float32Array(H.buildings), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (let k = 0, i = 0; k < H.buildings; k++) { let m = 1e9; for (const e = i + bv[k]; i < e; i++) m = Math.min(m, b.y[i]); low[k] = m + 1; }
     for (let i = 0; i < n; i += 3) {
       for (let c = 0; c < 3; c++) v[c].fromArray(pos, 3 * f[i + c]);
       e1.subVectors(v[1], v[0]); e2.subVectors(v[2], v[0]); e1.cross(e2).normalize(); const k = own[f[i]], tone = Math.imul(k + 7, 2654435761) >>> 24;
-      for (let c = 0; c < 3; c++) { const q = i + c; v[c].toArray(P3, 3 * q); e1.toArray(N3, 3 * q); D3[3 * q] = v[c].y - low[k]; D3[3 * q + 1] = bk[k]; G1[q] = gy0[f[q]]; T1[q] = tone; }
+      for (let c = 0; c < 3; c++) { const q = i + c; v[c].toArray(P3, 3 * q); e1.toArray(N3, 3 * q); D3[3 * q] = v[c].y - low[k]; D3[3 * q + 1] = bk[k]; G1[q] = gy0[f[q]]; T1[q] = tone; for (let h = 0; h < 3; h++) M3[3 * q + h] = mid[3 * f[q] + h]; }
     }
     const rg = new THREE.BufferGeometry(), roof = new THREE.BufferAttribute(new Uint8Array(n * 3).fill(255), 3, true);
-    rg.setAttribute('position', new THREE.BufferAttribute(P3, 3)); rg.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); rg.setAttribute('details', new THREE.BufferAttribute(D3, 3)); rg.setAttribute('gy', new THREE.BufferAttribute(G1, 1)); rg.setAttribute('finishTone', new THREE.BufferAttribute(T1, 1, true)); rg.setAttribute('rcol', roof);
+    rg.setAttribute('position', new THREE.BufferAttribute(P3, 3)); rg.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); rg.setAttribute('details', new THREE.BufferAttribute(D3, 3)); rg.setAttribute('gy', new THREE.BufferAttribute(G1, 1)); rg.setAttribute('mid', new THREE.BufferAttribute(M3, 3)); rg.setAttribute('finishTone', new THREE.BufferAttribute(T1, 1, true)); rg.setAttribute('rcol', roof);
     const fm = buildingMaterial(), tool = fm.onBeforeCompile; fm.userData.horizon.value.setHex(LIGHT.haze); fm.userData.sunColor.value.setHex(LIGHT.sun); fm.userData.sunDir.value.copy(dir2);
-    fm.onBeforeCompile = s => { tool(s); s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = 'attribute float gy; uniform float grow,ve;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;'); };
+    fm.onBeforeCompile = s => { tool(s); s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.uniforms.cutP = U.cutP; s.vertexShader = 'attribute float gy; attribute vec3 mid; uniform float grow,ve;\n' + KEEP + s.vertexShader.replace('#include <begin_vertex>', 'float up=grow*kept(mid.xy,mid.z); vec3 transformed=position; transformed.y=gy+(position.y-gy)*up/ve-(1.-up)*3.; if(up<.002) transformed=vec3(0.,-9e3,0.);'); };
     const rm = new THREE.Mesh(rg, fm); rm.castShadow = rm.receiveShadow = true; rm.visible = false; cover.add(rm); facades.push(rm);
     // roof colours from the photo, one per building, once it has arrived
     paintRoofs = ({ roofs, sw, sh }) => {
@@ -231,7 +238,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }
   {
     const g = new THREE.IcosahedronGeometry(1, small ? 0 : 1).translate(0, 1.05, 0), m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff, flatShading: true });
-    m.onBeforeCompile = s => { s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float grow,ve;').replace('#include <begin_vertex>', 'vec3 transformed=position*grow; transformed.y/=ve;'); };
+    m.onBeforeCompile = s => { s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.uniforms.cutP = U.cutP; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float grow,ve;\n' + KEEP).replace('#include <begin_vertex>', 'vec3 transformed=position*grow*kept(instanceMatrix[3].xz,5.); transformed.y/=ve;'); };
     const mesh = new THREE.InstancedMesh(g, m, H.trees), M = new THREE.Matrix4(), c = new THREE.Color(), real = new Float32Array(H.trees * 3);
     for (let i = 0; i < H.trees; i++) {
       const x = t.x[i], y = t.z[i], hh = t.h[i], r = clamp(hh * .3, 1.8, 5), v = Math.sin(i * 12.9) * .5 + .5;
@@ -245,7 +252,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); twin.customDepthMaterial = mesh.customDepthMaterial; facades.push(twin); });
     plain.push(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; cover.add(mesh);
-    mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
+    mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position*kept(instanceMatrix[3].xz,5.); transformed.y/=ve;');
   }
 
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
@@ -358,8 +365,9 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   setCut(.5);
 
   // ---------- section line: A to A′ lies on the ground in every look, and both surfaces are drawn along it ----------
-  const SEC = { x: 0, v: 0 }, ends = [[1370, 1500], [2300, 2010]], aim = ends.map(e => [...e]), pull = [0, 0, 0, 0], secA = $('secA'), secB = $('secB'), svg = $('secSvg');
+  const SEC = { x: 0, v: 0 }, ends = [[960, 860], [2520, 1560]], aim = ends.map(e => [...e]), pull = [0, 0, 0, 0], secA = $('secA'), secB = $('secB'), svg = $('secSvg');
   const near30 = (x, y) => { const s = H.s30 * cell, fx = clamp((x - cell / 2) / s, 0, H.n30[0] - 1.001), fy = clamp((y - cell / 2) / s, 0, H.n30[1] - 1.001), i = fx | 0, j = fy | 0, a = fx - i, k = j * H.n30[0] + i, w = H.n30[0]; return mix(mix(z30[k], z30[k + 1], a), mix(z30[k + w], z30[k + w + 1], a), fy - j); };
+  let freeFor = null;
   const RIB = 700, ribbon = new THREE.Group(); let cutData = null, chart = null, reading = -1, lineOld = true, grabbed = false;
   const strips = [[small ? 26 : 13, 0xffffff, .85], [small ? 15 : 7, 0xc2257f, 1]].map(([half, color, opacity], n) => {
     const g = new THREE.BufferGeometry(), idx = new Uint16Array((RIB - 1) * 6); for (let i = 0, k = 0; i < RIB - 1; i++) { const a = 2 * i; idx.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], k); k += 6; }
@@ -368,6 +376,66 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     solid.renderOrder = 3 + n; faint.renderOrder = 2; for (const m of [solid, faint]) { m.frustumCulled = false; m.userData.full = m.material.opacity; if (m.userData.full) ribbon.add(m); } return { g, half };
   });
   world.add(ribbon);
+  // The cut face: the ground's own profile, drawn on the model where it is cut open. Between A and A′ it carries the same
+  // drawing as the chart: lidar line, dashed 30 m line, the gap between them, and a hairline every 10 m of height.
+  const COLS = 900, face = (() => {
+    const g = new THREE.BufferGeometry(), idx = new Uint16Array((COLS - 1) * 6); for (let i = 0, k = 0; i < COLS - 1; i++, k += 6) { const a = 2 * i; idx.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], k); }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COLS * 6), 3)); g.setAttribute('along', new THREE.BufferAttribute(new Float32Array(COLS * 6), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, toneMapped: false, uniforms: { len: { value: 1 }, px: { value: 1 }, zb: U.zb, k: { value: 0 } },
+      vertexShader: 'attribute vec3 along; varying vec3 a; varying float y; void main(){ a=along; y=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform float len,px,zb,k; varying vec3 a; varying float y;
+        vec3 c(float r,float g,float b){return pow(vec3(r,g,b)/255.,vec3(2.2));}
+        float line(float f,float w){return 1.-smoothstep(w*px*.5-.5,w*px*.5+.5,abs(f)/max(fwidth(f),1e-5));}
+        void main(){ float s=a.x,t=a.y,o=a.z, in_=smoothstep(-1.,1.,s)*smoothstep(-1.,1.,len-s)*k; vec3 amber=c(224.,164.,58.);
+          if(y>t && in_<.5) discard;
+          vec3 body=mix(c(233.,238.,229.),c(176.,192.,180.),clamp((60.-y)/76.,0.,1.));
+          float lv=(y+zb)/10.; body=mix(body,c(29.,42.,49.),.16*(1.-smoothstep(px*.4,px*.4+1.,abs(fract(lv+.5)-.5)/max(fwidth(lv),1e-5))));
+          if(y<=t && y>o) body=mix(body,amber,.55);
+          vec3 col=mix(c(84.,96.,102.),body,in_); float al=y>t?.6*in_:1.; if(y>t) col=amber;
+          float v=max(line(s,2.),line(s-len,2.))*step(y,t)*k; col=mix(col,c(194.,37.,127.),v);
+          gl_FragColor=vec4(col,al);\n#include <colorspace_fragment>\n}` }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 1; world.add(m); return m;
+  })();
+  // Lines on the cut face keep one width on screen: each point is pushed out along the face by w, in the vertex shader.
+  const faceLine = (color, width, dash) => {
+    const g = new THREE.BufferGeometry(), idx = new Uint16Array((COLS - 1) * 6); for (let i = 0, k = 0; i < COLS - 1; i++, k += 6) { const a = 2 * i; idx.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], k); }
+    for (const n of ['position', 'out']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(COLS * 6), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, uniforms: { w: { value: 1 }, ve: U.ve, dir: { value: new THREE.Vector2() }, color: { value: new THREE.Color(color) }, k: { value: 1 }, dash: { value: 1 } },
+      vertexShader: 'attribute vec3 out_; uniform float w,ve; uniform vec2 dir; varying float s,e; void main(){ s=out_.z; e=sign(out_.y+1e-6); vec3 p=position; p.xz+=dir*out_.x*w; p.y+=out_.y*w/ve; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }'.replaceAll('out_', 'out0'),
+      fragmentShader: `uniform vec3 color; uniform float k,dash; varying float s,e; void main(){ ${dash ? 'if(fract(s/dash)>.62) discard;' : ''} gl_FragColor=vec4(color,k*smoothstep(1.,.55,abs(e)));\n#include <colorspace_fragment>\n}` }));
+    g.setAttribute('out0', g.attributes.out); g.deleteAttribute('out'); m.userData.width = width; m.frustumCulled = false; m.visible = false; m.renderOrder = dash ? 8 : 9; world.add(m); return m;
+  };
+  const line30 = faceLine('#b0691a', 2.6, true), lineTop = faceLine('#c2257f', 4.2, false), soft = new Float32Array(COLS);
+  function layLine(m, at, len, ax, az, dx, dz, h) {                  // at(s): height. Slightly smoothed, so 4 m steps do not read as teeth
+    const n = COLS, st = len / (n - 1), o = m.geometry.attributes.position.array, u = m.geometry.attributes.out0.array, raw = Float32Array.from({ length: n }, (_, i) => at(i * st)), q = Math.max(1, Math.round(5 / st));
+    for (let i = 0; i < n; i++) { let t = 0, c = 0; for (let j = -2 * q; j <= 2 * q; j++) { const g = Math.exp(-.5 * (j / q) ** 2); t += g * raw[clamp(i + j, 0, n - 1)]; c += g; } soft[i] = t / c; }
+    for (let i = 0, k = 0; i < n; i++, k += 6) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), ds = (b - a) * st, dy = (soft[b] - soft[a]) * h, l = Math.hypot(ds, dy); for (const e of [0, 3]) { const g = e ? -1 : 1; o[k + e] = ax + dx * i * st; o[k + e + 1] = soft[i]; o[k + e + 2] = az + dz * i * st; u[k + e] = -dy / l * g; u[k + e + 1] = ds / l * g; u[k + e + 2] = i * st; } }
+    m.geometry.attributes.position.needsUpdate = m.geometry.attributes.out0.needsUpdate = true; m.material.uniforms.dir.value.set(dx, dz); m.material.uniforms.dash.value = Math.max(18, len / 60);
+  }
+  const FRONT = [0, 1]; let cutDrawn = '', oldShade = false;   // oldShade: shadows still show buildings the cut has moved
+  function openCut(k) {                                              // k 0: whole model, 1: cut along the line. The cut runs in from the front edge
+    const [a, b] = ends, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, f = [-dz, dx], ax = a[0] - W / 2, az = a[1] - D / 2, at0 = f[0] * ax + f[1] * az;
+    const front = Math.abs(f[0]) * W / 2 + Math.abs(f[1]) * D / 2 - at0, off = k <= 0 ? 1e6 : front * 1.01 * (1 - k), key = k <= 0 ? '' : [off.toFixed(1), k > .9, V.x.toFixed(2), ...a, ...b].join(); FRONT[0] = f[0]; FRONT[1] = f[1];
+    face.visible = k > 0; const lit = ease(.9, 1, k), unit = views.section.half * 2 / ch; for (const m of [line30, lineTop]) { m.visible = lit > 0; m.material.uniforms.k.value = lit; m.material.uniforms.w.value = m.userData.width / 2 * unit; } face.material.uniforms.k.value = ease(.86, 1, k); face.material.uniforms.px.value = pxr; if (key === cutDrawn) return; cutDrawn = key; oldShade = true;
+    cutPlane.normal.set(-f[0], 0, -f[1]); cutPlane.constant = at0 + off; U.cutP.value.set(f[0], f[1], at0 + off); if (k <= 0) return;
+    let s0 = -1e5, s1 = 1e5; for (const [p, d, h] of [[ax + f[0] * off, dx, W / 2 - cell / 2], [az + f[1] * off, dz, D / 2 - cell / 2]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) s1 = -1e6; continue; } const q = [(-h - p) / d, (h - p) / d].sort((x, y) => x - y); s0 = Math.max(s0, q[0]); s1 = Math.min(s1, q[1]); }
+    if (s1 <= s0) { face.visible = false; cutDrawn = 'none'; return; }
+    const P_ = face.geometry.attributes.position, A_ = face.geometry.attributes.along, o = P_.array, l = A_.array;
+    for (let i = 0, n = 0; i < COLS; i++, n += 6) { const s = mix(s0, s1, i / (COLS - 1)), x = ax + dx * s + f[0] * off, y = az + dz * s + f[1] * off, t = ground(x + W / 2, y + D / 2), c = near30(x + W / 2, y + D / 2); o[n] = o[n + 3] = x; o[n + 2] = o[n + 5] = y; o[n + 1] = Math.max(t, c) + 2.5; o[n + 4] = BASE; l[n] = l[n + 3] = s; l[n + 1] = l[n + 4] = t; l[n + 2] = l[n + 5] = c; }
+    P_.needsUpdate = A_.needsUpdate = true; face.material.uniforms.len.value = len;
+    if (lit > 0) { const h = V.x, X = s => ax + dx * s + W / 2, Y = s => az + dz * s + D / 2; layLine(line30, s => near30(X(s), Y(s)), len, ax, az, dx, dz, h); layLine(lineTop, s => ground(X(s), Y(s)), len, ax, az, dx, dz, h); }
+  }
+  // The view faces the cut, with A on the left as in the chart. It turns only after the ends are let go.
+  let turnFrom = null, turn = 1;
+  function sectionView() {
+    const [a, b] = aim, len = Math.hypot(b[0] - a[0], b[1] - a[1]), f = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len], L = f[0] * (a[0] - W / 2) + f[1] * (a[1] - D / 2), w = W / 2, d = D / 2, c = [[-w, -d], [w, -d], [w, d], [-w, d]], keep = [], h = secHeight(), pts = [];
+    c.forEach((p, i) => { const q = c[(i + 1) % 4], u = L - f[0] * p[0] - f[1] * p[1], v = L - f[0] * q[0] - f[1] * q[1]; if (u >= 0) keep.push(p); if (u * v < 0) keep.push([mix(p[0], q[0], u / (u - v)), mix(p[1], q[1], u / (u - v))]); });
+    for (const [x, y] of keep) pts.push([x, BASE * h, y], [x, 60 * h + 30, y]); const free = freeFor('cS'), box = $('secBox');
+    const high = mix(.78, .5, clamp(((free[2] - free[0]) / Math.max(1, box.offsetTop - free[1]) - .9) / .9)), v = fit(pts, [0, 30 * h, 0], Math.atan2(f[0], f[1]), high, 24, [free[0], free[1], free[2], box.offsetTop - 22]); v.oy = mix(v.oy, v.sit, .8); return v;   // the cut sits just above its chart
+  }
+  const secHeight = () => ve * 1.8;                                  // taller here, so the cut is easy to read
+  function faceCut() { if (!views) return; const now = sectionNow(); views.section = sectionView(); while (views.section.a - now.a > Math.PI) views.section.a -= 2 * Math.PI; while (now.a - views.section.a > Math.PI) views.section.a += 2 * Math.PI; turnFrom = now; turn = still.matches ? 1 : 0; dirty = true; }
+  const sectionNow = () => turn < 1 && turnFrom ? blend(turnFrom, views.section, ease(0, 1, turn)) : views.section;
   function cutLine() {
     lineOld = false; const [a, b] = ends, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx_ = -(b[1] - a[1]) / len, ny_ = (b[0] - a[0]) / len;
     strips.forEach(({ g, half }, n) => { const o = g.attributes.position.array; for (let i = 0, k = 0; i < RIB; i++) { const x = mix(a[0], b[0], i / (RIB - 1)), y = mix(a[1], b[1], i / (RIB - 1)); for (const s of [-half, half]) { const X = clamp(x + nx_ * s, 0, W), Y = clamp(y + ny_ * s, 0, D); o[k++] = X - W / 2; o[k++] = ground(X, Y) + 1.6 + n * .5; o[k++] = Y - D / 2; } } g.attributes.position.needsUpdate = true; });
@@ -385,12 +453,12 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   [secA, secB].forEach((el, i) => {
     let off = [0, 0]; el.addEventListener('pointerdown', e => { const r = el.getBoundingClientRect(); off = [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; touched = grabbed = true; });
     drag(el, e => { const r = canvas.getBoundingClientRect(); caster.setFromCamera({ x: (e.clientX - off[0] - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - off[1] - r.top) / r.height * 2 }, cam); const { origin: o, direction: d } = caster.ray, high = 75 * V.x; if (d.y > -.01) return; o.addScaledVector(d, (high - o.y) / d.y);
-      const q = rayToGround(o, d, (x, y) => x < -W / 2 || y < -D / 2 || x > W / 2 || y > D / 2 ? 0 : ground(x + W / 2, y + D / 2) * V.x, (high + 90) / -d.y); if (q) takeEnd(i, q[0] + W / 2, q[1] + D / 2); }, () => { grabbed = false; });
-    el.addEventListener('keydown', e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d) { e.preventDefault(); takeEnd(i, aim[i][0] + d[0], aim[i][1] + d[1]); } });
+      const q = rayToGround(o, d, (x, y) => x < -W / 2 || y < -D / 2 || x > W / 2 || y > D / 2 ? 0 : ground(x + W / 2, y + D / 2) * V.x, (high + 90) / -d.y); if (q) takeEnd(i, q[0] + W / 2, q[1] + D / 2); }, () => { grabbed = false; faceCut(); });
+    el.addEventListener('keydown', e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (d) { e.preventDefault(); takeEnd(i, aim[i][0] + d[0], aim[i][1] + d[1]); faceCut(); } });
   });
   const over = (el, x, y, show) => { el.hidden = !show; if (!show) return; fv.set(x - W / 2, (ground(x, y) + 2) * V.x, y - D / 2).project(cam); el.style.transform = `translate(${((fv.x + 1) / 2 * cw).toFixed(1)}px,${((1 - fv.y) / 2 * ch).toFixed(1)}px)`; };
   function showSection(q) {
-    const k = 1 - ease(.3, .6, q); ribbon.visible = k > 0; for (const m of ribbon.children) m.material.opacity = m.userData.full * k;
+    const k = 1 - ease(.3, .6, q); ribbon.visible = k > 0; for (const m of ribbon.children) m.material.opacity = m.userData.full * k * (1 - ease(.75, 1, SEC.x)); if (SEC.x > .99) ribbon.visible = false;
     cam.updateMatrixWorld(); [secA, secB].forEach((el, i) => { over(el, ...ends[i], k > 0); el.style.opacity = k; el.inert = k < .5; }); over($('secDot'), ...(reading < 0 ? [0, 0] : cutData.at(reading)), k > 0 && reading >= 0);
   }
 
@@ -407,7 +475,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
       for (const q of pts) { fv.set(...q).project(fitCam); x0 = Math.min(x0, fv.x); x1 = Math.max(x1, fv.x); y0 = Math.min(y0, fv.y); y1 = Math.max(y1, fv.y); }
       if (i < 5) half *= Math.max((x1 - x0) / (X1 - X0), (y1 - y0) / (Y1 - Y0));
     }
-    return { a, e, half, fov, at, ox: (X0 + X1 - x0 - x1) / 2, oy: (Y0 + Y1 - y0 - y1) / 2 };
+    return { a, e, half, fov, at, ox: (X0 + X1 - x0 - x1) / 2, oy: (Y0 + Y1 - y0 - y1) / 2, sit: Y0 - y0 };
   }
   function layout() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
@@ -419,7 +487,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
     const mid = up.at(-1)[1] * .4;
     views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0')), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', -30)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 20)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2'))];
-    { const f = free('cS'), b = $('secBox'); views.section = fit(slab, [0, 40, 0], -.1, .82, 30, [f[0], f[1], f[2], b.offsetTop - 14]); }
+    freeFor = free; turn = 1; views.section = sectionView();
     renderer.setPixelRatio(pxr); renderer.setSize(cw, ch, false); dirty = true;
   }
   const blend = (A, B, t) => ({ a: mix(A.a, B.a, t), e: mix(A.e, B.e, t), half: A.half * (B.half / A.half) ** t, fov: mix(A.fov, B.fov, t), at: A.at.map((v, i) => mix(v, B.at[i], t)), ox: mix(A.ox, B.ox, t), oy: mix(A.oy, B.oy, t) });
@@ -449,7 +517,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     if (!opened && P.x < .012) P.x = P.v = 0;
     moving = run(X, gapTo, 11, 1, dt) || moving;
     moving = run(G, coverOn && q < .5 && p < .5 ? 1 : 0, coverOn && p < .5 ? 5.5 : 8, coverOn && p < .5 ? .62 : 1, dt) || moving;
-    moving = run(V, ve, 10, .7, dt) || moving;
+    moving = run(V, cutTo > .5 ? secHeight() : ve, 10, .7, dt) || moving; if (turn < 1) { turn = Math.min(1, turn + dt / .9); moving = true; }
     // both ends follow the finger on springs, and a new line settles instead of snapping
     for (let i = 0; i < 4; i++) { const e = ends[i >> 1], to = aim[i >> 1][i & 1], s = { x: e[i & 1], v: pull[i] }; if (s.x === to && !s.v) continue; if (still.matches) { s.x = to; s.v = 0; } else moving = run(s, to, 22, .7, dt, .3) || moving; e[i & 1] = clamp(s.x, 5, (i & 1 ? D : W) - 5); pull[i] = s.v; lineOld = true; }
     if (lineOld) { cutLine(); dirty = true; }
@@ -461,17 +529,18 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
     if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
     if (!still.matches && !touched && q < .6 && sway < SWAY) { sway = Math.min(SWAY, sway + dt); moving = true; }   // one slow look round, then rest: an idle page should not run the graphics card
+    if (!moving && oldShade) { oldShade = false; renderer.shadowMap.needsUpdate = true; dirty = true; }
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
     slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
 
     // ---------- camera ----------
     const f = smooth(P.x / .68); let c = q < 1.3 ? blend(views[0], views[1], ease(.25, 1, q)) : blend(views[1], views[2], ease(1.6, 2.4, q));
-    if (SEC.x > 0) c = blend(c, views.section, clamp(SEC.x)); if (f > 0) c = blend(c, views[3], f);
-    const own = Math.max(1 - ease(.3, .9, q), f), a = c.a + YAW.x * own + Math.sin(sway * .22) * .16 * (1 - ease(.2, .9, q)), e = clamp(c.e + TIP.x * own, .12, 1.5699), d = c.half / Math.tan(c.fov * Math.PI / 360);
+    if (SEC.x > 0) c = blend(c, sectionNow(), clamp(SEC.x)); if (f > 0) c = blend(c, views[3], f);
+    const own = Math.max(1 - ease(.3, .9, q), f), a = c.a + YAW.x * own + Math.sin(sway * .22) * .16 * (1 - ease(.2, .9, q)) * (1 - clamp(SEC.x)), e = clamp(c.e + TIP.x * own, .12, 1.5699), d = c.half / Math.tan(c.fov * Math.PI / 360);
     cam.fov = c.fov; cam.aspect = cw / ch; cam.near = Math.max(5, d - 5000); cam.far = d + 6000; cam.setViewOffset(cw, ch, -c.ox * cw / 2, c.oy * ch / 2, cw, ch); stand(cam, c.at, a, e, d);
 
-    showSection(q);
+    openCut(q < .9 ? clamp(SEC.x) : 0); showSection(q);
 
     // ---------- terrain ----------
     const fade = smooth(cover3), whole = fade >= 1, grow = Math.max(0, G.x), comparing = q > .6 && q < 1.95;
