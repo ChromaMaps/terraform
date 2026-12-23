@@ -902,6 +902,7 @@ export function createViewer() {
     const dsmCredit = source === 'lidar' && TC.dsmProvider(M.g) && !M.g.tiles?.length ? ` · ${TC.dsmProvider(M.g)}` : '';
     $('info3d').innerHTML += `<br>${fmt(keep.length)} trees from ${source === 'lidar' ? `lidar canopy (${M.surfaceCell} m surface${dsmCredit})` : 'imagery'} (${fmt(nCon)} conifer, ${fmt(keep.length - nCon)} leafy)`;
     dirty = true;
+    warmRealistic(model);
   }
 
   function bridgeDetailVisibility(){
@@ -1807,6 +1808,31 @@ export function createViewer() {
     $('slopeKey').classList.toggle('hidden', stackMode !== 'layers');
   }
 
+  // Get Realistic ready while nothing is moving, so the first switch to it does not freeze: ground cover, roof
+  // fittings, tree crowns and shaders. One piece at a time, and never while the person is moving the view.
+  function warmRealistic(model) {
+    const revision = model.revision, B = model.ctx?.buildings;
+    const jobs = [
+      () => paintSurface(),
+      () => { if (B?.base && layers.buildings && model.fittings === undefined) { model.fittings = fittings(B, model.hideB, inside); if (model.fittings) { model.fittings.visible = false; things.add(model.fittings); } } },
+      () => { for (const st of model.treeSets || []) st.rich ??= st.trunk ? branchGeometry() : crownGeometry(st.conifer); },
+      () => {
+        const ground = model.mesh.material, walls = model.bld?.material, fog = scene.fog;
+        model.mesh.material = mats.realistic; if (model.bld) model.bld.material = facadeMat; scene.fog = new THREE.FogExp2(0xe8d9c8, fogDensity(Math.max(model.m.width, model.m.depth)));
+        const ready = renderer.compileAsync(scene, cam);                 // shaders start building here; the swap back is before the next frame
+        model.mesh.material = ground; if (model.bld) model.bld.material = walls; scene.fog = fog;
+        return ready.catch(() => {});
+      },
+    ];
+    const next = () => {
+      if (M !== model || model.revision !== revision || isReal() || !jobs.length) return;
+      if (inMotion || interacting || animFrame || compareOn) return setTimeout(next, 500);
+      try { jobs.shift()(); } catch (error) { console.warn('Realistic preparation skipped:', error); return; }
+      setTimeout(next, 120);
+    };
+    if (!regional(model.g.frame)) setTimeout(next, 900);
+  }
+
   function applyLook() {
     if (!M) return;
     let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
@@ -1967,7 +1993,7 @@ export function createViewer() {
     geo.boundingSphere=M.mesh.geometry.boundingSphere;
     return geo;
   }
-  let previousFrame=0,slowFrames=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
+  let previousFrame=0,slowFrames=0,brisk=!lightweight,late=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
@@ -1987,9 +2013,11 @@ export function createViewer() {
     diagnostics.frame(moving, now);
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
     verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
+    // Keep full sharpness while moving on devices that keep up. A run of late frames ends that for the session.
+    if(moving && inMotion && elapsed<400) { late=elapsed>24 ? late+1 : Math.max(0,late-.5); if(late>=6) brisk=false; }
     // The sheets are light to draw: keep full sharpness while they move, unless this device proves too slow for it.
     if(cover>0 && slowFrames>=6) stackSlow=true;
-    const ratio=startup?pixels.moving:cover>0 && !stackSlow?pixels.still:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
+    const ratio=startup?pixels.moving:(cover>0 && !stackSlow) || brisk?pixels.still:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
     if(renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
     inMotion=moving;
     if (M) updateDetail();

@@ -83,7 +83,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   // Tone mapping is the tool's, for Realistic only: every other material opts out, so switching looks compiles nothing.
-  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.3;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 20, 30000), world = new THREE.Group();
   scene.add(world);
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
