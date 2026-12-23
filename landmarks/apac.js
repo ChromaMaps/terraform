@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.8.0';
+import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.8.1';
 
 export function buildAPAC(key, add, extraSigns) {
   if (key === 'globe') {
