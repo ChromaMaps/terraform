@@ -1,32 +1,44 @@
 // Terraform landing page: one 3D stage, driven by scroll.
 // Data (landing/): edmonton.bin = 4 m lidar heights, 30 m model, buildings, trees. detail.webp = 2 m surface direction and water.
-// Shares one file with the tool: contour-stack.js, which cuts the contour sheets.
+// Shares two files with the tool: contour-stack.js (cuts and stacks the contour sheets) and sheet-material.js (card look).
+// Explode uses the tool's own spring numbers, so both move the same way. If viewer3d.js changes them, change them here.
 import * as THREE from 'three';
-import { contourSheets, stackHeights, bandColour } from '../contour-stack.js';
+import { stackHeights, bandColour } from '../contour-stack.js';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from '../sheet-material.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
-const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };   // no jolt at either end
+const spring = (s, to, w, damp, dt) => { s.v += (-2 * damp * w * s.v - w * w * (s.x - to)) * dt; s.x += s.v * dt; };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const card = $('card'), canvas = $('gl'), track = $('track');
 const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 
 // ---------- page: views follow the scroll position, even before (or without) the 3D ----------
-let p = 0, dirty = true;                                             // p: screens scrolled, 0 hero to 5.3 exploded
+// p: screens scrolled. 0 model, 1.3 compare, 2.6 contours, 3.4 exploded.
+const END = 4, EXPLODE_AT = 3.05;
+let p = 0, dirty = true;
 const chaps = [...document.querySelectorAll('[data-from]')], reel = [...$('reel').children];
 function onScroll() {
-  p = clamp(-track.getBoundingClientRect().top / innerHeight, 0, 5.3); dirty = true;
-  for (const c of chaps) { const on = p >= +c.dataset.from && p < +c.dataset.to; c.classList.toggle('on', on); c.inert = !on; }
-  card.classList.toggle('day', p > .65);
-  card.classList.toggle('grab', p > .45);
-  $('scrim').style.opacity = 1 - ease(.2, .7, p); $('dusk').style.opacity = 1 - ease(.35, 1, p);
-  const now = p < .6 ? 0 : p < 2.05 ? 1 : p < 3.45 ? 2 : p < 4.3 ? 3 : 4;
-  reel.forEach((b, i) => { if ((b.getAttribute('aria-current') === 'true') === (i === now)) return; b.setAttribute('aria-current', i === now); if (i === now) $('reel').scrollTo({ left: b.offsetLeft - 40 }); });
+  p = clamp(-track.getBoundingClientRect().top / innerHeight, 0, END); dirty = true;
+  for (const c of chaps) { const on = p >= +c.dataset.from && p < +c.dataset.to; if (c.classList.contains('on') !== on) { c.classList.toggle('on', on); c.inert = !on; } }
+  const now = p < .65 ? 0 : p < 2 ? 1 : p < EXPLODE_AT ? 2 : 3;
+  reel.forEach((b, i) => { if ((b.getAttribute('aria-current') === 'true') === (i === now)) return; b.setAttribute('aria-current', i === now); if (i === now) $('reel').scrollTo({ left: b.offsetLeft - 40, behavior: 'smooth' }); });
 }
 addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', onScroll);
-for (const b of reel) b.onclick = () => scrollTo({ top: track.offsetTop + b.dataset.p * innerHeight, behavior: still.matches ? 'auto' : 'smooth' });
+// One steady glide for the view buttons, whatever the distance. Any scroll or touch by the person ends it.
+let glide = 0;
+function glideTo(y) {
+  cancelAnimationFrame(glide); if (still.matches) return scrollTo(0, y);
+  const from = scrollY, t0 = performance.now(), T = 700 + 350 * Math.min(3, Math.abs(y - from) / innerHeight);
+  const go = t => { const u = clamp((t - t0) / T); scrollTo({ top: from + (y - from) * ease(0, 1, u), behavior: 'instant' }); if (u < 1) glide = requestAnimationFrame(go); };
+  glide = requestAnimationFrame(go);
+}
+for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => cancelAnimationFrame(glide), { passive: true });
+for (const b of reel) b.onclick = () => glideTo(track.offsetTop + b.dataset.p * innerHeight);
 onScroll();
 
 {
@@ -63,12 +75,13 @@ async function load() {
 
 function start({ H, z, z30, b, f, t, tex, w, h }) {
   const { nx, ny, cell } = H, W = nx * cell, D = ny * cell, BASE = -16;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 20, 30000), world = new THREE.Group();
-  scene.add(world); scene.fog = new THREE.Fog(0, 1, 2);
+  scene.add(world);
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
-  sun.position.set(-2600, 1700, -1500); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
+  const SUN = new THREE.Vector3(-2600, 1700, -1500); sun.position.copy(SUN); sun.castShadow = true;
+  sun.color.set('#fff3df'); sun.intensity = 2.7; sky.color.set('#e6f0f5'); sky.groundColor.set('#a9aea6'); sky.intensity = 1.35; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -1900, right: 1900, top: 1500, bottom: -1500, near: 300, far: 7000 }); sun.shadow.normalBias = 6; sun.shadow.bias = -.0004;
   scene.add(sun, sky);
 
@@ -76,7 +89,7 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
 
   // ---------- materials ----------
   const detail = new THREE.DataTexture(tex, w, h); detail.magFilter = THREE.LinearFilter; detail.minFilter = THREE.LinearMipmapLinearFilter; detail.generateMipmaps = true; detail.anisotropy = 8; detail.needsUpdate = true;
-  const U = { detail: { value: detail }, ve: { value: 2 }, look: { value: 0 }, lookWas: { value: 0 }, lookT: { value: 1 }, day: { value: 0 }, grow: { value: 1 }, plan: { value: 0 }, iv: { value: 5 }, size: { value: new THREE.Vector2(W, D) }, zb: { value: H.zb } };
+  const U = { detail: { value: detail }, ve: { value: 2 }, look: { value: 0 }, lookWas: { value: 0 }, lookT: { value: 1 }, grow: { value: 1 }, plan: { value: 0 }, iv: { value: 5 }, size: { value: new THREE.Vector2(W, D) }, zb: { value: H.zb } };
   const RAMP = `const vec3 R[5]=vec3[5](vec3(.20,.36,.31),vec3(.42,.55,.36),vec3(.72,.69,.48),vec3(.78,.63,.47),vec3(.91,.89,.85));
     vec3 ramp(float t){float f=clamp(t,0.,1.)*4.;int i=int(min(floor(f),3.));return mix(R[i],R[i+1],f-float(i));}`;
   function terrainMaterial(fine) {
@@ -86,14 +99,14 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vN0=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; varying vec3 vN0; uniform sampler2D detail; uniform float ve,look,lookWas,lookT,day,plan,iv,zb; uniform vec2 size; vec3 gN; vec3 gT; ${RAMP}
+        varying vec3 vP; varying vec3 vN0; uniform sampler2D detail; uniform float ve,look,lookWas,lookT,plan,iv,zb; uniform vec2 size; vec3 gN; vec3 gT; ${RAMP}
         vec3 slopeC(float d){return d<5.?vec3(.86,.88,.80):d<15.?vec3(.62,.75,.40):d<25.?vec3(.95,.78,.30):d<35.?vec3(.90,.50,.17):d<45.?vec3(.78,.18,.12):vec3(.40,.06,.10);}
         vec3 albedo(float k){
-          vec3 land=mix(vec3(.62,.68,.66),vec3(.80,.81,.78),day);
+          vec3 land=vec3(.80,.81,.78);
           float st=degrees(acos(clamp(gN.y,0.,1.)));
-          land=mix(land,mix(vec3(.36,.42,.37),vec3(.60,.62,.53),day),smoothstep(6.,26.,st));
+          land=mix(land,vec3(.60,.62,.53),smoothstep(6.,26.,st));
           if(k>1.5) land=pow(slopeC(st),vec3(1.6));
-          return k>.5&&k<1.5?vec3(.8):mix(land,k>1.5?vec3(.62,.72,.76):mix(vec3(.24,.44,.56),vec3(.36,.52,.58),day),gT.b);
+          return k>.5&&k<1.5?vec3(.8):mix(land,k>1.5?vec3(.62,.72,.76):vec3(.36,.52,.58),gT.b);
         }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           gT=texture2D(detail,(vP.xz+size*.5)/size).rgb;
@@ -121,7 +134,7 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(e, 3)); wg.computeVertexNormals();
     const group = new THREE.Group(); group.add(m, new THREE.Mesh(wg, wallMat)); return group;
   };
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b979c, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide });
   const step = small ? 2 : 1, gx = Math.floor((nx - 1) / step) + 1, gy = Math.floor((ny - 1) / step) + 1;
   const lidar = surface(gx, gy, cell * step, cell * step, (i, j) => z[j * step * nx + i * step], cell / 2, cell / 2, terrainMaterial(true));
   const s3 = H.s30 * cell, coarse = surface(H.n30[0], H.n30[1], s3, s3, (i, j) => z30[j * H.n30[0] + i], cell / 2, cell / 2, terrainMaterial(false));
@@ -136,17 +149,10 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts);
     for (let i = 0; i < H.verts; i++) { pos[3 * i] = b.x[i] - W / 2; pos[3 * i + 1] = b.y[i]; pos[3 * i + 2] = b.z[i] - D / 2; gy0[i] = ground(b.x[i], b.z[i]) - 1.5; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('gy', new THREE.BufferAttribute(gy0, 1)); g.setIndex(new THREE.BufferAttribute(f, 1));
-    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: THREE.DoubleSide });
+    const m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(.93, .92, .89), flatShading: true, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; uniform float grow,ve; varying vec3 vP; varying float vH;').replace('#include <begin_vertex>', 'vec3 transformed=position; vP=position; vH=position.y-gy; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; varying float vH; uniform float day,grow; float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(.34,.40,.44),vec3(.93,.92,.89),day);')
-        .replace('#include <emissivemap_fragment>', `vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));
-          if(abs(fn.y)<.4&&day<.98){ float a=abs(fn.x)>abs(fn.z)?vP.z:vP.x; vec2 c=vec2(a/5.,vH/4.), i=floor(c), u=fract(c); float px=max(fwidth(c.x),fwidth(c.y));
-            float lit=step(.62,hash(i+floor(vP.xz/60.)))*step(.2,u.x)*step(u.x,.8)*step(.3,u.y)*step(u.y,.75);
-            totalEmissiveRadiance+=vec3(1.,.70,.36)*mix(lit,.12,smoothstep(.35,.9,px))*(1.-day)*step(3.,vH)*1.1; }`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; uniform float grow,ve; ').replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;');
     };
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh);
     mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
@@ -164,103 +170,174 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
   }
 
-  // ---------- contour sheets ----------
-  const stack = new THREE.Group(); scene.add(stack); let sheets = [], stackIv = 0;
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x24343b, transparent: true, opacity: .75 });
-  const zAbs = Float32Array.from(z, v => v + H.zb);
-  function buildSheets(iv) {
-    if (stackIv === iv) return; stackIv = iv;
-    for (const o of sheets) { stack.remove(o.g); o.g.traverse(m => { m.geometry?.dispose(); if (m.isMesh) m.material.dispose(); }); }
-    const c = contourSheets({ z: zAbs, nx, ny, cell }, { interval: iv, maxCells: small ? 240 : 360, maxSheets: 60 });
-    sheets = c.sheets.map((s, k) => {
+  // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
+  const stack = new THREE.Group(); scene.add(stack);
+  const SIZE = Math.max(W, D), packs = {}; let pack = null, wantIv = 5;
+  const worker = new Worker(new URL('sheets-worker.js', import.meta.url), { type: 'module' });
+  worker.postMessage({ g: { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell } });
+  const ask = iv => worker.postMessage({ iv, maxCells: small ? 240 : 360 });
+  worker.onmessage = ({ data: { iv, c } }) => {
+    const root = new THREE.Group(), n = c.sheets.length, uni = sheetUniforms(THREE, c); uni.uCount.value = n;
+    const line = new THREE.LineBasicMaterial({ color: 0x24343b, transparent: true });
+    const list = c.sheets.map((s, k) => {
       const g = new THREE.Group(), geo = new THREE.BufferGeometry(), lg = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3)); lg.setAttribute('position', new THREE.BufferAttribute(s.lines, 3));
-      const [r, gg, bb] = bandColour(k, c.sheets.length);
-      g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(r, gg, bb, THREE.SRGBColorSpace), side: THREE.DoubleSide })), new THREE.LineSegments(lg, lineMat));
-      stack.add(g); return { g };
+      const mat = sheetMaterial(THREE, uni, k); mat.color.setRGB(...bandColour(k, n), THREE.SRGBColorSpace);
+      const mesh = new THREE.Mesh(geo, mat), lines = new THREE.LineSegments(lg, line); g.add(mesh, lines); g.frustumCulled = false; root.add(g);
+      return { g, mesh, lines, box: s.box, slot: Math.min(MAX_SHEETS - 1, Math.round((s.level - c.first) / c.interval)) };
     });
-    U.iv.value = iv; $('ivNote').textContent = `${sheets.length} sheets, ${H.zmin.toFixed(0)} to ${H.zmax.toFixed(0)} m elevation`; dirty = true;
+    // the tool's sizes: card about a hundredth of the model wide, gaps opening to about half the model's width in all
+    const wide = smooth((c.edgeShare - .2) / .35), pitch = Math.min(.046, (.5 - .08 * wide) / Math.max(1, n - 1)), thick = Math.min(.0105, pitch * .28);
+    packs[iv] = { iv, root, list, n, uni, line, thick: SIZE * thick, gap: x => 2 * x * SIZE * (pitch - thick) };
+    stack.add(root); warm(root);
+    if (iv === wantIv) use(iv);
+    const next = [5, 2, 10].find(v => !packs[v]); if (next) setTimeout(ask, 400, next);
+  };
+  ask(5);
+  function warm(root) {                                              // draw once into a single pixel: buffers and shaders are ready before anything moves
+    const was = stack.visible; stack.visible = true; for (const c of stack.children) c.visible = c === root;
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, cam); renderer.setScissorTest(false);
+    stack.visible = was; for (const c of stack.children) c.visible = c === pack?.root; dirty = true;
+  }
+  function use(iv) {
+    wantIv = iv; if (!packs[iv]) return ask(iv);
+    if (pack && pack.iv !== iv && P.x > .5) { P.x = .72; P.v = 0; }     // a new set of sheets springs open again
+    pack = packs[iv]; for (const c of stack.children) c.visible = c === pack.root;
+    U.iv.value = iv; layout(); $('ivNote').textContent = `${pack.n} sheets, ${H.zmin.toFixed(0)} to ${H.zmax.toFixed(0)} m elevation`; dirty = true;
   }
 
+  // ---------- state: everything that moves is a spring ----------
+  const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: still.matches ? 1 : 0, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
+  let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, wasPast = p >= EXPLODE_AT;
+  const setOpen = v => { opened = v; $('explodeBtn').setAttribute('aria-pressed', v); $('explodeBtn').textContent = v ? 'Put back' : 'Explode'; dirty = true; };
+
   // ---------- controls ----------
-  let ve = 2, veNow = 2, coverOn = true, coverNow = 1, cut = .5, yaw = 0, pitch = 0, yawT = 0, pitchT = 0, lookAt = 0;
-  for (const btn of $('looks').children) btn.onclick = () => { press($('looks'), btn); U.lookWas.value = U.look.value; U.look.value = +btn.dataset.look; U.lookT.value = still.matches ? 1 : 0; $('slopeKey').hidden = btn.dataset.look !== '2'; dirty = true; };
+  for (const btn of $('looks').children) btn.onclick = () => { press($('looks'), btn); U.lookWas.value = U.look.value; U.look.value = +btn.dataset.look; U.lookT.value = 0; $('slopeKey').hidden = btn.dataset.look !== '2'; layout(); };
   $('slopeKey').innerHTML = 'Slope, degrees ' + [['0 to 5', '#eef0e6'], ['5 to 15', '#cfe0a9'], ['15 to 25', '#fbe395'], ['25 to 35', '#f4bb70'], ['35 to 45', '#e47660'], ['Over 45', '#a84450']].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
   $('cover').onclick = e => { coverOn = !coverOn; e.currentTarget.setAttribute('aria-pressed', coverOn); dirty = true; };
   $('ve').oninput = e => { ve = +e.target.value; $('veOut').textContent = ve + '×'; dirty = true; };
-  for (const btn of $('ivs').children) btn.onclick = () => { press($('ivs'), btn); buildSheets(+btn.dataset.iv); };
+  for (const btn of $('ivs').children) btn.onclick = () => { press($('ivs'), btn); use(+btn.dataset.iv); };
+  $('explodeBtn').onclick = () => setOpen(!opened);
+  $('gap').oninput = e => { gapTo = e.target.value / 100; if (!opened) setOpen(true); layout(); };
   const setCut = v => { cut = clamp(v, .04, .96); $('cut').style.setProperty('--x', cut * 100 + '%'); $('cutBtn').setAttribute('aria-valuenow', Math.round(cut * 100)); dirty = true; };
-  const drag = (el, move) => {
+  const drag = (el, move, end) => {
     let id = null, x = 0, y = 0;
     el.addEventListener('pointerdown', e => { if (e.button) return; id = e.pointerId; x = e.clientX; y = e.clientY; el.setPointerCapture(id); });
     el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; move(e, e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; });
-    for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { id = null; });
+    for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { if (id !== null) end?.(); id = null; });
   };
   drag($('cutBtn'), e => { const r = card.getBoundingClientRect(); setCut((e.clientX - r.left) / r.width); });
   $('cutBtn').onkeydown = e => { const d = { ArrowLeft: -.03, ArrowDown: -.03, ArrowRight: .03, ArrowUp: .03, Home: -1, End: 1 }[e.key]; if (d) { e.preventDefault(); setCut(cut + d); } };
-  drag(canvas, (e, dx, dy) => { if (p < .45) return; yawT -= dx * .005; if (e.pointerType === 'mouse') pitchT = clamp(pitchT + dy * .004, -.5, .7); dirty = true; });
+  let flick = 0, flickAt = 0;
+  drag(canvas, (e, dx, dy) => {
+    if (p > .5 && !opened) return; touched = true;
+    yawTo -= dx * .0055; flick = flick * .6 - dx * .0055 * .4; flickAt = performance.now(); if (e.pointerType === 'mouse') tipTo = clamp(tipTo + dy * .004, -.35, .7); dirty = true;
+  }, () => { if (performance.now() - flickAt < 60) yawTo += flick * 9; flick = 0; dirty = true; });
   setCut(.5);
 
-  // ---------- camera and light by scroll ----------
-  // [scroll, turn, height angle, distance, target x, y, z]
-  const KEYS = [[0, .5, .235, 2350, 60, 95, -120], [1, .16, .72, 4900, 0, 0, -190], [1.75, .16, .72, 4900, 0, 0, -190], [2.45, -.55, .5, 5200, 0, 0, -120], [3.1, -.55, .5, 5200, 0, 0, -120], [3.8, 0, 1.555, 5000, 0, 0, -60], [4.05, 0, 1.555, 5000, 0, 0, -60], [5.1, -.62, .5, 6100, 0, 250, -60], [9, -.62, .5, 6100, 0, 250, -60]];
-  const pose = q => { let i = 0; while (i < KEYS.length - 2 && q > KEYS[i + 1][0]) i++; const a = KEYS[i], c = KEYS[i + 1], u = ease(a[0], c[0], q); return a.map((v, k) => mix(v, c[k], u)); };
-  const night = { bg: new THREE.Color('#6d6a68'), sun: new THREE.Color('#ffb676'), sky: new THREE.Color('#6f94b5'), gnd: new THREE.Color('#1a2730') };
-  const noon = { bg: new THREE.Color('#dfe7e8'), sun: new THREE.Color('#fff3df'), sky: new THREE.Color('#e6f0f5'), gnd: new THREE.Color('#a9aea6') };
-  let cw = 0, ch = 0, shownVe = 0, spin = 0, last = performance.now(), visible = true, pNow = p;
+  // ---------- camera: four views, each fitted to the space its text leaves free ----------
+  // a turn, e height angle, half: half the height of the picture at the model, fov lens, ox oy: shift of the picture
+  let cw = 1, ch = 1, views = null, pxr = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
+  const fitCam = new THREE.PerspectiveCamera(), fv = new THREE.Vector3();
+  const stand = (c, t, a, e, d) => { c.position.set(t[0] + Math.sin(a) * Math.cos(e) * d, t[1] + Math.sin(e) * d, t[2] + Math.cos(a) * Math.cos(e) * d); c.lookAt(t[0], t[1], t[2]); };
+  function fit(pts, at, a, e, fov, [l, t, r, b]) {
+    let half = SIZE, x0, x1, y0, y1; const X0 = 2 * l / cw - 1, X1 = 2 * r / cw - 1, Y1 = 1 - 2 * t / ch, Y0 = 1 - 2 * b / ch;
+    fitCam.fov = fov; fitCam.aspect = cw / ch; fitCam.near = 1; fitCam.far = 1e7; fitCam.updateProjectionMatrix();
+    for (let i = 0; i < 6; i++) {
+      stand(fitCam, at, a, e, half / Math.tan(fov * Math.PI / 360)); fitCam.updateMatrixWorld(); x0 = y0 = 9; x1 = y1 = -9;
+      for (const q of pts) { fv.set(...q).project(fitCam); x0 = Math.min(x0, fv.x); x1 = Math.max(x1, fv.x); y0 = Math.min(y0, fv.y); y1 = Math.max(y1, fv.y); }
+      if (i < 5) half *= Math.max((x1 - x0) / (X1 - X0), (y1 - y0) / (Y1 - Y0));
+    }
+    return { a, e, half, fov, at, ox: (X0 + X1 - x0 - x1) / 2, oy: (Y0 + Y1 - y0 - y1) / 2 };
+  }
+  function layout() {
+    cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
+    const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = cw > 760 && cw / ch > 1.05;
+    const free = (id, left) => { const c = $(id); return side ? [c.offsetLeft + left, 84, cw - 26, ch - 40] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74]; };
+    const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)], city = [...slab, [-300, 200, -600], [500, 230, -500]];
+    const flat = box(-w, -d, w, d, 0), up = [...flat];
+    if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
+    const mid = up.at(-1)[1] * .4;
+    views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0', 330)), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', 300)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 350)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2', 330))];
+    renderer.setPixelRatio(pxr); renderer.setSize(cw, ch, false); dirty = true;
+  }
+  const blend = (A, B, t) => ({ a: mix(A.a, B.a, t), e: mix(A.e, B.e, t), half: A.half * (B.half / A.half) ** t, fov: mix(A.fov, B.fov, t), at: A.at.map((v, i) => mix(v, B.at[i], t)), ox: mix(A.ox, B.ox, t), oy: mix(A.oy, B.oy, t) });
+  new ResizeObserver(layout).observe(card); document.fonts?.ready.then(layout); layout();
+
+  let last = performance.now(), visible = true, shownVe = 0, stackLit = false, slow = 0;
   new IntersectionObserver(es => { visible = es[0].isIntersecting; dirty = true; }).observe(card);
+  const run = (s, to, w, damp, dt, tiny = 4e-4) => {                   // true while it is still moving
+    if (Math.abs(s.x - to) < tiny && Math.abs(s.v) < tiny * 10) { s.x = to; s.v = 0; return false; }
+    for (let n = 0; n < 4; n++) spring(s, to, w, damp, dt / 4); return true;
+  };
 
   function frame(t) {
     requestAnimationFrame(frame);
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
-    if (!visible || document.hidden) return;
-    const k = still.matches ? 1 : 1 - Math.exp(-dt * 9), near = (a, c) => { const v = mix(a, c, k); if (Math.abs(v - c) < 1e-3) return c; dirty = true; return v; };
-    pNow = near(pNow, p); veNow = near(veNow, ve);
-    if (p < .45) yawT = pitchT = 0;
-    yaw = near(yaw, yawT); pitch = near(pitch, pitchT);
-    if (U.lookT.value < 1) { U.lookT.value = Math.min(1, U.lookT.value + dt * 3); dirty = true; }
-    const q = pNow, comparing = q > .6 && q < 2.15;
-    if (q < .9 && !still.matches) { spin += dt; dirty = true; }
-    if (q > 2.3 && !stackIv) buildSheets(5);
-    if (!dirty) return; dirty = false;
+    const real = t - last, dt = Math.min(.034, Math.max(0, real / 1000)); last = t;    // a slow frame delays the motion, never skips it
+    if (!visible || document.hidden || !views) return;
+    // Explode opens and closes by itself as the scroll passes its mark; the button does the same.
+    const past = p >= EXPLODE_AT; if (past !== wasPast) { wasPast = past; setOpen(past); } if (p < 2.2 && opened) setOpen(false);
+    const holding = P.x > .02, goal = holding ? Math.max(p, 2.5) : p;     // the sheets close before the view moves on
+    let moving = false;
+    if (still.matches) { Q.x = goal; Q.v = 0; } else moving = run(Q, goal, 9, 1, dt) || moving;
+    const q = Q.x, ready = pack && q > 2.42 && cover3 >= .5;
+    if (opened ? ready : true) moving = run(P, opened ? 1 : 0, opened ? 6 : p < 2.3 ? 9 : 4.6, opened ? .6 : .9, dt, 8e-4) || moving;
+    if (!opened && P.x < .012) P.x = P.v = 0;
+    moving = run(X, gapTo, 11, 1, dt) || moving;
+    moving = run(G, coverOn && q < .5 && p < .5 ? 1 : 0, coverOn && p < .5 ? 5.5 : 8, coverOn && p < .5 ? .62 : 1, dt) || moving;
+    moving = run(V, ve, 10, .7, dt) || moving;
+    if (p > .6 && !opened) yawTo = tipTo = 0;
+    moving = run(YAW, yawTo, 10, 1, dt) || moving; moving = run(TIP, tipTo, 10, 1, dt) || moving;
+    if (U.lookT.value < 1) { U.lookT.value = Math.min(1, U.lookT.value + dt * 3.5); moving = true; }
+    const cover3To = pack && (q > 2.42 || P.x > 0) ? 1 : 0; if (cover3 !== cover3To) { cover3 = cover3To ? Math.min(1, cover3 + dt / .12) : Math.max(0, cover3 - dt / .12); moving = true; }
+    if (!still.matches && !touched && q < .6) { sway += dt; moving = true; }
+    if (!moving && !dirty) { slow = 0; return; } dirty = false;
+    // Drop resolution one step if this device misses frames for a while.
+    slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
 
-    if (canvas.clientWidth !== cw || canvas.clientHeight !== ch) { cw = canvas.clientWidth; ch = canvas.clientHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 1.75)); renderer.setSize(cw, ch, false); cam.aspect = cw / ch; cam.updateProjectionMatrix(); }
-    const day = ease(.35, 1, q), grow = q < 1 ? 1 - ease(.4, .9, q) : ease(1.95, 2.5, q) * (1 - ease(3.15, 3.6, q)) * (coverNow = coverOn ? 1 : 0), flat = ease(3.2, 3.8, q), apart = ease(4.05, 5.15, q), useStack = q > 3.8 && sheets.length > 0;
-    U.day.value = day; U.grow.value = grow; U.plan.value = flat;
-    if (flat > 0) { U.lookWas.value = U.look.value; }
-    const height = mix(veNow, .02, ease(3.35, 3.8, q)); world.scale.y = height; U.ve.value = veNow;
-    scene.fog.color.lerpColors(night.bg, noon.bg, day);
-    sun.color.lerpColors(night.sun, noon.sun, day); sun.intensity = mix(2.6, 2.7, day); sky.color.lerpColors(night.sky, noon.sky, day); sky.groundColor.lerpColors(night.gnd, noon.gnd, day); sky.intensity = mix(1.5, 1.35, day);
-    wallMat.color.setRGB(mix(.10, .30, day), mix(.14, .35, day), mix(.17, .38, day));
-    sun.shadow.intensity = useStack ? 0 : grow * mix(.75, .7, day);
-    if (grow > 0 && shownVe !== height && q < 3.2) { shownVe = height; renderer.shadowMap.needsUpdate = true; }
+    // ---------- camera ----------
+    const f = smooth(P.x / .68); let c = q < 1.3 ? blend(views[0], views[1], ease(.25, 1, q)) : blend(views[1], views[2], ease(1.6, 2.4, q));
+    if (f > 0) c = blend(c, views[3], f);
+    const own = Math.max(1 - ease(.3, .9, q), f), a = c.a + YAW.x * own + Math.sin(sway * .22) * .16 * (1 - ease(.2, .9, q)), e = clamp(c.e + TIP.x * own, .12, 1.5699), d = c.half / Math.tan(c.fov * Math.PI / 360);
+    cam.fov = c.fov; cam.aspect = cw / ch; cam.near = Math.max(5, d - 5000); cam.far = d + 6000; cam.setViewOffset(cw, ch, -c.ox * cw / 2, c.oy * ch / 2, cw, ch); stand(cam, c.at, a, e, d);
 
-    // camera
-    const [, th0, ph0, d0, tx, ty, tz] = pose(q), own = ease(.45, .8, q) * (1 - ease(3.2, 3.7, q) * (1 - ease(4.3, 4.8, q)));
-    const th = th0 + Math.sin(spin * .09) * .28 * (1 - ease(.2, .9, q)) + yaw * own, ph = clamp(ph0 + pitch * own, .12, 1.56), fit = Math.max(1, mix(.95, 1.62, ease(.2, .9, q)) / cam.aspect) , d = d0 * (cam.aspect < 1.5 ? Math.min(fit, 2.6) : 1);
-    cam.position.set(tx + d * Math.cos(ph) * Math.sin(th), ty + d * Math.sin(ph), tz + d * Math.cos(ph) * Math.cos(th)); cam.up.set(0, 1, 0); cam.lookAt(tx, ty, tz);
-    const side = cam.aspect > 1.25 ? .095 * ease(.5, .95, q) : 0, drop = cam.aspect > 1.25 ? 0 : .1 * ease(.5, .95, q);
-    cam.setViewOffset(cw, ch, -cw * side, -ch * drop, cw, ch);
-    scene.fog.near = d * mix(.85, 1.4, day); scene.fog.far = d * mix(2.3, 4, day);
+    // ---------- terrain ----------
+    const fade = smooth(cover3), whole = fade >= 1, grow = Math.max(0, G.x), comparing = q > .6 && q < 1.95;
+    U.grow.value = grow; U.plan.value = ease(1.75, 2.4, q); if (U.plan.value > 0) U.lookWas.value = U.look.value;
+    const height = mix(V.x, .02, ease(1.8, 2.4, q)); world.scale.y = height; U.ve.value = V.x; world.visible = !whole;
+    cover.visible = grow > .004;
 
-    world.visible = !useStack; stack.visible = useStack;
-    if (useStack) {
-      const { top, th: thick } = stackHeights(sheets.length, apart, U.iv.value * 2, 640 / sheets.length);
-      sheets.forEach((s, i) => { s.g.scale.y = Math.max(.05, thick[i]); s.g.position.y = top[i] - s.g.scale.y + i * .6; });
+    // ---------- sheets: the tool's motion ----------
+    stack.visible = fade > 0; const open = smooth(P.x / .8);
+    if (pack && fade > 0) {
+      const lift = SIZE * 2e-4, { top, th } = stackHeights(pack.n, P.x, pack.thick, pack.gap(X.x)); pack.uni.uApart.value = open; pack.uni.uEx.value = 1;
+      pack.list.forEach((s, k) => {
+        const y = top[k] + k * lift, h = Math.max(lift * .5, th[k]); s.g.scale.y = h; s.g.position.y = y - h + 2; pack.uni.uTops.value[s.slot] = y;
+        const m = s.mesh.material; m.opacity = fade; m.depthTest = m.depthWrite = whole; s.mesh.renderOrder = whole ? -1 - k : k; s.mesh.castShadow = s.mesh.receiveShadow = whole && !small;
+        s.lines.renderOrder = whole ? 0 : 1000; s.lines.position.y = whole ? .02 : 0;
+      });
+      pack.line.depthTest = whole && P.x > .12; pack.line.opacity = .75 * fade * (1 - open); pack.line.visible = pack.line.opacity > .003;
     }
-    cover.visible = grow > .01;
-    renderer.setScissorTest(false);
+    // Light swings round to the cut edges as the sheets part.
+    const sc = sun.shadow.camera, lit = whole && !small;
+    if (whole) { const az = -2.1 + 1.45 * open, alt = mix(.62, .85, open); sun.position.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(3500); sun.shadow.intensity = lit ? .85 * smooth(P.x / .5) : 0; }
+    else { sun.position.copy(SUN); sun.shadow.intensity = .7 * clamp(grow); }
+    if (lit !== stackLit) { stackLit = lit; const s = lit ? 2300 : 1900; sc.left = -s; sc.right = s; sc.top = lit ? 2300 : 1500; sc.bottom = lit ? -1900 : -1500; sc.updateProjectionMatrix(); shownVe = 0; }
+    if (lit ? P.x > 0 : !whole && grow > 0 && shownVe !== V.x && q < 1.7) { if (!lit) { shownVe = V.x; world.scale.y = V.x; } renderer.shadowMap.needsUpdate = true; }
+
     if (comparing) {
-      const x = Math.round(cw * mix(q < 1 ? 0 : 1, cut, q < 1 ? ease(.7, 1, q) : 1 - ease(1.8, 2.1, q)));
-      const cutX = q > 1.8 ? Math.round(cw * cut * (1 - ease(1.8, 2.1, q))) : x;
+      // The line sweeps in from the left, then back out, so the change of model is never a jump.
+      const x = Math.round(cw * cut * ease(.7, 1, q) * (1 - ease(1.6, 1.9, q))), had = cover.visible;
       renderer.setScissorTest(true);
-      if (cutX > 0) { cover.visible = false; lidar.visible = false; coarse.visible = true; renderer.setScissor(0, 0, cutX, ch); renderer.render(scene, cam); cover.visible = grow > .01; }
-      lidar.visible = true; coarse.visible = false; renderer.setScissor(cutX, 0, cw - cutX, ch); renderer.render(scene, cam);
-      renderer.setScissorTest(false);
+      if (x > 0) { cover.visible = lidar.visible = false; coarse.visible = true; renderer.setScissor(0, 0, x, ch); renderer.render(scene, cam); cover.visible = had; }
+      lidar.visible = true; coarse.visible = false; renderer.setScissor(x, 0, cw - x, ch); renderer.render(scene, cam); renderer.setScissorTest(false);
     } else { lidar.visible = true; coarse.visible = false; renderer.render(scene, cam); }
   }
-  requestAnimationFrame(frame);
-  $('state').textContent = '';
+  // Compile and draw once before showing anything, then let the city spring up.
+  coarse.visible = true; renderer.compileAsync(scene, cam).catch(() => {}).then(() => {
+    renderer.render(scene, cam); coarse.visible = false; last = performance.now(); requestAnimationFrame(frame);
+    canvas.classList.add('in'); $('state').textContent = '';
+  });
 }
 
 load().then(start).catch(err => { console.error(err); $('state').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });

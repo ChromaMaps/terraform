@@ -20,35 +20,18 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
 <main id="top">
 <section class="track" id="track" aria-label="Edmonton river valley in 3D">
   <div class="frame"><div class="card" id="card">
-    <div class="dusk" id="dusk"></div>
     <canvas id="gl" aria-label="3D terrain model of the Edmonton river valley, made from public lidar"></canvas>
-    <div class="scrim" id="scrim"></div>
 
     <header class="bar">
       <a class="brand" href="#top" aria-label="Terraform, back to top"><svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 22 10 10l5 6 6-10 7 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>Terraform</a>
-      <label class="intro" title="Next time, the main link opens the tool. Click the Terraform logo in the tool to come back here."><input type="checkbox" role="switch" id="skipIntro"><i aria-hidden="true"></i>Skip intro next time</label>
+      <label class="intro" title="Next time, the main link opens the tool. Click the Terraform logo in the tool to come back here."><input type="checkbox" role="switch" id="skipIntro"><i aria-hidden="true"></i><span>Skip intro<b> next time</b></span></label>
       <a class="pill" href="#places">Places to try</a>
       <a class="pill acc" href="dev.html">Open the tool</a>
     </header>
 
-    <div class="chap hero" data-from="-1" data-to=".45">
-      <h1>See the ground under the city.</h1>
-      <p>Terraform turns public lidar into a 3D terrain model in your browser. This is Edmonton's river valley, from the 2018 survey.</p>
-      <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a>
-    </div>
-
-    <div class="chap top" data-from=".85" data-to="1.85">
-      <h2>What 30 m data misses</h2>
-      <p>Same valley, same light. Drag the line to swap the national 30 m model for lidar, and look for the slumped ground on the south bank.</p>
-    </div>
-    <div class="cut" id="cut" data-from=".85" data-to="1.85">
-      <span class="lab l">30 m model</span><span class="lab r">Lidar</span>
-      <button type="button" id="cutBtn" role="slider" aria-label="Move the line between the 30 m model and lidar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </div>
-
-    <div class="chap top" data-from="2.25" data-to="3.25">
-      <h2>Turn it around</h2>
-      <p>Drag to turn the model. Take the buildings and trees away to read the bare slope.</p>
+    <div class="chap hero" id="c0" data-from="-1" data-to=".45">
+      <h1>See the ground under the city</h1>
+      <p>Terraform turns public lidar into a 3D terrain model in your browser. This is Edmonton's river valley, from the 2018 survey. Drag to turn it.</p>
       <div class="tools">
         <div class="modes" role="group" aria-label="Look" id="looks">
           <button type="button" data-look="0" aria-pressed="true">Model</button><button type="button" data-look="1" aria-pressed="false">Hillshade</button><button type="button" data-look="2" aria-pressed="false">Slope</button>
@@ -57,21 +40,33 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
         <label class="rng">Height <output id="veOut">2×</output><input id="ve" type="range" min="1" max="4" step=".5" value="2"></label>
       </div>
       <div class="slopeKey" id="slopeKey" hidden></div>
+      <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a>
     </div>
 
-    <div class="chap top" data-from="3.6" data-to="9">
+    <div class="chap" id="c1" data-from=".8" data-to="1.75">
+      <h2>What 30 m data misses</h2>
+      <p>Drag the line to swap the national 30 m model for lidar. Look for the slumped ground on the south bank.</p>
+    </div>
+    <div class="cut" id="cut" data-from=".85" data-to="1.7">
+      <span class="lab l">30 m model</span><span class="lab r">Lidar</span>
+      <button type="button" id="cutBtn" role="slider" aria-label="Move the line between the 30 m model and lidar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+
+    <div class="chap" id="c2" data-from="2.15" data-to="9">
       <h2>Pull the contours apart</h2>
-      <p>Each sheet is one contour step. Keep scrolling to lift them off the valley floor.</p>
+      <p>Each sheet is one contour step. Scroll on, or press Explode.</p>
       <div class="tools">
+        <button class="pill" type="button" id="explodeBtn" aria-pressed="false">Explode</button>
         <div class="modes" role="group" aria-label="Contour interval" id="ivs">
           <button type="button" data-iv="2" aria-pressed="false">2 m</button><button type="button" data-iv="5" aria-pressed="true">5 m</button><button type="button" data-iv="10" aria-pressed="false">10 m</button>
         </div>
-        <span class="note" id="ivNote" aria-live="polite"></span>
+        <label class="rng">Gap <input id="gap" type="range" min="10" max="100" value="50"></label>
       </div>
+      <p class="note" id="ivNote" aria-live="polite"></p>
     </div>
 
     <nav class="reel" id="reel" aria-label="Views">
-      <button type="button" data-p="0">Valley</button><button type="button" data-p="1.35">30 m or lidar</button><button type="button" data-p="2.75">3D model</button><button type="button" data-p="3.9">Contours</button><button type="button" data-p="5">Exploded</button>
+      <button type="button" data-p="0">3D model</button><button type="button" data-p="1.3">30 m or lidar</button><button type="button" data-p="2.65">Contours</button><button type="button" data-p="3.5">Exploded</button>
     </nav>
     <p class="state" id="state" role="status">Loading the lidar model</p>
   </div></div>
