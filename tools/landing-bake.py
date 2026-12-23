@@ -6,6 +6,7 @@ from PIL import Image
 from scipy import ndimage as nd
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT=R+'/landing'; os.makedirs(OUT,exist_ok=True)
 A=(np.frombuffer(gzip.open(sys.argv[1]).read(),'<u2').reshape(3,1300,1600)/100+600).astype('f4'); X0,Y0=333131.927,5936370.578
+NAMED={'edm-28755-3':11,'edm-40212-0':10,'edm-47527-0':12,'edm-30389-0':16,'edm-47670-0':14,'edm-47629-0':15,'edm-47634-0':13}   # facade kinds of named buildings, from alberta.js and building-data.js
 px,py,W,H=60,280,1440,1020
 dtm,dsm,z30=[A[k][py:py+H,px:px+W].astype('f8') for k in range(3)]
 x0=X0+px*2; y0=Y0-py*2                                  # north-west edge
@@ -25,9 +26,9 @@ s=7; zz=z30.reshape(ny,2,nx,2).mean((1,3)); ci=np.arange(0,nx+s,s).clip(max=nx-1
 z3=zz[np.ix_(cj,ci)]; print('z30 grid',z3.shape)
 # buildings from the city's 2019 meshes
 ground=lambda x,y:dtm[int(np.clip((y0-y)/2,0,H-1)),int(np.clip((x-x0)/2,0,W-1))]
-P=[];F=[];base=0;mask=np.zeros((H,W),'u1');cov=np.zeros((H,W),'u1');nb=0
+P=[];F=[];BV=[];BK=[];base=0;mask=np.zeros((H,W),'u1');cov=np.zeros((H,W),'u1');nb=0
 for p in sorted(glob.glob(R+'/data/ab/edm-*.json')):
-    for b in json.load(open(p)).values():
+    for key,b in json.load(open(p)).items():
         ring=np.array([[(b['o'][0]+q[0]/100-x0)/2,(y0-b['o'][1]-q[1]/100)/2] for q in b['r']])
         if ring[:,0].min()<1 or ring[:,1].min()<1 or ring[:,0].max()>W-2 or ring[:,1].max()>H-2: continue
         v=np.array(b['p'],'f8').reshape(-1,3)/100
@@ -36,6 +37,7 @@ for p in sorted(glob.glob(R+'/data/ab/edm-*.json')):
         q=np.c_[v[:,0]+b['o'][0]-x0, np.where(v[:,2]<.05,g-1,g+v[:,2])-ZB, y0-b['o'][1]-v[:,1]]
         f=np.array(b['f']).reshape(-1,3)
         P.append(q);F.append(f+base);base+=len(q);nb+=1
+        area=cv2.contourArea(ring.astype('f4'))*4; h=b['h']/100; BV.append(len(q)); BK.append(NAMED[key] if key in NAMED else 17 if h>52 else 1 if h>14 else 3 if area>1500 else 0)   # facade kinds, as building-data.js facade()
 city=nb
 # structures outside the city's mapped area: flat-topped lidar blobs as boxes
 E,N=(np.arange(W)*2+x0),(y0-np.arange(H)*2)
@@ -55,7 +57,7 @@ for i,sli in enumerate(nd.find_objects(lab),1):
     f=[]
     for k in range(4): j=(k+1)%4; f+=[[k,j,k+4],[j,j+4,k+4]]
     f+=[[4,5,6],[4,6,7]]
-    P.append(q);F.append(np.array(f)+base);base+=8;nb+=1
+    P.append(q);F.append(np.array(f)+base);base+=8;nb+=1; BV.append(8); BK.append(17 if hh>52 else 1 if hh>14 else 3 if a>1500 else 0)
 P=np.concatenate(P);F=np.concatenate(F); print('buildings',city,nb,P.shape,F.shape,P.min(0),P.max(0))
 # trees: canopy peaks
 c2=np.where(nd.binary_dilation(mask>0,iterations=2)|water,0,can); c2=nd.gaussian_filter(c2,.7)
@@ -69,7 +71,7 @@ q4=np.round((z4-ZB)*50).astype('i8'); dq=q4.copy(); dq[:,1:]-=q4[:,:-1]; dq[1:,0
 q3=np.round((z3-ZB)*50).astype('i8')
 secs={'z':dq.astype('<i2').tobytes(),'z30':q3.astype('<i2').tobytes()}
 for k,n_ in enumerate(('bx','by','bz')): secs[n_]=d2(np.round(P[:,k]*10))
-secs['bf']=d2(F,'<i4')
+secs['bf']=d2(F,'<i4'); secs['bv']=np.array(BV,'<u2').tobytes(); secs['bk']=bytes(BK)
 o=np.lexsort((ti,tj//8)); secs['tx']=d2(ti[o]); secs['tz']=d2(tj[o]); secs['th']=np.round(th[o]*4).astype('u1').tobytes()+b'\0'*(-len(th)%4)
 hdr={'nx':nx,'ny':ny,'cell':4,'zb':ZB,'q':50,'n30':[len(ci),len(cj)],'s30':s,'water':round(float(np.median(dtm[water]))-ZB,2),
  'verts':len(P),'tris':len(F),'trees':len(th),'buildings':nb,'cityBuildings':city,'zmin':float(z4.min()),'zmax':float(z4.max()),'secs':{}}

@@ -1,10 +1,14 @@
 // Terraform landing page: one 3D stage, driven by scroll.
 // Data (landing/): edmonton.bin = 4 m lidar heights, 30 m model, buildings, trees. detail.webp = 2 m surface direction and water.
-// Shares two files with the tool: contour-stack.js (cuts and stacks the contour sheets) and sheet-material.js (card look).
+// Shares with the tool: contour-stack.js (cuts and stacks the contour sheets), sheet-material.js (card look), and for
+// Realistic facade-material.js, surface-noise.js and lighting.js. realistic.js is not used: it would load every landmark.
 // Explode uses the tool's own spring numbers, so both move the same way. If viewer3d.js changes them, change them here.
 import * as THREE from 'three';
 import { stackHeights, bandColour } from '../contour-stack.js';
 import { sheetUniforms, sheetMaterial, MAX_SHEETS } from '../sheet-material.js';
+import { buildingMaterial } from '../facade-material.js';
+import { noise } from '../surface-noise.js';
+import { daylight, fogDensity, treeTint } from '../lighting.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -70,13 +74,16 @@ async function load() {
   const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
   const px = cx.getImageData(0, 0, w, h * 3).data, tex = new Uint8Array(w * h * 4), N = w * h;
   for (let i = 0; i < N; i++) { tex[4 * i] = px[4 * i]; tex[4 * i + 1] = px[4 * (i + N)]; tex[4 * i + 2] = px[4 * (i + 2 * N)]; tex[4 * i + 3] = 255; }
-  return { H, z, z30, b, f, t, tex, w, h };
+  const bv = sec('bv', Uint16Array, H.buildings), bk = sec('bk', Uint8Array, H.buildings);
+  return { H, z, z30, b, f, t, tex, w, h, bv, bk };
 }
 
-function start({ H, z, z30, b, f, t, tex, w, h }) {
+function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const { nx, ny, cell } = H, W = nx * cell, D = ny * cell, BASE = -16;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  // Tone mapping is the tool's, for Realistic only: every other material opts out, so switching looks compiles nothing.
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 20, 30000), world = new THREE.Group();
   scene.add(world);
   const sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight();
@@ -84,6 +91,12 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
   sun.color.set('#fff3df'); sun.intensity = 2.7; sky.color.set('#e6f0f5'); sky.groundColor.set('#a9aea6'); sky.intensity = 1.35; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -1900, right: 1900, top: 1500, bottom: -1500, near: 300, far: 7000 }); sun.shadow.normalBias = 6; sun.shadow.bias = -.0004;
   scene.add(sun, sky);
+  // Realistic: the tool's late afternoon light, with its own sun and shadow so the two looks can fade into each other.
+  const LIGHT = daylight('warm', W, small ? 2048 : 4096), sun2 = new THREE.DirectionalLight(LIGHT.sun, LIGHT.intensity), sky2 = new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.fill);
+  const alt2 = LIGHT.angle * Math.PI / 180, dir2 = new THREE.Vector3(Math.sin(225 * Math.PI / 180) * Math.cos(alt2), Math.sin(alt2), -Math.cos(225 * Math.PI / 180) * Math.cos(alt2)).normalize();
+  sun2.position.copy(dir2).multiplyScalar(4300); sun2.castShadow = true; sun2.shadow.mapSize.copy(sun.shadow.mapSize); sun2.shadow.bias = LIGHT.bias; sun2.shadow.normalBias = LIGHT.normalBias; sun2.shadow.radius = 2.2;
+  Object.assign(sun2.shadow.camera, { left: -1850, right: 1850, top: 1250, bottom: -1250, near: 300, far: 8000 }); sun2.visible = sky2.visible = false; scene.add(sun2, sky2);
+  const haze = new THREE.FogExp2(LIGHT.haze, fogDensity(W) * .55);
 
   const ground = (x, y) => { const fx = clamp(x / cell - .5, 0, nx - 1.001), fy = clamp(y / cell - .5, 0, ny - 1.001), i = fx | 0, j = fy | 0, a = fx - i, c = fy - j, k = j * nx + i; return mix(mix(z[k], z[k + 1], a), mix(z[k + nx], z[k + nx + 1], a), c); };
 
@@ -93,7 +106,7 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
   const RAMP = `const vec3 R[5]=vec3[5](vec3(.20,.36,.31),vec3(.42,.55,.36),vec3(.72,.69,.48),vec3(.78,.63,.47),vec3(.91,.89,.85));
     vec3 ramp(float t){float f=clamp(t,0.,1.)*4.;int i=int(min(floor(f),3.));return mix(R[i],R[i+1],f-float(i));}`;
   function terrainMaterial(fine) {
-    const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff });
     m.customProgramCacheKey = () => 'terrain' + fine;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
@@ -121,6 +134,32 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     };
     return m;
   }
+  // Realistic ground: the tool's soil, photo and water (realistic.js groundMaterial), on this page's data.
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
+  const RU = { photo: { value: blank }, photoOn: { value: 0 }, horizon: { value: new THREE.Color(LIGHT.haze) }, sunDir: { value: dir2 }, sunColor: { value: new THREE.Color(LIGHT.sun) } };
+  const groundReal = new THREE.MeshStandardMaterial({ roughness: .89 });
+  groundReal.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { detail: U.detail, ve: U.ve, size: U.size }, RU);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vP; uniform sampler2D detail, photo; uniform float ve, photoOn; uniform vec2 size; uniform vec3 horizon, sunDir, sunColor; vec3 gN; float wet, waves, ripple; ${noise}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 guv=(vP.xz+size*.5)/size, p=vP.xz; vec3 gT=texture2D(detail,guv).rgb; vec2 gq=gT.rg*2.-1.; gN=vec3(gq.x,sqrt(max(.02,1.-dot(gq,gq))),gq.y);
+        wet=smoothstep(.35,.75,gT.b); float patches=grain(p*.095), rock=smoothstep(.08,.34,1.-gN.y+.06*(patches-.5)), px=max(length(fwidth(p)),.001), rAA=1.-smoothstep(.25,1.2,px);
+        vec3 soil=mix(vec3(.19,.119,.073),vec3(.145,.214,.081),smoothstep(.18,.47,patches)); soil=mix(soil,vec3(.235,.218,.196),rock*.7);
+        soil=mix(soil,texture2D(photo,guv).rgb,.88*photoOn); soil*=.92+.14*patches;
+        waves=grain(vec2(p.x*.05,p.y*.02)+patches*2.); ripple=mix(.5,grain(vec2(p.x*3.6-p.y*.8,p.y*2.4+p.x*.6)),rAA);
+        diffuseColor.rgb=mix(soil,mix(vec3(.030,.098,.118),vec3(.060,.165,.185),.35+.45*waves),wet);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12+.10*waves,wet);')
+      .replace('#include <normal_fragment_begin>', `vec3 wN=normalize(mix(vec3(gN.x*ve,gN.y,gN.z*ve),vec3((waves-.5)*.05,1.,(ripple-.5)*.05),wet)); vec3 normal=normalize((viewMatrix*vec4(wN,0.)).xyz); vec3 nonPerturbedNormal=normal;`)
+      .replace('#include <opaque_fragment>', `if(wet>.01){
+          vec3 eye=normalize(vViewPosition), ray=normalize(inverseTransformDirection(reflect(-eye,normal),viewMatrix));
+          float fres=.035+.965*pow(1.-clamp(abs(dot(eye,normal)),0.,1.),4.5); vec3 zen=mix(vec3(.06,.19,.37),horizon,.24);
+          vec3 ref=mix(horizon*1.02,zen,smoothstep(-.02,.52,ray.y))*(.84+.24*grain(ray.xz*3.2+p*.006)); float al=max(dot(ray,sunDir),0.);
+          ref+=sunColor*(pow(al,84.)*1.15+pow(al,14.)*.22)*(.75+.5*ripple); outgoingLight=mix(outgoingLight,ref,clamp(wet*(.16+.72*fres),0.,.86)); }
+        #include <opaque_fragment>`);
+  };
+  const wallReal = new THREE.MeshStandardMaterial({ color: 0x5b5148, roughness: .95, side: THREE.DoubleSide });
   const surface = (gx, gy, dx, dz, at, x0, z0, mat) => {
     const pos = new Float32Array(gx * gy * 3), idx = new Uint32Array((gx - 1) * (gy - 1) * 6);
     for (let j = 0, k = 0; j < gy; j++) for (let i = 0; i < gx; i++) { pos[k++] = Math.min(W, x0 + i * dx) - W / 2; pos[k++] = at(i, j); pos[k++] = Math.min(D, z0 + j * dz) - D / 2; }
@@ -134,7 +173,7 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(e, 3)); wg.computeVertexNormals();
     const group = new THREE.Group(); group.add(m, new THREE.Mesh(wg, wallMat)); return group;
   };
-  const wallMat = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.30, .35, .38), side: THREE.DoubleSide });
   const step = small ? 2 : 1, gx = Math.floor((nx - 1) / step) + 1, gy = Math.floor((ny - 1) / step) + 1;
   const lidar = surface(gx, gy, cell * step, cell * step, (i, j) => z[j * step * nx + i * step], cell / 2, cell / 2, terrainMaterial(true));
   const s3 = H.s30 * cell, coarse = surface(H.n30[0], H.n30[1], s3, s3, (i, j) => z30[j * H.n30[0] + i], cell / 2, cell / 2, terrainMaterial(false));
@@ -143,31 +182,55 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
 
   // ---------- buildings and trees: rise from the ground with U.grow ----------
   // Ground is stretched by the Height slider; buildings and trees keep their true height.
-  const cover = new THREE.Group(); world.add(cover);
+  const cover = new THREE.Group(), plain = [], facades = []; world.add(cover); let paintRoofs = null;
   const depth = (head, body) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => body; m.onBeforeCompile = s => { s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <begin_vertex>', body); }; return m; };
   {
     const pos = new Float32Array(H.verts * 3), gy0 = new Float32Array(H.verts);
     for (let i = 0; i < H.verts; i++) { pos[3 * i] = b.x[i] - W / 2; pos[3 * i + 1] = b.y[i]; pos[3 * i + 2] = b.z[i] - D / 2; gy0[i] = ground(b.x[i], b.z[i]) - 1.5; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('gy', new THREE.BufferAttribute(gy0, 1)); g.setIndex(new THREE.BufferAttribute(f, 1));
-    const m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(.93, .92, .89), flatShading: true, side: THREE.DoubleSide });
+    const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: new THREE.Color().setRGB(.93, .92, .89), flatShading: true, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gy; uniform float grow,ve; ').replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;');
     };
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh);
-    mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; cover.add(mesh); plain.push(mesh);
+    // Realistic: the tool's facades. Flat faces, each with its height above ground, style and tone.
+    const n = f.length, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), D3 = new Float32Array(n * 3), G1 = new Float32Array(n), T1 = new Uint8Array(n), own = new Uint16Array(H.verts), low = new Float32Array(H.buildings), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    for (let k = 0, i = 0; k < H.buildings; k++) { let m = 1e9; for (const e = i + bv[k]; i < e; i++) { own[i] = k; m = Math.min(m, b.y[i]); } low[k] = m + 1; }
+    for (let i = 0; i < n; i += 3) {
+      for (let c = 0; c < 3; c++) v[c].fromArray(pos, 3 * f[i + c]);
+      e1.subVectors(v[1], v[0]); e2.subVectors(v[2], v[0]); e1.cross(e2).normalize(); const k = own[f[i]], tone = Math.imul(k + 7, 2654435761) >>> 24;
+      for (let c = 0; c < 3; c++) { const q = i + c; v[c].toArray(P3, 3 * q); e1.toArray(N3, 3 * q); D3[3 * q] = v[c].y - low[k]; D3[3 * q + 1] = bk[k]; G1[q] = gy0[f[q]]; T1[q] = tone; }
+    }
+    const rg = new THREE.BufferGeometry(), roof = new THREE.BufferAttribute(new Uint8Array(n * 3).fill(255), 3, true);
+    rg.setAttribute('position', new THREE.BufferAttribute(P3, 3)); rg.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); rg.setAttribute('details', new THREE.BufferAttribute(D3, 3)); rg.setAttribute('gy', new THREE.BufferAttribute(G1, 1)); rg.setAttribute('finishTone', new THREE.BufferAttribute(T1, 1, true)); rg.setAttribute('rcol', roof);
+    const fm = buildingMaterial(), tool = fm.onBeforeCompile; fm.userData.horizon.value.setHex(LIGHT.haze); fm.userData.sunColor.value.setHex(LIGHT.sun); fm.userData.sunDir.value.copy(dir2);
+    fm.onBeforeCompile = s => { tool(s); s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = 'attribute float gy; uniform float grow,ve;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)*grow/ve-(1.-grow)*3.;'); };
+    const rm = new THREE.Mesh(rg, fm); rm.castShadow = rm.receiveShadow = true; rm.visible = false; cover.add(rm); facades.push(rm);
+    // roof colours from the photo, one per building, once it has arrived
+    paintRoofs = ({ roofs, sw, sh }) => {
+      const c = new THREE.Color(), sum = new Float32Array(H.buildings * 4), a = roof.array;
+      for (let i = 0; i < H.verts; i++) { const x = clamp(b.x[i] / W * sw | 0, 0, sw - 1), y = clamp(b.z[i] / D * sh | 0, 0, sh - 1), o = 4 * (y * sw + x), k = 4 * own[i]; sum[k] += roofs[o]; sum[k + 1] += roofs[o + 1]; sum[k + 2] += roofs[o + 2]; sum[k + 3]++; }
+      for (let i = 0; i < n; i++) { const k = 4 * own[f[i]], m = sum[k + 3] || 1; c.setRGB(sum[k] / m / 255, sum[k + 1] / m / 255, sum[k + 2] / m / 255, THREE.SRGBColorSpace); a[3 * i] = c.r * 255; a[3 * i + 1] = c.g * 255; a[3 * i + 2] = c.b * 255; }
+      roof.needsUpdate = true;
+    };
+    rm.customDepthMaterial = mesh.customDepthMaterial = depth('attribute float gy; uniform float ve;', 'vec3 transformed=position; transformed.y=gy+(position.y-gy)/ve;');
   }
   {
-    const g = new THREE.IcosahedronGeometry(1, small ? 0 : 1).translate(0, 1.05, 0), m = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const g = new THREE.IcosahedronGeometry(1, small ? 0 : 1).translate(0, 1.05, 0), m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff, flatShading: true });
     m.onBeforeCompile = s => { s.uniforms.grow = U.grow; s.uniforms.ve = U.ve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float grow,ve;').replace('#include <begin_vertex>', 'vec3 transformed=position*grow; transformed.y/=ve;'); };
-    const mesh = new THREE.InstancedMesh(g, m, H.trees), M = new THREE.Matrix4(), c = new THREE.Color();
+    const mesh = new THREE.InstancedMesh(g, m, H.trees), M = new THREE.Matrix4(), c = new THREE.Color(), real = new Float32Array(H.trees * 3);
     for (let i = 0; i < H.trees; i++) {
       const x = t.x[i], y = t.z[i], hh = t.h[i], r = clamp(hh * .3, 1.8, 5), v = Math.sin(i * 12.9) * .5 + .5;
       M.makeScale(r, hh * .46, r); M.setPosition(x - W / 2, ground(x, y), y - D / 2); mesh.setMatrixAt(i, M);
       mesh.setColorAt(i, c.setHSL(.27 + v * .06, .2 + v * .1, .27 + v * .1));
+      c.setHSL(...treeTint(Math.sin(i * 78.2) > .35, v, hh, 53.5, 640)); c.toArray(real, 3 * i);
     }
+    // same trees for Realistic, in the tool's colours; both sets share one shape and one set of positions
+    const rm = new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }); rm.onBeforeCompile = m.onBeforeCompile;
+    const twin = new THREE.InstancedMesh(g, rm, H.trees); twin.instanceMatrix = mesh.instanceMatrix; twin.instanceColor = new THREE.InstancedBufferAttribute(real, 3); twin.castShadow = twin.receiveShadow = true; twin.visible = false; cover.add(twin); plain.push(mesh); facades.push(twin);
     mesh.castShadow = true; mesh.receiveShadow = true; cover.add(mesh);
-    mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
+    twin.customDepthMaterial = mesh.customDepthMaterial = depth('uniform float ve;', 'vec3 transformed=position; transformed.y/=ve;');
   }
 
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
@@ -178,11 +241,11 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
   const ask = iv => worker.postMessage({ iv, maxCells: small ? 240 : 360 });
   worker.onmessage = ({ data: { iv, c } }) => {
     const root = new THREE.Group(), n = c.sheets.length, uni = sheetUniforms(THREE, c); uni.uCount.value = n;
-    const line = new THREE.LineBasicMaterial({ color: 0x24343b, transparent: true });
+    const line = new THREE.LineBasicMaterial({ toneMapped: false, color: 0x24343b, transparent: true });
     const list = c.sheets.map((s, k) => {
       const g = new THREE.Group(), geo = new THREE.BufferGeometry(), lg = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3)); lg.setAttribute('position', new THREE.BufferAttribute(s.lines, 3));
-      const mat = sheetMaterial(THREE, uni, k); mat.color.setRGB(...bandColour(k, n), THREE.SRGBColorSpace);
+      const mat = sheetMaterial(THREE, uni, k); mat.toneMapped = false; mat.color.setRGB(...bandColour(k, n), THREE.SRGBColorSpace);
       const mesh = new THREE.Mesh(geo, mat), lines = new THREE.LineSegments(lg, line); g.add(mesh, lines); g.frustumCulled = false; root.add(g);
       return { g, mesh, lines, box: s.box, slot: Math.min(MAX_SHEETS - 1, Math.round((s.level - c.first) / c.interval)) };
     });
@@ -206,13 +269,49 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     U.iv.value = iv; layout(); $('ivNote').textContent = `${pack.n} sheets, ${H.zmin.toFixed(0)} to ${H.zmax.toFixed(0)} m elevation`; dirty = true;
   }
 
+  // ---------- Realistic: a second set of materials and light. The two looks are both drawn while one fades into the other ----------
+  const plainGround = lidar.children[0].material, realShadow = { ve: 0 };
+  let realOn = false, realFade = 1, realWanted = false;
+  function dress(real) {
+    for (const m of plain) m.visible = !real; for (const m of facades) m.visible = real;
+    lidar.children[0].material = real ? groundReal : plainGround; lidar.children[1].material = real ? wallReal : wallMat;
+    sun.visible = sky.visible = !real; sun2.visible = sky2.visible = real; scene.fog = real ? haze : null;
+  }
+  const held = new THREE.WebGLRenderTarget(4, 4, { samples: small ? 2 : 4, type: THREE.HalfFloatType });
+  const veil = [true, false].map(toneMapped => new THREE.ShaderMaterial({ toneMapped, transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: held.texture }, k: { value: 1 } },
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 u; void main(){ vec4 c=texture2D(t,u); gl_FragColor=vec4(c.rgb/max(c.a,.001),c.a*k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  const veilScene = new THREE.Scene(), veilMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veil[0]), veilCam = new THREE.Camera(); veilMesh.frustumCulled = false; veilScene.add(veilMesh);
+  function drawFade() {                                              // old look under a fading veil, new look below it
+    renderer.getDrawingBufferSize(sizeOf); if (held.width !== sizeOf.x || held.height !== sizeOf.y) held.setSize(sizeOf.x, sizeOf.y);
+    dress(!realOn); renderer.setRenderTarget(held); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+    dress(realOn); renderer.render(scene, cam);
+    veilMesh.material = veil[realOn ? 1 : 0]; veilMesh.material.uniforms.k.value = 1 - ease(0, 1, realFade); renderer.autoClear = false; renderer.render(veilScene, veilCam); renderer.autoClear = true;
+  }
+  const sizeOf = new THREE.Vector2();
+  function wantReal(on) { if (on === realOn) return; realOn = on; realFade = still.matches ? 1 : 0; $('sky').classList.toggle('on', on); dress(on); dirty = true; }
+  let photoAsked = false, photoTo = 0;
+  function askPhoto() {
+    if (photoAsked) return; photoAsked = true;
+    const w = new Worker(new URL('photo-worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => {
+      w.terminate(); if (data.error) return console.warn('No aerial photo:', data.error);
+      const t = new THREE.Texture(data.image); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
+      renderer.initTexture(t); RU.photo.value = t; paintRoofs(data); photoTo = 1; $('photoNote').hidden = false; dirty = true;
+    };
+    w.postMessage({ zoom: small ? 15 : 16 });
+  }
+
   // ---------- state: everything that moves is a spring ----------
   const Q = { x: p, v: 0 }, P = { x: 0, v: 0 }, X = { x: .5, v: 0 }, G = { x: still.matches ? 1 : 0, v: 0 }, V = { x: 2, v: 0 }, YAW = { x: 0, v: 0 }, TIP = { x: 0, v: 0 };
   let opened = false, gapTo = .5, ve = 2, coverOn = true, cut = .5, yawTo = 0, tipTo = 0, cover3 = 0, touched = false, sway = 0, wasPast = p >= EXPLODE_AT;
   const setOpen = v => { opened = v; $('explodeBtn').setAttribute('aria-pressed', v); $('explodeBtn').textContent = v ? 'Put back' : 'Explode'; dirty = true; };
 
   // ---------- controls ----------
-  for (const btn of $('looks').children) btn.onclick = () => { press($('looks'), btn); U.lookWas.value = U.look.value; U.look.value = +btn.dataset.look; U.lookT.value = 0; $('slopeKey').hidden = btn.dataset.look !== '2'; layout(); };
+  for (const btn of $('looks').children) btn.onclick = () => {
+    const real = btn.dataset.look === '3', was = realWanted; press($('looks'), btn); realWanted = real; if (real) askPhoto();
+    if (real !== was) { ve = real ? 1 : 2; $('ve').value = ve; $('veOut').textContent = ve + '×'; }   // Realistic starts at true height, as in the tool
+    U.lookWas.value = U.look.value; U.look.value = real ? 0 : +btn.dataset.look; U.lookT.value = was || real ? 1 : 0; $('slopeKey').hidden = btn.dataset.look !== '2'; layout(); };
   $('slopeKey').innerHTML = 'Slope, degrees ' + [['0 to 5', '#eef0e6'], ['5 to 15', '#cfe0a9'], ['15 to 25', '#fbe395'], ['25 to 35', '#f4bb70'], ['35 to 45', '#e47660'], ['Over 45', '#a84450']].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
   $('cover').onclick = e => { coverOn = !coverOn; e.currentTarget.setAttribute('aria-pressed', coverOn); dirty = true; };
   $('ve').oninput = e => { ve = +e.target.value; $('veOut').textContent = ve + '×'; dirty = true; };
@@ -290,6 +389,9 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     moving = run(YAW, yawTo, 10, 1, dt) || moving; moving = run(TIP, tipTo, 10, 1, dt) || moving;
     if (U.lookT.value < 1) { U.lookT.value = Math.min(1, U.lookT.value + dt * 3.5); moving = true; }
     const cover3To = pack && (q > 2.42 || P.x > 0) ? 1 : 0; if (cover3 !== cover3To) { cover3 = cover3To ? Math.min(1, cover3 + dt / .12) : Math.max(0, cover3 - dt / .12); moving = true; }
+    wantReal(realWanted && p < .55 && q < .75);
+    if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
+    if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
     if (!still.matches && !touched && q < .6) { sway += dt; moving = true; }
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
@@ -321,9 +423,10 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
     // Light swings round to the cut edges as the sheets part.
     const sc = sun.shadow.camera, lit = whole && !small;
     if (whole) { const az = -2.1 + 1.45 * open, alt = mix(.62, .85, open); sun.position.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(3500); sun.shadow.intensity = lit ? .85 * smooth(P.x / .5) : 0; }
-    else { sun.position.copy(SUN); sun.shadow.intensity = .7 * clamp(grow); }
+    else { sun.position.copy(SUN); sun.shadow.intensity = .7 * clamp(grow); sun2.shadow.intensity = clamp(grow); }
     if (lit !== stackLit) { stackLit = lit; const s = lit ? 2300 : 1900; sc.left = -s; sc.right = s; sc.top = lit ? 2300 : 1500; sc.bottom = lit ? -1900 : -1500; sc.updateProjectionMatrix(); shownVe = 0; }
     if (lit ? P.x > 0 : !whole && grow > 0 && shownVe !== V.x && q < 1.7) { if (!lit) { shownVe = V.x; world.scale.y = V.x; } renderer.shadowMap.needsUpdate = true; }
+    if (realOn && realShadow.ve !== V.x) { realShadow.ve = V.x; renderer.shadowMap.needsUpdate = true; }
 
     if (comparing) {
       // The line sweeps in from the left, then back out, so the change of model is never a jump.
@@ -331,12 +434,19 @@ function start({ H, z, z30, b, f, t, tex, w, h }) {
       renderer.setScissorTest(true);
       if (x > 0) { cover.visible = lidar.visible = false; coarse.visible = true; renderer.setScissor(0, 0, x, ch); renderer.render(scene, cam); cover.visible = had; }
       lidar.visible = true; coarse.visible = false; renderer.setScissor(x, 0, cw - x, ch); renderer.render(scene, cam); renderer.setScissorTest(false);
-    } else { lidar.visible = true; coarse.visible = false; renderer.render(scene, cam); }
+    } else { lidar.visible = true; coarse.visible = false; if (realFade < 1) drawFade(); else renderer.render(scene, cam); }
   }
   // Compile and draw once before showing anything, then let the city spring up.
   coarse.visible = true; renderer.compileAsync(scene, cam).catch(() => {}).then(() => {
     renderer.render(scene, cam); coarse.visible = false; last = performance.now(); requestAnimationFrame(frame);
     canvas.classList.add('in'); $('state').textContent = '';
+    // Once the page is up: get Realistic ready out of sight, so the first switch is as smooth as the rest.
+    setTimeout(async () => {
+      dress(true); const ready = renderer.compileAsync(scene, cam).catch(() => {}); dress(realOn); await ready;
+      if (!small) askPhoto();
+      for (const real of [true, false]) { dress(real); renderer.setRenderTarget(held); renderer.render(scene, cam); renderer.setRenderTarget(null); }
+      dress(true); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); renderer.setScissorTest(false); dress(realOn); dirty = true;
+    }, 1600);
   });
 }
 

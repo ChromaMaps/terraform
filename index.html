@@ -20,6 +20,7 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
 <main id="top">
 <section class="track" id="track" aria-label="Edmonton river valley in 3D">
   <div class="frame"><div class="card" id="card">
+    <div class="sky" id="sky"></div>
     <canvas id="gl" aria-label="3D terrain model of the Edmonton river valley, made from public lidar"></canvas>
 
     <header class="bar">
@@ -30,11 +31,11 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
     </header>
 
     <div class="chap hero" id="c0" data-from="-1" data-to=".45">
-      <h1>See the ground under the city</h1>
-      <p>Terraform turns public lidar into a 3D terrain model in your browser. This is Edmonton's river valley, from the 2018 survey. Drag to turn it.</p>
+      <h1>Turn public lidar into 3D terrain</h1>
+      <p>Pick a place, build the model and read its slopes, all in your browser. This is Edmonton's river valley, surveyed in 2018. Drag to turn it.</p>
       <div class="tools">
         <div class="modes" role="group" aria-label="Look" id="looks">
-          <button type="button" data-look="0" aria-pressed="true">Model</button><button type="button" data-look="1" aria-pressed="false">Hillshade</button><button type="button" data-look="2" aria-pressed="false">Slope</button>
+          <button type="button" data-look="0" aria-pressed="true">Model</button><button type="button" data-look="3" aria-pressed="false">Realistic</button><button type="button" data-look="1" aria-pressed="false">Hillshade</button><button type="button" data-look="2" aria-pressed="false">Slope</button>
         </div>
         <button class="pill" type="button" id="cover" aria-pressed="true">Buildings and trees</button>
         <label class="rng">Height <output id="veOut">2×</output><input id="ve" type="range" min="1" max="4" step=".5" value="2"></label>
@@ -68,6 +69,7 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
     <nav class="reel" id="reel" aria-label="Views">
       <button type="button" data-p="0">3D model</button><button type="button" data-p="1.3">30 m or lidar</button><button type="button" data-p="2.65">Contours</button><button type="button" data-p="3.5">Exploded</button>
     </nav>
+    <p class="photoNote" id="photoNote" hidden>Imagery © Esri, Maxar, Earthstar Geographics</p>
     <p class="state" id="state" role="status">Loading the lidar model</p>
   </div></div>
 </section>
@@ -90,7 +92,7 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
     <a class="key" href="dev.html" aria-label="Start: open Terraform"><span class="sh"></span><span class="ed"></span><span class="fc">START</span></a></div>
   <div class="fmeta">
     <p>Elevation: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018, and MRDEM-30), Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
-    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading. The tool reads the full 1 m data.</p>
+    <p>Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar. To load fast, this page draws the lidar with 4 m heights and 2 m shading. The tool reads the full 1 m data. Realistic façades are illustrative. Its aerial photo: Esri, Maxar, Earthstar Geographics.</p>
     <p><a href="https://chromamaps.github.io/tools/">More ChromaMaps tools</a></p>
   </div>
 </footer>
