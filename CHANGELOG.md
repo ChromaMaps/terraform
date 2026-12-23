@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.8.4 — Landing page audit
+
+- The slope key now takes its colours from the map's own shader. Before, it was paler than the map.
+- Every landing page file carries the version number, so a release cannot mix old and new files.
+- The menus, switch and scrolling work even if the 3D library, the data or graphics are unavailable; the picture of the model stays in place.
+- Contours are cut on the page itself where background workers are blocked. The 3D redraws properly after the graphics card resets.
+- Fits phones on their side and very small phones. Text scales up on wide screens. Larger touch targets.
+- The model looks round once for 21 seconds, then rests, so an idle page stops using the graphics card.
+- Links shared in Teams, email or social apps show a picture and description.
+
 ## v5.8.3 — Faster opening
 
 - **Buildings no longer wait for the lidar surface.** They appear from their mapped outlines and heights, then take their lidar heights when those arrive.

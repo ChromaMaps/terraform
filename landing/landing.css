@@ -1,5 +1,5 @@
 /* Terraform landing page. Colours, type, glass bar and START key follow SlopeWalk's landing page. */
-:root{--bg:#f4f6f5;--ink:#1d2a31;--ink2:#34444d;--haze:#56636a;--line:#d3dadc;--amber:#e0a43a;--teal:#2b8f87;--sans:'Inter Tight',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+:root{--bg:#f4f6f5;--ink:#1d2a31;--ink2:#34444d;--haze:#56636a;--line:#d3dadc;--amber:#e0a43a;--teal:#2b8f87;--sans:'Inter Tight',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html{color-scheme:light}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
@@ -40,11 +40,11 @@ a{color:inherit}
 
 .chap,.cut{opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
 .chap.on,.cut.on{opacity:1;visibility:visible}
-.chap{position:absolute;z-index:10;left:30px;top:92px;width:330px;pointer-events:none}
+.chap{position:absolute;z-index:10;left:30px;top:92px;width:clamp(330px,22vw,430px);pointer-events:none}
 .chap .tools,.chap .key{pointer-events:auto}
 .chap h1{font:300 clamp(40px,4.3vw,62px)/1.02 var(--sans);letter-spacing:-.04em;text-wrap:balance}
 .chap h2{font:400 clamp(30px,3.2vw,44px)/1.06 var(--sans);letter-spacing:-.035em;text-wrap:balance}
-.chap p{margin-top:12px;color:var(--ink2)}
+.chap p{margin-top:12px;color:var(--ink2);font-size:clamp(16px,1.05vw,19px)}
 .hero .key{margin-top:26px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .modes{display:inline-flex;gap:3px;padding:4px;border-radius:999px;background:rgba(15,22,28,.72)}
@@ -104,3 +104,16 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
 @keyframes late{from{opacity:0}}
 .poster{position:absolute;object-fit:contain;transform:scale(var(--m,1.08));pointer-events:none;user-select:none;transition:opacity .35s .25s}.live .poster{opacity:0!important}
 @media(max-width:760px){.state{bottom:64px}}
+/* the 3D could not start: the picture stays, controls that would do nothing go */
+.failed .tools,.failed .cut,.failed .slopeKey{display:none}
+@media(pointer:coarse){.reel button,.modes button{height:42px}.rng input{height:34px}}
+@media(max-width:360px){.brand{font-size:0}.brand svg{width:26px;height:26px}}
+/* phones on their side */
+@media(max-height:479px) and (min-aspect-ratio:13/10){
+  .frame{min-height:0;padding:8px}.bar{inset:8px 8px auto;height:44px}.bar .pill{height:34px}
+  .chap{left:20px;top:60px;width:272px}.chap h1{font-size:25px}.chap h2{font-size:23px}.chap .note{margin-top:6px}
+  .chap .tools{margin-top:8px;gap:6px}.hero .rng{display:none}.modes button{height:34px;padding:0 10px;font-size:13px}.chap .pill{height:36px}.rng{height:38px}
+  .hero .key{margin-top:14px;font-size:14px}.reel{bottom:12px;left:18px;max-width:300px}.reel button{height:32px;padding:0 11px;font-size:12px}.lab{bottom:56px;font-size:13px;padding:6px 11px}.photoNote{bottom:8px}
+  #c1 p{display:block;font-size:14px;margin-top:6px}
+}
+#explodeBtn{min-width:98px}

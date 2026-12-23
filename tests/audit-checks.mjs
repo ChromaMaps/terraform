@@ -143,3 +143,12 @@ test('dev.html preloads exactly the modules the tool needs at start', async () =
   const { execFileSync } = await import('node:child_process');
   execFileSync(process.execPath, [new URL('../tools/preload-list.mjs', import.meta.url).pathname, '--check']);
 });
+
+test('the landing page asks for every file at the tool\'s version', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const version = read('app-shared.js').match(/VERSION = '([\d.]+)'/)[1], html = read('index.html');
+  const own = [...html.matchAll(/(?:href|src)="((?:landing\/)?[\w-]+\.(?:js|css|webp|bin))(\?v=[\d.]+)?"/g)];
+  assert.ok(own.length > 8);
+  for (const [, file, v] of own) assert.equal(v, `?v=${version}`, `${file} in index.html`);
+});

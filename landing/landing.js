@@ -3,12 +3,14 @@
 // Shares with the tool: contour-stack.js (cuts and stacks the contour sheets), sheet-material.js (card look), and for
 // Realistic facade-material.js, surface-noise.js and lighting.js. realistic.js is not used: it would load every landmark.
 // Explode uses the tool's own spring numbers, so both move the same way. If viewer3d.js changes them, change them here.
-import * as THREE from 'three';
-import { stackHeights, bandColour } from '../contour-stack.js';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from '../sheet-material.js';
-import { buildingMaterial } from '../facade-material.js';
-import { noise } from '../surface-noise.js';
-import { daylight, fogDensity, treeTint } from '../lighting.js';
+// Everything here carries the page's version (?v=, the tool's version number), so a release never mixes old and new files.
+const V_ = new URL(import.meta.url).search, here = f => new URL(f + V_, import.meta.url).href;
+// Loaded below, after the page itself works: menus, switch and scrolling must not depend on the 3D library arriving.
+let THREE, contourSheets, stackHeights, bandColour, sheetUniforms, sheetMaterial, MAX_SHEETS, buildingMaterial, noise, daylight, fogDensity, treeTint;
+async function modules() {
+  const got = await Promise.all([import('three'), ...['../contour-stack.js', '../sheet-material.js', '../facade-material.js', '../surface-noise.js', '../lighting.js'].map(f => import(here(f)))]);
+  THREE = got[0]; ({ contourSheets, stackHeights, bandColour, sheetUniforms, sheetMaterial, MAX_SHEETS, buildingMaterial, noise, daylight, fogDensity, treeTint } = Object.assign({}, ...got.slice(1)));
+}
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -24,10 +26,11 @@ const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 // p: screens scrolled. 0 model, 1.3 compare, 2.6 contours, 3.4 exploded.
 const END = 4, EXPLODE_AT = 3.05;
 let p = 0, dirty = true;
+const screenful = () => track.offsetHeight / (END + 1);              // not innerHeight: phones change that as their address bar hides
 const chaps = [...document.querySelectorAll('[data-from]')], reel = [...$('reel').children];
 function onScroll() {
-  p = clamp(-track.getBoundingClientRect().top / innerHeight, 0, END); dirty = true;
-  if (!card.classList.contains('live')) $('poster').style.opacity = 1 - ease(.1, .45, p);
+  p = clamp(-track.getBoundingClientRect().top / screenful(), 0, END); dirty = true;
+  if (!card.classList.contains('live') && !card.classList.contains('failed')) $('poster').style.opacity = 1 - ease(.1, .45, p);
   for (const c of chaps) { const on = p >= +c.dataset.from && p < +c.dataset.to; if (c.classList.contains('on') !== on) { c.classList.toggle('on', on); c.inert = !on; } }
   const now = p < .65 ? 0 : p < 2 ? 1 : p < EXPLODE_AT ? 2 : 3;
   reel.forEach((b, i) => { if ((b.getAttribute('aria-current') === 'true') === (i === now)) return; b.setAttribute('aria-current', i === now); if (i === now) $('reel').scrollTo({ left: b.offsetLeft - 40, behavior: 'smooth' }); });
@@ -38,12 +41,12 @@ addEventListener('resize', onScroll);
 let glide = 0;
 function glideTo(y) {
   cancelAnimationFrame(glide); if (still.matches) return scrollTo(0, y);
-  const from = scrollY, t0 = performance.now(), T = 700 + 350 * Math.min(3, Math.abs(y - from) / innerHeight);
+  const from = scrollY, t0 = performance.now(), T = 700 + 350 * Math.min(3, Math.abs(y - from) / screenful());
   const go = t => { const u = clamp((t - t0) / T); scrollTo({ top: from + (y - from) * ease(0, 1, u), behavior: 'instant' }); if (u < 1) glide = requestAnimationFrame(go); };
   glide = requestAnimationFrame(go);
 }
 for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => cancelAnimationFrame(glide), { passive: true });
-for (const b of reel) b.onclick = () => glideTo(track.offsetTop + b.dataset.p * innerHeight);
+for (const b of reel) b.onclick = () => glideTo(track.offsetTop + b.dataset.p * screenful());
 onScroll();
 
 {
@@ -56,8 +59,9 @@ const press = (group, btn) => { for (const b of group.children) b.setAttribute('
 
 async function load() {
   const [buf, img] = await Promise.all([
-    fetch(new URL('edmonton.bin', import.meta.url)).then(r => { if (!r.ok) throw new Error('data ' + r.status); return r.arrayBuffer(); }),
-    new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('detail image')); i.src = new URL('detail.webp', import.meta.url); }),
+    fetch(here('edmonton.bin')).then(r => { if (!r.ok) throw new Error('data ' + r.status); return r.arrayBuffer(); }),
+    new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('detail image')); i.src = here('detail.webp'); }),
+    modules(),
   ]);
   const zipped = new Uint8Array(buf, 0, 2);
   const raw = zipped[0] === 0x1f && zipped[1] === 0x8b ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
@@ -108,6 +112,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   const U = { detail: { value: detail }, ve: { value: 2 }, look: { value: 0 }, lookWas: { value: 0 }, lookT: { value: 1 }, grow: { value: 1 }, plan: { value: 0 }, iv: { value: 5 }, size: { value: new THREE.Vector2(W, D) }, zb: { value: H.zb } };
   const RAMP = `const vec3 R[5]=vec3[5](vec3(.20,.36,.31),vec3(.42,.55,.36),vec3(.72,.69,.48),vec3(.78,.63,.47),vec3(.91,.89,.85));
     vec3 ramp(float t){float f=clamp(t,0.,1.)*4.;int i=int(min(floor(f),3.));return mix(R[i],R[i+1],f-float(i));}`;
+  const SLOPES = [[.86, .88, .80], [.62, .75, .40], [.95, .78, .30], [.90, .50, .17], [.78, .18, .12], [.40, .06, .10]];
   function terrainMaterial(fine) {
     const m = new THREE.MeshLambertMaterial({ toneMapped: false, color: 0xffffff });
     m.customProgramCacheKey = () => 'terrain' + fine;
@@ -116,7 +121,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vN0=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN0; uniform sampler2D detail; uniform float ve,look,lookWas,lookT,plan,iv,zb; uniform vec2 size; vec3 gN; vec3 gT; ${RAMP}
-        vec3 slopeC(float d){return d<5.?vec3(.86,.88,.80):d<15.?vec3(.62,.75,.40):d<25.?vec3(.95,.78,.30):d<35.?vec3(.90,.50,.17):d<45.?vec3(.78,.18,.12):vec3(.40,.06,.10);}
+        vec3 slopeC(float d){return ${SLOPES.map((c, i) => (i < 5 ? `d<${[5, 15, 25, 35, 45][i]}.?` : '') + `vec3(${c.map(v => v.toFixed(3))})`).join(':')};}
         vec3 albedo(float k){
           vec3 land=vec3(.80,.81,.78);
           float st=degrees(acos(clamp(gN.y,0.,1.)));
@@ -244,9 +249,15 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   // ---------- contour sheets: cut in a worker, sent to the graphics card before they are needed ----------
   const stack = new THREE.Group(); scene.add(stack);
   const SIZE = Math.max(W, D), packs = {}; let pack = null, wantIv = 5;
-  const worker = new Worker(new URL('sheets-worker.js', import.meta.url), { type: 'module' });
+  const worker = new Worker(here('sheets-worker.js'), { type: 'module' });
   worker.postMessage({ g: { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell } });
-  const ask = iv => worker.postMessage({ iv, maxCells: small ? 240 : 360 });
+  const cells = small ? 240 : 360;
+  let ask = iv => worker.postMessage({ iv, maxCells: cells });
+  worker.onerror = () => {                                            // no worker here: cut them on this thread instead
+    if (ask.here) return; const g = { z: Float32Array.from(z, v => v + H.zb), nx, ny, cell };
+    ask = iv => setTimeout(() => worker.onmessage({ data: { iv, c: contourSheets(g, { interval: iv, maxCells: cells, maxSheets: 40 }) } })); ask.here = true; if (asked) ask(wantIv);
+  };
+  let asked = false;
   worker.onmessage = ({ data: { iv, c } }) => {
     const root = new THREE.Group(), n = c.sheets.length, uni = sheetUniforms(THREE, c); uni.uCount.value = n;
     const line = new THREE.LineBasicMaterial({ toneMapped: false, color: 0x24343b, transparent: true });
@@ -262,7 +273,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     packs[iv] = { iv, root, list, n, uni, line, thick: SIZE * thick, gap: x => 2 * x * SIZE * (pitch - thick) };
     stack.add(root); warm(root);
     if (iv === wantIv) use(iv);
-    const next = [5, 2, 10].find(v => !packs[v]); if (next) setTimeout(ask, 400, next);
+    const next = [5, 2, 10].find(v => !packs[v]); if (next) setTimeout(() => ask(next), 400);
   };
   function warm(root) {                                              // draw once into a single pixel: buffers and shaders are ready before anything moves
     const was = stack.visible; stack.visible = true; for (const c of stack.children) c.visible = c === root;
@@ -297,10 +308,11 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }
   const sizeOf = new THREE.Vector2();
   function wantReal(on) { if (on === realOn) return; realOn = on; realFade = still.matches ? 1 : 0; $('sky').classList.toggle('on', on); dress(on); dirty = true; }
+  canvas.addEventListener('webglcontextrestored', () => { shownVe = 0; realShadow.ve = 0; renderer.shadowMap.needsUpdate = true; dirty = true; });
   let photoAsked = false, photoTo = 0;
   function askPhoto() {
     if (photoAsked) return; photoAsked = true;
-    const w = new Worker(new URL('photo-worker.js', import.meta.url), { type: 'module' });
+    const w = new Worker(here('photo-worker.js'), { type: 'module' });
     w.onmessage = ({ data }) => {
       w.terminate(); if (data.error) return console.warn('No aerial photo:', data.error);
       const t = new THREE.Texture(data.image); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
@@ -319,7 +331,9 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     const real = btn.dataset.look === '3', was = realWanted; press($('looks'), btn); realWanted = real; if (real) { askPhoto(); readyRealistic(); }
     if (real !== was) { ve = real ? 1 : 2; $('ve').value = ve; $('veOut').textContent = ve + '×'; }   // Realistic starts at true height, as in the tool
     U.lookWas.value = U.look.value; U.look.value = real ? 0 : +btn.dataset.look; U.lookT.value = was || real ? 1 : 0; $('slopeKey').hidden = btn.dataset.look !== '2'; layout(); };
-  $('slopeKey').innerHTML = 'Slope, degrees ' + [['0 to 5', '#eef0e6'], ['5 to 15', '#cfe0a9'], ['15 to 25', '#fbe395'], ['25 to 35', '#f4bb70'], ['35 to 45', '#e47660'], ['Over 45', '#a84450']].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
+  // Legend colours are worked out from slopeC() in the terrain shader, so the key always matches the map.
+  const key = c => { const k = new THREE.Color().setRGB(...c.map(v => v ** 1.6)); return '#' + k.getHexString(); };
+  $('slopeKey').innerHTML = 'Slope, degrees ' + ['0 to 5', '5 to 15', '15 to 25', '25 to 35', '35 to 45', 'Over 45'].map((l, i) => `<span><i style="background:${key(SLOPES[i])}"></i>${l}</span>`).join('');
   $('cover').onclick = e => { coverOn = !coverOn; e.currentTarget.setAttribute('aria-pressed', coverOn); dirty = true; };
   $('ve').oninput = e => { ve = +e.target.value; $('veOut').textContent = ve + '×'; dirty = true; };
   for (const btn of $('ivs').children) btn.onclick = () => { press($('ivs'), btn); use(+btn.dataset.iv); };
@@ -358,18 +372,20 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
   }
   function layout() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
-    const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = cw > 760 && cw / ch > 1.05;
-    const free = (id, left) => { const c = $(id); return side ? [c.offsetLeft + left, 84, cw - 26, ch - 40] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74]; };
+    const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = (cw > 760 && cw / ch > 1.05) || (ch < 480 && cw / ch > 1.3), low = ch < 480;
+    const free = (id, more = 0) => { const c = $(id); return side ? [c.offsetLeft + c.offsetWidth + more, low ? 62 : 84, cw - 26, ch - (low ? 16 : 40)] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74]; };
     const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)], city = [...slab, [-300, 200, -600], [500, 230, -500]];
     const flat = box(-w, -d, w, d, 0), up = [...flat];
     if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
     const mid = up.at(-1)[1] * .4;
-    views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0', 330)), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', 300)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 350)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2', 330))];
+    views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0')), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', -30)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 20)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2'))];
     renderer.setPixelRatio(pxr); renderer.setSize(cw, ch, false); dirty = true;
   }
   const blend = (A, B, t) => ({ a: mix(A.a, B.a, t), e: mix(A.e, B.e, t), half: A.half * (B.half / A.half) ** t, fov: mix(A.fov, B.fov, t), at: A.at.map((v, i) => mix(v, B.at[i], t)), ox: mix(A.ox, B.ox, t), oy: mix(A.oy, B.oy, t) });
-  new ResizeObserver(layout).observe(card); document.fonts?.ready.then(layout); layout();
+  const fitAgain = new ResizeObserver(() => layout()); for (const id of ['card', 'c0', 'c1', 'c2']) fitAgain.observe($(id));   // text that wraps moves the model too
+  document.fonts?.ready.then(layout); layout();
 
+  const SWAY = 1.5 * Math.PI / .22;                                 // ends at the far side of the swing, where it is standing still
   let last = performance.now(), visible = true, shownVe = 0, stackLit = false, slow = 0;
   new IntersectionObserver(es => { visible = es[0].isIntersecting; dirty = true; }).observe(card);
   const run = (s, to, w, damp, dt, tiny = 4e-4) => {                   // true while it is still moving
@@ -399,7 +415,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     wantReal(realWanted && realReady && p < .55 && q < .75);
     if (realFade < 1) { realFade = Math.min(1, realFade + dt / .45); moving = true; }
     if (RU.photoOn.value !== photoTo) { RU.photoOn.value = Math.min(1, RU.photoOn.value + dt / .5); moving = true; }
-    if (!still.matches && !touched && q < .6) { sway += dt; moving = true; }
+    if (!still.matches && !touched && q < .6 && sway < SWAY) { sway = Math.min(SWAY, sway + dt); moving = true; }   // one slow look round, then rest: an idle page should not run the graphics card
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
     slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
@@ -461,7 +477,7 @@ function start({ H, z, z30, b, f, t, tex, w, h, bv, bk }) {
     card.classList.add('live'); $('state').textContent = '';
     await quiet(); world.add(coarse); coarse.visible = true; const ready = renderer.compileAsync(scene, cam).catch(() => {}); coarse.visible = false; await ready;
     await quiet(); coarse.visible = true; pixel(); coarse.visible = false;
-    ask(5); await new Promise(r => setTimeout(r, 900)); if (!small) askPhoto(); await readyRealistic();
+    asked = true; ask(5); await new Promise(r => setTimeout(r, 900)); if (!small) askPhoto(); await readyRealistic();
     if (!navigator.connection?.saveData) setTimeout(readyTool, 1500);
   });
 }
@@ -480,4 +496,4 @@ async function readyTool() {
   } catch { /* only a head start */ }
 }
 
-load().then(start).catch(err => { console.error(err); $('state').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });
+load().then(start).catch(err => { console.error(err); card.classList.add('failed'); $('poster').style.opacity = ''; $('state').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });

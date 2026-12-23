@@ -1,8 +1,8 @@
 // Cuts contour sheets off the main thread, so scrolling never waits for them.
-import { contourSheets } from '../contour-stack.js';
+const ready = import(new URL('../contour-stack.js' + new URL(import.meta.url).search, import.meta.url));
 let g = null;
-onmessage = ({ data }) => {
+onmessage = async ({ data }) => {
   if (data.g) { g = data.g; return; }
-  const c = contourSheets(g, { interval: data.iv, maxCells: data.maxCells, maxSheets: 40 });
+  const c = (await ready).contourSheets(g, { interval: data.iv, maxCells: data.maxCells, maxSheets: 40 });
   postMessage({ iv: data.iv, c }, [c.field.h.buffer, ...c.sheets.flatMap(s => [s.pos.buffer, s.nor.buffer, s.lines.buffer])]);
 };
