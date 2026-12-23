@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.8.2 — Smoother tool
+
+- **Realistic opens without a freeze.** Its ground, roof fittings, tree crowns and shaders are prepared while the view is still. On a 2 × 1.6 km Edmonton site the first switch went from 800 ms to 52 ms.
+- **No sharpness drop while turning or zooming** on devices that keep up. A run of late frames brings the lower moving resolution back.
+- Landing page: a **Realistic** look with the tool's façades and light, an aerial photo loaded live, and a new headline.
+
 ## Landing page — 2026-12-23
 
 - The front page (`index.html`, `landing/`) shows Edmonton's river valley: 30 m model against lidar, a 3D model and contour sheets that pull apart. The tool stays at `dev.html`.

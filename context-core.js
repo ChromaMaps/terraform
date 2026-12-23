@@ -1,12 +1,12 @@
-import {newYork} from './world-buildings.js?v=5.8.1';
-import {regional,regionPlan,mapLimited} from './regional.js?v=5.8.1';
-import {RequestCache} from './request-cache.js?v=5.8.1';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.8.1';
-import { plateauBuildings } from './plateau.js?v=5.8.1';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=5.8.1';
-import { supportRuns } from './infrastructure.js?v=5.8.1';
-import { loadPacks } from './landmark-packs.js?v=5.8.1';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.8.1';
+import {newYork} from './world-buildings.js?v=5.8.2';
+import {regional,regionPlan,mapLimited} from './regional.js?v=5.8.2';
+import {RequestCache} from './request-cache.js?v=5.8.2';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.8.2';
+import { plateauBuildings } from './plateau.js?v=5.8.2';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=5.8.2';
+import { supportRuns } from './infrastructure.js?v=5.8.2';
+import { loadPacks } from './landmark-packs.js?v=5.8.2';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.8.2';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -19,8 +19,8 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=5.8.1';
-import { ChunkedSource } from './chunked-source.js?v=5.8.1';
+import { toUTM, gridCorners } from './terrain-core.js?v=5.8.2';
+import { ChunkedSource } from './chunked-source.js?v=5.8.2';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -192,7 +192,7 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.8.1',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.8.2',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
