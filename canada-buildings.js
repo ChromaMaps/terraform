@@ -47,6 +47,10 @@ function blockMetadata(g) {
     col(['geometry_bbox', 'xmin'], 'FLOAT', g.xmin), col(['geometry_bbox', 'ymin'], 'FLOAT', g.ymin)] }] };
 }
 
+// The extraction also outlines trailers, containers, rows of parked vehicles and garden sheds. Against aerial photos of eight
+// areas (Quebec, Ontario, BC, Nova Scotia), these limits left those out and kept the real buildings. `box` is half length and half width, m.
+export const looksBuilt = (area, box) => area >= 40 && !!box && Math.min(box.hw, box.hl) >= 2.5 && Math.max(box.hw, box.hl) < 4 * Math.min(box.hw, box.hl);
+
 let indexP = null, readerP = null;
 const cache = new Map();                                               // blocks already read, so neighbouring tiles do not ask again
 const keep = (key, make) => {

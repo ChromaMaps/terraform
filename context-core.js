@@ -22,7 +22,7 @@ import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
 import { toUTM, gridCorners } from './terrain-core.js?v=5.13.0';
 import { ChunkedSource } from './chunked-source.js?v=5.13.0';
-import { canadaBuildings, SOURCE as NRCAN } from './canada-buildings.js?v=5.13.0';
+import { canadaBuildings, looksBuilt, SOURCE as NRCAN } from './canada-buildings.js?v=5.13.0';
 import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.13.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
@@ -504,7 +504,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
           }
         }
         if ((fallback || municipal || imported || ny || versa || lidarMade) && index.match(ring)) continue;
-        if (lidarMade && index.share(ring) > .2) continue;
+        if (lidarMade && (!looksBuilt(area, obb(ring)) || index.share(ring) > .2)) continue;
         // The fountain sculpture is mapped as a circular building in some sources.
         if(!cityMesh && sites.some(l=>l.key==='globe' && Math.hypot(cxs-l.x,czs-l.z)<4 && area<220)) continue;
         const site = sites.find(l => (l.id && p.id === l.id) ||

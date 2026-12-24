@@ -18,6 +18,7 @@ That server answers byte ranges and web pages (CORS). `ftp.maps.canada.ca`, whic
 ## Rules
 
 - The outlines only fill gaps. Overture, OpenStreetMap and city buildings win, because they carry names, uses and roof shapes.
+- Outlines under 40 m², narrower than 5 m, or four times longer than wide are left out. Checked against aerial photos at eight areas in Quebec, Ontario, BC and Nova Scotia, these were mostly trailers, parked vehicles and garden sheds.
 - An outline with more than 20% of its area under buildings already placed is left out.
 - Where the lidar surface shows less than 2 m of height, the outline is left out: the building is gone, or never was one.
 - Small round outlines are not drawn as tanks.
@@ -25,7 +26,7 @@ That server answers byte ranges and web pages (CORS). `ftp.maps.canada.ca`, whic
 ## Limits
 
 - NRCan has no outlines yet at many places. Of the sites checked: none at Fox Creek, Athabasca, Peace River and Fort McKay AB, Kerrobert SK, Gretna MB and Kapuskasing ON.
-- The buildings are as old as the lidar they came from. The extraction is automatic, so a few are trailers or containers.
+- The buildings are as old as the lidar they came from. The extraction is automatic, so a few trailers or stockpiles can still pass as buildings.
 
 ## When NRCan publishes a new edition
 

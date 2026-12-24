@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {unpackIndex,packIndex,candidates,canadaBuildings} from '../canada-buildings.js';
+import {unpackIndex,packIndex,candidates,canadaBuildings,looksBuilt} from '../canada-buildings.js';
 import {Footprints} from '../building-data.js';
 
 const index=unpackIndex(JSON.parse(readFileSync(new URL('../data/nrcan-buildings-index.json',import.meta.url))));
@@ -43,4 +43,8 @@ test('one outline over a row of mapped houses is recognised as already there',()
   const f=new Footprints(),r=(x,z,w,d)=>[[x,z],[x+w,z],[x+w,z+d],[x,z+d]];
   for(let i=0;i<4;i++) f.add(r(i*10,0,8,10));
   assert.ok(f.share(r(0,0,38,10))>.7); assert.equal(f.share(r(0,20,38,10)),0); assert.ok(f.share(r(-30,0,32,10))<.2);
+});
+test('trailers, parked rows and sheds are not taken for buildings',()=>{
+  const b=(w,l)=>looksBuilt(w*l,{hw:w/2,hl:l/2});
+  assert.ok(b(7,8) && b(8,24) && b(12,34)); assert.ok(!b(2.6,16) && !b(7,30) && !b(4,5) && !b(5,7)); assert.equal(looksBuilt(100,null),false);
 });
