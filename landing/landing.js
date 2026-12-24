@@ -338,28 +338,18 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   // ---------- camera: four views, each fitted to the space its text leaves free ----------
   // a turn, e height angle, half: half the height of the picture at the model, fov lens, ox oy: shift of the picture
   let cw = 1, ch = 1, views = null, pxr = Math.min(devicePixelRatio, small ? 1.5 : 1.75);
-  const fitCam = new THREE.PerspectiveCamera(), fv = new THREE.Vector3();
   const stand = (c, t, a, e, d) => { c.position.set(t[0] + Math.sin(a) * Math.cos(e) * d, t[1] + Math.sin(e) * d, t[2] + Math.cos(a) * Math.cos(e) * d); c.lookAt(t[0], t[1], t[2]); };
-  function fit(pts, at, a, e, fov, [l, t, r, b]) {
-    let half = SIZE, x0, x1, y0, y1; const X0 = 2 * l / cw - 1, X1 = 2 * r / cw - 1, Y1 = 1 - 2 * t / ch, Y0 = 1 - 2 * b / ch;
-    fitCam.fov = fov; fitCam.aspect = cw / ch; fitCam.near = 1; fitCam.far = 1e7; fitCam.updateProjectionMatrix();
-    for (let i = 0; i < 6; i++) {
-      stand(fitCam, at, a, e, half / Math.tan(fov * Math.PI / 360)); fitCam.updateMatrixWorld(); x0 = y0 = 9; x1 = y1 = -9;
-      for (const q of pts) { fv.set(...q).project(fitCam); x0 = Math.min(x0, fv.x); x1 = Math.max(x1, fv.x); y0 = Math.min(y0, fv.y); y1 = Math.max(y1, fv.y); }
-      if (i < 5) half *= Math.max((x1 - x0) / (X1 - X0), (y1 - y0) / (Y1 - Y0));
-    }
-    return { a, e, half, fov, at, ox: (X0 + X1 - x0 - x1) / 2, oy: (Y0 + Y1 - y0 - y1) / 2 };
-  }
+  const fit = (pts, at, a, e, fov, box) => tfFit(pts, at, a, e, fov, box, cw, ch, SIZE);   // tfFit and tfFirst are in index.html, shared with the loading drawing
   function layout() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
     const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = (cw > 760 && cw / ch > 1.05) || (ch < 480 && cw / ch > 1.3), low = ch < 480;
     const key = $('slopeKey'), under = id => id === 'c0' && !key.hidden ? key.offsetHeight + 10 : 0;
     const free = (id, more = 0) => { const c = $(id); return side ? [c.offsetLeft + c.offsetWidth + more, low ? 62 : 84, cw - 26, ch - (low ? 16 : 40) - (low ? 0 : under(id) / 2)] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74 - under(id)]; };
-    const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)], city = [...slab, [-300, 200, -600], [500, 230, -500]];
+    const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)];
     const flat = box(-w, -d, w, d, 0), up = [...flat];
     if (pack) { const { top } = stackHeights(pack.n, 1, pack.thick, pack.gap(gapTo)); pack.list.forEach((s, k) => up.push(...box(...s.box, top[k]))); }
     const mid = up.at(-1)[1] * .4;
-    views = [fit(city, [0, 40, 0], -.55, .5, 30, free('c0')), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', -30)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 20)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2'))];
+    views = [tfFirst(W, D, under('c0')), fit(slab, [0, 40, 0], .16, .74, 30, free('c1', -30)), fit(flat, [0, 0, 0], 0, 1.5699, 3, free('c2', 20)), fit(up, [0, mid, 0], .16, 34 * Math.PI / 180, 28, free('c2'))];
     renderer.setPixelRatio(pxr); renderer.setSize(cw, ch, false); dirty = true;
   }
   const blend = (A, B, t) => ({ a: mix(A.a, B.a, t), e: mix(A.e, B.e, t), half: A.half * (B.half / A.half) ** t, fov: mix(A.fov, B.fov, t), at: A.at.map((v, i) => mix(v, B.at[i], t)), ox: mix(A.ox, B.ox, t), oy: mix(A.oy, B.oy, t) });
@@ -486,4 +476,4 @@ async function readyTool() {
   } catch { /* only a head start */ }
 }
 
-load().then(start).catch(err => { console.error(err); card.classList.add('failed'); $('poster').style.opacity = ''; $('poster').style.setProperty('--pic', `url(${here('poster.webp')})`); $('stateSay').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });
+load().then(start).catch(err => { console.error(err); card.classList.add('failed'); $('poster').style.opacity = ''; $('stateSay').textContent = 'The 3D model could not load on this device. Terraform itself is one click away: press START.'; });

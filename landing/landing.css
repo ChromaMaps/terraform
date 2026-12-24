@@ -104,11 +104,11 @@ footer{padding:clamp(48px,7vw,90px) max(4vw,20px) 34px;border-top:1px solid var(
 @media(max-width:760px){.photoNote{bottom:62px;right:20px}.modes button{padding:0 11px;font-size:13.5px}}
 @keyframes late{from{opacity:0}}
 /* loading: contours rise from the river, one height after another, then hand over to the 3D. Only opacity and transform move, so it stays smooth while the page works */
-.poster{position:absolute;transform:scale(1.08);pointer-events:none;user-select:none;transition:opacity .5s .2s}.live .poster{opacity:0!important}
+.poster{position:absolute;inset:0;pointer-events:none;user-select:none;transition:opacity .5s .2s}.live .poster{opacity:0!important}
 .poster svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#2f4a46;stroke-width:1.1;stroke-linejoin:round;animation:rise .75s cubic-bezier(.2,1.5,.4,1) calc(var(--i)*70ms) both;will-change:transform,opacity}
 .poster path{vector-effect:non-scaling-stroke}.poster .lb{stroke:#7d8d90;stroke-width:1.2;animation:late .4s both}.poster .rv{fill:#8fb0b8;fill-opacity:.55;stroke:none}.poster .dx{stroke-width:2}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}}
-.failed .poster{background:var(--pic) center/contain no-repeat}.failed .poster svg{display:none}
+.poster.drawn svg{animation:none}
 @media(max-width:760px){.state{bottom:64px}}
 /* the 3D could not start: the picture stays, controls that would do nothing go */
 .failed .tools,.failed .cut,.failed .slopeKey{display:none}
