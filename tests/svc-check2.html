@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Service check 2</title><pre id="o" style="white-space:pre-wrap;font:12px monospace">running</pre>
+<script type="module">
+import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
+import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
+import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
+import * as C from '../context-core.js?v=5.11.0';
+const o=document.getElementById('o'),out=[];
+const src=await (await fetch('../context-core.js?v=5.11.0')).text(),base=src.match(/OVERTURE_BASE = '([^']+)'/)[1];
+const pm=new PMTiles(base),h=await pm.getHeader();
+const S={hardisty:[-111.28,52.70],regina:[-104.55,50.47],gretna:[-97.56,49.02],cromer:[-101.23,49.73],sherwoodpark:[-113.33,53.55],dawn:[-82.13,42.70],kamloops:[-120.41,50.66],kerrobert:[-109.13,51.92],empress:[-110.03,50.95],sarnia:[-82.38,42.93],montreal:[-73.50,45.62],normanwells:[-126.78,65.27]};
+await Promise.all(Object.entries(S).map(async([k,[lon,lat]])=>{const z=13,n=2**z,x=Math.floor((lon+180)/360*n),r=lat*Math.PI/180,y=Math.floor((1-Math.asinh(Math.tan(r))/Math.PI)/2*n);let c=0,ex=[],sub={};
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const t=await pm.getZxy(z,x+a,y+b).catch(()=>null);if(!t)continue;const L=new VectorTile(new Pbf(new Uint8Array(t.data))).layers.infrastructure;if(!L)continue;
+  for(let i=0;i<L.length;i++){const f=L.feature(i),p=f.properties;if(!/pipeline/.test(p.class))continue;c++;let g={};try{g=JSON.parse(p.source_tags||'{}')}catch{};const s=`${g.substance||'-'}|${g.operator||'-'}|${g.name||g.ref||'-'}|${g.location||'-'}|${g.diameter||'-'}`;sub[s]=(sub[s]||0)+1;if(!ex.length)ex.push(JSON.stringify(p).slice(0,500))}}
+ out.push('OSM '+k+' n='+c+' '+JSON.stringify(sub).slice(0,700)+' '+(ex[0]||''))}));
+const t=async(k,u)=>{const t0=performance.now();try{const r=await fetch(u,{signal:AbortSignal.timeout(25000)});const x=await r.text();out.push(`WFS ${k} ${r.status} ${r.headers.get('content-type')} ${Math.round(x.length/1024)}kB ${Math.round(performance.now()-t0)}ms `+x.replace(/\s+/g,' ').slice(0,900))}catch(e){out.push(`WFS ${k} `+e+' '+Math.round(performance.now()-t0)+'ms')}};
+const W='https://maps.geogratis.gc.ca/wms/hydro_network_en';
+await t('caps',W+'?service=WFS&request=GetCapabilities&version=2.0.0');
+try{const x=await (await fetch(W+'?service=WFS&request=GetCapabilities&version=2.0.0')).text();out.push('TYPES '+[...x.matchAll(/<(?:wfs:)?Name>([^<]+)</g)].map(m=>m[1]).join(', ')+' FORMATS '+[...new Set([...x.matchAll(/<ows:Value>([^<]+)</g)].map(m=>m[1]))].join(', ').slice(0,600))}catch{}
+o.textContent='DONE maxzoom '+h.maxZoom+'\n'+out.sort().join('\n\n');
+</script>
