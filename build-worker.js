@@ -19,6 +19,7 @@ import * as TC from './terrain-core.js?v=5.13.1';
 import * as SS from './site-store.js?v=5.13.1';
 import { cacheStats, clearCache } from './cog-lite.js?v=5.13.1';
 import { terrainOcclusion } from './terrain-mesh.js?v=5.13.1';
+import { contourSheets } from './contour-stack.js?v=5.13.1';
 
 const send = (msg, transfer) => postMessage(msg, transfer || []);
 let last = null, z30P = null, surf = null, CC = null, pipesLoaded = false;
@@ -147,6 +148,11 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       const heights = z30 ? z30.slice() : null;
       if (heights) buffers.push(heights.buffer);
       send({ id, ok: true, result: { z30: heights, mesh30, hs30 } }, buffers);
+
+    } else if (cmd === 'contours') {                                // contour sheets, cut ahead of the first press
+      if (!last || SS.siteKey(last.frame, 0) !== SS.siteKey(frame, 0) || last.nx !== opts.nx || last.ny !== opts.ny) throw new Error('Replaced by a new build');
+      const r = contourSheets(last, opts.cut);
+      send({ id, ok: true, result: r }, [r.field.h.buffer, ...r.sheets.flatMap(s => [s.pos.buffer, s.nor.buffer, s.lines.buffer])]);
 
     } else if (cmd === 'survey') {                                  // another lidar survey on the same grid, for comparison
       if (!last) throw new Error('Build a model first');

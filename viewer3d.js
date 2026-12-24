@@ -800,6 +800,7 @@ export function createViewer() {
   function disposeStructures() { for (const o of M?.structs || []) { things.remove(o); o.traverse(m => m.geometry?.dispose()); } if (M) M.structs = null; }
 
   function disposeBuildings() {
+    M.bldSpare?.mesh.geometry.dispose(); M.bldSpare = null;
     if (!M.bld) return;
     things.remove(M.bld);
     M.batches?.dispose();
@@ -830,23 +831,52 @@ export function createViewer() {
       }
     }
     const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
-    M.bldBase=base; M.bldTop=top; M.bldWho=who;
+    M.bldBase=base; M.bldTop=top; M.bldWho=who; M.bldPacks=packsUsed(B);
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
     M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
     paintRoofs();
   }
 
+  // Realistic swaps some buildings for detailed ones, so it needs its own mesh. The other look's mesh is kept as a spare,
+  // so changing look does not build one. Anything that changes the buildings calls disposeBuildings, which drops both.
+  const packsUsed = B => B.landmark?.reduce((n, k) => n + (k && packModel(k) ? 1 : 0), 0) || 0;
+  const ownRealMesh = B => !!(B?.landmark?.some(k => k && (REALISTIC_LANDMARKS.has(k) || packModel(k))) || B?.meshes?.some(m => m?.roof) || B?.type?.some(t => t === 2));
+  function swapBuildings() {
+    const B = M.ctx.buildings, old = M.bld && { real: !isReal(), mesh: M.bld, base: M.bldBase, top: M.bldTop, who: M.bldWho, packs: M.bldPacks }, spare = M.bldSpare;
+    M.bldSpare = null;
+    if (old) { things.remove(M.bld); M.batches?.dispose(); M.bld = M.bldBase = M.bldTop = M.bldWho = M.batches = M.orbitStats = null; }
+    if (spare?.real === isReal() && spare.packs === packsUsed(B)) {
+      M.bld = spare.mesh; M.bldBase = spare.base; M.bldTop = spare.top; M.bldWho = spare.who; M.bldPacks = spare.packs;
+      things.add(M.bld); M.bld.visible = layers.buildings;
+      if (M.arenaSign) M.arenaSign.visible = isReal() && layers.buildings;
+      paintRoofs();
+    } else { spare?.mesh.geometry.dispose(); makeBuildings(); }
+    M.bldSpare = old || null;
+  }
+  // The Realistic mesh, made ahead of the first switch: shape, then heights, then roof colours, one step per call.
+  function spareSteps(model) {
+    let spare = null;
+    const ready = () => M === model && M.bld && !isReal() && !M.bldSpare && ownRealMesh(M.ctx?.buildings);
+    return [
+      () => { if (!ready()) return; const B = M.ctx.buildings, { geo, base, top, who } = buildingGeometry(B, M.hideB, M.ctx.structs?.list, true);
+        const mesh = new THREE.Mesh(geo, facadeMat); mesh.castShadow = mesh.receiveShadow = true; spare = { real: true, mesh, base, top, who, packs: packsUsed(B), from: M.bld }; },
+      () => { if (spare) raise(spare.mesh, spare.base, spare.top, realScale); },
+      () => { if (!spare) return; if (!ready() || M.bld !== spare.from) { spare.mesh.geometry.dispose(); return; }
+        paintRoofs(spare.mesh, spare.who); delete spare.from; M.bldSpare = spare; },
+    ];
+  }
+
   // Roof colour from the imagery: median colour of points over each building (switch in Layers, Buildings).
   const roofColour = () => { try { return localStorage.getItem('terraform.roofColour') !== '0'; } catch { return true; } };
-  function paintRoofs() {
-    const B = M?.ctx?.buildings, a = M?.bld?.geometry.attributes.rcol; if (!B || !a) return;
+  function paintRoofs(mesh = M?.bld, who = M?.bldWho) {
+    const B = M?.ctx?.buildings, a = mesh?.geometry.attributes.rcol; if (!B || !a) return;
     const on=roofColour() && !!M.imageryData;
     if(!!a.painted===on) return;
     a.painted=on;
     const cache=new Map();
-    for (let i = 0; i < M.bldWho.length; i++) {
+    for (let i = 0; i < who.length; i++) {
       let c = null;
-      if (on) { const b = M.bldWho[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b, imgAt)); c = cache.get(b); }
+      if (on) { const b = who[i]; if (!cache.has(b)) cache.set(b, roofColourOf(B, b, imgAt)); c = cache.get(b); }
       a.setXYZ(i,c?c[0]:1,c?c[1]:1,c?c[2]:1);
     }
     a.needsUpdate = true; dirty = true;
@@ -1231,19 +1261,22 @@ export function createViewer() {
   // Height of a crown's lowest point: conifers branch almost to the ground; leafy trees and shrubs a little higher.
   const crownBase = t => t.conifer ? t.h * 0.06 : t.h < 6 ? t.h * 0.12 : t.h * 0.25;
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
+  // All vertices on a building move by the same amount when exaggeration changes, so its normals stay.
+  function raise(mesh, base, top, scale) {
+    mesh.userData.ex = scale;
+    const geo = mesh.geometry, p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = base[i] * scale + top[i];
+    p.needsUpdate = true;
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+  }
   function placeThings() {
     if(M?.rides && M.rides.scale!==ex) rideVisibility();
     if (!M) return;
     if (M.bld && M.bld.userData.ex!==ex) {
-      M.bld.userData.ex=ex;
       M.batches?.dispose();
       M.batches=null;
-      const geo=M.bld.geometry, p=geo.attributes.position;
-      for (let i = 0; i < p.count; i++) p.array[3 * i + 1] = M.bldBase[i] * ex + M.bldTop[i];
-      p.needsUpdate=true;
-      // All vertices on a building move by the same amount when exaggeration changes.
-      if (!geo.attributes.normal) geo.computeVertexNormals();
-      geo.computeBoundingSphere();
+      raise(M.bld, M.bldBase, M.bldTop, ex);
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
     placePower(); section.place();
@@ -1440,11 +1473,17 @@ export function createViewer() {
     stack.clear();
     if (M) { M.stack?.uni?.tField.value.dispose(); M.stack = null; }
   }
+  const sheetCut = () => ({ interval: stackIv, maxCells: lightweight ? 200 : 340, maxSheets: MAX_SHEETS });
+  // Cut the sheets in the worker while nothing is waiting for them, so Contours opens without a freeze.
+  function warmSheets(model) {
+    const cut = sheetCut(), { g } = model;
+    work('contours', g.frame, { nx: g.nx, ny: g.ny, cut }).then(r => { if (M === model) model.cutSheets = { interval: cut.interval, r }; }).catch(() => {});
+  }
   function buildStack() {
     if (!M) return;
     disposeStack();
     if (stackMode === 'layers') return buildLayers();
-    const r = contourSheets(M.g, { interval: stackIv, maxCells: lightweight ? 200 : 340, maxSheets: MAX_SHEETS });
+    const cut = sheetCut(), r = M.cutSheets?.interval === cut.interval ? M.cutSheets.r : contourSheets(M.g, cut);
     if (!r.sheets.length) return;
     const uni = sheetUniforms(THREE, r), line = o => new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: o, depthWrite: false });   // faded lines must not hide the rim under them
     const lineMats = [line(0.6), line(1)];                                // every fifth contour stronger
@@ -1842,9 +1881,11 @@ export function createViewer() {
   function warmRealistic(model) {
     const revision = model.revision, B = model.ctx?.buildings;
     const jobs = [
+      () => warmSheets(model),
       () => paintSurface(),
       () => { if (B?.base && layers.buildings && model.fittings === undefined) { model.fittings = fittings(B, model.hideB, inside); if (model.fittings) { model.fittings.visible = false; things.add(model.fittings); } } },
       () => { for (const st of model.treeSets || []) st.rich ??= st.trunk ? branchGeometry() : crownGeometry(st.conifer); },
+      ...spareSteps(model),
       () => {
         const ground = model.mesh.material, walls = model.bld?.material, fog = scene.fog;
         model.mesh.material = mats.realistic; if (model.bld) model.bld.material = facadeMat; scene.fog = new THREE.FogExp2(0xe8d9c8, fogDensity(Math.max(model.m.width, model.m.depth)));
@@ -1891,10 +1932,7 @@ export function createViewer() {
     $('realNote').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
-      if (M.ctx?.buildings?.landmark?.some(k=>k && (REALISTIC_LANDMARKS.has(k) || packModel(k))) || M.ctx?.buildings?.meshes?.some(m=>m?.roof) || M.ctx?.buildings?.type?.some(t=>t===2)) {
-        if (M.bld) { disposeBuildings(); }
-        makeBuildings();
-      }
+      if (ownRealMesh(M.ctx?.buildings)) swapBuildings();
       placeThings();
     }
     document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === l));
