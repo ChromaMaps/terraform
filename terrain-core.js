@@ -1,6 +1,6 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.10.1';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.11.0';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.10.1';
+import {RequestCache} from './request-cache.js?v=5.11.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,10 +11,10 @@ import {RequestCache} from './request-cache.js?v=5.10.1';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.10.1';
+import { Cog } from './cog-lite.js?v=5.11.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
-export const VERSION = '5.10.1';
+export const VERSION = '5.11.0';
 export const STAC = 'https://datacube.services.geo.ca/stac/api';
 export const MRDEM_DTM = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif';
 export const MIN_SIZE = 500, MAX_SIZE = 20000, MIN_LAT = -80, MAX_LAT = 84;   // UTM's range
@@ -194,6 +194,20 @@ async function readWindow(href, box, cell, prog) {
 export const ARCTIC = 'hrdem-arcticdem', SAT_SOURCE = 'NRCan satellite 2 m (ArcticDEM)', SAT_BELOW = 0.1;
 export const inNorth = f => f.lat >= 54 && f.lat <= 84 && f.lon >= -142.3 && f.lon <= -58;
 
+// Share of [lon, lat] points inside any GeoJSON polygon.
+export function shareInside(points, geometries) {
+  const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const polys = geometries.flatMap(g => g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : []);
+  if (!points.length) return 0;
+  return points.filter(([x, y]) => polys.some(p => inRing(x, y, p[0]) && !p.slice(1).some(h => inRing(x, y, h)))).length / points.length;
+}
+// In the North the 2 m mosaic's thumbnail also shows satellite cells, which have no bare-earth file behind them.
+// The outlines of the lidar projects tell the two apart.
+async function lidarOutlineShare(ll, points) {
+  const json = await stac(`${STAC}/search?collections=hrdem-lidar&bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=50`);
+  return shareInside(points, json.features.map(f => f.geometry));
+}
+
 // ---------- coverage ----------
 // Which data covers the frame, from the tiles' thumbnails (about 0.8 km pixels): a few requests,
 // about 1–3 s even where the big COGs have never been opened. Shares are approximate at frame edges;
@@ -216,7 +230,11 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
   };
   // The 2 m mosaic holds all lidar (1 m sources resampled); the 1 m mosaic only the 1 m surveys.
   const none = { tiles: [], has: 0, near: 0 };
-  const [two, one] = nearCanada(f) ? await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]) : [none, none];
+  let [two, one] = nearCanada(f) ? await Promise.all([look('hrdem-mosaic-2m'), look('hrdem-mosaic-1m')]) : [none, none];
+  if (inNorth(f) && two.near && one.has < 0.95) {
+    const share = await lidarOutlineShare(ll, pts.map(p => proj4('EPSG:3979', 'EPSG:4326', p))).catch(() => null);
+    if (share === 0) two = none; else if (share != null) two = { ...two, has: Math.min(two.has, share), near: Math.min(two.near, share) };
+  }
   if (signal?.aborted) return null;
   // British Columbia: LidarBC where NRCan HRDEM is missing or partial.
   if (inBC(f) && BC_PROXY && Math.max(two.has, one.has) < 0.95) {
@@ -893,7 +911,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.10.1';
+export {hillshade} from './terrain-mesh.js?v=5.11.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -901,7 +919,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.10.1';
+export {meshArrays} from './terrain-mesh.js?v=5.11.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

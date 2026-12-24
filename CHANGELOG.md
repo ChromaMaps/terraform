@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.11.0 — 2 m terrain for northern Canada
+
+- Sites in the territories and nearby northern land without lidar now build from NRCan's 2 m satellite surface (ArcticDEM, 2017–2021) instead of the 30 m model. The before and after slider still compares against 30 m.
+- The frame panel says "Satellite 2 m" for these sites, and that treetops and roofs are part of the ground.
+- Fixed: many northern sites said "Lidar 2 m, full coverage" and then built from 30 m data.
+- Canadian lidar review: NRCan already holds Quebec's and Ontario's provincial surveys. Sources that were checked and turned down are listed with the reason in `automation/sources.json`.
+
 ## v5.10.1 — Smoothness review of the landing page
 
 - Changing to and from Realistic is lighter: the old look is copied once finished instead of drawn into a second full-size picture.
