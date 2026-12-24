@@ -23,6 +23,14 @@
   {"id": "sk-pipelines", "country": "Canada", "name": "Saskatchewan pipelines", "status": "live", "probe": "https://gis.saskatchewan.ca/egis/rest/services/Economy/Pipelines_and_Flowlines/MapServer/0/query?where=1%3D1&outFields=LICENCENUMBER&resultRecordCount=1&f=json", "json": true},
   {"id": "on-ohn", "country": "Canada", "name": "Ontario Hydro Network", "status": "live", "probe": "https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open01/MapServer/26/query?where=1%3D1&geometry=-79.42,43.67,-79.39,43.69&geometryType=esriGeometryEnvelope&inSR=4326&outFields=PERMANENCY&f=json", "json": true},
   {"id": "qc-grhq", "country": "Canada", "name": "Quebec GRHQ-HR", "status": "live", "probe": "https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire/GRHQ_HR_REST/MapServer/0/query?where=1%3D1&geometry=-71.22,48.44,-71.21,48.45&geometryType=esriGeometryEnvelope&inSR=4326&outFields=TYPECE&f=json", "json": true},
-  {"id": "nrcan-chn", "country": "Canada", "name": "Canadian Hydrospatial Network", "status": "live", "probe": "https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer/5/query?where=1%3D1&geometry=-66.68,45.94,-66.65,45.96&geometryType=esriGeometryEnvelope&inSR=4326&outFields=feature_type&f=json", "json": true}
- ]
+  {"id": "nrcan-chn", "country": "Canada", "name": "Canadian Hydrospatial Network", "status": "live", "probe": "https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer/5/query?where=1%3D1&geometry=-66.68,45.94,-66.65,45.96&geometryType=esriGeometryEnvelope&inSR=4326&outFields=feature_type&f=json", "json": true},
+    {
+      "id": "nrcan-buildings",
+      "country": "Canada",
+      "name": "NRCan Automatically Extracted Buildings",
+      "status": "live",
+      "why": "Fills buildings the maps miss. The probe is the catalogue page, never the 2.5 GB file. See docs/canada-buildings.md.",
+      "probe": "https://download-telecharger.services.geo.ca/pub/nrcan_rncan/extraction/auto_building/html/AutoExtractBuilding_en_Catalogue.html"
+    }
+  ]
 }

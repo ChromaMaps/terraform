@@ -656,7 +656,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         // Round is not enough (kiosks, cafés, rotundas): a tank is tagged as one, or is an unnamed round building
         // with no floors, levels or town use mapped.
         const tankTag = /tank|silo|gasometer/.test(`${p.class || ''} ${p.subtype || ''}`);
-        const plainRound = !p['@name'] && !(p.num_floors > 0) && p.level == null && p.min_floor == null && (!p.subtype || /industrial|agricultural|outbuilding/.test(p.subtype)) && (!p.class || /industrial|storage|farm|barn|silo|tank|warehouse/.test(p.class));
+        // Small lidar-drawn outlines have rounded corners, so round proves little there.
+        const plainRound = !(lidarMade && area < 100) && !p['@name'] && !(p.num_floors > 0) && p.level == null && p.min_floor == null && (!p.subtype || /industrial|agricultural|outbuilding/.test(p.subtype)) && (!p.class || /industrial|storage|farm|barn|silo|tank|warehouse/.test(p.class));
         if (q > 0.86 && ring.length >= 8 && (tankTag || plainRound) && h < 45) {
           // Footprints can sit a few metres off the real tank: where the lidar shows it, use the lidar's centre and size.
           let tx = cxs, tz = czs, tr = Math.sqrt(area / Math.PI);
