@@ -610,7 +610,7 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // for cells of 2 m and up, Mapterhorn first (about 10× smaller download, same HRDEM lidar, RMS 0.10 m against
 // the COGs at Cheecham); NRCan's files start too if Mapterhorn has not finished within HEDGE_MS, and the first
 // complete answer wins. Cells under 2 m always read NRCan's files.
-const HEDGE_MS = 1500;
+const HEDGE_MS = 1500, GAP_WAIT_MS = 10000;
 // Quick regional mosaic. No catalogue queries, point clouds or full-resolution city tiles.
 export async function overviewGrid(f,{maxCells=1024,preview=false,onStep=()=>{}}={}) {
   const start=performance.now(), {nx,ny,cell,zoom}=regionPlan(f,maxCells,preview);
@@ -703,6 +703,13 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const win = await Promise.any([mtP, nrP]).catch(() => null);
     clearTimeout(timer);
     if (win) { z.set(win.z); lidarCells = win.filled; via = win.via; }
+    // In BC, NRCan can win with gaps that LidarBC would fill: one small file at a time through the proxy, which took over
+    // three minutes at Kelowna. Mapterhorn is already on its way and usually whole, so give it a moment to fill them first.
+    if (win?.z === zn && bcTiles.length && z.some(v => v !== v)) {
+      let wait; const whole = await Promise.race([mtP.catch(() => null), new Promise(r => { wait = setTimeout(r, GAP_WAIT_MS, null); })]);
+      clearTimeout(wait);
+      if (whole) { let n = 0; for (let k = 0; k < z.length; k++) if (z[k] !== z[k] && zm[k] === zm[k]) { z[k] = zm[k]; n++; } lidarCells += n; if (n) via += ` + ${whole.via}`; }
+    }
   }
   if (!lidarCells && tiles.length) {
     try {
