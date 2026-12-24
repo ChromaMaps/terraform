@@ -273,7 +273,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
             const late=(await sources).at(-1);
             if(late?.late && !late.ready) {
               const first=await CC.buildings(g,{dsm,surfaceCell:cell,fit,extra,sources,early:true});
-              if(last===g && first.base.length && !late.ready) send({id,partial:{buildings:first,provisional:true}});
+              if(last===g && first.base.length && !late.ready) send({id,partial:{buildings:first,provisional:true,fitted:true}});
             }
           }
           return CC.buildings(g, { dsm, surfaceCell: cell, fit, extra, sources });

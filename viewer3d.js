@@ -398,9 +398,10 @@ export function createViewer() {
           else stepLoad('roads', 'run', 'roads shown');
         }
         if (part.buildings?.pts && packsIn && part.provisional) {          // mapped outlines and heights, until the lidar surface lands
+          if (M.ctx?.provisional) disposeBuildings();
           M.ctx = { lines: M.lines0, buildings: part.buildings, structs: { list: [], power: [], tracks: { ways: [], rides: [] } }, early: true, provisional: true };
           M.hideB = null; makeBuildings(); applyLook();
-          stepLoad('buildings', 'run', 'outlines shown, reading lidar heights');
+          stepLoad('buildings', 'run', part.fitted ? 'adding NRCan outlines' : 'outlines shown, reading lidar heights');
           return;
         }
         if (part.buildings?.pts && packsIn) {
