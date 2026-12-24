@@ -55,3 +55,14 @@ test('hillshade matches Horn slope and aspect across boundaries, holes and light
     }
   }
 });
+
+test('a circle\'s rim is lit as one curve, not as steps; square models and inner gaps keep straight walls',()=>{
+  const n=41,cell=2,make=(shape,hole)=>{ const z=new Float32Array(n*n).fill(5); const c=(n-1)/2;
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++) if((shape==='circle' && Math.hypot(i-c,j-c)>c) || (hole && Math.hypot(i-c,j-c)<3)) z[j*n+i]=NaN;
+    return meshArrays({nx:n,ny:n,cell,z,zmin:5,zmax:5,frame:{shape}}); };
+  const m=make('circle',true); let rim=0,inner=0;
+  for(let k=0;k<m.wallPos.length;k+=3) { const x=m.wallPos[k],z=m.wallPos[k+2],r=Math.hypot(x,z),nx=m.wallNor[k],nz=m.wallNor[k+2];
+    if(r>30) { rim++; assert.ok(Math.abs((nx*x+nz*z)/r-1)<1e-5); } else { inner++; assert.ok(Math.abs(nx)+Math.abs(nz)===1); } }
+  assert.ok(rim>500 && inner>0);
+  const sq=make('rect'); for(let k=0;k<sq.wallNor.length;k+=3) assert.equal(Math.abs(sq.wallNor[k])+Math.abs(sq.wallNor[k+2]),1);
+});
