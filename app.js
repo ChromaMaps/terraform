@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.11.0';
-import * as TC from './terrain-core.js?v=5.11.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.11.0';
-import { bindPipes } from './map-tools.js?v=5.11.0';
-import { createViewer } from './viewer3d.js?v=5.11.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.11.0';
+import {regional,regionPlan} from './regional.js?v=5.12.0';
+import * as TC from './terrain-core.js?v=5.12.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.12.0';
+import { bindPipes, offerPipes } from './map-tools.js?v=5.12.0';
+import { createViewer } from './viewer3d.js?v=5.12.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.12.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.11.0';
+import { ChunkedSource } from './chunked-source.js?v=5.12.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -54,7 +54,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -110,12 +110,24 @@ onStyle(() => {
   scheduleCoverage(0);
 });
 
-let pipelineFiltersLoaded = false;
+let pipelineFiltersLoaded = false, aerMeta = null, sitePipes = false;
+const alberta = f => !regional(f) && TC.frameRing(f, 1).some(([x, y]) => x >= -120.1 && x <= -109.9 && y >= 48.9 && y <= 60.1);
+// Outside Alberta the filters list what this site's pipelines have.
+addEventListener('pipesready', ({ detail }) => {
+  const ab = alberta(V.model.g.frame), panel = document.querySelector('.pipeOptions');
+  sitePipes = detail.length > 0;
+  panel.hidden = !(ab || sitePipes);
+  if (ab) { if (aerMeta) bindPipes(aerMeta); if (aerMeta) $('pipeNote').textContent = detail.some(p => p.src) ? 'Alberta · AER, with others nearby' : 'Alberta · AER'; return; }
+  if (!sitePipes) return;
+  const has = k => [...new Set(detail.map(p => p[k]).filter(Boolean))].sort(), src = has('src');
+  offerPipes({ st: has('st'), sub: has('sub') });
+  $('pipeNote').textContent = [src.includes('BCER') && 'BC · BC Energy Regulator', src.includes('SK') && 'Saskatchewan · Energy and Resources', src.includes('OSM') && 'Mainlines · OpenStreetMap, approximate'].filter(Boolean).join('. ');
+});
 async function addPipelines() {
   try {
     const src = await ChunkedSource.open(new URL('./data/pipelines.json', location.href).href);
     const p = new PMTiles(src), meta = await p.getMetadata();
-    bindPipes(meta);
+    aerMeta = meta; bindPipes(meta);
     $('pipeNote').textContent = 'Alberta · AER';
   } catch (error) {
     pipelineFiltersLoaded=false;
@@ -653,9 +665,8 @@ function setMode(m) {
   for (const id of ['view3d', 'bar3d', 'infoBox', 'compass']) $(id).classList.toggle('hidden', !is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) {
-    const ring=TC.frameRing(V.model.g.frame,1);
-    const ab=!regional(V.model.g.frame) && ring.some(([x,y])=>x>=-120.1 && x<=-109.9 && y>=48.9 && y<=60.1);
-    document.querySelector('.pipeOptions').hidden=!ab;
+    const ab=alberta(V.model.g.frame);
+    document.querySelector('.pipeOptions').hidden=!(ab || sitePipes);
     if(ab && !pipelineFiltersLoaded) { pipelineFiltersLoaded=true; addPipelines(); }
   }
   if (!is3d) { V.stopCity(); closePanels(); }

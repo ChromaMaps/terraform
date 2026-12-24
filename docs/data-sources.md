@@ -93,7 +93,7 @@ References:
 |---|---|---|
 | Lidar terrain | Mapterhorn (tiles.mapterhorn.com, Terrarium WebP, 512 px) | National lidar where Mapterhorn has it (mostly Europe; NRCan HRDEM in Canada), finest zoom probed per site, up to z17 |
 | 30 m terrain | Copernicus GLO-30 via Mapterhorn zoom 12 | Global; a surface model (includes trees and buildings), so 30 m comparisons outside Canada are not bare ground |
-| Pipelines | AER pipelines (GeoDesk PMTiles), `data/pipelines.pmtiles` | Alberta only; federally regulated lines not included |
+| Pipelines | AER pipelines (GeoDesk PMTiles), `data/pipelines.pmtiles` | Alberta only; federally regulated lines not included. Other provinces: [Canadian pipelines and watercourses](canada-lines.md) |
 
 ## Realistic view and supplementary geometry
 
