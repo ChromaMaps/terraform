@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Service check</title><pre id="o" style="white-space:pre-wrap;font:12px monospace">running</pre>
+<script type="module">
+const o=document.getElementById('o'),out=[];
+const get=async u=>{const t=performance.now();try{const r=await fetch(u,{signal:AbortSignal.timeout(25000)});const x=await r.text();return{ok:r.ok,ms:Math.round(performance.now()-t),kB:Math.round(x.length/1024),j:(()=>{try{return JSON.parse(x)}catch{return null}})(),x:x.slice(0,120)}}catch(e){return{err:String(e).slice(0,90),ms:Math.round(performance.now()-t)}}};
+const L={
+ sk_hydro:'https://gis.saskatchewan.ca/arcgis/rest/services/Hydrography/MapServer',
+ qc_hr:'https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire/GRHQ_HR_REST/MapServer',
+ qc:'https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire/GRHQ_WMS/MapServer',
+ canvec:'https://egisp.dfo-mpo.gc.ca/arcgis/rest/services/Basemaps/Canvec_En/MapServer'};
+const Q=(u,b,x='')=>`${u}/query?where=1%3D1&geometry=${b}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=*&returnGeometry=true&geometryPrecision=6&f=geojson${x}`;
+const D={
+ sk_pipe:['https://gis.saskatchewan.ca/egis/rest/services/Economy/Pipelines_and_Flowlines/MapServer/0','-103.02,49.10,-102.99,49.13'],
+ sk_flow:['https://gis.saskatchewan.ca/egis/rest/services/Economy/Pipelines_and_Flowlines/MapServer/1','-103.02,49.10,-102.99,49.13'],
+ on_course:['https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open01/MapServer/26','-79.42,43.67,-79.39,43.69'],
+ on_body:['https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open01/MapServer/25','-78.95,44.55,-78.92,44.58'],
+ on_wet:['https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open01/MapServer/15','-78.95,44.55,-78.92,44.58'],
+ chn_line:['https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer/5','-66.68,45.94,-66.65,45.96'],
+ chn_body:['https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer/12','-66.68,45.94,-66.65,45.96'],
+ qc_hr0:['https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire/GRHQ_HR_REST/MapServer/0','-71.22,48.44,-71.18,48.47'],
+ qc_hr1:['https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire/GRHQ_HR_REST/MapServer/1','-71.22,48.44,-71.18,48.47'],
+ canvec4:['https://egisp.dfo-mpo.gc.ca/arcgis/rest/services/Basemaps/Canvec_En/MapServer/4','-97.2,49.80,-97.15,49.83'],
+ canvec7:['https://egisp.dfo-mpo.gc.ca/arcgis/rest/services/Basemaps/Canvec_En/MapServer/7','-97.2,49.80,-97.15,49.83']};
+await Promise.all([...Object.entries(L).map(async([k,u])=>{const r=await get(u+'?f=json');out.push('LAYERS '+k+' '+(r.err||'')+' '+r.ms+'ms '+(r.j?.layers||[]).map(l=>`${l.id}:${l.name}:${(l.geometryType||'grp').replace('esriGeometry','')}:${l.minScale}/${l.maxScale}`).join(' | ')+' max'+r.j?.maxRecordCount+' '+(r.j?.copyrightText||'').slice(0,120)+(r.j?.layers?'':r.x))}),
+ ...Object.entries(D).map(async([k,[u,b]])=>{const r=await get(Q(u,b));const f=r.j?.features||[];const p=f[0]?.properties;out.push('DATA '+k+' '+(r.err||'')+' '+r.ms+'ms '+r.kB+'kB n='+f.length+' '+(f[0]?.geometry?.type||r.x)+' '+JSON.stringify(p||null).slice(0,650))})]);
+o.textContent='DONE\n'+out.sort().join('\n\n');
+</script>
