@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Lines check</title><pre id="o" style="white-space:pre-wrap;font:12px monospace">running</pre><div id="m" style="display:flex;flex-wrap:wrap;gap:8px"></div>
 <script type="module">
 import * as TC from '../terrain-core.js?v=5.12.0'; import {linesAndWater} from '../context-core.js?v=5.12.0';
-const S={estevan:[49.115,-103.01,3000],regina:[50.50,-104.55,3000],gretna:[49.02,-97.56,3000],hardisty:[52.69,-111.29,3000],kamloops:[50.66,-120.41,3000],normanwells:[65.27,-126.78,3000],toronto:[43.68,-79.42,2000],mitchell:[44.565,-78.935,2500],saguenay:[48.45,-71.20,2500],sept_iles:[50.25,-66.40,3000],fredericton:[45.95,-66.66,2000],edmonton:[53.524,-113.54,2000],fsj:[56.25,-120.85,2000]};
+const S={regina2:[50.455,-104.545,4000],kerrobert:[51.92,-109.13,5000],sherwood:[53.55,-113.33,4000],hardisty2:[52.70,-111.28,5000],empress:[50.95,-110.03,5000],kingsgate:[49.02,-116.18,4000],dawn:[42.70,-82.13,3000],montreal:[45.63,-73.51,3000],mitchell:[44.565,-78.935,2500]};
 const o=document.getElementById('o'),out=[],COL={1:'#bbb',2:'#1f78d1',3:'#7ab8ee',4:'#888',5:'#c9b',6:'#d9480f'};
 for(const [k,[lat,lon,size]] of Object.entries(S)){try{
  const f=TC.makeFrame({lat,lon,width:size,height:size,shape:'rect'}),n=size/4,g={frame:f,nx:n,ny:n,cell:4,zone:f.zone,x0:f.xmin,y0:f.ymax},t=performance.now(),L=await linesAndWater(g),s=L.stats;
