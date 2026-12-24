@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>North check</title>
+<style>body{margin:8px;font:14px/1.4 system-ui;background:#fff;color:#111}pre{white-space:pre-wrap;margin:6px 0}canvas{display:block}</style>
+<pre id="o">running</pre><canvas id="c" width="1184" height="588"></canvas>
+<script type="importmap">{"imports":{}}</script>
+<script type="module">
+import * as TC from '../terrain-core.js?v=5.10.1';
+const [lat,lon,size]=location.hash.slice(1).split(',').map(Number),o=document.getElementById('o');
+try{
+ const f=TC.makeFrame({lat,lon,width:size,height:size,shape:'rect'}),t=performance.now();
+ const cov=await TC.checkCoverage(f,{warm:false}),tc=Math.round(performance.now()-t);
+ const g=await TC.buildGrid(f,{maxCells:1024,coverage:cov}),z30=await TC.buildZ30(g),z=g.z,{nx,ny}=g;
+ const d=[];if(z30)for(let i=0;i<z.length;i+=37)if(z[i]===z[i]&&z30[i]===z30[i])d.push(z[i]-z30[i]);d.sort((a,b)=>a-b);
+ const q=p=>d.length?+d[Math.floor(p*(d.length-1))].toFixed(2):null;
+ o.textContent='DONE '+JSON.stringify({cov,tc,source:g.source,via:g.via,cell:g.cell,nx,lidar:+g.lidarShare.toFixed(2),sat:+(g.satShare||0).toFixed(2),nan:z.reduce((n,v)=>n+(v!==v),0),z:[+g.zmin.toFixed(1),+g.zmax.toFixed(1)],minus30m:[q(.05),q(.5),q(.95)],projects:g.projects.length,ms:Math.round(g.ms)});
+ const W=588,x=document.getElementById('c').getContext('2d');
+ const draw=(a,ox)=>{const im=x.createImageData(W,W);for(let j=0;j<W;j++)for(let i=0;i<W;i++){const u=Math.min(nx-2,Math.max(1,Math.floor(i/W*nx))),v=Math.min(ny-2,Math.max(1,Math.floor(j/W*ny))),k=v*nx+u,sx=-(a[k+1]-a[k-1])/(2*g.cell)*1.6,sy=(a[k+nx]-a[k-nx])/(2*g.cell)*1.6,n=Math.hypot(sx,sy,1);
+  let s=(sx*-.5+sy*.5+.707)/n;s=Math.max(0,Math.min(1,s));const p=(j*W+i)*4;im.data[p]=im.data[p+1]=im.data[p+2]=Math.round(40+205*s);im.data[p+3]=255}x.putImageData(im,ox,0)};
+ if(z30)draw(z30,0);draw(z,W+8);
+}catch(e){o.textContent='FAILED '+(e.stack||e)}
+</script>
