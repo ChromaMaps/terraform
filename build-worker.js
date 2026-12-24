@@ -267,7 +267,17 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       else {
         CC ??= await import('./context-core.js?v=5.13.0');
         const linesP=linesEarly ?? lap('roads',(linesReady?.then(lines=>lines || CC.linesAndWater(g)) ?? CC.linesAndWater(g)).catch(err => ({ error: err.message })));
-        const buildingsP=lap('buildings',CC.buildings(g, { dsm, surfaceCell: cell, fit, extra, sources }).catch(err => ({ error: err.message })));
+        const buildingsP=lap('buildings',(async()=>{
+          // NRCan's extra outlines can take a few seconds more: show the fitted buildings first, then add them.
+          if(sources) {
+            const late=(await sources).at(-1);
+            if(late?.late && !late.ready) {
+              const first=await CC.buildings(g,{dsm,surfaceCell:cell,fit,extra,sources,early:true});
+              if(last===g && first.base.length && !late.ready) send({id,partial:{buildings:first,provisional:true}});
+            }
+          }
+          return CC.buildings(g, { dsm, surfaceCell: cell, fit, extra, sources });
+        })().catch(err => ({ error: err.message })));
         // Buildings go ahead too, so they show without waiting for towers, power lines and rides (Overpass is slow).
         buildingsP.then(buildings=>{ if(buildings?.pts && last===g) send({id,partial:{buildings,dsm,surfaceCell:cell,ms:Math.round(performance.now()-t0)}}); });
         const [lines, buildings, structs] = await Promise.all([

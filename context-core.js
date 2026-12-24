@@ -406,6 +406,7 @@ async function alternateBuildings(z,x,y) {
 // Footprints and municipal models depend on the extent only. Start the
 // downloads while elevation is pending, then place them on the final grid.
 const lonLatBox = g => { const c = gridCorners(g), x = c.map(p => p[0]), y = c.map(p => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+const lateBuildings = g => { const l = { ready:false }; l.late = canadaBuildings(lonLatBox(g)).finally(() => { l.ready = true; }); return l; };
 export async function buildingSources(g) {
   const loc=localizer(g);
   return Promise.all([
@@ -415,7 +416,7 @@ export async function buildingSources(g) {
       return { vt, osm, alternate, z, x, y };
     })),
     cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc), newYork(g,gridCorners(g)),
-    { late:canadaBuildings(lonLatBox(g)) }                               // wrapped, so the first outlines do not wait for it
+    lateBuildings(g)                                                    // wrapped, so the first outlines do not wait for it
   ]);
 }
 
