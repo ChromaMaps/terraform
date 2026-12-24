@@ -406,7 +406,8 @@ async function alternateBuildings(z,x,y) {
 // Footprints and municipal models depend on the extent only. Start the
 // downloads while elevation is pending, then place them on the final grid.
 const lonLatBox = g => { const c = gridCorners(g), x = c.map(p => p[0]), y = c.map(p => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
-const lateBuildings = g => { const l = { ready:false }; l.late = canadaBuildings(lonLatBox(g)).finally(() => { l.ready = true; }); return l; };
+// Optional sources that can be slow, wrapped so that the first buildings do not wait for them.
+const late = (name, p) => { const l = { name, ready:false }; l.late = p.finally(() => { l.ready = true; }); return l; };
 export async function buildingSources(g) {
   const loc=localizer(g);
   return Promise.all([
@@ -415,15 +416,17 @@ export async function buildingSources(g) {
       const alternate=!osm?.layers.building && !vt?.layers.building ? await alternateBuildings(z,x,y) : null;
       return { vt, osm, alternate, z, x, y };
     })),
-    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc), newYork(g,gridCorners(g)),
-    lateBuildings(g)                                                    // wrapped, so the first outlines do not wait for it
+    late('city data', cityRoofs(gridCorners(area(g)), loc)), plateauBuildings(g), municipalMeshes(g), late('city data', edmontonInventory(gridCorners(g),loc)), newYork(g,gridCorners(g)),
+    late('NRCan outlines', canadaBuildings(lonLatBox(g)))
   ]);
 }
 
 export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null, sources = null, early = false } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const [tiles, city, plateau, alberta, inventory, nyc, lidarMadeP] = await (sources || buildingSources(g));
-  const nrcan = early ? [] : await lidarMadeP?.late ?? [];
+  const [tiles, cityP, plateau, alberta, inventoryP, nyc, nrcanP] = await (sources || buildingSources(g));
+  // Early: only what has arrived. NRCan's outlines also need the lidar surface, which weeds out the wrong ones.
+  const take = (l, none, usable = true) => early && !(l.ready && usable) ? none : l.late;
+  const [city, inventory, nrcan] = await Promise.all([take(cityP, { roofs:new Footprints(), features:[] }), take(inventoryP, {}), take(nrcanP, [], !!dsm)]);
   await loadPacks(g.frame);
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];

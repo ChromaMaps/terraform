@@ -407,7 +407,7 @@ export function createViewer() {
           if (M.ctx?.provisional) disposeBuildings();
           M.ctx = { lines: M.lines0, buildings: part.buildings, structs: { list: [], power: [], tracks: { ways: [], rides: [] } }, early: true, provisional: true };
           M.hideB = null; makeBuildings(); applyLook();
-          stepLoad('buildings', 'run', part.fitted ? 'adding NRCan outlines' : 'outlines shown, reading lidar heights');
+          stepLoad('buildings', 'run', part.fitted ? `adding ${part.fitted}` : 'outlines shown, reading lidar heights');
           return;
         }
         if (part.buildings?.pts && packsIn) {

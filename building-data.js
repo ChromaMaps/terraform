@@ -65,7 +65,7 @@ export async function cityRoofs(corners, loc) {
   if (east < -113.75 || west > -113.24 || north < 53.33 || south > 53.73) return { roofs, features };
   const params = new URLSearchParams({ $where: `within_box(the_geom,${north},${west},${south},${east})`, $limit: 10000 });
   try {
-    const res = await fetch('https://data.edmonton.ca/resource/jpxi-a9a5.geojson?' + params, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch('https://data.edmonton.ca/resource/jpxi-a9a5.geojson?' + params, { signal: AbortSignal.timeout(9000) });
     if (!res.ok) return { roofs, features };
     for (const f of (await res.json()).features) {
       const height = +f.properties.building_height;

@@ -268,12 +268,13 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         CC ??= await import('./context-core.js?v=5.13.1');
         const linesP=linesEarly ?? lap('roads',(linesReady?.then(lines=>lines || CC.linesAndWater(g)) ?? CC.linesAndWater(g)).catch(err => ({ error: err.message })));
         const buildingsP=lap('buildings',(async()=>{
-          // NRCan's extra outlines can take a few seconds more: show the fitted buildings first, then add them.
+          // NRCan's extra outlines and Edmonton's city data can take a few seconds more: show the fitted buildings first, then add them.
           if(sources) {
-            const late=(await sources).at(-1);
-            if(late?.late && !late.ready) {
+            const waiting=(await sources).filter(s=>s?.late), slow=()=>waiting.filter(s=>!s.ready).map(s=>s.name);
+            if(slow().length) {
               const first=await CC.buildings(g,{dsm,surfaceCell:cell,fit,extra,sources,early:true});
-              if(last===g && first.base.length && !late.ready) send({id,partial:{buildings:first,provisional:true,fitted:true}});
+              const names=[...new Set(slow())];
+              if(last===g && first.base.length && names.length) send({id,partial:{buildings:first,provisional:true,fitted:names.join(' and ')}});
             }
           }
           return CC.buildings(g, { dsm, surfaceCell: cell, fit, extra, sources });

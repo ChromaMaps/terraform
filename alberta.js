@@ -24,8 +24,8 @@ export function cityBlocks(g) {
   return blocks.filter(([zone,x,y])=>zone===g.zone && intersects(g,x*512,(y+1)*512,512,512));
 }
 const file=name=>new URL('./data/ab/'+name+'?v=5.13.1',import.meta.url);
-async function request(url) {
-  const res=await fetch(url,{signal:AbortSignal.timeout(4500)});
+async function request(url,wait=4500) {
+  const res=await fetch(url,{signal:AbortSignal.timeout(wait)});
   if(!res.ok) throw Error('City data unavailable');
   return res;
 }
@@ -93,7 +93,7 @@ export async function edmontonInventory(corners,loc) {
   async function rows(id,fields,where,order) {
     const query=new URLSearchParams({$select:'latitude,longitude,'+fields,$where:where,$limit:6000,$order:order});
     try {
-      const data=await (await request('https://data.edmonton.ca/resource/'+id+'.json?'+query)).json();
+      const data=await (await request('https://data.edmonton.ca/resource/'+id+'.json?'+query,9000)).json();   // nothing waits for these: buildings show first
       return data.filter(d=>Number.isFinite(+d.longitude)&&Number.isFinite(+d.latitude))
         .map(d=>[...loc(+d.longitude,+d.latitude),d]);
     } catch {incomplete=true;return [];}
