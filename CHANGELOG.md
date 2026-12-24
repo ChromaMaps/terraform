@@ -5,8 +5,8 @@
 - Large sites finish sooner: Kelowna at 4 km went from about 12.4 to 8.5 seconds in side-by-side tests. The map projection was being set up again for every corner of every building.
 - Alberta sites no longer download 17 MB to fill the two pipeline filters. The lists now come from the small `data/pipelines.json`, and the page uses much less memory.
 - Some sites in British Columbia could take minutes when NRCan's lidar had gaps. Mapterhorn's copy of the terrain now fills those gaps first. LidarBC is still read for anything left.
-- Edmonton buildings show before the city's trees, addresses and roof heights arrive. If the city's server leaves a request hanging, the tool asks again, so more sites get their city trees and are saved.
-- Realistic and Contours open with a shorter freeze. Both are prepared once the model is ready.
+- Edmonton buildings show before the city's trees, addresses and roof heights arrive. If the city's server leaves a request hanging, the tool asks once more. When both hang, that model still goes without the city trees and is not saved.
+- Realistic and Contours open with a much shorter freeze, because both are prepared once the model is ready. Switching looks again no longer freezes.
 
 ## v5.13.1 — Viewer fixes
 

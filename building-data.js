@@ -61,7 +61,7 @@ function overlap(a,b) {
 // Edmonton's open data server sometimes leaves one request hanging while others answer in about a second. Ask a second
 // time after `again` ms and take whichever answers first. The repeat skips the browser cache, which would make it queue
 // behind the stuck one. A refused request is not repeated.
-export async function cityFetch(url, { again = 2500, wait = 9000 } = {}) {
+export async function cityFetch(url, { again = 2000, wait = 5000 } = {}) {
   const stop = new AbortController(), signal = AbortSignal.any([stop.signal, AbortSignal.timeout(wait)]);
   const ask = async init => { const res = await fetch(url, { signal, ...init }); if (!res.ok) throw Error('City data unavailable'); return res.json(); };
   let timer;
