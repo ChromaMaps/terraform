@@ -553,7 +553,7 @@ export function createViewer() {
     $('info3d').innerHTML += `<br><span class="loadTimes">Load times · ${text}</span>`;
     // Roads and water by source, from when their download started (often during the terrain build).
     const SRC = { roads: 'OpenStreetMap', abHydro: 'Alberta hydrography', bcHydro: 'BC hydrography', cutlines: 'cutlines', pipelines: 'pipelines', bcPipelines: 'BC pipelines', caWater: 'provincial water', skPipelines: 'Saskatchewan pipelines', osmPipelines: 'mapped mainlines' };
-    const src = Object.entries(t.sources || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SRC[k] || k} ${s(v)}`).join(' · ');
+    const src = Object.entries(t.sources || {}).filter(e => e[1] > 50).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SRC[k] || k} ${s(v)}`).join(' · ');
     if (src) $('info3d').innerHTML += `<br><span class="loadTimes">Roads & water sources · ${src}</span>`;
     console.info('Terraform load times (ms)', t);
   }
@@ -899,6 +899,11 @@ export function createViewer() {
     if (!M?.ctx || M.ctx.provisional || regional(M.g.frame) || M.trees || M.treesLoading) return;   // early buildings are enough to place trees
     M.treesLoading = true;
     const model = M, revision=M.revision;
+    // Satellite surfaces hold the treetops already, and guessing trees from imagery covers bare tundra with a false forest.
+    if (M.g.satShare > 0.5) {
+      installTrees([]); M.treesLoading = false; stepLoad('trees', 'done', 'part of the satellite surface'); reportTimes();
+      $('info3d').innerHTML += '<br>Trees are not drawn: the satellite surface already includes them'; dirty = true; warmRealistic(model); return;
+    }
     await loadImagery().catch(() => {});
     if (M !== model || revision!==M.revision) return;
     status('Placing trees…'); stepLoad('trees', 'run'); const treeT0 = performance.now();
@@ -966,7 +971,7 @@ export function createViewer() {
     dirty = true;
   });
   function makePipes() {
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(line => !line.includes('pipelines (click')).join('<br>');
+    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(line => !/pipelines? \(click/.test(line)).join('<br>');
     $('xrayBtn').classList.toggle('hidden',!M.rails?.some(o=>o.material===tunnelMat));
     if (xray) setXray(false);
     disposePipes();
@@ -1001,7 +1006,7 @@ export function createViewer() {
     M.pipes = { line, xz: new Float32Array(xz), col: new Float32Array(col), segKey, groups, cross, crossMesh };
     things.add(line);
     const nr = cross.filter(x => x.kind === 'road').length, ns = cross.length - nr;
-    if (groups.size) $('info3d').innerHTML += `<br>${fmt(groups.size)} pipelines (click one for details)${cross.length ? `; crossings: ${nr} road, ${ns} stream` : ''}`;
+    if (groups.size) $('info3d').innerHTML += `<br>${fmt(groups.size)} ${groups.size === 1 ? 'pipeline (click it' : 'pipelines (click one'} for details)${cross.length ? `; crossings: ${nr} road, ${ns} stream` : ''}`;
     $('xrayBtn').classList.remove('hidden');
     placeThings();
   }
