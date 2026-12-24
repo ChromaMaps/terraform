@@ -13,5 +13,55 @@
   }
  ],
  "source": "Alberta Energy Regulator, Enhanced Pipeline dataset, via GeoDesk",
- "built": "2026-11"
+ "built": "2026-11",
+ "filters": {
+  "st": [
+   "Abandoned",
+   "Discontinued",
+   "Operating",
+   "Permitted",
+   "Removed"
+  ],
+  "sub": [
+   "Air",
+   "Butane",
+   "CO2 dense phase",
+   "CO2 gaseous phase",
+   "CO2 liquid phase",
+   "Condensate",
+   "Crude Oil",
+   "Diesel Fuel",
+   "Ethane",
+   "Ethylene",
+   "Fresh Water",
+   "Fuel Gas",
+   "Glycol",
+   "H2 >95%",
+   "H2 blend >20% <=95%",
+   "HV Other",
+   "HVP Products",
+   "Hydrocarbon Diluents",
+   "Kerosene",
+   "LV Other",
+   "LVP Products",
+   "Liquid Ethane",
+   "MG Carbon Dioxide",
+   "MG Other",
+   "ML Carbon Dioxide",
+   "ML Other",
+   "Methanol",
+   "Misc Gases",
+   "Misc Liquids",
+   "Natural Gas",
+   "Nitrogen",
+   "Oil-Well Effluent",
+   "Pentanes",
+   "Polymer",
+   "Propane",
+   "Salt Water",
+   "Solvents",
+   "Sour Natural Gas",
+   "Steam"
+  ]
+ }
 }

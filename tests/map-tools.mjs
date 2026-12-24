@@ -1,4 +1,7 @@
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {openSync,readSync,closeSync,readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { pipes, matchesPipe, pipeFilter, crossingsOf } from '../map-tools.js';
 
 const lines = {
@@ -32,3 +35,12 @@ assert.equal(groundFeature(scene,0,20,{rails:true,tunnels:false}),undefined);
 assert.match(groundFeature(scene,0,20,{rails:true,tunnels:true})[0],/tunnel/);
 assert.equal(groundFeature(scene,1,40,{water:true})[0],'Lake');
 assert.equal(groundFeature(scene,10,40,{water:true}),undefined);
+
+test('the pipeline filter lists match the archive they were copied from',()=>{
+  const at=name=>new URL('../data/'+name,import.meta.url),file=openSync(at('pipelines.pmtiles.part0'));
+  const read=(start,length)=>{ const b=Buffer.alloc(length); readSync(file,b,0,length,start); return b; };
+  const head=read(0,127),meta=JSON.parse(gunzipSync(read(Number(head.readBigUInt64LE(24)),Number(head.readBigUInt64LE(32)))));
+  closeSync(file);
+  const {attributes}=meta.tilestats.layers[0],{filters}=JSON.parse(readFileSync(at('pipelines.json')));
+  for(const k of ['st','sub']) assert.deepEqual(filters[k],attributes.find(a=>a.attribute===k).values);
+});

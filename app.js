@@ -1,11 +1,9 @@
 import {regional,regionPlan} from './regional.js?v=5.13.1';
 import * as TC from './terrain-core.js?v=5.13.1';   // bump ?v= on every module change (Pages caches for 10 min)
 import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.13.1';
-import { bindPipes, offerPipes } from './map-tools.js?v=5.13.1';
+import { offerPipes } from './map-tools.js?v=5.13.1';
 import { createViewer } from './viewer3d.js?v=5.13.1';
 import { buildShareUrl, decodeViewState } from './share-view.js?v=5.13.1';
-import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.13.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -112,14 +110,14 @@ onStyle(() => {
   scheduleCoverage(0);
 });
 
-let pipelineFiltersLoaded = false, aerMeta = null, sitePipes = false;
+let pipelineFiltersLoaded = false, aerFilters = null, sitePipes = false;
 const alberta = f => !regional(f) && TC.frameRing(f, 1).some(([x, y]) => x >= -120.1 && x <= -109.9 && y >= 48.9 && y <= 60.1);
 // Outside Alberta the filters list what this site's pipelines have.
 addEventListener('pipesready', ({ detail }) => {
   const ab = alberta(V.model.g.frame), panel = document.querySelector('.pipeOptions');
   sitePipes = detail.length > 0;
   panel.hidden = !(ab || sitePipes);
-  if (ab) { if (aerMeta) bindPipes(aerMeta); if (aerMeta) $('pipeNote').textContent = detail.some(p => p.src) ? 'Alberta · AER, with others nearby' : 'Alberta · AER'; return; }
+  if (ab) { if (aerFilters) offerPipes(aerFilters); if (aerFilters) $('pipeNote').textContent = detail.some(p => p.src) ? 'Alberta · AER, with others nearby' : 'Alberta · AER'; return; }
   if (!sitePipes) return;
   const has = k => [...new Set(detail.map(p => p[k]).filter(Boolean))].sort(), src = has('src');
   offerPipes({ st: has('st'), sub: has('sub') });
@@ -127,9 +125,10 @@ addEventListener('pipesready', ({ detail }) => {
 });
 async function addPipelines() {
   try {
-    const src = await ChunkedSource.open(new URL('./data/pipelines.json', location.href).href);
-    const p = new PMTiles(src), meta = await p.getMetadata();
-    aerMeta = meta; bindPipes(meta);
+    // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
+    const res = await fetch('./data/pipelines.json?v=5.13.1', { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw Error('No pipelines manifest');
+    aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
   } catch (error) {
     pipelineFiltersLoaded=false;

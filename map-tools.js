@@ -7,10 +7,6 @@ export function pipeFilter() {
   return filter;
 }
 
-export function bindPipes(meta) {
-  const attrs = meta.tilestats?.layers?.[0]?.attributes || [];
-  offerPipes(Object.fromEntries(['st', 'sub'].map(k => [k, attrs.find(a => a.attribute === k)?.values || []])));
-}
 // Fill the filter lists with these statuses and substances. A choice the new site does not have goes back to All.
 export function offerPipes(lists) {
   const panels = document.querySelectorAll('.pipeOptions');
