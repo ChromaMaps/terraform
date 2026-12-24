@@ -15,7 +15,7 @@ const GRHQ = 'https://servicescarto.mrnf.gouv.qc.ca/pes/rest/services/Territoire
 const CHN = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/chn_en/MapServer';
 
 // One ArcGIS layer over a box, as GeoJSON features. null if the service did not answer, so callers can tell that from "none here".
-async function layer(url, box, fields, { size = 1000, pages = 5, timeout = 12000 } = {}) {
+async function layer(url, box, fields, { size = 1000, pages = 5, timeout = 7000 } = {}) {
   const out = [];
   for (let page = 0; page < pages; page++) {
     const q = new URLSearchParams({ where: '1=1', geometry: box.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
