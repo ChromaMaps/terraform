@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Lines check</title><pre id="o" style="white-space:pre-wrap;font:12px monospace">running</pre><div id="m" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<script type="module">
+import * as TC from '../terrain-core.js?v=5.12.0'; import {linesAndWater} from '../context-core.js?v=5.12.0';
+const S={estevan:[49.115,-103.01,3000],regina:[50.50,-104.55,3000],gretna:[49.02,-97.56,3000],hardisty:[52.69,-111.29,3000],kamloops:[50.66,-120.41,3000],normanwells:[65.27,-126.78,3000],toronto:[43.68,-79.42,2000],mitchell:[44.565,-78.935,2500],saguenay:[48.45,-71.20,2500],sept_iles:[50.25,-66.40,3000],fredericton:[45.95,-66.66,2000],edmonton:[53.524,-113.54,2000],fsj:[56.25,-120.85,2000]};
+const o=document.getElementById('o'),out=[],COL={1:'#bbb',2:'#1f78d1',3:'#7ab8ee',4:'#888',5:'#c9b',6:'#d9480f'};
+for(const [k,[lat,lon,size]] of Object.entries(S)){try{
+ const f=TC.makeFrame({lat,lon,width:size,height:size,shape:'rect'}),n=size/4,g={frame:f,nx:n,ny:n,cell:4,zone:f.zone,x0:f.xmin,y0:f.ymax},t=performance.now(),L=await linesAndWater(g),s=L.stats;
+ const pr=L.lprops.filter((p,i)=>L.lk[i]===6&&p);const cnt={};pr.forEach(p=>{const q=(p.src||'AER')+'|'+(p.src==='OSM'?(p.name||'')+'/'+p.co:'')+'|'+p.sub;cnt[q]=(cnt[q]||0)+1});
+ const kinds={};[...L.lk].forEach(v=>kinds[v]=(kinds[v]||0)+1);const pk={};[...L.pk].forEach(v=>{if(v<20)pk[v]=(pk[v]||0)+1});
+ out.push(k+' '+Math.round(performance.now()-t)+'ms lines'+JSON.stringify(kinds)+' polys'+JSON.stringify(pk)+' sk='+s.skPipelines+' osm='+s.osmPipelines+' bc='+s.bcPipelines+' pipes='+s.pipelines+' water='+s.waterFrom+' '+JSON.stringify(s.timing)+' '+JSON.stringify(cnt).slice(0,500));
+ const c=document.createElement('canvas');c.width=c.height=280;const x=c.getContext('2d'),q=280/size;x.fillStyle='#fff';x.fillRect(0,0,280,280);x.translate(140,140);
+ for(let r=0;r<L.rpoly.length;r++){const kd=L.pk[L.rpoly[r]];if(kd!==10&&kd!==11)continue;x.beginPath();for(let i=L.rs[r];i<L.rs[r+1];i++)x.lineTo(L.pp[2*i]*q,L.pp[2*i+1]*q);x.closePath();x.fillStyle=kd===10?'#cfe5fa':'#d7ecd2';x.fill()}
+ for(const kd of [1,4,5,3,2,6])for(let i=0;i<L.lk.length;i++)if(L.lk[i]===kd){x.beginPath();for(let j=L.ls[i];j<L.ls[i+1];j++)x.lineTo(L.lp[2*j]*q,L.lp[2*j+1]*q);x.strokeStyle=COL[kd]||'#000';x.lineWidth=kd===6?1.8:kd===1?.6:1;x.stroke()}
+ const d=document.createElement('div');d.append(c,k);d.style='font:12px sans-serif;width:280px';document.getElementById('m').append(d);
+}catch(e){out.push(k+' FAILED '+(e.stack||e).slice(0,300))}o.textContent=out.join('\n')}
+o.textContent='DONE\n'+out.join('\n');
+</script>
