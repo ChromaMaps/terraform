@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.10.1';
-import * as TC from './terrain-core.js?v=5.10.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.10.1';
-import { bindPipes } from './map-tools.js?v=5.10.1';
-import { createViewer } from './viewer3d.js?v=5.10.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.10.1';
+import {regional,regionPlan} from './regional.js?v=5.11.0';
+import * as TC from './terrain-core.js?v=5.11.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.11.0';
+import { bindPipes } from './map-tools.js?v=5.11.0';
+import { createViewer } from './viewer3d.js?v=5.11.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.11.0';
 import { PMTiles } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
-import { ChunkedSource } from './chunked-source.js?v=5.10.1';
+import { ChunkedSource } from './chunked-source.js?v=5.11.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -54,7 +54,7 @@ const map = new maplibregl.Map({
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada), LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -225,6 +225,7 @@ async function runCoverage() {
       else setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
     }
     else if (c.level === '30m') setBadge('', `30 m only${dsmTag}`, c.dsm ? `No lidar terrain in this frame${dsmSub}.` : 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
+    else if (c.level === 'sat') setBadge('l2', 'Satellite 2 m', `No lidar here. NRCan surface from satellite images (ArcticDEM, 2017–2021): treetops and roofs are part of the ground.${c.satShare < 0.98 ? ` Covers about ${Math.round(c.satShare * 100)}% of the site, the rest will use 30 m.` : ''}`);
     else if (c.level === 'mt') setBadge(c.res <= 1.2 ? 'l1' : 'l2', `Lidar about ${fmt(c.res, 1)} m${dsmTag}`, `National lidar through Mapterhorn${dsmSub}`);
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
     else if (c.level === 'bc') setBadge(pct >= 98 ? 'l1' : 'part', `Lidar ${fmt(c.res || 1)} m${pct < 98 ? ` · about ${pct}% of site` : ''}${dsmTag}`, `LidarBC (Province of British Columbia)${c.newest ? ` · ${c.newest}` : ''}${pct < 98 ? '. The rest will use 30 m MRDEM.' : ''}`);
@@ -423,7 +424,7 @@ function gridEstimate() {
     return;
   }
   const c = lastCov?.key === frameKey(frame) ? lastCov.c : null;
-  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : c.level === 'bc' ? Math.max(1, Math.round(c.res || 1)) : 1;   // 'us': 1 m
+  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' || c.level === 'sat' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : c.level === 'bc' ? Math.max(1, Math.round(c.res || 1)) : 1;   // 'us': 1 m
   let cell = native; while (Math.max(frame.width, frame.height) / cell > maxCellsFor() * 1.02) cell *= 2;
   const nx = Math.round(frame.width / cell), ny = Math.round(frame.height / cell);
   $('gridEst').textContent = native === 30 ? '30 m data' : `${fmt(nx)} × ${fmt(ny)} at ${cell} m`;
@@ -509,21 +510,21 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     });
     window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z);
-    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + 30 m` : g.source;
+    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : '30 m'}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + 30 m` : g.source;
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
     $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
-    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : 'none (30 m only)');
+    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : g.satShare > 0 ? 'satellite images 2017–2021, not lidar' : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
     V.diagnostics.record('terrain');
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     setupCompare(g, f); setupHigh(g, maxCells);
-    $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in lidar` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
+    $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in ${g.lidarShare > 0 ? 'lidar' : 'the surface'}` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode('3d');
     if (pendingView) { V.applyViewState(pendingView); pendingView = null; }
@@ -543,7 +544,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
 // ---------- High detail from the 3D view: shown when the model was built coarser than its lidar allows ----------
 const HIGH_CELLS = () => 2048 / (innerWidth <= 760 ? 1.6 : 1);
 function setupHigh(g, used) {
-  const native = g.bcTiles?.length ? 1 : g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : 0;
+  const native = g.bcTiles?.length ? 1 : g.tiles?.length ? (/HRDEM 1/.test(g.source) ? 1 : 2) : g.usTiles?.length ? 1 : /GSI Japan DEM1A/.test(g.source) ? 1 : /GSI Japan DEM5A/.test(g.source) ? 5 : /Mapterhorn/.test(g.source) ? +(g.source.match(/(\d+) m/) || [])[1] || 0 : g.source === TC.SAT_SOURCE ? 2 : 0;
   let cell = native; if (native) while (Math.max(g.frame.width, g.frame.height) / cell > HIGH_CELLS() * 1.02) cell *= 2;
   if (regional(g.frame)) cell=regionPlan(g.frame,HIGH_CELLS()).cell;
   const can = (regional(g.frame) || native) && used < HIGH_CELLS() && cell < g.cell;
