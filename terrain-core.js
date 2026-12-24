@@ -31,8 +31,12 @@ export const zoneCode = (lon, lat) => { const z = utmZone(lon); return lat < 0 ?
 const inNorthAmerica = (lon, lat) => lat > 14 && lon < -50 && lon > -172;
 export const zoneLabel = code => `${Math.abs(code) % 100}${code < 0 ? 'S' : 'N'}`;
 const utmDef = code => `+proj=utm +zone=${Math.abs(code) % 100}${code < 0 ? ' +south' : ''} +datum=${code > 0 && code < 100 ? 'NAD83' : 'WGS84'} +units=m +no_defs`;
-export const toUTM = (zone, lon, lat) => proj4('EPSG:4326', utmDef(zone), [lon, lat]);
-export const fromUTM = (zone, e, n) => proj4(utmDef(zone), 'EPSG:4326', [e, n]);
+// One converter a zone: proj4 reads the definition text again on every call that passes it, which costs far more than
+// the projection itself (every corner of every building goes through here).
+const converters = new Map();
+const converter = zone => { let c = converters.get(zone); if (!c) converters.set(zone, c = proj4('EPSG:4326', utmDef(zone))); return c; };
+export const toUTM = (zone, lon, lat) => converter(zone).forward([lon, lat]);
+export const fromUTM = (zone, e, n) => converter(zone).inverse([e, n]);
 
 // ---------- frame ----------
 // A frame is a north-up rectangle or circle in the UTM zone of its centre. All sizes in metres.
