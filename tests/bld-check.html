@@ -1,9 +1,15 @@
-<!doctype html><meta charset="utf-8"><title>Buildings check</title><pre id="o" style="white-space:pre-wrap;font:12px monospace">running</pre>
+<!doctype html><meta charset="utf-8"><title>Buildings check</title><style>body{margin:0;background:#fff;font:11px monospace}.r{position:relative;height:400px;width:1000px}.r img,.r canvas{position:absolute;top:0;width:400px;height:400px}.r canvas{left:420px}.r pre{position:absolute;left:830px;top:0;white-space:pre-wrap;width:165px;margin:0}</style><div id="m"></div>
 <script type="module">
-const o=document.getElementById('o'),out=[],P='https://download-telecharger.services.geo.ca/pub/nrcan_rncan/extraction/auto_building/';
-const say=s=>{out.push(s);o.textContent=out.join('\n\n')};
-const U={parquet:P+'auto_building_opti_2/auto_building_opti_2.parquet',ftp:'https://ftp.maps.canada.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet',
- s3a:'https://canelevation-dem.s3.ca-central-1.amazonaws.com/?list-type=2&prefix=&delimiter=/',s3b:'https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/?list-type=2&delimiter=/&max-keys=20'};
-for(const [k,u] of Object.entries(U)){const t=performance.now();try{const r=await fetch(u,{headers:k.startsWith('s3')?{}:{Range:'bytes=-65536'},signal:AbortSignal.timeout(20000)});const b=new Uint8Array(await r.arrayBuffer());say(k+' '+r.status+' '+b.length+' range='+r.headers.get('content-range')+' '+Math.round(performance.now()-t)+'ms tail='+new TextDecoder().decode(b.slice(-4))+' '+(k.startsWith('s3')?new TextDecoder().decode(b.slice(0,900)):''))}catch(e){say(k+' '+e+' '+Math.round(performance.now()-t)+'ms')}}
-say('DONE');
+import * as TC from '../terrain-core.js?v=5.12.0'; import {buildingSources} from '../context-core.js?v=5.12.0';
+const S={fox_creek:[54.402,-116.806],fort_mcmurray:[56.726,-111.38],kerrobert:[51.918,-109.13],regina_farms:[50.40,-104.40],gretna:[49.007,-97.56],hearst:[49.69,-83.67],caledon_rural:[43.88,-79.90],saguenay_rural:[48.40,-71.10],sherbrooke_rural:[45.33,-71.95],springhill:[45.652,-64.058],grande_prairie:[55.17,-118.80],kelowna:[49.88,-119.48]};
+const pick=new URLSearchParams(location.search).get('s')?.split(',')||Object.keys(S),m=document.getElementById('m');
+for(const k of pick){const [lat,lon]=S[k],d=600,dy=d/111320,dx=d/(111320*Math.cos(lat*Math.PI/180)),b=[lon-dx,lat-dy,lon+dx,lat+dy];
+ const r=document.createElement('div');r.className='r';const i=new Image(400,400),c=document.createElement('canvas'),p=document.createElement('pre');c.width=c.height=400;p.textContent=k;r.append(i,c,p);m.append(r);
+ const w=new Promise(q=>{i.onload=()=>q('wms ok');i.onerror=()=>q('wms FAILED');setTimeout(()=>q('wms timeout'),25000)});
+ i.src='https://maps.geogratis.gc.ca/wms/automatic_extraction_building_footprint_en?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=automatic_extraction_building_footprint_en&STYLES=&SRS=EPSG:4326&BBOX='+b.join(',')+'&WIDTH=400&HEIGHT=400&FORMAT=image/png';
+ const f=TC.makeFrame({lat,lon,width:1200,height:1200,shape:'rect'}),g={frame:f,nx:300,ny:300,cell:4,zone:f.zone,x0:f.xmin,y0:f.ymax};
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,400,400);x.fillStyle='#c00';const n={};
+ try{const [tiles]=await buildingSources(g);for(const t of tiles)for(const [L,s] of [[t.vt?.layers.building,'Overture'],[t.osm?.layers.building,'OSM'],[t.alternate,'alt']]){if(!L)continue;for(let q=0;q<L.length;q++){const e=L.feature(q),gj=e.toGeoJSON(t.x,t.y,t.z).geometry;let hit=false;for(const poly of gj.type==='Polygon'?[gj.coordinates]:gj.type==='MultiPolygon'?gj.coordinates:[]){x.beginPath();poly[0].forEach(([a,o])=>{const u=(a-b[0])/(b[2]-b[0])*400,v=(b[3]-o)/(b[3]-b[1])*400;if(u>0&&v>0&&u<400&&v<400)hit=true;x.lineTo(u,v)});x.fill()}if(hit){const z=s==='Overture'?'O:'+(e.properties['@geometry_source']||'?'):s;n[z]=(n[z]||0)+1}}}}catch(e){n.err=String(e)}
+ p.textContent=k+'\n'+await w+'\n'+JSON.stringify(n,null,1);}
+document.title='DONE';m.append('DONE');
 </script>
