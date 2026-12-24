@@ -1,12 +1,12 @@
-import {newYork} from './world-buildings.js?v=5.11.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=5.11.0';
-import {RequestCache} from './request-cache.js?v=5.11.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.11.0';
-import { plateauBuildings } from './plateau.js?v=5.11.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=5.11.0';
-import { supportRuns } from './infrastructure.js?v=5.11.0';
-import { loadPacks } from './landmark-packs.js?v=5.11.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.11.0';
+import {newYork} from './world-buildings.js?v=5.12.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=5.12.0';
+import {RequestCache} from './request-cache.js?v=5.12.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.12.0';
+import { plateauBuildings } from './plateau.js?v=5.12.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=5.12.0';
+import { supportRuns } from './infrastructure.js?v=5.12.0';
+import { loadPacks } from './landmark-packs.js?v=5.12.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.12.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -14,13 +14,15 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 //   Streams, lakes, wetlands in Alberta: Government of Alberta base hydrography (Open Government Licence – Alberta).
 //   Streams, lakes, rivers, wetlands in BC: GeoBC Freshwater Atlas via OGC API Features (Open Government Licence – BC).
 //   Pipelines in BC: BC Energy Regulator PASR_PL_SEGMENT_LN (BC Energy Regulator Open Data Licence).
+//   Pipelines in Saskatchewan, federal mainlines, and water in Ontario, Quebec and the Atlantic: canada-lines.js.
 // Model coordinates: x east, z south, metres from the grid centre (as terrain-core meshArrays).
 
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=5.11.0';
-import { ChunkedSource } from './chunked-source.js?v=5.11.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=5.12.0';
+import { ChunkedSource } from './chunked-source.js?v=5.12.0';
+import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.12.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -192,7 +194,7 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.11.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.12.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
@@ -824,6 +826,24 @@ function bcHydro(g) {
   return once(`bchydro/${env}`, async () => (await Promise.all(layers.map(q))).flat());
 }
 
+const frameBox = g => { const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]); return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]; };
+const skPipes = g => { const b = frameBox(g); return once(`skpipe/${b}`, () => skPipelines(b)); };
+const caWater = g => { const b = frameBox(g); return once(`cawater/${b}`, () => canadaWater(b)); };
+// Oil and gas mainlines from OpenStreetMap, in the Overture tiles also read for towers and power lines.
+async function osmPipelines(g) {
+  const box = frameBox(g); if (!osmWanted(box)) return [];
+  const federalOnly = regulatedHere(box), out = [];
+  const tiles = await mapLimited(tileRange(g, 13), 4, async ([z, x, y]) => ({ z, x, y, L: (await baseTile(z, x, y).catch(() => null))?.layers.infrastructure }));
+  for (const { z, x, y, L } of tiles) for (let k = 0; k < (L?.length || 0); k++) {
+    const f = L.feature(k), p = f.properties; if (p.class !== 'pipeline' || f.type !== 2) continue;
+    let tags = {}, src = []; try { tags = JSON.parse(p.source_tags || '{}'); src = JSON.parse(p.sources || '[]'); } catch {}
+    const props = osmPipe(tags, p['@name'], String(src[0]?.record_id || p.id || '').replace(/@.*/, '')); if (!props) continue;
+    if (federalOnly && !FEDERAL.test(`${props.name || ''} ${props.co}`)) continue;
+    out.push({ ...f.toGeoJSON(x, y, z), properties: props });
+  }
+  return out;
+}
+
 // Start every context download for a frame (at Build start), so the context step finds them done.
 // Buildings wait for the lidar surface model; their tiles need not.
 export function prefetch(frame) {
@@ -832,11 +852,12 @@ export function prefetch(frame) {
   for (const [z, x, y] of tileRange(g, 14)) { overtureTile(z, x, y); openFreeMapTile(z, x, y); }
   abHydro(g).catch(() => {}); abCutlines(g).catch(() => {});
   bcHydro(g).catch(() => {}); bcPipelines(g).catch(() => {});
+  skPipes(g).catch(() => {}); caWater(g).catch(() => {});
 }
 
 // onEarly(result): called once with the OpenStreetMap roads, rail, land use and water alone, as soon as those
 // tiles arrive, so they can be shown while the provincial hydrography, cutlines and pipelines are still loading.
-// stats.timing: ms from the start until each source arrived (roads, abHydro, bcHydro, cutlines, pipelines, bcPipelines).
+// stats.timing: ms from the start until each source arrived (roads, abHydro, bcHydro, cutlines, pipelines, bcPipelines, caWater, skPipelines, osmPipelines).
 export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
   const loc = localizer(g);
   const geomEach = (geom, onLine, onPoly) => {
@@ -859,15 +880,19 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
       tilesP,
       maskOnly?[]:timed('abHydro',abHydro(g)), maskOnly?[]:timed('bcHydro',bcHydro(g)), maskOnly?[]:timed('cutlines',abCutlines(g).catch(() => [])),
       maskOnly?[]:timed('pipelines',pipelineLines(g).catch(() => [])), maskOnly?[]:timed('bcPipelines',bcPipelines(g).catch(() => [])),
+      maskOnly?[]:timed('caWater',caWater(g).catch(() => [])), maskOnly?[]:timed('skPipelines',skPipes(g).catch(() => [])), maskOnly?[]:timed('osmPipelines',osmPipelines(g).catch(() => [])),
     ]);
   }
   return assemble(...sources);
 
-  function assemble(tiles, hydro, bch, cuts, pipes, bcPipes) {
+  function assemble(tiles, hydro, bch, cuts, pipes, bcPipes, water = [], sk = [], osmPipes = []) {
   const lines = [], polys = [];
   const addLine = (coords, kind, width, bridge = 0, props = null) => { if (coords.length > 1) lines.push({ pts: coords.map(([lon, lat]) => loc(lon, lat)), kind, width, bridge, props }); };
   const addPoly = (rings, kind, name='') => polys.push({ name, rings: rings.map(r => r.map(([lon, lat]) => loc(lon, lat))), kind });
-  const allPipes = bcPipes.length ? pipes.concat(bcPipes) : pipes;
+  // Regulators' own lines first. OpenStreetMap adds the mainlines they leave out, not a second copy of theirs.
+  const regulated = pipes.concat(bcPipes, sk), flat = regulated.flatMap(f => { const r = []; geomEach(f.geometry, c => r.push({ coords: c, owner: f.properties?.co }), () => {}); return r; });
+  const mains = osmPipes.filter(f => { let seen = false; geomEach(f.geometry, c => { seen ||= alreadyMapped(c, f.properties.co || f.properties.name, flat); }, () => {}); return !seen; });
+  const allPipes = regulated.concat(mains);
   for (const f of cuts) geomEach(f.geometry, c => addLine(c, KIND.cutline, ROW_WIDTH.cutline), () => {});
   for (const f of allPipes) geomEach(f.geometry, c => addLine(c, KIND.pipeline, ROW_WIDTH.pipeline, 0, f.properties || null), () => {});   // attributes kept for the 3D pipeline info
   let osmRoads = 0, osmWater = 0;
@@ -895,7 +920,7 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
       const f = wa.feature(k); geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => { addPoly(r, KIND.water, f.properties.name); osmWater++; });
     }
     const ww = vt.layers.waterway;
-    const hasProvStreams = hydro.some(f => f.layer === 107 || f.layer === 108) || bch.some(f => f.layer === 'bc_stream');
+    const hasProvStreams = hydro.some(f => f.layer === 107 || f.layer === 108) || bch.some(f => f.layer === 'bc_stream') || water.some(f => f.kind === 'stream' || f.kind === 'intermittent');
     if (ww && !hasProvStreams) for (let k = 0; k < ww.length; k++) {
       const f = ww.feature(k), cls = f.properties.class, w = cls === 'river' ? 8 : cls === 'canal' ? 5 : 2.5;
       geomEach(f.toGeoJSON(x, y, z).geometry, c => addLine(c, f.properties.intermittent ? KIND.intermittent : KIND.stream, w, 0, { name: f.properties.name || '' }), () => {});
@@ -918,6 +943,10 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
       geomEach(f.geometry, c => addLine(c, seasonal ? KIND.intermittent : KIND.stream, w, 0, { name: p.gnis_name || '' }), () => {});
     }
   }
+  for (const f of water) {
+    if (f.kind === 'water' || f.kind === 'wetland') geomEach(f.geometry, () => {}, r => addPoly(r, KIND[f.kind], f.name));
+    else geomEach(f.geometry, c => addLine(c, KIND[f.kind], f.kind === 'intermittent' ? 1.8 : 2.8, 0, { name: f.name }), () => {});
+  }
   // Pack: lines as flat points with starts, kind and width; polygons as rings with ring starts and a polygon index.
   const pack = () => {
     let n = 0; for (const l of lines) n += l.pts.length;
@@ -929,6 +958,6 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
     const lprops = lines.map(l => l.props || null);                 // pipelines: lic, line, co, st, sub, od, maop, mat …
     return { lp, ls, lk, lw, lb, lprops, pp, rs, rpoly, pk, names:polys.map(p=>p.name) };
   };
-  return { ...pack(), partial:tiles.some(t=>!t.vt), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, bcHydro: bch.length, cutlines: cuts.length, pipelines: allPipes.length, bcPipelines: bcPipes.length, timing: { ...timing } } };
+  return { ...pack(), partial:tiles.some(t=>!t.vt), stats: { bridges: lines.filter(l => l.bridge === 1).length, lines: lines.length, polys: polys.length, osmRoads, osmWater, abHydro: hydro.length, bcHydro: bch.length, cutlines: cuts.length, pipelines: allPipes.length, bcPipelines: bcPipes.length, skPipelines: sk.length, osmPipelines: mains.length, waterFrom: [...new Set(water.map(f => f.src))], timing: { ...timing } } };
   }
 }
