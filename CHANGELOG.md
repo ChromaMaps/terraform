@@ -3,7 +3,7 @@
 ## v5.12.0 — Pipelines and water across Canada
 
 - **Saskatchewan pipelines and flowlines**, from the province: licence, operator, status, substance and build date.
-- **Federal mainlines**, such as the Enbridge Mainline, Line 3, Trans Mountain, Alliance and the Norman Wells line, from OpenStreetMap. Regulators in Alberta and Saskatchewan leave most of these out. The details panel says the position is approximate. Manitoba and the East get their mapped oil and gas mainlines the same way.
+- **Federal mainlines**, such as the Enbridge Mainline, Line 3, Trans Mountain, Alliance and the Norman Wells line, from OpenStreetMap. The Alberta and Saskatchewan data leaves out federally regulated lines. The details panel says the position is approximate. Manitoba and the East get their mapped oil and gas mainlines the same way.
 - **Watercourses, lakes and wetlands** from Ontario's own network, Quebec's network (from lidar where published) and the Canadian Hydrospatial Network in the Atlantic provinces. They replace OpenStreetMap's streams there.
 - The pipeline filters now work outside Alberta and list what the site has.
 - Northern satellite sites no longer get guessed trees. They covered bare tundra with a false forest.
