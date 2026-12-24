@@ -9,6 +9,7 @@ Canadian terrain primarily comes from Natural Resources Canada's CanElevation Se
 | Source | Use | Resolution | Endpoint | Licence |
 | --- | --- | --- | --- | --- |
 | HRDEM Mosaic (DTM, DSM) | Main terrain | 1 m, 2 m | STAC: `https://datacube.services.geo.ca/stac/api/search?collections=hrdem-mosaic-1m,hrdem-mosaic-2m`; bucket `s3://canelevation-dem/hrdem-mosaic-1m/` and `hrdem-mosaic-2m/` (ca-central-1) | Open Government Licence – Canada |
+| HRDEM northern satellite surface (DSM only) | The territories and nearby northern land, where lidar covers less than 10% of the frame (v5.11) | 2 m | STAC collection `hrdem-arcticdem`; bucket `canelevation-dem/hrdem-arcticdem/` (36 tiles of 500 km, EPSG:3979 COGs) | Open Government Licence – Canada; made from ArcticDEM (Polar Geospatial Center), stereo images 2017–2021 |
 | MRDEM-30 (DTM) | Fallback, gap fill, context | 30 m, all Canada | `https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif` | Open Government Licence – Canada; part Copernicus DEM |
 | HRDEM by project | Change detection (Phase 7) | 1–2 m | Same bucket, per acquisition project | Open Government Licence – Canada |
 | LidarBC DEM (British Columbia) | Main terrain in BC where HRDEM is missing or partial | 1 m (older 2 m BC Albers compilation as last choice) | STAC `https://images.a11s.one/search?collections=stac-elevation-bc` (third-party index); files on `https://nrs.objectstore.gov.bc.ca/gdwuts/…`, read through the Terraform CORS proxy (`tools/bc-cors-proxy`, Cloudflare Worker) because the object store sends no CORS header | Open Government Licence – British Columbia |
@@ -16,6 +17,9 @@ Canadian terrain primarily comes from Natural Resources Canada's CanElevation Se
 
 Notes:
 
+- The northern satellite surface includes trees and buildings. On tundra it shows the ground; in forest it shows the canopy, 7 m above MRDEM-30 at the median near Fort Liard. Checked 2026-12-24: median difference from MRDEM-30 was 0.01 m over sea ice and water at Pangnirtung and −1.3 m on the Peel Plateau, so the two share a height datum to within that.
+- In the North the thumbnail of the 2 m HRDEM mosaic also shows satellite cells. The lidar project outlines (`hrdem-lidar`) decide what counts as lidar there.
+- NRCan coverage checked 2026-12-24: close to full in southern Quebec, southern Ontario and the Maritimes. The largest gap in the South is Alberta outside the Athabasca, Peace, Edmonton and Calgary blocks. No open source that a browser can read fills it: see `automation/sources.json`.
 - HRDEM Mosaic uses the newest survey for each area.
 - Heights are in CGVD2013. Horizontal projection is EPSG:3979 (Canada Atlas Lambert), confirmed in Phase 0.
 - NRCan plans to phase out the WCS service. Terraform reads COGs directly.

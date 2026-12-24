@@ -127,3 +127,20 @@ test('rough blocks and holes retain their original triangles',()=>{
   assert.deepEqual(g.z,before);
   assert.equal(overviewIndices({nx:4,ny:4,z:new Float32Array(16)},54),null);
 });
+
+test('northern Canada uses the 2 m satellite surface only without lidar, and never calls it lidar',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const core=readFileSync(new URL('../terrain-core.js',import.meta.url),'utf8'), app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const pick=(name,end)=>core.slice(core.indexOf(name),core.indexOf(end,core.indexOf(name))+end.length).replace('export ','');
+  const inNorth=new Function(pick('export const inNorth','-58;')+'return inNorth')();
+  assert.ok(inNorth({lat:67.6,lon:-135.9}) && inNorth({lat:66.2,lon:-65.7}));
+  assert.ok(!inNorth({lat:53.52,lon:-113.54}) && !inNorth({lat:65,lon:-150}) && !inNorth({lat:65,lon:25}));
+  const share=new Function(pick('export function shareInside','/ points.length;\n}')+'return shareInside')();
+  const box={type:'Polygon',coordinates:[[[0,0],[2,0],[2,2],[0,2],[0,0]],[[.5,.5],[1,.5],[1,1],[.5,1],[.5,.5]]]};
+  assert.equal(share([[1.5,1.5],[3,3]],[box]),.5);
+  assert.equal(share([[.75,.75]],[box]),0);                          // inside the hole
+  assert.equal(share([[1.5,1.5]],[]),0);
+  assert.match(core,/lidarCells < z\.length \* SAT_BELOW/);
+  assert.match(app,/'Satellite 2 m'/);
+  assert.match(app,/Polar Geospatial Center/);
+});

@@ -1,7 +1,7 @@
 {
  "note":"Order is priority. Edit freely: move, add or delete lines. status: done | parked. See PLAYBOOK.md.",
  "items":[
-  {"id":"ca-lidar","kind":"lidar","country":"Canada"},
+  {"id":"ca-lidar","kind":"lidar","country":"Canada","status":"done","day":"2026-12-24","note":"NRCan 2 m satellite surface for the North; Quebec and Ontario already in HRDEM; no open browser-readable source fills Alberta"},
   {"id":"ca-toronto","kind":"city","country":"Canada","city":"Toronto"},
   {"id":"ca-vancouver","kind":"city","country":"Canada","city":"Vancouver"},
   {"id":"ca-montreal","kind":"city","country":"Canada","city":"Montreal"},
