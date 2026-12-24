@@ -3,7 +3,7 @@
 <pre id="o">running</pre><canvas id="c" width="1184" height="588"></canvas>
 <script type="importmap">{"imports":{}}</script>
 <script type="module">
-import * as TC from '../terrain-core.js?v=5.10.1';
+import * as TC from '../terrain-core.js?v=5.11.0';
 const [lat,lon,size]=location.hash.slice(1).split(',').map(Number),o=document.getElementById('o');
 try{
  const f=TC.makeFrame({lat,lon,width:size,height:size,shape:'rect'}),t=performance.now();
