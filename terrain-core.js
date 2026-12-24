@@ -121,12 +121,13 @@ function stac(url) {
   if (!stacCache.has(url)) stacCache.set(url, fetch(url,{signal:AbortSignal.timeout(15000)}).then(r => { if (!r.ok) throw new Error(`Elevation catalogue answered HTTP ${r.status}`); return r.json(); }));
   return stacCache.get(url);
 }
-export async function findTiles(collection, ll) {
+// `asset`: 'dtm' for lidar ground, 'dsm' for the northern satellite model, which has no bare-earth version.
+export async function findTiles(collection, ll, asset = 'dtm') {
   const json = await stac(`${STAC}/search?collections=${collection}&bbox=${ll.map(v => v.toFixed(6)).join(',')}&limit=20`);
-  return json.features.filter(f => f.assets && f.assets.dtm).map(f => {
+  return json.features.filter(f => f.assets && f.assets[asset]).map(f => {
     const t = f.properties['proj:transform'], sh = f.properties['proj:shape'];
     const bounds = t && sh ? [t[2], t[5] + t[4] * sh[0], t[2] + t[0] * sh[1], t[5]] : null;   // xmin, ymin, xmax, ymax
-    return { id: f.id, href: f.assets.dtm.href, thumb: f.assets.thumbnail?.href, bounds };
+    return { id: f.id, href: f.assets[asset].href, thumb: f.assets.thumbnail?.href, bounds };
   });
 }
 
@@ -186,6 +187,13 @@ async function readWindow(href, box, cell, prog) {
   };
 }
 
+// ---------- Northern Canada: NRCan's 2 m satellite model (from ArcticDEM) ----------
+// Stereo satellite imagery, 2017-2021, in the same bucket, format and projection as HRDEM. It covers the territories and
+// nearby northern land where almost no lidar exists. It is a surface model: trees and buildings are part of the heights.
+// Used only where lidar covers less than SAT_BELOW of the frame, so bare-earth lidar is never mixed into it by halves.
+export const ARCTIC = 'hrdem-arcticdem', SAT_SOURCE = 'NRCan satellite 2 m (ArcticDEM)', SAT_BELOW = 0.1;
+export const inNorth = f => f.lat >= 54 && f.lat <= 84 && f.lon >= -142.3 && f.lon <= -58;
+
 // ---------- coverage ----------
 // Which data covers the frame, from the tiles' thumbnails (about 0.8 km pixels): a few requests,
 // about 1–3 s even where the big COGs have never been opened. Shares are approximate at frame edges;
@@ -198,8 +206,8 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
     const e = f.xmin + (i + 0.5) / N * f.width, n = f.ymin + (j + 0.5) / N * f.height;
     if (inFrame(f, e, n)) pts.push(proj4(utmDef(f.zone), 'EPSG:3979', [e, n]));
   }
-  const look = async collection => {
-    const tiles = await findTiles(collection, ll);
+  const look = async (collection, asset) => {
+    const tiles = await findTiles(collection, ll, asset);
     const masks = (await Promise.all(tiles.map(t => thumbMask(t).catch(() => null)))).filter(Boolean);
     if (!masks.length) return { tiles, has: 0, near: 0 };
     let has = 0, near = 0;
@@ -225,6 +233,10 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
   if (!two.near && !one.near && inUS(f)) {                          // United States: USGS 3DEP 1 m
     const us = await findUS(ll).catch(() => []);
     if (us.length) return { level: 'us', lidarShare: 1, tiles: us.length, newest: us[0].name, year: us[0].year, approx: true };
+  }
+  if (Math.max(two.has, one.has) < SAT_BELOW && inNorth(f)) {       // northern Canada: 2 m satellite surface
+    const sat = await look(ARCTIC, 'dsm').catch(() => none);
+    if (sat.has >= 0.1) return { level: 'sat', res: 2, lidarShare: 0, satShare: sat.has, tiles: sat.tiles.length, approx: true };
   }
   if (!two.near && !one.near) {                                     // no NRCan lidar: Mapterhorn or Japan GSI airborne lidar
     const [mz, gsi] = await Promise.all([
@@ -617,28 +629,28 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   step('find', 'run');
   let collection = coverage?.level === '2m' ? 'hrdem-mosaic-2m' : 'hrdem-mosaic-1m';
   const ca = nearCanada(f);
-  let tiles = !ca || coverage?.level === '30m' || coverage?.level === 'mt' ? [] : await findTiles(collection, ll);
+  let tiles = !ca || ['30m', 'mt', 'sat'].includes(coverage?.level) ? [] : await findTiles(collection, ll);
   if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   // United States: USGS 3DEP 1 m lidar.
   const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await findUS(ll).catch(() => []) : [];
   // British Columbia: LidarBC fills what HRDEM does not (all of the frame where HRDEM has nothing).
-  const bcTiles = inBC(f) && BC_PROXY && coverage?.level !== '30m' && (!tiles.length || coverage?.level === 'bc' || !(coverage?.lidarShare >= 0.95))
+  const bcTiles = inBC(f) && BC_PROXY && coverage?.level !== '30m' && coverage?.level !== 'sat' && (!tiles.length || coverage?.level === 'bc' || !(coverage?.lidarShare >= 0.95))
     ? await findBcLidarTiles(ll).catch(() => []) : [];
   // No NRCan or USGS lidar: Mapterhorn's national lidar and Japan GSI airborne lidar (DEM1A 1 m / DEM5A 5 m),
   // else 30 m: MRDEM in Canada, GSI DEM10B in Japan, Copernicus GLO-30 elsewhere.
-  const [mtZ, gsi] = tiles.length || usTiles.length || bcTiles.length ? [0, null] : await Promise.all([
+  const [mtZ, gsi] = tiles.length || usTiles.length || bcTiles.length || coverage?.level === 'sat' ? [0, null] : await Promise.all([
     mapterhornMaxZoom(f.lon, f.lat).catch(() => 0),
     japan(f) ? probeGSI(f).catch(() => null) : Promise.resolve(null),
   ]);
   const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
   const useGSILidar = !!(gsi?.lidar && (!mtRes || gsi.res < mtRes * 0.9));
-  const native = tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : bcTiles.length ? Math.max(1, Math.round(bcTiles[0].res)) : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : 30;
+  const native = coverage?.level === 'sat' ? 2 : tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : bcTiles.length ? Math.max(1, Math.round(bcTiles[0].res)) : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
+  step('find', 'done', coverage?.level === 'sat' ? 'Satellite surface (2 m)' : tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   onLayout?.({nx,ny,cell,zone:f.zone,x0:f.xmin,y0:f.ymax,frame:f,tiles:tiles.map(t=>t.href)});
@@ -703,7 +715,15 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     mt = await readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ: mtZ }).catch(() => ({ filled: -1 }));
     if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; }
   }
-  step('read', 'done', tiles.length || usTiles.length || bcTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
+  // Northern Canada: satellite surface where lidar is missing (or covers next to nothing).
+  let satCells = 0;
+  if (ca && inNorth(f) && lidarCells < z.length * SAT_BELOW) {
+    const sat = await findTiles(ARCTIC, ll, 'dsm').catch(() => []);
+    const wins = (await Promise.all(sat.map(t => readWindow(t.href, lcc, cell, prog).catch(() => null)))).filter(Boolean);
+    satCells = sampleInto(z, xy, wins, true);
+    if (satCells) via = lidarCells ? `${via} + satellite` : 'NRCan COG (satellite)';
+  }
+  step('read', 'done', satCells || tiles.length || usTiles.length || bcTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   let fill30 = null;
   if(japan(f) && z.some(Number.isNaN) && (gsi || mtRes)) {
@@ -730,7 +750,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     if (!(result?.filled > 0)) throw Error('No elevation data available. Try again or choose another site.');
     fill30='Mapzen Terrain Tiles · coarse estimate';
   }
-  step('fill', 'done', lidarCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - lidarCells / z.length))}% filled from ${fill30 || '30 m'}`);
+  step('fill', 'done', lidarCells + satCells === z.length ? 'No gaps' : `${Math.round(100 * (1 - (lidarCells + satCells) / z.length))}% filled from ${fill30 || '30 m'}`);
 
   step('grid', 'run');
   if (f.shape === 'circle') for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
@@ -739,11 +759,11 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
-  const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : await projectsP;
+  const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : satCells && !lidarCells ? [] : await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
-    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length,
+    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, satShare: satCells / z.length,
     usTiles: usTiles.map(t => t.href), bcTiles: bcCells ? bcTiles.map(t => t.href) : [],
-    source: hrCells && bcCells ? `HRDEM ${native} m + LidarBC` : bcCells ? 'LidarBC 1 m' : tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
+    source: satCells && !lidarCells ? SAT_SOURCE : hrCells && bcCells ? `HRDEM ${native} m + LidarBC` : bcCells ? 'LidarBC 1 m' : tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
 
 // Extra layers on the same grid, read after the model is on screen.

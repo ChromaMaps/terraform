@@ -41,7 +41,7 @@ function meshPack(g, withOcclusion = false) {
   }
   return { hs, m, buffers };
 }
-const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'lidarShare', 'source', 'via'];
+const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'lidarShare', 'satShare', 'source', 'via'];
 const pickGrid = g => Object.fromEntries(GRID_FIELDS.map(k => [k, g[k]]));
 
 // Lidar surface model on the current grid at `cell` metres, read once per cell size (and saved with the site).
@@ -72,6 +72,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       const meta = rec?.grid ? await SS.getMeta(key) : null;
       // Older snapshots lack US tile metadata. Rebuild stale unpinned grids.
       if (rec?.grid && !meta?.pinned && ((TC.inUS(frame) && rec.grid.usTiles===undefined) ||
+        (TC.inNorth(frame) && rec.grid.satShare===undefined && !(rec.grid.lidarShare>=TC.SAT_BELOW)) ||
         (opts.source==='nrcan' && rec.grid.tiles?.length && rec.grid.via?.startsWith('Mapterhorn')))) rec=null;
       // Retry primary sources after a temporary outage. Respect pinned offline sites.
       if(rec?.grid?.source?.startsWith("Mapzen") && !meta?.pinned) rec=null;
