@@ -124,7 +124,13 @@ export function createViewer() {
   const lightweight = innerWidth <= 760 || navigator.hardwareConcurrency <= 4;
   let lastScale = 1.5, realScale = 1, cameraDirty = true;
   const isReal = () => look === 'realistic';
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6da, roughness: 0.95, side: THREE.DoubleSide });
+  // Base walls: matt, so the sun's grazing edge stays soft on a round model. Their triangles wind inwards, so seen from
+  // outside the normal is always turned; doing that for every pixel keeps specks off the steps of a circle's rim.
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0xcfd6da, side: THREE.DoubleSide });
+  wallMat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '- 1.0'));
+  };
+  wallMat.customProgramCacheKey = () => 'base-walls';
   const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
   // Roof colour: an rcol attribute per vertex (white = plain); faces that look up take it, walls a faint tint.
   bldMat.onBeforeCompile = sh => {
