@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.13.0 — Missing buildings across Canada
+
+- Canadian sites now fill in buildings the maps miss, from outlines NRCan drew from its own lidar (12.7 million, Open Government Licence – Canada). In 1.2 km frames: Saguenay goes from 360 to 494 buildings, Hope from 797 to 943, Springhill from 518 to 648.
+- They only fill gaps. Mapped buildings keep their names, uses and roof shapes, and an outline is left out where the lidar surface shows no building.
+- Outlines that are too small or too narrow for a building are left out. In aerial photos these were mostly trailers, parked vehicles and garden sheds.
+- Only the part of NRCan's file around the site is read, usually 1.5 to 5 MB. The first buildings show without waiting for it.
+- Some places, such as Fox Creek and Peace River, have no NRCan outlines yet. Details are in `docs/canada-buildings.md`.
+
 ## v5.12.0 — Pipelines and water across Canada
 
 - **Saskatchewan pipelines and flowlines**, from the province: licence, operator, status, substance and build date.

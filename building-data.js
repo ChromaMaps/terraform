@@ -23,6 +23,18 @@ export class Footprints {
       if (overlap(ring, other.ring) || overlap(other.ring, ring)) return other;
     }
   }
+  // How much of a ring (0 to 1) lies under outlines already here. Catches one large outline over many small ones.
+  share(ring) {
+    const near = [...new Set(this.keys(ring).flatMap(k => this.cells.get(k) || []))]; if (!near.length) return 0;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, n = 0, hit = 0;
+    for (const [x,z] of ring) { l = Math.min(x,l); r = Math.max(x,r); t = Math.min(z,t); b = Math.max(z,b); }
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const x = l + (r-l)*(i+.5)/12, z = t + (b-t)*(j+.5)/12;
+      if (!inside(ring,x,z)) continue;
+      n++; if (near.some(o => inside(o.ring,x,z))) hit++;
+    }
+    return n ? hit/n : 0;
+  }
 }
 
 export function inside(ring, x, z) {

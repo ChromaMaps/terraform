@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.12.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.12.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.12.0';
-import {regional} from './regional.js?v=5.12.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.12.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.12.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.12.0';
-import {buildingBatches} from './building-batches.js?v=5.12.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.12.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.12.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.12.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.12.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.12.0';
-import {paintLayers} from './terrain-paint.js?v=5.12.0';
-import { coasters, removeKit } from './structures.js?v=5.12.0';
-import { profile } from './profiles.js?v=5.12.0';
-import { bindSection } from './cross-section.js?v=5.12.0';
-import { projectRoutes } from './rides.js?v=5.12.0';
-import {makeBridges} from './bridge-mesh.js?v=5.12.0';
-import {collectTrees} from './tree-placement.js?v=5.12.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.12.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.12.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.12.0';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.12.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.12.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.12.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.13.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.13.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.13.0';
+import {regional} from './regional.js?v=5.13.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.13.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.13.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.13.0';
+import {buildingBatches} from './building-batches.js?v=5.13.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.13.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.13.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.13.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.13.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.13.0';
+import {paintLayers} from './terrain-paint.js?v=5.13.0';
+import { coasters, removeKit } from './structures.js?v=5.13.0';
+import { profile } from './profiles.js?v=5.13.0';
+import { bindSection } from './cross-section.js?v=5.13.0';
+import { projectRoutes } from './rides.js?v=5.13.0';
+import {makeBridges} from './bridge-mesh.js?v=5.13.0';
+import {collectTrees} from './tree-placement.js?v=5.13.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.13.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.13.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.13.0';
+import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.13.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.13.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.13.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,8 +34,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.12.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.12.0';
+import * as TC from './terrain-core.js?v=5.13.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.13.0';
 
 export function createViewer() {
   return (() => {
@@ -398,9 +398,10 @@ export function createViewer() {
           else stepLoad('roads', 'run', 'roads shown');
         }
         if (part.buildings?.pts && packsIn && part.provisional) {          // mapped outlines and heights, until the lidar surface lands
+          if (M.ctx?.provisional) disposeBuildings();
           M.ctx = { lines: M.lines0, buildings: part.buildings, structs: { list: [], power: [], tracks: { ways: [], rides: [] } }, early: true, provisional: true };
           M.hideB = null; makeBuildings(); applyLook();
-          stepLoad('buildings', 'run', 'outlines shown, reading lidar heights');
+          stepLoad('buildings', 'run', part.fitted ? 'adding NRCan outlines' : 'outlines shown, reading lidar heights');
           return;
         }
         if (part.buildings?.pts && packsIn) {
@@ -445,7 +446,7 @@ export function createViewer() {
       makeRails(); makeRides();
       const b = ctx.buildings, w = ctx.lines;
       const dsmTag = M.surfaceCell && TC.dsmProvider(M.g) && !M.g.tiles?.length ? ` · ${TC.dsmProvider(M.g)} (${M.surfaceCell} m)` : '';
-      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights${dsmTag}, ${fmt(b.stats.osm || 0)} OpenStreetMap footprints, ${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
+      const bTxt = b.stats ? `${fmt(b.stats.total + b.stats.fromLidar)} buildings (${fmt(b.stats.lidarHeight)} lidar heights${dsmTag}, ${fmt(b.stats.osm || 0)} OpenStreetMap footprints, ${b.stats.nrcan ? `${fmt(b.stats.nrcan)} NRCan lidar outlines, ` : ''}${fmt(b.stats.gables)} gable roofs, ${fmt(b.stats.tanks)} tanks, ${fmt(b.stats.fromLidar)} found in lidar; ${fmt(b.stats.dropped)} slivers dropped${b.stats.shifted ? `; ${fmt(b.stats.shifted)} outlines moved onto the lidar, ${fmt(b.stats.shiftSum / b.stats.shifted, 1)} m on average` : ''}${b.stats.parts ? `; ${fmt(b.stats.parts)} mapped building parts` : ''}${b.stats.shaped ? `; ${fmt(b.stats.shaped)} mapped roof shapes` : ''})` : 'buildings unavailable';
       const hydroTag = w.stats?.abHydro && w.stats?.bcHydro ? ' (Alberta & BC hydrography)' : w.stats?.abHydro ? ' (Alberta hydrography)' : w.stats?.bcHydro ? ' (BC Freshwater Atlas)' : w.stats?.waterFrom?.length ? ` (${w.stats.waterFrom.join(', ')})` : '';
       const pipeFrom = [w.stats?.bcPipelines && 'BCER', w.stats?.skPipelines && 'Saskatchewan', w.stats?.osmPipelines && `${fmt(w.stats.osmPipelines)} OpenStreetMap`].filter(Boolean).join(', ');
       const wTxt = w.stats ? `${fmt(w.stats.lines)} roads and streams, ${fmt(w.stats.polys)} water areas${hydroTag}${w.stats.cutlines ? `, ${fmt(w.stats.cutlines)} cutlines` : ''}${w.stats.pipelines ? `, ${fmt(w.stats.pipelines)} pipeline segments${pipeFrom ? ` (${pipeFrom})` : ''}` : ''}` : 'roads and water unavailable';
@@ -2154,6 +2155,7 @@ export function createViewer() {
     if(sources['NYC Building Footprints']) html+='<br>'+sources['NYC Building Footprints']+' outlines · <a href="https://data.cityofnewyork.us/d/5zhs-2jue" target="_blank" rel="noopener">NYC Building Footprints</a>';
     if(b.nycTruncated) html+=' · NYC result limit reached';
     if(sources['OpenStreetMap via VersaTiles']) html+='<br>© OpenStreetMap contributors via VersaTiles';
+    if(sources['NRCan lidar buildings']) html+='<br>'+fmt(sources['NRCan lidar buildings'])+' outlines drawn from lidar · <a href="https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6" target="_blank" rel="noopener">NRCan</a> (Open Government Licence – Canada)';
     return html;
   }
   function clearNeighbourhood() {
@@ -2630,8 +2632,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.12.0'),
-        import('./share-view.js?v=5.12.0'),
+        import('./export-model.js?v=5.13.0'),
+        import('./share-view.js?v=5.13.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

@@ -1,12 +1,12 @@
-import {newYork} from './world-buildings.js?v=5.12.0';
-import {regional,regionPlan,mapLimited} from './regional.js?v=5.12.0';
-import {RequestCache} from './request-cache.js?v=5.12.0';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.12.0';
-import { plateauBuildings } from './plateau.js?v=5.12.0';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=5.12.0';
-import { supportRuns } from './infrastructure.js?v=5.12.0';
-import { loadPacks } from './landmark-packs.js?v=5.12.0';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.12.0';
+import {newYork} from './world-buildings.js?v=5.13.0';
+import {regional,regionPlan,mapLimited} from './regional.js?v=5.13.0';
+import {RequestCache} from './request-cache.js?v=5.13.0';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.13.0';
+import { plateauBuildings } from './plateau.js?v=5.13.0';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=5.13.0';
+import { supportRuns } from './infrastructure.js?v=5.13.0';
+import { loadPacks } from './landmark-packs.js?v=5.13.0';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.13.0';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -20,9 +20,10 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=5.12.0';
-import { ChunkedSource } from './chunked-source.js?v=5.12.0';
-import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.12.0';
+import { toUTM, gridCorners } from './terrain-core.js?v=5.13.0';
+import { ChunkedSource } from './chunked-source.js?v=5.13.0';
+import { canadaBuildings, looksBuilt, SOURCE as NRCAN } from './canada-buildings.js?v=5.13.0';
+import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.13.0';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -194,7 +195,7 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.12.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.13.0',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
     mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
@@ -404,6 +405,8 @@ async function alternateBuildings(z,x,y) {
 
 // Footprints and municipal models depend on the extent only. Start the
 // downloads while elevation is pending, then place them on the final grid.
+const lonLatBox = g => { const c = gridCorners(g), x = c.map(p => p[0]), y = c.map(p => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+const lateBuildings = g => { const l = { ready:false }; l.late = canadaBuildings(lonLatBox(g)).finally(() => { l.ready = true; }); return l; };
 export async function buildingSources(g) {
   const loc=localizer(g);
   return Promise.all([
@@ -412,13 +415,15 @@ export async function buildingSources(g) {
       const alternate=!osm?.layers.building && !vt?.layers.building ? await alternateBuildings(z,x,y) : null;
       return { vt, osm, alternate, z, x, y };
     })),
-    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc), newYork(g,gridCorners(g))
+    cityRoofs(gridCorners(area(g)), loc), plateauBuildings(g), municipalMeshes(g), edmontonInventory(gridCorners(g),loc), newYork(g,gridCorners(g)),
+    lateBuildings(g)                                                    // wrapped, so the first outlines do not wait for it
   ]);
 }
 
-export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null, sources = null } = {}) {
+export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extra = null, sources = null, early = false } = {}) {
   const loc = localizer(g), W = (g.nx - 1) * g.cell / 2, D = (g.ny - 1) * g.cell / 2;
-  const [tiles, city, plateau, alberta, inventory, nyc] = await (sources || buildingSources(g));
+  const [tiles, city, plateau, alberta, inventory, nyc, lidarMadeP] = await (sources || buildingSources(g));
+  const nrcan = early ? [] : await lidarMadeP?.late ?? [];
   await loadPacks(g.frame);
   const index = new Footprints(), sites = siteLandmarks(loc, W, D);
   const seen = new Set(), out = [];
@@ -452,9 +457,11 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
     ...tiles.map(t => ({ ...t, layer:t.osm?.layers.building, fallback:true })),
     ...tiles.filter(t=>t.alternate).map(t=>({...t,layer:t.alternate,versa:true})),
     { layer: { length:city.features.length, feature:i=>city.features[i] }, municipal:true },
-    { layer: { length:local.length, feature:i=>local[i] }, imported:true }
+    { layer: { length:local.length, feature:i=>local[i] }, imported:true },
+    // Last: these only fill gaps, so names, uses and roof shapes mapped by people stay.
+    { layer: { length:nrcan.length, feature:i=>({ properties:{ height:nrcan[i].height, '@geometry_source':NRCAN }, toGeoJSON:()=>({ geometry:{ type:'Polygon', coordinates:[nrcan[i].ring] } }) }) }, lidarMade:true }
   ];
-  for (const { layer, fallback, municipal, imported, ny, versa, cityMesh, z, x, y } of batches) {
+  for (const { layer, fallback, municipal, imported, ny, versa, cityMesh, lidarMade, z, x, y } of batches) {
     if (!layer) continue;
     for (let k = 0; k < layer.length; k++) {
       const f = layer.feature(k), p = { ...f.properties };
@@ -497,7 +504,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
             continue;
           }
         }
-        if ((fallback || municipal || imported || ny || versa) && index.match(ring)) continue;
+        if ((fallback || municipal || imported || ny || versa || lidarMade) && index.match(ring)) continue;
+        if (lidarMade && (!looksBuilt(area, obb(ring)) || index.share(ring) > .2)) continue;
         // The fountain sculpture is mapped as a circular building in some sources.
         if(!cityMesh && sites.some(l=>l.key==='globe' && Math.hypot(cxs-l.x,czs-l.z)<4 && area<220)) continue;
         const site = sites.find(l => (l.id && p.id === l.id) ||
@@ -585,6 +593,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         for (const [a, b] of ring) { const c = cellOf(a, b); if (c >= 0) covered[c] = 1; }
         let h = NaN, src = 'default';
         const top = pct(roof, 0.75);
+        // Drawn from lidar, so a surface that shows nothing here means it is gone, or never was a building.
+        if (lidarMade && roof.length >= 4 && !(top >= 2)) { stats.dropped++; continue; }
         if (!cityMesh && top >= 2.2 && top < 250) { h = top; src = 'lidar'; }
         if (!(h > 0) && !municipal && (fallback || !p.height)) {
           const roof = city.roofs.match(ring);
@@ -599,6 +609,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         index.add(ring);
         if (imported) stats.imported = (stats.imported || 0) + 1;
         if (municipal) stats.city = (stats.city || 0) + 1;
+        if (lidarMade) stats.nrcan = (stats.nrcan || 0) + 1;
         if (fallback) stats.osm = (stats.osm || 0) + 1;
         const sname = p['@geometry_source'] || 'Other'; stats.sources[sname] = (stats.sources[sname] || 0) + 1; stats.total++;
         const base = ground - g.zmin - 0.3;
@@ -646,7 +657,8 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
         // Round is not enough (kiosks, cafés, rotundas): a tank is tagged as one, or is an unnamed round building
         // with no floors, levels or town use mapped.
         const tankTag = /tank|silo|gasometer/.test(`${p.class || ''} ${p.subtype || ''}`);
-        const plainRound = !p['@name'] && !(p.num_floors > 0) && p.level == null && p.min_floor == null && (!p.subtype || /industrial|agricultural|outbuilding/.test(p.subtype)) && (!p.class || /industrial|storage|farm|barn|silo|tank|warehouse/.test(p.class));
+        // Small lidar-drawn outlines have rounded corners, so round proves little there.
+        const plainRound = !(lidarMade && area < 100) && !p['@name'] && !(p.num_floors > 0) && p.level == null && p.min_floor == null && (!p.subtype || /industrial|agricultural|outbuilding/.test(p.subtype)) && (!p.class || /industrial|storage|farm|barn|silo|tank|warehouse/.test(p.class));
         if (q > 0.86 && ring.length >= 8 && (tankTag || plainRound) && h < 45) {
           // Footprints can sit a few metres off the real tank: where the lidar shows it, use the lidar's centre and size.
           let tx = cxs, tz = czs, tr = Math.sqrt(area / Math.PI);
@@ -721,7 +733,7 @@ export async function buildings(g, { dsm, surfaceCell = g.cell, fit = true, extr
   const type = new Uint8Array(out.length), params = new Float32Array(out.length * 8), params2 = new Float32Array(out.length * 4);
   let p = 0; out.forEach((b, i) => { starts[i] = p / 2; for (const [a, c] of b.ring) { pts[p++] = a; pts[p++] = c; } base[i] = b.base; height[i] = b.height; type[i] = b.type; params.set(b.P, i * 8); if (b.P2) params2.set(b.P2, i * 4); });
   starts[out.length] = p / 2;
-  return { pts, starts, base, height, type, params, params2, stats, sites, retryCity:!!(alberta.incomplete || inventory.incomplete || nyc.incomplete),nycTruncated:!!nyc.truncated, transit:inventory.transit, streetTrees:inventory.trees, meshes:out.map(b=>b.mesh || null), info:out.map(b=>b.info || null),
+  return { pts, starts, base, height, type, params, params2, stats, sites, retryCity:!!(alberta.incomplete || inventory.incomplete || nyc.incomplete || nrcan.incomplete),nycTruncated:!!nyc.truncated, transit:inventory.transit, streetTrees:inventory.trees, meshes:out.map(b=>b.mesh || null), info:out.map(b=>b.info || null),
     styles: Uint8Array.from(out, b => b.style || 0), landmark: out.map(b => b.landmark || null) };
 }
 
