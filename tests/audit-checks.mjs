@@ -64,9 +64,9 @@ test('share-view preserves optional roadStyle and allLookLight while keeping leg
 });
 
 test('external CDN imports stay pinned to valid upstream versions', () => {
-  for (const file of ['app.js', 'context-core.js']) {
-    assert.ok(read(file).includes('pmtiles@4.3.0/+esm'), `${file} lost pmtiles@4.3.0 pin`);
-  }
+  assert.ok(read('context-core.js').includes('pmtiles@4.3.0/+esm'), 'context-core.js lost pmtiles@4.3.0 pin');
+  // The page fills its pipeline filters from data/pipelines.json. Opening the archive there downloads 17 MB of metadata.
+  assert.ok(!read('app.js').includes('pmtiles@'), 'app.js opens the pipeline archive again');
 });
 
 test('BC Freshwater Atlas and BCER pipeline sources stay wired', () => {

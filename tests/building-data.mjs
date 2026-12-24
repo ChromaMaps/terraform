@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Footprints, cityRoofs, facade, siteLandmarks} from '../building-data.js';
+import {Footprints, cityFetch, cityRoofs, facade, siteLandmarks} from '../building-data.js';
 
 test('lower priority layers do not stack on existing buildings', () => {
   const footprints=new Footprints();
@@ -52,4 +52,13 @@ test('Edmonton civic buildings and Bell Tower use distinct finishes',()=>{
   assert.equal(facade({},80),17);
   assert.equal(facade({},25),1);
   assert.equal(facade({},10),0);
+});
+
+test('a stuck city request is asked again, a refused one is not',async t=>{
+  let calls=0;
+  const mock=t.mock.method(globalThis,'fetch',(url,{signal})=>++calls===1
+    ? new Promise((_,no)=>signal.addEventListener('abort',()=>no(Error('aborted')))) : Promise.resolve(new Response('[7]')));
+  assert.deepEqual(await cityFetch('x',{again:20}),[7]); assert.equal(calls,2);
+  mock.mock.mockImplementation(async()=>{ calls++; return new Response('',{status:500}); });
+  await assert.rejects(cityFetch('x',{again:20})); assert.equal(calls,3);
 });

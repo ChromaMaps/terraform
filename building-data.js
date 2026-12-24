@@ -58,6 +58,18 @@ function overlap(a,b) {
   return false;
 }
 
+// Edmonton's open data server sometimes leaves one request hanging while others answer in about a second. Ask a second
+// time after `again` ms and take whichever answers first. The repeat skips the browser cache, which would make it queue
+// behind the stuck one. A refused request is not repeated.
+export async function cityFetch(url, { again = 2500, wait = 9000 } = {}) {
+  const stop = new AbortController(), signal = AbortSignal.any([stop.signal, AbortSignal.timeout(wait)]);
+  const ask = async init => { const res = await fetch(url, { signal, ...init }); if (!res.ok) throw Error('City data unavailable'); return res.json(); };
+  let timer;
+  const repeat = new Promise(resolve => { timer = setTimeout(() => ask({ cache: 'no-store' }).then(resolve, () => {}), again); });
+  try { return await Promise.race([ask(), repeat]); }
+  finally { clearTimeout(timer); stop.abort(); }
+}
+
 export async function cityRoofs(corners, loc) {
   const roofs = new Footprints(), features = [];
   const x = corners.map(c=>c[0]), y = corners.map(c=>c[1]);
@@ -65,9 +77,7 @@ export async function cityRoofs(corners, loc) {
   if (east < -113.75 || west > -113.24 || north < 53.33 || south > 53.73) return { roofs, features };
   const params = new URLSearchParams({ $where: `within_box(the_geom,${north},${west},${south},${east})`, $limit: 10000 });
   try {
-    const res = await fetch('https://data.edmonton.ca/resource/jpxi-a9a5.geojson?' + params, { signal: AbortSignal.timeout(9000) });
-    if (!res.ok) return { roofs, features };
-    for (const f of (await res.json()).features) {
+    for (const f of (await cityFetch('https://data.edmonton.ca/resource/jpxi-a9a5.geojson?' + params)).features) {
       const height = +f.properties.building_height;
       if (!(height > 2 && height < 350)) continue;
       const polys = f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.coordinates || [];
