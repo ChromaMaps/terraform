@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.10.1 — Smoothness review of the landing page
+
+- Changing to and from Realistic is lighter: the old look is copied once finished instead of drawn into a second full-size picture.
+- Shadows of the contour sheets are prepared while loading, not at first sight.
+- Slower devices lower the sharpness a little sooner instead of stuttering.
+- In small, short windows the model no longer runs under the buttons.
+
 ## v5.10.0 — Landing page opens with its contours
 
 - While the 3D loads, the valley's own 5 m contours rise from the river, drawn from where the model will stand. The 3D then takes over in the same place and the buildings rise.

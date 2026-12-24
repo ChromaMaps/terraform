@@ -396,7 +396,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     if (prepared && !still.matches && !touched && q < .6 && sway < SWAY) { lookIn = Math.min(1, lookIn + dt / 2); sway = Math.min(SWAY, sway + dt * smooth(lookIn)); moving = true; movedAt = t; }   // one slow look round once everything is ready, then rest: an idle page should not run the graphics card
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
-    slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
+    slow = moving && real > 21 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
 
     // ---------- camera ----------
     const f = smooth(P.x / .68); let c = q < 1.3 ? blend(views[0], views[1], ease(.25, 1, q)) : blend(views[1], views[2], ease(1.6, 2.4, q));
