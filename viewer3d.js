@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.13.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.13.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.13.0';
-import {regional} from './regional.js?v=5.13.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.13.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.13.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.13.0';
-import {buildingBatches} from './building-batches.js?v=5.13.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.13.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.13.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.13.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.13.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.13.0';
-import {paintLayers} from './terrain-paint.js?v=5.13.0';
-import { coasters, removeKit } from './structures.js?v=5.13.0';
-import { profile } from './profiles.js?v=5.13.0';
-import { bindSection } from './cross-section.js?v=5.13.0';
-import { projectRoutes } from './rides.js?v=5.13.0';
-import {makeBridges} from './bridge-mesh.js?v=5.13.0';
-import {collectTrees} from './tree-placement.js?v=5.13.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.13.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.13.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.13.0';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.13.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.13.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.13.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.13.1';
+import {bridgeOffsets} from './infrastructure.js?v=5.13.1';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.13.1';
+import {regional} from './regional.js?v=5.13.1';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.13.1';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.13.1';
+import {roofColourOf,exg} from './roof-colour.js?v=5.13.1';
+import {buildingBatches} from './building-batches.js?v=5.13.1';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.13.1';
+import {renderBudget,motionScale} from './render-budget.js?v=5.13.1';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.13.1';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.13.1';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.13.1';
+import {paintLayers} from './terrain-paint.js?v=5.13.1';
+import { coasters, removeKit } from './structures.js?v=5.13.1';
+import { profile } from './profiles.js?v=5.13.1';
+import { bindSection } from './cross-section.js?v=5.13.1';
+import { projectRoutes } from './rides.js?v=5.13.1';
+import {makeBridges} from './bridge-mesh.js?v=5.13.1';
+import {collectTrees} from './tree-placement.js?v=5.13.1';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.13.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.13.1';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.13.1';
+import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.13.1';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.13.1';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.13.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,8 +34,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.13.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.13.0';
+import * as TC from './terrain-core.js?v=5.13.1';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.13.1';
 
 export function createViewer() {
   return (() => {
@@ -936,11 +936,11 @@ export function createViewer() {
     for(const obj of [M.skyGlass,M.railings,M.suspension,M.walter]) if(obj) obj.visible=!compareOn && isReal() && layers.roads;
   }
   // ---------- pipelines: draped on the ground (or at depth of cover, seen through the ground), coloured by substance ----------
-  // Click one for its licence, operator, substance, size and status, a ground profile along it with crossings, and
-  // chainage every 100 m from where it enters the model. Crossings with roads and streams are marked on the ground.
+  // Click one for its licence, operator, substance, size and status, and a ground profile along it with
+  // crossings. Crossings with roads and streams are marked on the ground.
   const pipeMat = new LineMaterial({ vertexColors: true, linewidth: 3, worldUnits: false, depthTest: true });
   const selMat = new LineMaterial({ color: 0xffd24a, linewidth: 6, worldUnits: false, depthTest: false });
-  const COVER = 1.2;                                                // depth of cover, metres (AER minimum is 0.6–1.2 m)
+  const COVER = 1.2;                                                // assumed depth of cover, metres: no source used here publishes the real depth
   let xray = false;
   const SUB_COL = [[/sour/i, 0xb07a10], [/natural gas|fuel gas|misc.*gas|gas/i, 0xe8c547], [/crude|oil$|^oil/i, 0x5b3a29], [/effluent|multi/i, 0x8e5aa8],
     [/salt water|produced water/i, 0x2f6f8f], [/water/i, 0x3a8fd6], [/hvp|lvp|ngl|condensate|product/i, 0xd9622b]];
@@ -1016,14 +1016,14 @@ export function createViewer() {
     xray = on; $('xrayBtn').classList.toggle('on', on);
     for (const m of [...Object.values(mats), ...Object.values(mats30), wallMat]) { m.transparent = on; m.opacity = on ? 0.38 : 1; m.depthWrite = !on; m.needsUpdate = true; }
     tunnelMat.depthTest=tunnelRailMat.depthTest=isReal() && !on;
-    if (on) status('Estimated depths · '+(M.pipes?COVER+' m pipe cover · ':'')+'schematic underground view',3500);
+    if (on) status('Assumed depths · '+(M.pipes?COVER+' m pipe cover · ':'')+'schematic underground view',3500);
     placeThings();
   }
   const pipeY = (gnd) => (gnd === gnd ? gnd : 0) * ex + (xray ? -COVER : 0.4);
 
-  // ---------- selected pipeline: highlight, chainage, info card with a ground profile ----------
+  // ---------- selected pipeline: highlight, info card with a ground profile ----------
   function disposeSel() {
-    if (!M?.sel) return; things.remove(M.sel.line); M.sel.line.geometry.dispose(); M.sel.labels.forEach(l => { l.element.remove(); things.remove(l); });
+    if (!M?.sel) return; things.remove(M.sel.line); M.sel.line.geometry.dispose();
     M.sel = null; $('pipeInfo').classList.add('hidden');
   }
   function selectPipe(key) {
@@ -1037,16 +1037,8 @@ export function createViewer() {
     const poly = polys[0], xz = [];
     for (let k = 0; k < poly.length - 1; k++) xz.push(...poly[k], ...poly[k + 1]);
     const line = new LineSegments2(new LineSegmentsGeometry(), selMat); line.renderOrder = 4; things.add(line);
-    // chainage every 100 m from where it enters the model
-    const labels = []; let s = 0, next = 100;
-    for (let k = 0; k < poly.length - 1; k++) {
-      const d = Math.hypot(poly[k + 1][0] - poly[k][0], poly[k + 1][1] - poly[k][1]);
-      while (s + d >= next && labels.length < 60) { const t = (next - s) / d, x = poly[k][0] + (poly[k + 1][0] - poly[k][0]) * t, z = poly[k][1] + (poly[k + 1][1] - poly[k][1]) * t;
-        const el = document.createElement('div'); el.className = 'lbl kp'; el.textContent = `${(next / 1000).toFixed(1)} km`;
-        const o = new CSS2DObject(el); o.userData = { x, z }; things.add(o); labels.push(o); next += 100; }
-      s += d;
-    }
-    M.sel = { key, line, xz: new Float32Array(xz), labels, poly, length: s };
+    let s = 0; for (let k = 0; k < poly.length - 1; k++) s += Math.hypot(poly[k + 1][0] - poly[k][0], poly[k + 1][1] - poly[k][1]);
+    M.sel = { key, line, xz: new Float32Array(xz), poly, length: s };
     placeThings();
     showPipeInfo(gr.props, poly, crossingsOf(poly, L, key), s);
   }
@@ -1061,7 +1053,7 @@ export function createViewer() {
     const path = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join('');
     const pipe = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b - COVER).toFixed(1)}`).join('');
     const ck = { road: ['#4f5a62', 'R'], stream: ['#3a8fd6', 'S'], pipe: ['#d9622b', 'P'] };
-    const marks = cross.map(c => `<g><line x1="${X(c.s)}" x2="${X(c.s)}" y1="10" y2="${H - 16}" stroke="${ck[c.kind][0]}" stroke-dasharray="2 2"/><text x="${X(c.s)}" y="9" text-anchor="middle" font-size="8" fill="${ck[c.kind][0]}">${ck[c.kind][1]}</text><title>${c.kind === 'pipe' ? 'Pipeline ' + esc(c.name) : c.kind} at ${(c.s / 1000).toFixed(2)} km</title></g>`).join('');
+    const marks = cross.map(c => `<g><line x1="${X(c.s)}" x2="${X(c.s)}" y1="10" y2="${H - 16}" stroke="${ck[c.kind][0]}" stroke-dasharray="2 2"/><text x="${X(c.s)}" y="9" text-anchor="middle" font-size="8" fill="${ck[c.kind][0]}">${ck[c.kind][1]}</text><title>${c.kind === 'pipe' ? 'Pipeline ' + esc(c.name) : c.kind}</title></g>`).join('');
     const row = (k, v) => v === undefined || v === null || v === '' ? '' : `<div class="row"><span class="k">${k}</span><b>${esc(v)}</b></div>`;
     const nc = k => cross.filter(c => c.kind === k).length;
     box.innerHTML = `<button class="xbtn" id="pipeClose" type="button" aria-label="Close">✕</button>
@@ -1072,7 +1064,7 @@ export function createViewer() {
       <svg viewBox="0 0 ${W} ${H}" class="prof"><path d="${path}" fill="none" stroke="#56636a" stroke-width="1.5"/><path d="${pipe}" fill="none" stroke="${'#' + subColor(p).toString(16).padStart(6, '0')}" stroke-width="2" stroke-dasharray="5 3"/>${marks}
         <text x="${P}" y="${H - 3}" font-size="9" fill="#56636a">0</text><text x="${W - 6}" y="${H - 3}" font-size="9" fill="#56636a" text-anchor="end">${(len / 1000).toFixed(2)} km</text>
         <text x="2" y="${Y(z1) + 8}" font-size="9" fill="#56636a">${z1.toFixed(0)}</text><text x="2" y="${Y(z0)}" font-size="9" fill="#56636a">${z0.toFixed(0)}</text></svg>
-      <p class="sub">Ground (grey) and pipe at ${COVER} m cover (dashed). Crossings: ${nc('road')} road, ${nc('stream')} stream, ${nc('pipe')} pipeline. Chainage is from where the line enters this model; the line runs on outside it.</p>`;
+      <p class="sub">Ground (grey). Dashed line assumes ${COVER} m of cover everywhere; the real depth is not in the public data. Crossings: ${nc('road')} road, ${nc('stream')} stream, ${nc('pipe')} pipeline.</p>`;
     box.classList.remove('hidden');
     $('pipeClose').onclick = disposeSel;
   }
@@ -1262,7 +1254,6 @@ export function createViewer() {
       const xz = M.sel.xz, pts = new Float32Array(xz.length / 2 * 3);
       for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])) + 0.1; pts[3 * i + 2] = xz[2 * i + 1]; }
       M.sel.line.geometry.setPositions(pts);
-      for (const o of M.sel.labels) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex + 4, o.userData.z); }
     }
     for (const st of M.treeSets || []) {
       if(st.placedAt===ex && st.patch===M.patch) continue;
@@ -2632,8 +2623,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.13.0'),
-        import('./share-view.js?v=5.13.0'),
+        import('./export-model.js?v=5.13.1'),
+        import('./share-view.js?v=5.13.1'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

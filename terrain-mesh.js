@@ -65,6 +65,9 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
   const wnArr = wallFloats ? new Float32Array(wallFloats) : null;
   let wOff = 0;
   const wp = wpArr ? null : [], wn = wnArr ? null : [];
+  // A circle's edge is a staircase of cells. Lit square to each step it shows as vertical stripes, so the rim takes the
+  // circle's own outward direction. Gaps inside the circle keep their square walls.
+  const rim = g.frame?.shape === 'circle' ? Math.max(0, cx * cell - 3 * cell) : Infinity;
   const wall = (ka, kb, nxv, nzv) => {                               // two top vertices, outward normal
     const ax = pos[3 * ka], ay = pos[3 * ka + 1], az = pos[3 * ka + 2], bx = pos[3 * kb], by = pos[3 * kb + 1], bz = pos[3 * kb + 2];
     if (wpArr) {
@@ -79,7 +82,11 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
       return;
     }
     wp.push(ax, ay, az, bx, by, bz, bx, base, bz, ax, ay, az, bx, base, bz, ax, base, az);
-    for (let t = 0; t < 6; t++) wn.push(nxv, 0, nzv);
+    const ra = Math.hypot(ax, az), rb = Math.hypot(bx, bz);
+    if (Math.min(ra, rb) >= rim) {
+      const A = [ax / ra, 0, az / ra], B = [bx / rb, 0, bz / rb];
+      wn.push(...A, ...B, ...B, ...A, ...B, ...A);
+    } else for (let t = 0; t < 6; t++) wn.push(nxv, 0, nzv);
   };
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     if (!complete && !quad(i, j)) continue;

@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.13.1 — Viewer fixes
+
+- Map sources start folded behind the ⓘ button.
+- Circle models no longer show vertical stripes around the side.
+- A selected pipeline no longer shows distance tags, and the profile text no longer mentions chainage.
+- The pipeline profile now says its dashed line is an assumed 1.2 m of cover. The public data does not give the real depth.
+
 ## v5.13.0 — Missing buildings across Canada
 
 - Canadian sites now fill in buildings the maps miss, from outlines NRCan drew from its own lidar (12.7 million, Open Government Licence – Canada). In 1.2 km frames: Saguenay goes from 360 to 494 buildings, Hope from 797 to 943, Springhill from 518 to 648.
