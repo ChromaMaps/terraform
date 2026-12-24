@@ -8,8 +8,14 @@ export function pipeFilter() {
 }
 
 export function bindPipes(meta) {
-  const panels = document.querySelectorAll('.pipeOptions');
   const attrs = meta.tilestats?.layers?.[0]?.attributes || [];
+  offerPipes(Object.fromEntries(['st', 'sub'].map(k => [k, attrs.find(a => a.attribute === k)?.values || []])));
+}
+// Fill the filter lists with these statuses and substances. A choice the new site does not have goes back to All.
+export function offerPipes(lists) {
+  const panels = document.querySelectorAll('.pipeOptions');
+  let reset = false;
+  for (const k of ['st', 'sub']) if (pipes[k] && !lists[k].includes(pipes[k])) { pipes[k] = ''; reset = true; }
   function sync() {
     for (const panel of panels) {
       panel.querySelector('input').checked = pipes.visible;
@@ -21,8 +27,8 @@ export function bindPipes(meta) {
   }
   for (const panel of panels) {
     for (const select of panel.querySelectorAll('select')) {
-      const values = attrs.find(a => a.attribute === select.name)?.values || [];
-      for (const value of values) select.add(new Option(value, value));
+      select.length = 1;                                             // keep "All"
+      for (const value of lists[select.name]) select.add(new Option(value, value));
     }
     panel.onchange = ({ target }) => {
       if (!target.name) return;
@@ -32,9 +38,11 @@ export function bindPipes(meta) {
     };
   }
   sync();
+  if (reset) window.dispatchEvent(new Event('pipeschange'));
 }
 
-export const pipeKey = p => p ? `${p.lic || '?'}-${p.line || '?'}` : '?';
+export const pipeKey = p => !p ? '?' : p.src === 'OSM' ? `${p.name || p.co || 'Pipeline'} (${p.line})` : `${p.lic || '?'}-${p.line || '?'}`;
+export const PIPE_SOURCE = { BCER: 'BC Energy Regulator', SK: 'Saskatchewan Ministry of Energy and Resources', OSM: 'OpenStreetMap contributors' };
 const segHit = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s2 = [d[0] - c[0], d[1] - c[1]], den = r[0] * s2[1] - r[1] * s2[0]; if (Math.abs(den) < 1e-9) return null;
   const t = ((c[0] - a[0]) * s2[1] - (c[1] - a[1]) * s2[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null; };
 export const polyOf = (L, i) => { const p = []; for (let q = L.ls[i]; q < L.ls[i + 1]; q++) p.push([L.lp[2 * q], L.lp[2 * q + 1]]); return p; };
