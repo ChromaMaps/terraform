@@ -253,10 +253,13 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     const next = [5, 2, 10].find(v => !packs[v]); if (next) ask(next); else cutAll();
   };
   let cutAll, cutFirst; const allCut = new Promise(ok => { cutAll = ok; }), firstCut = new Promise(ok => { cutFirst = ok; });
-  const oven = new THREE.Scene(); oven.add(sun.clone(), sky.clone());  // same kinds of light as the page, so the same shaders
+  const ovenSun = sun.clone(); ovenSun.shadow.mapSize.set(64, 64); let shaded = false;
+  const oven = new THREE.Scene(); oven.add(ovenSun, sky.clone());  // same kinds of light as the page, so the same shaders
   function warm(root, some) {                                        // draw a few into a single pixel: buffers are on the graphics card before anything moves
     oven.add(root); for (const s of root.children) s.visible = some.some(k => k.g === s);
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.autoUpdate = false; const was = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; renderer.render(oven, cam); renderer.shadowMap.needsUpdate = was; renderer.setScissorTest(false); dirty = true;
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.autoUpdate = false; const was = renderer.shadowMap.needsUpdate, first = !shaded && !small; renderer.shadowMap.needsUpdate = first;
+    if (first) { shaded = true; for (const k of some) k.mesh.castShadow = k.mesh.receiveShadow = true; }   // the sheets' shadow shaders, on a tiny shadow
+    renderer.render(oven, cam); renderer.shadowMap.needsUpdate = was; renderer.setScissorTest(false); dirty = true;
   }
   function use(iv) {
     wantIv = iv; if (!packs[iv]?.ready) return packs[iv] || asking.has(iv) ? 0 : ask(iv);
@@ -273,19 +276,22 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     lidar.children[0].material = real ? groundReal : plainGround; lidar.children[1].material = real ? wallReal : wallMat;
     sun.visible = sky.visible = !real; sun2.visible = sky2.visible = real; scene.fog = real ? haze : null;
   }
-  const held = new THREE.WebGLRenderTarget(4, 4, { samples: small ? 2 : 4, type: THREE.HalfFloatType });
-  const veil = [true, false].map(toneMapped => new THREE.ShaderMaterial({ toneMapped, transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: held.texture }, k: { value: 1 } },
-    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 u; void main(){ vec4 c=texture2D(t,u); gl_FragColor=vec4(c.rgb/max(c.a,.001),c.a*k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
-  const veilScene = new THREE.Scene(), veilMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veil[0]), veilCam = new THREE.Camera(); veilMesh.frustumCulled = false; veilScene.add(veilMesh);
-  function drawFade() {                                              // old look under a fading veil, new look below it
-    renderer.getDrawingBufferSize(sizeOf); if (held.width !== sizeOf.x || held.height !== sizeOf.y) held.setSize(sizeOf.x, sizeOf.y);
-    dress(!realOn); renderer.setRenderTarget(held); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+  // Changing look: draw the old look, keep a copy of the finished picture, draw the new look, lay the copy over it and fade it out.
+  const veil = new THREE.ShaderMaterial({ toneMapped: false, transparent: true, depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor=texture2D(t,u); }' });
+  const veilScene = new THREE.Scene(), veilMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veil), veilCam = new THREE.Camera(); veilMesh.frustumCulled = false; veilScene.add(veilMesh);
+  let held = null;
+  function holder() {                                                // the copy, as big as the canvas; made while loading, and again when the window changes
+    renderer.getDrawingBufferSize(sizeOf); if (held?.image.width === sizeOf.x && held.image.height === sizeOf.y) return;
+    held?.dispose(); held = new THREE.FramebufferTexture(sizeOf.x, sizeOf.y); veil.uniforms.t.value = held; renderer.initTexture(held);
+  }
+  function drawFade() {
+    holder(); dress(!realOn); renderer.render(scene, cam); renderer.copyFramebufferToTexture(held);
     dress(realOn); renderer.render(scene, cam);
-    veilMesh.material = veil[realOn ? 1 : 0]; veilMesh.material.uniforms.k.value = 1 - ease(0, 1, realFade); renderer.autoClear = false; renderer.render(veilScene, veilCam); renderer.autoClear = true;
+    veil.blendAlpha = 1 - ease(0, 1, realFade); renderer.autoClear = false; renderer.render(veilScene, veilCam); renderer.autoClear = true;
   }
   const sizeOf = new THREE.Vector2();
-  function wantReal(on) { if (on === realOn) return; realOn = on; realFade = still.matches ? 1 : 0; $('sky').classList.toggle('on', on); dress(on); dirty = true; }
+  function wantReal(on) { if (on === realOn) return; realOn = on; realFade = still.matches ? 1 : 0; $('sky').classList.toggle('on', on); dress(on); shownVe = 0; dirty = true; }
   canvas.addEventListener('webglcontextrestored', () => { shownVe = 0; realShadow.ve = 0; renderer.shadowMap.needsUpdate = true; dirty = true; });
   let photoAsked = false, photoTo = 0;
   let photoArrived; const photoIn = new Promise(ok => { photoArrived = ok; });
@@ -342,7 +348,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   const fit = (pts, at, a, e, fov, box) => tfFit(pts, at, a, e, fov, box, cw, ch, SIZE);   // tfFit and tfFirst are in index.html, shared with the loading drawing
   function layout() {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1;
-    const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = (cw > 760 && cw / ch > 1.05) || (ch < 480 && cw / ch > 1.3), low = ch < 480;
+    const box = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]], w = W / 2, d = D / 2, side = $('c0').offsetWidth < cw * .6 && ((cw > 760 && cw / ch > 1.05) || (ch < 480 && cw / ch > 1.3)), low = ch < 480;
     const key = $('slopeKey'), under = id => id === 'c0' && !key.hidden ? key.offsetHeight + 10 : 0;
     const free = (id, more = 0) => { const c = $(id); return side ? [c.offsetLeft + c.offsetWidth + more, low ? 62 : 84, cw - 26, ch - (low ? 16 : 40) - (low ? 0 : under(id) / 2)] : [14, c.offsetTop + c.offsetHeight + 14, cw - 14, ch - 74 - under(id)]; };
     const slab = [...box(-w, -d, w, d, BASE * 2), ...box(-w, -d, w, d, 124)];
@@ -390,7 +396,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     if (prepared && !still.matches && !touched && q < .6 && sway < SWAY) { lookIn = Math.min(1, lookIn + dt / 2); sway = Math.min(SWAY, sway + dt * smooth(lookIn)); moving = true; movedAt = t; }   // one slow look round once everything is ready, then rest: an idle page should not run the graphics card
     if (!moving && !dirty) { slow = 0; return; } dirty = false;
     // Drop resolution one step if this device misses frames for a while.
-    slow = moving && real > 24 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
+    slow = moving && real > 21 && real < 200 ? slow + 1 : Math.max(0, slow - .5); if (slow > 24 && pxr > 1) { pxr = Math.max(1, pxr * .8); slow = 0; layout(); }
 
     // ---------- camera ----------
     const f = smooth(P.x / .68); let c = q < 1.3 ? blend(views[0], views[1], ease(.25, 1, q)) : blend(views[1], views[2], ease(1.6, 2.4, q));
@@ -441,7 +447,7 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
     return readyRealistic.p = (async () => {
       for (const make of later) { await make(); await quiet(); } madeReal();
       dress(true); const ready = renderer.compileAsync(scene, cam).catch(() => {}); dress(realOn); await ready; await quiet();
-      for (const real of [true, false]) { dress(real); renderer.setRenderTarget(held); renderer.render(scene, cam); renderer.setRenderTarget(null); dress(realOn); await quiet(); }
+      holder(); veil.blendAlpha = 0; renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.copyFramebufferToTexture(held); renderer.autoClear = false; renderer.render(veilScene, veilCam); renderer.autoClear = true; renderer.setScissorTest(false); dirty = true; await quiet();
       dress(true); renderer.shadowMap.needsUpdate = true; pixel(); dress(realOn); realReady = true; dirty = true;
     })();
   }
