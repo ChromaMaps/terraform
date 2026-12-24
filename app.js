@@ -1,9 +1,9 @@
-import {regional,regionPlan} from './regional.js?v=5.13.1';
-import * as TC from './terrain-core.js?v=5.13.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.13.1';
-import { offerPipes } from './map-tools.js?v=5.13.1';
-import { createViewer } from './viewer3d.js?v=5.13.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.13.1';
+import {regional,regionPlan} from './regional.js?v=5.14.0';
+import * as TC from './terrain-core.js?v=5.14.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.14.0';
+import { offerPipes } from './map-tools.js?v=5.14.0';
+import { createViewer } from './viewer3d.js?v=5.14.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.14.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -126,7 +126,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.13.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.14.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';

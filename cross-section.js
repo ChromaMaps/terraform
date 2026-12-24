@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { $, fmt } from './app-shared.js?v=5.13.1';
-import { sampleSection, steepest, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.13.1';
-import { zoneLabel } from './terrain-core.js?v=5.13.1';
-import { exportFilename } from './share-view.js?v=5.13.1';
+import { $, fmt } from './app-shared.js?v=5.14.0';
+import { sampleSection, steepest, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.14.0';
+import { zoneLabel } from './terrain-core.js?v=5.14.0';
+import { exportFilename } from './share-view.js?v=5.14.0';
 
 export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy }) {
   const box = $('secPnl'), svg = $('secSvg'), btn = $('secBtn'), note = $('secNote');
@@ -83,7 +83,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { if (!k) return; hover = readSection(svg, s, k, null); say(); redraw(); });
   $('secFlip').onclick = () => { P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
-    const { M } = state(), { triggerDownload } = await import('./export-model.js?v=5.13.1');
+    const { M } = state(), { triggerDownload } = await import('./export-model.js?v=5.14.0');
     triggerDownload(new Blob(['\ufeff' + sectionCsv(s, names, (x, z) => utm(M.g, x, z))], { type: 'text/csv' }), exportFilename(M.g.frame, 'csv').replace('terraform-', 'terraform-section-')); status(`Coordinates: ${M.g.zone > 0 && M.g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(M.g.zone)}`, 3500);
   };
   function open(yes) {
