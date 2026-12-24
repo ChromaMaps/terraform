@@ -103,7 +103,7 @@ try { if (localStorage.getItem('tf.skipIntro') === '1' && location.pathname.ends
     }
     // The first view: its box is the space the headline leaves free, its points are the block and two tall towers.
     function tfFirst(W, D, more = 0) {
-      const c = document.getElementById('c0'), card = document.getElementById('card'), w = card.clientWidth, h = card.clientHeight, low = h < 480, side = (w > 760 && w / h > 1.05) || (low && w / h > 1.3), pts = [[-300, 200, -600], [500, 230, -500]];
+      const c = document.getElementById('c0'), card = document.getElementById('card'), w = card.clientWidth, h = card.clientHeight, low = h < 480, side = c.offsetWidth < w * .6 && ((w > 760 && w / h > 1.05) || (low && w / h > 1.3)), pts = [[-300, 200, -600], [500, 230, -500]];
       for (const y of [-32, 124]) for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) pts.push([x, y, z]);
       const box = side ? [c.offsetLeft + c.offsetWidth, low ? 62 : 84, w - 26, h - (low ? 16 : 40) - (low ? 0 : more / 2)] : [14, c.offsetTop + c.offsetHeight + 14, w - 14, h - 74 - more];
       return { ...tfFit(pts, [0, 40, 0], -.55, .5, 30, box, w, h, Math.max(W, D)), w, h };
