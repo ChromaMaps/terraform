@@ -1,8 +1,8 @@
 // DXF for AutoCAD and Civil 3D: contours, a terrain surface, buildings, roads, water, pipelines, names and the person's
 // own files, each on its own layer. Real UTM coordinates and true elevations in metres; the vertical exaggeration on
 // screen is left out. AC1009 (R12) text, which every version of AutoCAD opens.
-import { smoothField } from './contour-stack.js?v=5.17.1';
-import { zoneLabel } from './terrain-core.js?v=5.17.1';
+import { smoothField } from './contour-stack.js?v=5.18.0';
+import { zoneLabel } from './terrain-core.js?v=5.18.0';
 
 // Contour lines of a field, joined into polylines: [{ level, closed, pts: [[x, z], …] }] in local metres.
 export function contourLines(f, interval) {

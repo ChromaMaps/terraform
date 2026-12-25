@@ -185,6 +185,21 @@ export function stackHeights(n, p, thick, gap) {
   return { top, th };
 }
 
+// The tool's own way apart. Sheets start as the steps they are, at their true heights, and only ever move away from each
+// other: the model never sinks or turns into something else first. up: true height of each sheet's top; step: a contour
+// step; foot: thickness of the lowest sheet, the model's base; card: how thin the sheets get; room: extra space between
+// sheets with the handle at 1. p is the progress (a little over 1 while it bounces) and x the handle.
+export function partSheets(up, p, x, { step, foot, card, room }) {
+  const n = up.length, top = new Float32Array(n), th = new Float32Array(n), extra = room * x, thin = ease(x / 0.4);
+  const goal = Math.min(step, card, (step + extra) * 0.55), end = step + (goal - step) * thin;
+  for (let k = 0; k < n; k++) {
+    const u = n > 1 ? k / (n - 1) : 0, s = ease((p - 0.18 * (1 - u)) / 0.82) + Math.max(0, p - 1);   // the top leads
+    const full = k ? step : foot;
+    top[k] = up[k] + k * extra * s; th[k] = full + (end - full) * ease(p / 0.7) * (k ? 1 : thin);
+  }
+  return { top, th };
+}
+
 // Elevation colour for sheet k of n: low ground dark green, through tan, to pale grey at the top. Returns [r, g, b] 0–1.
 const RAMP = [[0.20, 0.36, 0.31], [0.42, 0.55, 0.36], [0.72, 0.69, 0.48], [0.78, 0.63, 0.47], [0.91, 0.89, 0.85]];
 export function bandColour(k, n) {

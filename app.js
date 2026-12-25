@@ -1,10 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.17.1';
-import * as TC from './terrain-core.js?v=5.17.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.17.1';
-import { offerPipes } from './map-tools.js?v=5.17.1';
-import { createViewer } from './viewer3d.js?v=5.17.1';
-import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.17.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.17.1';
+import {regional,regionPlan} from './regional.js?v=5.18.0';
+import * as TC from './terrain-core.js?v=5.18.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.18.0';
+import { offerPipes } from './map-tools.js?v=5.18.0';
+import { createViewer } from './viewer3d.js?v=5.18.0';
+import { groundInFrame } from './ground-frame.js?v=5.18.0';
+import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.18.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.18.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -19,8 +20,16 @@ let frame = TC.makeFrame(readHash());
 const writeHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
 
 // ---------- map ----------
+// The frame follows the UTM grid, which leans up to about three degrees from true north. The map turns by that much, so
+// the frame stands straight on the screen.
+function gridNorth(f) {
+  const [a, b] = TC.fromUTM(f.zone, f.e, f.n - 500), [c, d] = TC.fromUTM(f.zone, f.e, f.n + 500), y = v => Math.asinh(Math.tan(v * Math.PI / 180));
+  return Math.atan2((c - a) * Math.PI / 180, y(d) - y(b)) * 180 / Math.PI;
+}
 // Base map: Esri World Imagery with place labels.
 const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
+// The ground's shading, and the same colours clear, to fade between.
+const inks = on => Object.fromEntries([['shadow', '43,53,60'], ['highlight', '251,248,238'], ['accent', '85,98,107']].flatMap(([k, c]) => [[`hillshade-${k}-color`, `rgba(${c},${on ? 1 : 0})`], [`hillshade-${k}-color-transition`, { duration: 260 }]]));
 const style = {
   version: 8,
   sources: {
@@ -31,8 +40,8 @@ const style = {
   },
   layers: [
     { id: 'plain', type: 'background', paint: { 'background-color': '#c3cbd0' } },
-    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, 'hillshade-shadow-color': '#2b353c', 'hillshade-highlight-color': '#fbf8ee', 'hillshade-accent-color': '#55626b' } },
-    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity-transition': { duration: 260 }, 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
+    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
+    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
@@ -55,8 +64,9 @@ if (!window.maplibregl) {
 const map = new maplibregl.Map({
   container: 'map',
   center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
-  attributionControl: false, style,
+  attributionControl: false, style, bearing: gridNorth(frame),
 });
+map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 // Sources start folded behind the ⓘ button. MapLibre opens them until the map is first moved.
 for (const el of document.querySelectorAll('.maplibregl-ctrl-attrib')) { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }
@@ -113,7 +123,10 @@ updatePanel();
 // isStyleLoaded() is also false while tiles load, long after 'style.load' has fired, so what has happened is kept here.
 let styled = map.isStyleLoaded(); if (!styled) map.once('style.load', () => { styled = true; });
 const onStyle = fn => styled ? fn() : map.once('style.load', fn);
+const merc = ([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [m.x, m.y]; };
+const cutGround = groundInFrame({ ring: () => TC.frameRing(frame, 4).map(merc) });
 onStyle(() => {
+  map.addLayer(cutGround.cut, 'ground'); map.addLayer(cutGround.clear, 'labels');
   map.addSource('frame', { type: 'geojson', data: frameGeo() });
   map.addLayer({ id: 'frame-shade', type: 'fill', source: 'frame', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.1 } });
   map.addLayer({ id: 'frame-halo', type: 'line', source: 'frame', paint: { 'line-color': '#1a1f22', 'line-width': 5, 'line-opacity': 0.4 } });
@@ -142,7 +155,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.17.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.18.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -158,14 +171,15 @@ function fitFrame(animate = true) {
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   const wide = innerWidth > 760;
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: 900 });
+    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: 900, bearing: gridNorth(frame) });
 }
+const straighten = () => { const b = gridNorth(frame); if (Math.abs(b - map.getBearing()) > .01) map.easeTo({ bearing: b, around: [frame.lon, frame.lat], duration: 350 }); };
 
 // Move and resize, straight on the map: press inside the frame to move it; press on an edge or corner of the
 // rectangle, or anywhere on the circle's rim, to resize. The opposite side stays put (Shift: resize about the centre).
 // Hit tests are in screen pixels, so edges are as easy to catch at any zoom. Sizes snap to 10 m.
 centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
-centre.on('dragend', () => scheduleCoverage());
+centre.on('dragend', () => { scheduleCoverage(); straighten(); });
 let drag = null;
 const snap10 = v => Math.round(v / 10) * 10;
 const px = (e, n) => map.project(TC.fromUTM(frame.zone, e, n));
@@ -215,7 +229,7 @@ const moveDrag = e => {
   }
   to(ce, cn, w, h);
 };
-const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); };
+const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); straighten(); };
 map.on('mousedown', startDrag); map.on('touchstart', startDrag);
 map.on('mousemove', moveDrag); map.on('touchmove', moveDrag);
 map.on('mouseup', endDrag); map.on('touchend', endDrag);
@@ -288,7 +302,7 @@ map.on('idle', () => {
   }
 });
 function showGround() {
-  onStyle(() => { warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1); groundBusy(); });
+  onStyle(() => { warmGround(); for (const [k, v] of Object.entries(inks(ground))) if (!k.endsWith('transition')) map.setPaintProperty('ground', k, v); cutGround.show(ground); groundBusy(); });
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
 }
 for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };
@@ -337,7 +351,7 @@ function frameFile(f) {
   if (f.name) named = [f.name, lat, lon];
   if (Math.max(wide, high) * 1.25 <= 5000) { const W = size(wide), H = size(high); setFrame(frame.shape === 'circle' ? { lat, lon, width: Math.min(5000, Math.max(W, H)) } : { lat, lon, width: W, height: H }); fitFrame(); return; }
   const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
-  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14 });
+  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, bearing: gridNorth(frame) });
 }
 async function addFiles(list) {
   const fresh = []; let n = 0;

@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.18.0 — Straight frame, pins, a calmer pull apart
+
+- The frame stands straight on the map. The map turns by the small angle between UTM north and true north.
+- **Ground** shows only inside the frame, with the photo round it.
+- Points of people's own files are 3D pins on the model. They drop in, keep their size on the screen and show faintly behind buildings.
+- **Pull apart** uses the look that is on: Model, Realistic, Hillshade or Change. The sheets start as the ground's own steps and only move away from each other, the camera keeps its direction, and the sheets are made ready beforehand.
+- The pictures beside Model, Realistic, Hillshade and Change stay the same set, all from one angle. They used to be replaced by snapshots from wherever the camera was.
+- The scale bar is in the bottom left corner of the map. The line about dropping files is gone; dropping still works.
+
 ## v5.17.1 — Early clicks
 
 - Pressing Ground, or adding a file, before the map has finished loading no longer fails. It takes effect once the map is ready.
