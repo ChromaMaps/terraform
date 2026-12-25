@@ -76,12 +76,12 @@ export function buildNA(key, add, extraSigns) {
       add(new THREE.CylinderGeometry(.8,1.3,45,6),lx,22.5,lz,0x8b959e,STEEL);
       add(new THREE.BoxGeometry(7,3.5,2),lx,45,lz,canopy,STEEL);
     }
-    // Scoreboard display graphic & turf end-zone lettering.
-    const sb = signMesh('COMMONWEALTH STADIUM', 32, 11.5, { color: '#f2c94c', bg: '#153a28', border: '#f2c94c', font: '800 58px "Inter Tight","Segoe UI",sans-serif', sub: 'EDMONTON ELKS' });
-    sb.position.set(0, 17, -96.4); extraSigns.push(sb);
+    // Scoreboard display graphic & turf end-zone lettering (lit architectural signage).
+    const sb = signMesh('COMMONWEALTH STADIUM', 32, 11.5, { color: '#f2c94c', bg: '#153a28', border: '#f2c94c', font: '800 58px "Inter Tight","Segoe UI",sans-serif', sub: 'EDMONTON ELKS', lit: 0.35 });
+    if (sb) { sb.position.set(0, 17, -96.5); extraSigns.push(sb); }
     for (const [ez, rot] of [[-64, 0], [64, Math.PI]]) {
-      const ezSign = signMesh('EDMONTON', 44, 11, { color: '#f2c94c', bg: '#205536', font: '900 112px "Inter Tight","Segoe UI",sans-serif' });
-      ezSign.rotation.x = -Math.PI / 2; ezSign.rotation.z = rot; ezSign.position.set(0, 0.56, ez); extraSigns.push(ezSign);
+      const ezSign = signMesh('EDMONTON', 44, 11, { color: '#f2c94c', bg: '#205536', font: '900 112px "Inter Tight","Segoe UI",sans-serif', lit: 0.06 });
+      if (ezSign) { ezSign.rotation.x = -Math.PI / 2; ezSign.rotation.z = rot; ezSign.position.set(0, 0.56, ez); extraSigns.push(ezSign); }
     }
   } else if (key === 'leg') {
     // Alberta Legislature Building: Beaux-Arts sandstone drum, colonnade, copper dome, pediment wings & north portico.
@@ -178,10 +178,15 @@ export function buildNA(key, add, extraSigns) {
       add(fin, Math.cos(a) * 58.5, yH / 2, Math.sin(a) * 58.5, darkWall);
     }
     add(new THREE.CylinderGeometry(54.2, 55.2, 1.8, 48), 0, 0.9, 0, accent);
-    // Scotiabank Saddledome concourse signage on NW & SE flanks.
+    // Scotiabank Saddledome entrance signage seated cleanly outside the buttress fins along the concourse entrance rim.
     for (const a of [-2.25, 0.89]) {
-      const s = signMesh('Scotiabank', 34, 6.2, { color: '#e3262e', font: '800 90px "Inter Tight","Segoe UI",sans-serif', sub: 'SADDLEDOME' });
-      s.position.set(Math.cos(a) * 60.2, 18.2, Math.sin(a) * 60.2);
+      const s = signMesh('Scotiabank', 24, 4.0, {
+        color: '#e3262e', emblem: 'scotia-s', sub: 'SADDLEDOME',
+        font: '800 84px "Inter Tight","Segoe UI",sans-serif',
+        curveRadius: 60.8, lit: 0.48,
+      });
+      if (!s) continue;
+      s.position.set(Math.cos(a) * 60.8, 13.4, Math.sin(a) * 60.8);
       s.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
       extraSigns.push(s);
     }
@@ -233,8 +238,10 @@ export function buildNA(key, add, extraSigns) {
     add(new THREE.CylinderGeometry(R + 1.2, R + 1.2, 5.5, 48, 1, true), 0, 14, 0, 0x264454, GLASS);
     for (let k = 0; k < 24; k++) {
       const a = k / 24 * Math.PI * 2;
-      add(new THREE.BoxGeometry(3.4, hWall + 2, 2.2).rotateY(-a), Math.cos(a) * (R + 0.6), (hWall + 2) / 2, Math.sin(a) * (R + 0.6), darkWall);
+      add(new THREE.BoxGeometry(3.4, 21.5, 2.2).rotateY(-a), Math.cos(a) * (R + 0.6), 10.75, Math.sin(a) * (R + 0.6), darkWall);
     }
+    // Smooth continuous upper precast concrete cornice ring wrapping above the concourse piers (y = 21.5..33.5 m).
+    add(new THREE.CylinderGeometry(R + 1.8, R + 1.6, 12.0, 48), 0, 27.5, 0, concrete);
     // North Marriott hotel glass slab integrated into the stadium rim.
     add(new THREE.BoxGeometry(66, 36, 18), 0, 18, -(R - 6), concrete);
     add(new THREE.BoxGeometry(60, 26, 2), 0, 20, -(R + 3.2), 0x284e60, GLASS);
@@ -245,11 +252,18 @@ export function buildNA(key, add, extraSigns) {
     for (const [zOff, sR, sY] of [[-26, 0.92, 0.52], [0, 1.01, 0.57], [28, 0.94, 0.53]]) {
       add(new THREE.TorusGeometry(R * sR, 1.4, 6, 36, Math.PI).scale(1, sY, 1), 0, hWall - 2, zOff, ribCol, STEEL);
     }
-    // Bold ROGERS CENTRE rim signage facing south (Bremner Blvd) & north (Front St).
-    const rcS = signMesh('ROGERS CENTRE', 52, 8.2, { color: '#da291c', emblem: 'red-ring', font: '800 84px "Inter Tight","Segoe UI",sans-serif' });
-    rcS.position.set(0, 26.2, R + 1.8); extraSigns.push(rcS);
-    const rcN = signMesh('ROGERS CENTRE', 46, 7.2, { color: '#da291c', emblem: 'red-ring', font: '800 84px "Inter Tight","Segoe UI",sans-serif' });
-    rcN.position.set(0, 31.2, -(R + 5.2)); rcN.rotation.y = Math.PI; extraSigns.push(rcN);
+    // Curved flush red ROGERS CENTRE channel lettering directly on the smooth upper concrete rim (no box patch).
+    const rcS = signMesh('ROGERS CENTRE', 52, 7.2, {
+      color: '#da291c', emblem: 'red-ring',
+      font: '800 84px "Inter Tight","Segoe UI",sans-serif',
+      curveRadius: R + 2.0, lit: 0.30,
+    });
+    if (rcS) { rcS.position.set(0, 27.4, R + 2.0); extraSigns.push(rcS); }
+    const rcN = signMesh('ROGERS CENTRE', 44, 6.2, {
+      color: '#da291c', emblem: 'red-ring',
+      font: '800 82px "Inter Tight","Segoe UI",sans-serif', lit: 0.30,
+    });
+    if (rcN) { rcN.position.set(0, 32.4, -(R + 3.4)); rcN.rotation.y = Math.PI; extraSigns.push(rcN); }
   } else if (key === 'canada_place') {
     // Canada Place (Vancouver): pier exhibition base, cruise terminal promenade & 5 curved PTFE sails.
     const pier = 0xbdbbb2, hall = 0xd6d4cc, sail = 0xf2f4f5, mastCol = 0xbac4ca, rail = 0xe4e8eb;
@@ -285,16 +299,6 @@ export function buildNA(key, add, extraSigns) {
       // High cross-cable linking twin peaks.
       strut(-10.5, 36.8, z0, 10.5, 36.8, z0, 0.18);
     }
-    // Cruise terminal CANADA PLACE fascia signs on south entrance & east/west flanks.
-    const cpS = signMesh('CANADA PLACE', 34, 4.8, { color: '#1b4f82', bg: '#f2f5f7', font: '800 76px "Inter Tight","Segoe UI",sans-serif' });
-    cpS.position.set(0, 16.5, 89.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
-    cpS.rotation.y = bearing; extraSigns.push(cpS);
-    for (const sx of [-32.2, 32.2]) {
-      const cpF = signMesh('CANADA PLACE', 36, 4.8, { color: '#f4f7f9', font: '800 78px "Inter Tight","Segoe UI",sans-serif' });
-      cpF.position.set(sx, 17.5, -4).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
-      cpF.rotation.y = bearing + (sx > 0 ? Math.PI / 2 : -Math.PI / 2);
-      extraSigns.push(cpF);
-    }
   } else if (key === 'bc_place') {
     // BC Place (Vancouver): elliptical bowl, 36 inclined white perimeter masts and cable-net retractable roof ring.
     const concrete = 0xc9c8c2, roof = 0xedf0f1, mastCol = 0xe3e7ea, darkWall = 0x454e57;
@@ -323,11 +327,6 @@ export function buildNA(key, add, extraSigns) {
       const cdir = new THREE.Vector3(cdx, cdy, cdz).normalize();
       cab.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), cdir)));
       add(cab, (tx + ix) / 2, (ty + iy) / 2, (tz + iz) / 2, darkWall, STEEL);
-    }
-    // BC PLACE signage on north & south concourse flanks.
-    for (const [sz, ry] of [[-rz - 1.5, Math.PI], [rz + 1.5, 0]]) {
-      const bc = signMesh('BC PLACE', 42, 7.6, { color: '#1b5fa7', bg: '#f2f5f7', font: '900 104px "Inter Tight","Segoe UI",sans-serif' });
-      bc.position.set(0, 13.5, sz); bc.rotation.y = ry; extraSigns.push(bc);
     }
   } else if (key === 'olympic_mtl') {
     // Montreal Olympic Stadium: ribbed elliptical concrete bowl + inclined 165 m Montreal Tower & cables.

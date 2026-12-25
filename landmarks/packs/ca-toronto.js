@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };
@@ -42,7 +43,7 @@ function gablePrism(len, span, rise) {
   return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
 }
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'toronto_city_hall') {
     const put = oriented(add, GRID);
     const conc = 0xd6d1c6, darkConc = 0xbab4a8, glass = 0x2a4554, trim = 0x6f767c;
@@ -177,6 +178,20 @@ export function build(key, add) {
     put(new THREE.CylinderGeometry(1.5, 2.2, 16.0, 12), 0, 320.1, 0, red, METAL);
     put(new THREE.CylinderGeometry(0.85, 1.4, 15.0, 10), 0, 335.6, 0, steel, METAL);
     put(new THREE.CylinderGeometry(0.35, 0.75, 11.9, 8), 0, 349.05, 0, red, METAL);
+    // Iconic BMO architectural channel-letter crown signage (blue "BMO" on left, red M-roundel on right) flush on all four white-marble facades (y = 289.0 m).
+    if (extraSigns) {
+      const c = Math.cos(GRID), s = Math.sin(GRID);
+      for (const [lx, lz, ry] of [[0, 27.95, 0], [0, -27.95, Math.PI], [29.45, 0, Math.PI / 2], [-29.45, 0, -Math.PI / 2]]) {
+        const bmo = signMesh('BMO', 19.5, 5.4, {
+          color: '#0075be', emblem: 'bmo', emblemSide: 'right',
+          font: '900 124px "Inter Tight","Segoe UI",sans-serif', letterSpacing: 4, lit: 0.34,
+        });
+        if (!bmo) continue;
+        bmo.position.set(lx * c + lz * s, 289.0, -lx * s + lz * c);
+        bmo.rotation.y = GRID + ry;
+        extraSigns.push(bmo);
+      }
+    }
     return true;
   }
 

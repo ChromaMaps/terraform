@@ -2509,10 +2509,12 @@ export function createViewer() {
       const wantClip = compareOn ? [planeL] : null, wantShadow = !compareOn;
       if (st.clipOn !== compareOn) {
         st.clipOn = compareOn;
-        for (const m of o.children) {
-          m.material.clippingPlanes = wantClip;
-          m.castShadow = wantShadow;
-        }
+        o.traverse(m => {
+          if (m.material) {
+            m.material.clippingPlanes = wantClip;
+            if (m.isMesh) m.castShadow = wantShadow;
+          }
+        });
       }
     }
     if (M.arenaSign) {

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {noise} from './surface-noise.js?v=5.15.0';
 
 import { buildLandmark } from './landmarks/index.js?v=5.15.0';
+import { signMesh } from './landmarks/helpers.js?v=5.15.0';
 import { terrainOcclusion } from './terrain-mesh.js?v=5.15.0';
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
@@ -291,47 +292,23 @@ export function landmarkDetail(site) {
   return group;
 }
 
-// Crisp curved exterior signage decal for Rogers Place (red Rogers emblem + ROGERS PLACE lettering).
+// Crisp lit exterior architectural signage for Rogers Place (red Rogers ring emblem + ROGERS PLACE lettering).
 export function rogersPlaceSigns(originX, originZ) {
-  const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 160;
-  const c = cv.getContext('2d');
-  c.clearRect(0, 0, cv.width, cv.height);
-  // Subtle dark shadow for legibility against brushed silver cladding.
-  c.shadowColor = 'rgba(0,0,0,0.42)';
-  c.shadowBlur = 8;
-  c.shadowOffsetY = 3;
-  // Stylized Rogers ring emblem (two intersecting crescents).
-  const rx = 86, ry = 80;
-  c.strokeStyle = '#da291c';
-  c.lineWidth = 17;
-  c.lineCap = 'round';
-  c.beginPath(); c.arc(rx - 4, ry, 42, -0.55, 2.55); c.stroke();
-  c.beginPath(); c.arc(rx + 4, ry, 42, 2.6, 5.75); c.stroke();
-  c.lineWidth = 10;
-  c.beginPath(); c.arc(rx, ry, 25, -0.9, 1.9); c.stroke();
-  c.beginPath(); c.arc(rx, ry, 25, 2.25, 5.1); c.stroke();
-  // Bold ROGERS PLACE wordmark.
-  c.fillStyle = '#da291c';
-  c.font = '800 92px "Inter Tight", "Segoe UI", system-ui, sans-serif';
-  c.textBaseline = 'middle';
-  c.fillText('ROGERS PLACE', 162, 84);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false });
   const group = new THREE.Group();
   // Local coordinates inside edm-28755-1: threeX = originX + x, threeY = base + z, threeZ = originZ - y.
   const placements = [
     [85.5, 32.8, 210.7, 36, 5.6, Math.PI],       // North facade (105 Ave / MacEwan LRT)
-    [-0.9, 33.2, 145.0, 34, 5.3, -Math.PI / 2], // West facade (104 St)
-    [34.5, 32.8, 83.2, 30, 4.7, -0.42],         // SW plaza facade (104 Ave)
+    [-0.9, 33.2, 145.0, 34, 5.3, -Math.PI / 2],  // West facade (104 St)
+    [34.5, 32.8, 83.2, 30, 4.7, -0.42],          // SW plaza facade (104 Ave)
   ];
   for (const [x, z, y, w, h, rotY] of placements) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    const m = signMesh('ROGERS PLACE', w, h, {
+      color: '#da291c', emblem: 'red-ring',
+      font: '800 88px "Inter Tight","Segoe UI",system-ui,sans-serif', lit: 0.24,
+    });
+    if (!m) continue;
     m.position.set(originX + x, z, originZ - y);
     m.rotation.y = rotY;
-    m.renderOrder = 3;
     group.add(m);
   }
   return group;
