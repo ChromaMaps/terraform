@@ -226,7 +226,7 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await work('coverage', f, { maxCells: maxCellsFor() });
+    const c = await work('coverage', f, { maxCells: maxCellsFor(), surface: V.requestedSurface(), source: $('fastSrc').checked ? 'fast' : 'nrcan' });
     if (token !== covToken || f!==frame || !c) return;
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);

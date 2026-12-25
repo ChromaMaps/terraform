@@ -19,12 +19,12 @@ const T = { ImageWidth: 256, ImageLength: 257, BitsPerSample: 258, Compression: 
 const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8, 17: 8, 18: 8 };
 
 // Range request; reports bytes as they arrive through onBytes(n).
-async function fetchRange(url, start, len, onBytes, priority = 'auto', tries = 3) {
+async function fetchRange(url, start, len, onBytes, { priority = 'auto', signal } = {}, tries = 3) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url, { ...NO_STORE, priority, signal:AbortSignal.timeout(20000), headers: { Range: `bytes=${start}-${start + len - 1}` } });
+      const r = await fetch(url, { ...NO_STORE, priority, signal:signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000), headers: { Range: `bytes=${start}-${start + len - 1}` } });
       return await readRange(r,start,len,{onBytes,allowEOF:!onBytes});
-    } catch (err) { if (i >= tries - 1) throw err; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
+    } catch (err) { if (i >= tries - 1 || signal?.aborted) throw err; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
   }
 }
 
@@ -104,7 +104,7 @@ export async function clearCache() {
 export async function cachedRange(url, start, len, priority) {
   const tag = `t${start}-${len}`, hit = await cacheGet(url, tag, len).catch(() => null);
   if (hit) return hit.buffer;
-  const buf = await fetchRange(url, start, len, null, priority);
+  const buf = await fetchRange(url, start, len, null, { priority });
   if (buf.byteLength === len) cachePut(url, tag, new Uint8Array(buf.slice(0)));
   return buf;
 }
@@ -240,7 +240,7 @@ export class Cog {
 
   // Read pixel window [x0, x1) × [y0, y1) of a level as Float32Array (nodata as NaN).
   // `step` (one-row strips only): fetch every step-th row and repeat it into the rows between.
-  async read(l, x0, y0, x1, y1, { onBytes, onTotal, priority, step = 1 } = {}) {
+  async read(l, x0, y0, x1, y1, { onBytes, onTotal, priority, signal, step = 1 } = {}) {
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(l.w, x1); y1 = Math.min(l.h, y1);
     const W = x1 - x0, H = y1 - y0, out = new Float32Array(Math.max(0, W * H)).fill(NaN);
     if (W <= 0 || H <= 0) return { data: out, w: 0, h: 0 };
@@ -273,7 +273,7 @@ export class Cog {
       else runs.push({ start: t.off, end: t.off + t.len, tiles: [t] });
     }
     for (const r of runs) {
-      r.data = fetchRange(this.url, r.start, r.end - r.start, onBytes, priority).then(b => new Uint8Array(b));
+      r.data = fetchRange(this.url, r.start, r.end - r.start, onBytes, { priority, signal }).then(b => new Uint8Array(b));
       for (const t of r.tiles) {
         const p = r.data.then(buf => buf.subarray(t.off - r.start, t.off - r.start + t.len));
         this.pending.set(t.off, p); p.finally(() => this.pending.delete(t.off)).catch(() => {});

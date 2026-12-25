@@ -216,7 +216,8 @@ async function lidarOutlineShare(ll, points) {
 // Which data covers the frame, from the tiles' thumbnails (about 0.8 km pixels): a few requests,
 // about 1–3 s even where the big COGs have never been opened. Shares are approximate at frame edges;
 // buildGrid reads the real lidar. Also opens the chosen COG in the background so Build starts warm.
-export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } = {}) {
+// `surface` and `source` say what Build will ask for, so only that is loaded ahead.
+export async function checkCoverage(f, { signal, warm = true, maxCells = 1024, surface = 0, source = 'fast' } = {}) {
   if (regional(f)) return {level:"region",lidarShare:0};
   const { ll, lcc } = frameBounds(f);
   const N = 24, pts = [];
@@ -280,10 +281,27 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024 } 
     // Open the COG now, so Build does not pay for it. Prefetch the tiles too, at the level Build will read,
     // but only for small windows (about 24 MB or less): coverage runs every time the frame stops moving.
     let cell = use1 ? 1 : 2; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2;
-    const small = (f.width / cell) * (f.height / cell) * 4 <= 24 * 1048576;
-    for (const t of pick.tiles) (small ? readWindow(t.href, lcc, cell) : openCog(t.href)).catch(() => {});
+    warmUp(f, pick.tiles.map(t => t.href), lcc, cell, { small: (f.width / cell) * (f.height / cell) * 4 <= 24 * 1048576, surface, source });
   }
   return result;
+}
+
+// Load ahead what Build will read for this frame. Mapterhorn's tiles are about a tenth of the size of NRCan's files, so where
+// they will be used the time goes to the lidar surface model instead (building and tree heights). Moving on stops the rest.
+let warmed = null;
+const warmKey = (f, hrefs, cell) => [f.xmin, f.ymax, f.width, f.height, cell, ...hrefs].join('|');
+function warmUp(f, hrefs, lcc, cell, { small, surface, source }) {
+  const surfCell = surface === 1 ? cell : Math.max(2, cell), key = warmKey(f, hrefs, surfCell);
+  if (warmed?.key === key) return;
+  warmed?.stop.abort();
+  const stop = new AbortController(), mine = warmed = { key, stop, surface: null };
+  const ground = () => { for (const h of hrefs) (small ? readWindow(h, lcc, cell, { signal: stop.signal }) : openCog(h)).catch(() => {}); };
+  if (source === 'fast' && cell >= 2) {
+    const n = 64;
+    readTerrainTiles(f, n, n, f.width / n, new Float32Array(n * n), null, { zoom: mapterhornZoom(f.lat, cell) }).catch(() => null)
+      .then(r => { if (warmed !== mine) return; if (r?.filled > 0) for (const h of hrefs) openCog(h).catch(() => {}); else ground(); });
+  } else ground();
+  if (surface && small) mine.surface = surfaceWindows({ frame: f, tiles: hrefs }, surfCell, undefined, stop.signal).catch(() => []);
 }
 
 // ---------- United States: USGS 3DEP (G2) ----------
@@ -690,18 +708,19 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   } else if (tiles.length && source === 'fast' && cell >= 2) {
     // Hedged read: Mapterhorn now, NRCan after HEDGE_MS (or at once if Mapterhorn fails); first full grid wins.
     const zm = new Float32Array(nx * ny).fill(NaN), zn = new Float32Array(nx * ny).fill(NaN);
-    let startNr, nrP = null;
+    let startNr, nrP = null; const nrStop = new AbortController();
     const nrGo = new Promise(r => startNr = r);
     const mtP = readTerrainTiles(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
       .then(r => { if (r.filled > nx * ny * 0.9) return { z: zm, filled: r.filled, via: `Mapterhorn z${r.zoom}` }; startNr(); throw new Error('Mapterhorn incomplete'); });
     const timer = setTimeout(startNr, HEDGE_MS);
     nrP = nrGo.then(async () => {
-      const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
+      const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, { ...prog, signal: nrStop.signal })))).filter(Boolean);
       return { z: zn, filled: sampleInto(zn, xy, lidar), via: 'NRCan COG' };
     });
     const win = await Promise.any([mtP, nrP]).catch(() => null);
     clearTimeout(timer);
     if (win) { z.set(win.z); lidarCells = win.filled; via = win.via; }
+    if (win?.z === zm) nrStop.abort();                               // leave the line to the surface model
     // In BC, NRCan can win with gaps that LidarBC would fill: one small file at a time through the proxy, which took over
     // three minutes at Kelowna. Mapterhorn is already on its way and usually whole, so give it a moment to fill them first.
     if (win?.z === zn && bcTiles.length && z.some(v => v !== v)) {
@@ -800,9 +819,9 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 //     or the grid's own cell for full detail. Sampled onto the grid's cells either way.
 //     Supports Canada (NRCan HRDEM), Switzerland (swisstopo swissSURFACE3D) and New Zealand (LINZ 1 m DSM).
 //   buildZ30 — the 30 m national model (MRDEM-30), for the before / after comparison.
-export async function surfaceWindows(g,cell,onStep=()=>{}) {
+export async function surfaceWindows(g,cell,onStep=()=>{},signal) {
   const {lcc}=frameBounds(g.frame,cell*2);
-  const prog={...progress(d=>onStep('surface','run',d)),priority:'low'};   // the ground comes first
+  const prog={...progress(d=>onStep('surface','run',d)),priority:'low',signal};   // the ground comes first
   const reads=g.tiles.map(h=>readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'),lcc,cell,prog).catch(()=>null));
   return (await Promise.all(reads)).filter(Boolean);
 }
@@ -810,7 +829,12 @@ export async function surfaceWindows(g,cell,onStep=()=>{}) {
 // Start reading the lidar surface model while terrain downloads (NRCan COG windows or global open DSMs).
 export function prefetchSurface(layout, cell, onStep = () => {}) {
   if (layout.tiles?.length)
-    return { kind: 'windows', p: surfaceWindows(layout, cell, onStep).catch(() => []) };
+  {
+    const read = () => surfaceWindows(layout, cell, onStep).catch(() => []);
+    const ready = warmed?.key === warmKey(layout.frame, layout.tiles, cell) ? warmed.surface : null;
+    if (ready) warmed = null;                                        // handed over: no longer stopped by the next frame
+    return { kind: 'windows', p: ready ? ready.then(w => w.length ? w : read()) : read() };
+  }
   if (!dsmCandidates(layout.frame).length) return null;
   const job = { ...layout };
   return {
