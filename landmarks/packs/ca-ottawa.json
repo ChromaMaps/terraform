@@ -1,0 +1,55 @@
+{
+  "id": "ca-ottawa",
+  "city": "Ottawa",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "chateau_laurier",
+      "name": "Fairmont Château Laurier",
+      "lon": -75.69500,
+      "lat": 45.42556,
+      "height": 46.0,
+      "clear": 55,
+      "area": 400,
+      "basis": "Published: ~46 m French Gothic Revival limestone hotel with steep copper roofs & turrets overlooking Rideau Canal",
+      "source": "https://en.wikipedia.org/wiki/Ch%C3%A2teau_Laurier",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "national_gallery_ca",
+      "name": "National Gallery of Canada",
+      "lon": -75.69889,
+      "lat": 45.42944,
+      "height": 43.0,
+      "clear": 60,
+      "area": 400,
+      "basis": "Published: 43 m glass-and-granite Great Hall cupola prism by Moshe Safdie on Sussex Drive",
+      "source": "https://en.wikipedia.org/wiki/National_Gallery_of_Canada",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "museum_of_history",
+      "name": "Canadian Museum of History",
+      "lon": -75.70917,
+      "lat": 45.42917,
+      "height": 31.0,
+      "clear": 70,
+      "area": 400,
+      "basis": "Published: ~31 m curvilinear Tyndall-stone pavilions and copper-ribbed Grand Hall by Douglas Cardinal in Gatineau",
+      "source": "https://en.wikipedia.org/wiki/Canadian_Museum_of_History",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "notre_dame_ott",
+      "name": "Notre-Dame Cathedral Basilica",
+      "lon": -75.69611,
+      "lat": 45.42964,
+      "height": 55.0,
+      "clear": 36,
+      "area": 250,
+      "basis": "Published: 55 m twin tin-clad pointed Neo-Gothic spires on Sussex Drive",
+      "source": "https://en.wikipedia.org/wiki/Notre-Dame_Cathedral_Basilica,_Ottawa",
+      "checked": "2026-12-25"
+    }
+  ]
+}

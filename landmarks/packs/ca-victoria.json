@@ -1,0 +1,43 @@
+{
+  "id": "ca-victoria",
+  "city": "Victoria",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "bc_parliament",
+      "name": "British Columbia Parliament Buildings",
+      "lon": -123.37028,
+      "lat": 48.41972,
+      "height": 42.0,
+      "clear": 75,
+      "area": 400,
+      "basis": "Published: ~152 m Neo-Baroque waterfront stone facade with central copper dome (~42 m) overlooking Victoria Inner Harbour",
+      "source": "https://en.wikipedia.org/wiki/British_Columbia_Parliament_Buildings",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "empress_hotel",
+      "name": "Fairmont Empress",
+      "lon": -123.36806,
+      "lat": 48.42194,
+      "height": 39.0,
+      "clear": 55,
+      "area": 400,
+      "basis": "Published: ~39 m Chateauesque brick-and-stone hotel with steep copper roofs facing Victoria Inner Harbour",
+      "source": "https://en.wikipedia.org/wiki/The_Empress_(hotel)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "craigdarroch_castle",
+      "name": "Craigdarroch Castle",
+      "lon": -123.34361,
+      "lat": 48.42250,
+      "height": 28.0,
+      "clear": 26,
+      "area": 150,
+      "basis": "Published: ~28 m Victorian Scottish baronial red-sandstone mansion with slate turrets",
+      "source": "https://en.wikipedia.org/wiki/Craigdarroch_Castle",
+      "checked": "2026-12-25"
+    }
+  ]
+}

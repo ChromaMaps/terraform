@@ -1,0 +1,43 @@
+{
+  "id": "ca-halifax",
+  "city": "Halifax",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "halifax_citadel",
+      "name": "Halifax Citadel",
+      "lon": -63.58056,
+      "lat": 44.64750,
+      "height": 16.0,
+      "clear": 85,
+      "area": 300,
+      "basis": "Published: 19th-century star-shaped masonry fortress with Cavalier barracks (~16 m) crowning Citadel Hill",
+      "source": "https://en.wikipedia.org/wiki/Citadel_Hill_(Fort_George)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "halifax_library",
+      "name": "Halifax Central Library",
+      "lon": -63.57556,
+      "lat": 44.64222,
+      "height": 25.0,
+      "clear": 36,
+      "area": 300,
+      "basis": "Published: 5-storey (~25 m) stacked cantilevered glass-box public library on Spring Garden Road",
+      "source": "https://en.wikipedia.org/wiki/Halifax_Central_Library",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "purdys_wharf",
+      "name": "Purdy's Wharf Towers",
+      "lon": -63.57280,
+      "lat": 44.65120,
+      "height": 88.0,
+      "clear": 45,
+      "area": 500,
+      "basis": "Published: 88 m Tower II and 74 m Tower I stepped waterfront office towers on Halifax Harbour piers",
+      "source": "https://en.wikipedia.org/wiki/Purdy%27s_Wharf",
+      "checked": "2026-12-25"
+    }
+  ]
+}

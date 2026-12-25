@@ -1,7 +1,67 @@
 {
-  "id": "us-new-york", "city": "New York", "country": "US",
+  "id": "us-new-york",
+  "city": "New York",
+  "country": "US",
   "sites": [
-    {"key":"empire_state","name":"Empire State Building","lon":-73.98566,"lat":40.74844,"height":443.2,"clear":45,"area":3000,
-     "basis":"Published: roof 381 m, tip 443.2 m, site 129 x 57 m; setbacks approximate","source":"https://en.wikipedia.org/wiki/Empire_State_Building","checked":"2026-12-22"}
+    {
+      "key": "empire_state",
+      "name": "Empire State Building",
+      "lon": -73.98566,
+      "lat": 40.74844,
+      "height": 443.2,
+      "clear": 45,
+      "area": 3000,
+      "basis": "Published: roof 381 m, tip 443.2 m, site 129 x 57 m; setbacks approximate",
+      "source": "https://en.wikipedia.org/wiki/Empire_State_Building",
+      "checked": "2026-12-22"
+    },
+    {
+      "key": "one_wtc",
+      "name": "One World Trade Center",
+      "lon": -74.01338,
+      "lat": 40.71274,
+      "height": 541.3,
+      "clear": 46,
+      "area": 2000,
+      "basis": "Published: 61 m square base, chamfered octagonal prism to 417 m roof, spire tip 541.3 m (1,776 ft)",
+      "source": "https://en.wikipedia.org/wiki/One_World_Trade_Center",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "chrysler_building",
+      "name": "Chrysler Building",
+      "lon": -73.97531,
+      "lat": 40.75165,
+      "height": 318.9,
+      "clear": 36,
+      "area": 1000,
+      "basis": "Published: 318.9 m Art Deco tower with 7-tiered stainless-steel sunburst crown on Manhattan grid (-29 deg)",
+      "source": "https://en.wikipedia.org/wiki/Chrysler_Building",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "flatiron_nyc",
+      "name": "Flatiron Building",
+      "lon": -73.98969,
+      "lat": 40.74106,
+      "height": 87.0,
+      "clear": 34,
+      "area": 400,
+      "basis": "Published: 87 m (285 ft) acute triangular limestone Beaux-Arts wedge at Fifth Avenue & Broadway",
+      "source": "https://en.wikipedia.org/wiki/Flatiron_Building",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "brooklyn_bridge",
+      "name": "Brooklyn Bridge",
+      "lon": -73.99686,
+      "lat": 40.70609,
+      "height": 84.3,
+      "clear": 0,
+      "area": 0,
+      "basis": "Published: 486.3 m main span, 84.3 m twin Neo-Gothic double-arched granite towers over East River",
+      "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge",
+      "checked": "2026-12-25"
+    }
   ]
 }

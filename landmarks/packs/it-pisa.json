@@ -1,0 +1,43 @@
+{
+  "id": "it-pisa",
+  "city": "Pisa",
+  "country": "Italy",
+  "sites": [
+    {
+      "key": "leaning_tower_pisa",
+      "name": "Leaning Tower of Pisa",
+      "lon": 10.39660,
+      "lat": 43.72295,
+      "height": 56.7,
+      "clear": 16,
+      "area": 80,
+      "basis": "Published: 56.7 m eight-story white Carrara marble cylindrical campanile leaning 3.97 degrees southward on Piazza dei Miracoli",
+      "source": "https://en.wikipedia.org/wiki/Leaning_Tower_of_Pisa",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "pisa_baptistery",
+      "name": "Pisa Baptistery of St. John",
+      "lon": 10.39398,
+      "lat": 43.72323,
+      "height": 54.9,
+      "clear": 26,
+      "area": 160,
+      "basis": "Published: 54.9 m circular Romanesque-Gothic marble rotunda (35.5 m diameter) with truncated conical dome",
+      "source": "https://en.wikipedia.org/wiki/Pisa_Baptistery",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "pisa_cathedral",
+      "name": "Pisa Cathedral (Duomo di Pisa)",
+      "lon": 10.39534,
+      "lat": 43.72328,
+      "height": 48.0,
+      "clear": 48,
+      "area": 420,
+      "basis": "Published: 96 m long Pisan Romanesque marble cathedral with multi-tiered arcaded facade and elliptical crossing cupola",
+      "source": "https://en.wikipedia.org/wiki/Pisa_Cathedral",
+      "checked": "2026-12-25"
+    }
+  ]
+}

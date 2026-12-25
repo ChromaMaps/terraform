@@ -1,0 +1,31 @@
+{
+  "id": "us-st-louis",
+  "city": "St Louis",
+  "country": "US",
+  "sites": [
+    {
+      "key": "gateway_arch",
+      "name": "Gateway Arch",
+      "lon": -90.18478,
+      "lat": 38.62470,
+      "height": 192.0,
+      "clear": 0,
+      "area": 0,
+      "basis": "Published: 192 m (630 ft) tall x 192 m wide stainless-steel flattened catenary arch by Eero Saarinen along the Mississippi River",
+      "source": "https://en.wikipedia.org/wiki/Gateway_Arch",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "old_courthouse_stl",
+      "name": "Old Courthouse",
+      "lon": -90.18928,
+      "lat": 38.62564,
+      "height": 58.5,
+      "clear": 42,
+      "area": 300,
+      "basis": "Published: 58.5 m (192 ft) Greek Revival cruciform sandstone courthouse with cast-iron dome on Gateway Mall axis",
+      "source": "https://en.wikipedia.org/wiki/Old_Courthouse_(St._Louis)",
+      "checked": "2026-12-25"
+    }
+  ]
+}

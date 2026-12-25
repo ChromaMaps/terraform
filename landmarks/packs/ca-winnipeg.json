@@ -1,0 +1,43 @@
+{
+  "id": "ca-winnipeg",
+  "city": "Winnipeg",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "cmhr_winnipeg",
+      "name": "Canadian Museum for Human Rights",
+      "lon": -97.13083,
+      "lat": 49.89083,
+      "height": 100.0,
+      "clear": 65,
+      "area": 400,
+      "basis": "Published: 100 m Tower of Hope spire rising from curving glass Cloud and basalt roots at The Forks",
+      "source": "https://en.wikipedia.org/wiki/Canadian_Museum_for_Human_Rights",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "mb_legislature",
+      "name": "Manitoba Legislative Building",
+      "lon": -97.14722,
+      "lat": 49.88444,
+      "height": 77.0,
+      "clear": 65,
+      "area": 500,
+      "basis": "Published: 77 m Beaux-Arts Tyndall stone H-plan legislative palace crowned by copper dome and Golden Boy",
+      "source": "https://en.wikipedia.org/wiki/Manitoba_Legislative_Building",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "esplanade_riel",
+      "name": "Esplanade Riel",
+      "lon": -97.12770,
+      "lat": 49.88985,
+      "height": 57.0,
+      "clear": 0,
+      "area": 0,
+      "basis": "Published: 57 m single-pylon asymmetrical cable-stayed pedestrian bridge with central semicircular plaza over Red River",
+      "source": "https://en.wikipedia.org/wiki/Esplanade_Riel",
+      "checked": "2026-12-25"
+    }
+  ]
+}

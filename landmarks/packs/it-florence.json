@@ -1,0 +1,43 @@
+{
+  "id": "it-florence",
+  "city": "Florence",
+  "country": "Italy",
+  "sites": [
+    {
+      "key": "florence_duomo",
+      "name": "Florence Cathedral (Duomo)",
+      "lon": 11.25600,
+      "lat": 43.77314,
+      "height": 114.5,
+      "clear": 80,
+      "area": 900,
+      "basis": "Published: 153 m long Gothic cathedral crowned by Brunelleschi's 114.5 m octagonal terracotta dome and Giotto's 84.7 m campanile",
+      "source": "https://en.wikipedia.org/wiki/Florence_Cathedral",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "palazzo_vecchio",
+      "name": "Palazzo Vecchio",
+      "lon": 11.25614,
+      "lat": 43.76930,
+      "height": 94.0,
+      "clear": 40,
+      "area": 320,
+      "basis": "Published: Rusticated medieval town hall crowned by off-center 94 m Torre di Arnolfo with corbeled watch gallery and belfry",
+      "source": "https://en.wikipedia.org/wiki/Palazzo_Vecchio",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "ponte_vecchio",
+      "name": "Ponte Vecchio",
+      "lon": 11.25316,
+      "lat": 43.76792,
+      "height": 16.0,
+      "clear": 0,
+      "area": 260,
+      "basis": "Published: 84 m three-arch medieval stone bridge across the Arno lined with overhanging goldsmith shops and the Vasari Corridor",
+      "source": "https://en.wikipedia.org/wiki/Ponte_Vecchio",
+      "checked": "2026-12-25"
+    }
+  ]
+}

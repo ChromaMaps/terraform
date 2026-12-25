@@ -1,0 +1,55 @@
+{
+  "id": "ca-edmonton",
+  "city": "Edmonton",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "hotel_macdonald",
+      "name": "Fairmont Hotel Macdonald",
+      "lon": -113.48921,
+      "lat": 53.54032,
+      "height": 56.0,
+      "clear": 36,
+      "area": 400,
+      "basis": "Published: ~56 m Chateauesque Indiana limestone landmark with steep verdigris-copper hipped roof & turrets",
+      "source": "https://en.wikipedia.org/wiki/Hotel_Macdonald",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "high_level_bridge",
+      "name": "High Level Bridge",
+      "lon": -113.51120,
+      "lat": 53.52995,
+      "height": 48.0,
+      "clear": 0,
+      "area": 0,
+      "basis": "Published: 777 m long, 48 m high double-deck steel Pratt truss bridge over the North Saskatchewan River",
+      "source": "https://en.wikipedia.org/wiki/High_Level_Bridge_(Edmonton)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "twose_edmonton",
+      "name": "TELUS World of Science Edmonton",
+      "lon": -113.56370,
+      "lat": 53.56085,
+      "height": 18.5,
+      "clear": 55,
+      "area": 300,
+      "basis": "Published: curvilinear white stucco science centre by Douglas Cardinal with silver Zeidler Dome (~18.5 m)",
+      "source": "https://en.wikipedia.org/wiki/Telus_World_of_Science_(Edmonton)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "wem_waterpark",
+      "name": "World Waterpark Dome (WEM)",
+      "lon": -113.62270,
+      "lat": 53.52295,
+      "height": 38.0,
+      "clear": 70,
+      "area": 1000,
+      "basis": "Published: iconic vaulted steel-and-glass dome over West Edmonton Mall World Waterpark (~38 m peak)",
+      "source": "https://en.wikipedia.org/wiki/World_Waterpark",
+      "checked": "2026-12-25"
+    }
+  ]
+}
