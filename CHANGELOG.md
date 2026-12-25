@@ -1,5 +1,16 @@
 # Changelog
 
+## v5.17.0 — Your own files, names, AutoCAD
+
+- **Drop a KMZ, KML, CSV or Excel file** on the map or the model. Points show as pins with their names, lines and outlines lie on the ground, and a click shows what the file says about them. On the map the frame moves to the file. Columns can be in any order, as latitude and longitude or UTM. Files stay on the device and are not kept after the page closes. The readers come from SlopeWalk.
+- **DXF for AutoCAD** under Export: contours, a terrain surface, buildings, roads, water, pipelines and your own files, each on its own layer, in real UTM coordinates and true elevations. Layers that are off are left out.
+- **Street and place names** under Layers. Names run along their streets, and more appear as you zoom in. Off at first.
+- **Ground on the map** now covers the whole map, not only the frame. Its tiles load behind the photo, so switching is a fade.
+- The handles on the model fade out as you zoom in. Section and Pull apart are also in the View tab.
+- Pressing the north arrow turns the view north up.
+- New layer pictures, drawn as plain lines like SlopeWalk's.
+- The zoom buttons on the map are gone. Scroll or pinch to zoom.
+
 ## v5.16.0 — A new tool screen
 
 - One look for the whole tool. Teal marks what is chosen and what to press. Orange marks what you hold on the map or the model.

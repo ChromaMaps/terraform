@@ -2,7 +2,7 @@
 // corner, the cut between two surveys, and Section on the edge nearest the viewer. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.16.0';
+import { $ } from './app-shared.js?v=5.17.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -21,7 +21,18 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   apart.setAttribute('aria-label', 'Pull the model apart. Drag up, or use the arrow keys.');
   cut.setAttribute('aria-label', 'Move the cut. Drag it, or use the arrow keys.');
   kind.setAttribute('role', 'group'); kind.setAttribute('aria-label', 'Pull apart into');
-  const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '';
+  const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '', seen = 1;
+  const all = [over, sun, high, apart, cut, kind, chip];
+  // The handles belong to the whole model. Zoomed in to look at the ground, they fade out of the way and cannot be
+  // pressed by mistake. The card has the same settings, and zooming out brings them back.
+  function fade(S) {
+    const { M, cam, view } = S, span = Math.max(M.m.width, M.m.depth), room = Math.max(80, w - S.inset) / h;
+    const half = cam.isOrthographicCamera ? cam.top / cam.zoom : cam.position.distanceTo(S.target) * Math.tan(cam.fov * rad / 2);
+    const home = view === 'persp' ? .69 / Math.max(1, 1.3 / room) : (view === 'plan' ? .76 : .57) / Math.max(1, 1.1 / room), t = clamp((span / (2 * half) / home - 1.25) / .55, 0, 1);
+    const o = S.stacked ? 1 : Math.round((1 - t * t * (3 - 2 * t)) * 50) / 50; if (o === seen) return;
+    seen = o; for (const n of all) { n.style.opacity = o; n.classList.toggle('far', o < .35); }
+    if (o < .35) popped = false;
+  }
   const P = (cam, x, y, z) => { v.set(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; };
   const put = (o, x, y) => { o.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
   const show = (o, yes) => { if (o.hidden === yes) o.hidden = !yes; };
@@ -48,6 +59,7 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     show(apart, ready && !compareOn && !sectionOn); show(kind, ready && stacked); show(pop, popped && !sun.hidden);
     let s = '';
     if (ready) {
+      fade(S);
       const yaw = Math.atan2(cam.position.x - S.target.x, cam.position.z - S.target.z), base = M.m.base * ex, left = S.inset, keep = x => clamp(x, left + 44, w - 48);
       const spots = corners(M, plan ? 0 : yaw).map(([x, z]) => ({ x, z, p: P(cam, x, base, z) })), front = spots.reduce((a, b) => b.p[1] > a.p[1] + .5 ? b : a);
       const rest = plan ? spots : spots.filter(o => o !== front), right = rest.reduce((a, b) => b.p[0] > a.p[0] + (plan ? 9 : .5) || plan && Math.abs(b.p[0] - a.p[0]) <= 9 && b.p[1] > a.p[1] ? b : a);
