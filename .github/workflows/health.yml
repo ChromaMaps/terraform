@@ -20,15 +20,15 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Set up
         run: |
-          npm i --no-save three@0.170.0 >/dev/null
+          npm i --no-save three@0.170.0 proj4@2.12.1 >/dev/null
           pip install -q playwright
           git fetch -q --depth=1 origin main:refs/remotes/origin/main || true
       - name: Offline tests
