@@ -30,7 +30,7 @@ async function library(route) {
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 async function check(name, path, steps, before) {
-  const t = Date.now(), errors = [], context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const t = Date.now(), errors = [], context = await browser.newContext({ reducedMotion: 'reduce',  viewport: { width: 1200, height: 800 } });
   await context.route('**/*', library);
   const page = await context.newPage(); page.setDefaultTimeout(60000);
   page.on('pageerror', e => errors.push(e.message));
@@ -75,11 +75,20 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   at('sinking the buildings and raising them again'); await page.waitForTimeout(2500); await page.click('[data-tab=layers]');
   const flip = on => page.evaluate(on => { const c = document.querySelector('[data-layer=buildings]'); c.checked = on; c.onchange(); }, on);
   await flip(false); await page.waitForFunction(() => !window.terraform.viewer.model.bld.visible); await flip(true); await page.waitForFunction(() => window.terraform.viewer.model.bld.visible);
-  at('dissolving between looks'); await page.click('[data-tab=view]'); await page.click('[data-look=hillshade]'); await page.waitForFunction(() => document.querySelector('[data-look=hillshade]').classList.contains('on') && !document.querySelector('.veil'));
+  at('dissolving between looks'); await page.click('[data-tab=view]'); await page.click('[data-look=hillshade]'); await page.waitForSelector('.veil', { state: 'attached' }); await page.waitForFunction(() => window.terraform.viewer.getViewState().look === 'hillshade' && !document.querySelector('.veil'));
   at('turning the model by hand'); await page.mouse.move(c.x + c.width * .6, c.y + c.height * .5); await page.mouse.down(); await page.mouse.move(c.x + c.width * .7, c.y + c.height * .5, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(800);
   expect(await page.evaluate(() => { const v = window.terraform.viewer.getViewState(); return Math.abs(v.tx) < 400 && Math.abs(v.tz) < 400 && Number.isFinite(v.px); }), 'the view left the model');
 });
 // The map gets its style a moment after the page is up. Ground can be pressed and a file added before that.
+// Edmonton lies near the line between two UTM zones. The frame must stay straight when it is dragged across, and after.
+await check('Dragging the frame over a zone line', 'dev.html#53.54000,-113.99500,3000,3000,rect', async (page, at) => {
+  at('waiting for the frame'); await page.waitForSelector('.frameBox .rim[d]', { state: 'attached' }); await page.waitForTimeout(1500);
+  const lean = () => page.evaluate(() => { const p = document.querySelector('.frameBox .rim').getAttribute('d').slice(1, -1).split('L').map(q => q.split(' ').map(Number)); return Math.max(Math.abs(p[4][1] - p[0][1]), Math.abs(p[12][0] - p[0][0])); });
+  const c = await page.locator('.centre').boundingBox(), x = c.x + 90, y = c.y + 90; let worst = await lean();
+  at('dragging'); await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= 12; i++) { await page.mouse.move(x - i * 15, y); await page.waitForTimeout(30); worst = Math.max(worst, await lean()); }
+  await page.mouse.up(); for (let i = 0; i < 14; i++) { await page.waitForTimeout(50); worst = Math.max(worst, await lean()); }
+  at('checking'); expect(/11N/.test(await page.textContent('#utm')), 'the frame did not cross into zone 11'); expect(worst < 1.5, `the frame leaned ${worst} px`);
+});
 await check('Ground and a file before the map is ready', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {
   at('pressing Ground early'); await page.waitForFunction(() => window.early, null, { polling: 50 });
   await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Longitude,Site,Latitude\n-116.8066,BH-01,54.4012\n') });

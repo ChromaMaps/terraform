@@ -2,15 +2,18 @@
 // else (looks, painted layers, lines, views) dissolves from the old picture into the new one.
 import * as THREE from 'three';
 
-const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Motion here shows what changed, so it runs also where the system asks for less of it. The Smooth motion switch on the
+// View tab turns it all off.
+export const motion = { still: false };
+const calm = () => motion.still;
 
 // ---------- dissolve ----------
 // The present picture is kept on a flat canvas over the 3D view, the change is made under it, and the canvas fades out.
 // It costs one picture, whatever changed. Turning the model hurries it along, so no old picture trails behind.
 export function makeDissolve(el, renderer, picture) {
-  let veil = null, busy = false, timer = 0;
-  const end = () => { clearTimeout(timer); veil?.remove(); veil = null; };
-  function dissolve(change, ms = 420) {
+  let veil = null, busy = false, timer = 0, start = null;
+  const end = () => { clearTimeout(timer); veil?.remove(); veil = start = null; };
+  function dissolve(change, ms = 520) {
     if (busy || calm() || document.hidden || !picture()) return change();
     busy = true;
     try {
@@ -21,11 +24,12 @@ export function makeDissolve(el, renderer, picture) {
       if (veil) { c.globalAlpha = +getComputedStyle(veil).opacity; c.drawImage(veil, 0, 0, next.width, next.height); }   // a change in the middle of a change
       end(); veil = next; from.after(next);
       change();
-      next.getBoundingClientRect(); next.style.transition = `opacity ${ms}ms cubic-bezier(.35, 0, .25, 1)`; next.style.opacity = 0;
-      timer = setTimeout(() => { if (veil === next) end(); }, ms + 80);
+      // The old picture stays whole until the new one has been drawn, however long that takes. Only then does it fade.
+      const go = start = () => { if (veil !== next || start !== go) return; start = null; clearTimeout(timer); next.style.transition = `opacity ${ms}ms cubic-bezier(.4, 0, .3, 1)`; next.style.opacity = 0; timer = setTimeout(() => { if (veil === next) end(); }, ms + 80); };
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); timer = setTimeout(go, 1500);
     } finally { busy = false; }
   }
-  dissolve.hurry = () => { if (!veil) return; veil.style.transition = 'opacity 90ms linear'; veil.style.opacity = 0; clearTimeout(timer); timer = setTimeout(end, 110); };
+  dissolve.hurry = () => { if (!veil) return; start = null; veil.style.transition = 'opacity 90ms linear'; veil.style.opacity = 0; clearTimeout(timer); timer = setTimeout(end, 110); };
   return dissolve;
 }
 
@@ -38,7 +42,7 @@ export function makeRise(wake) {
     frame = 0; const dt = Math.min(.034, Math.max(0, now - last) / 1000); last = now; let on = false;
     for (const s of Object.values(kinds)) {
       if (s.x === s.to && !s.v) continue;
-      const w = s.to ? 8.5 : 11, damp = s.to ? .68 : 1;
+      const w = s.to ? 6.2 : 7.5, damp = s.to ? .66 : 1;
       for (let i = 0; i < 4; i++) { s.v += (-2 * damp * w * s.v - w * w * (s.x - s.to)) * dt / 4; s.x += s.v * dt / 4; }
       if (!s.to && s.x < .004 || Math.abs(s.x - s.to) < .0015 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; const f = s.done; s.done = null; f?.(); } else on = true;
       s.u.value = Math.max(0, s.x);

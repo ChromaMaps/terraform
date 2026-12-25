@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.20.0';
-import * as TC from './terrain-core.js?v=5.20.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.20.0';
-import { offerPipes } from './map-tools.js?v=5.20.0';
-import { createViewer } from './viewer3d.js?v=5.20.0';
-import { groundInFrame } from './ground-frame.js?v=5.20.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.20.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.20.0';
+import {regional,regionPlan} from './regional.js?v=5.21.0';
+import * as TC from './terrain-core.js?v=5.21.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.21.0';
+import { offerPipes } from './map-tools.js?v=5.21.0';
+import { createViewer } from './viewer3d.js?v=5.21.0';
+import { groundInFrame } from './ground-frame.js?v=5.21.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.21.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.21.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -17,7 +17,9 @@ function readHash() {
   return { lat: +lat, lon: +lon, width: +w || 2000, height: +h || 2000, shape: shape === 'circle' ? 'circle' : 'rect' };
 }
 let frame = TC.makeFrame(readHash());
-const writeHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
+let hashTimer = 0;
+const writeHash = () => { clearTimeout(hashTimer); hashTimer = setTimeout(saveHash, 150); };   // not at every step of a drag
+const saveHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
 
 // ---------- map ----------
 // The frame follows the UTM grid, which leans up to about three degrees from true north. The map turns by that much, so
@@ -86,13 +88,26 @@ const wTag = edgeTag('width', 'Width'), hTag = edgeTag('height', 'Height'), peek
 $('peek').addEventListener('mousedown', e => e.stopPropagation()); $('peek').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 const centre = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'centre', title: 'Drag to move' }), draggable: true });
 
-function frameGeo() {
-  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [TC.frameRing(frame)] } }] };
+// The frame is drawn over the map in the same step as the map itself, so it never trails behind a drag. It always stands
+// straight on the screen: while the map is still turning to the grid of a new place, the frame does not turn with it.
+const frameBox = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); frameBox.setAttribute('class', 'frameBox'); frameBox.innerHTML = '<path class="halo"/><path class="rim"/>';
+map.getCanvas().after(frameBox);
+let ring = [], leaned = 0, ground = false;
+const onFrame = (e, n) => { const x = e - frame.e, y = n - frame.n, c = Math.cos(leaned), k = Math.sin(leaned); return TC.fromUTM(frame.zone, frame.e + x * c + y * k, frame.n - x * k + y * c); };
+function shapeFrame() {
+  leaned = (map.getBearing() - gridNorth(frame)) * Math.PI / 180; if (Math.abs(leaned) < 1e-5) leaned = 0;
+  const f = frame, p = [];
+  if (f.shape === 'circle') for (let i = 0; i < 96; i++) { const a = i / 48 * Math.PI; p.push([f.e + f.width / 2 * Math.cos(a), f.n + f.width / 2 * Math.sin(a)]); }
+  else for (const [a, b, c, d] of [[f.xmin, f.ymax, f.xmax, f.ymax], [f.xmax, f.ymax, f.xmax, f.ymin], [f.xmax, f.ymin, f.xmin, f.ymin], [f.xmin, f.ymin, f.xmin, f.ymax]]) for (let i = 0; i < 4; i++) p.push([a + (c - a) * i / 4, b + (d - b) * i / 4]);
+  ring = p.map(q => onFrame(...q));
 }
+function paintFrame() { const d = ring.map(q => { const p = map.project(q); return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join('L'); for (const o of frameBox.children) o.setAttribute('d', `M${d}Z`); }
+let bore = null;
+map.on('move', () => { const b = map.getBearing(); if (b !== bore) { bore = b; drawFrame(); } else paintFrame(); });
+map.on('resize', () => paintFrame());
 function drawFrame() {
-  const src = map.getSource('frame');
-  if (src) src.setData(frameGeo());
-  const on = (e, n) => TC.fromUTM(frame.zone, e, n), round = frame.shape === 'circle';
+  shapeFrame(); paintFrame(); if (ground) map.triggerRepaint();
+  const on = onFrame, round = frame.shape === 'circle';
   for (const [t, v] of [[wTag, frame.width], [hTag, frame.height]]) if (document.activeElement !== t.input) { t.input.value = v; t.input.style.width = `${String(v).length + .4}ch`; }
   wTag.mark.setLngLat(on(round ? frame.e : frame.xmin + frame.width * .27, frame.ymax)); hTag.mark.setLngLat(on(frame.xmin, frame.ymin + frame.height * .3));
   hTag.mark.getElement().hidden = round;
@@ -124,13 +139,9 @@ updatePanel();
 let styled = map.isStyleLoaded(); if (!styled) map.once('style.load', () => { styled = true; });
 const onStyle = fn => styled ? fn() : map.once('style.load', fn);
 const merc = ([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [m.x, m.y]; };
-const cutGround = groundInFrame({ ring: () => TC.frameRing(frame, 4).map(merc) });
+const cutGround = groundInFrame({ ring: () => ring.map(merc) });
 onStyle(() => {
   map.addLayer(cutGround.cut, 'ground'); map.addLayer(cutGround.clear, 'labels');
-  map.addSource('frame', { type: 'geojson', data: frameGeo() });
-  map.addLayer({ id: 'frame-shade', type: 'fill', source: 'frame', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.1 } });
-  map.addLayer({ id: 'frame-halo', type: 'line', source: 'frame', paint: { 'line-color': '#1a1f22', 'line-width': 5, 'line-opacity': 0.4 } });
-  map.addLayer({ id: 'frame-line', type: 'line', source: 'frame', paint: { 'line-color': '#ffffff', 'line-width': 2.5 } });
   for (const t of [wTag.mark, hTag.mark, peekTag]) t.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
@@ -155,7 +166,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.20.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.21.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -171,9 +182,9 @@ function fitFrame(animate = true) {
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   const wide = innerWidth > 760;
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: 900, bearing: gridNorth(frame) });
+    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true, bearing: gridNorth(frame) });
 }
-const straighten = () => { const b = gridNorth(frame); if (Math.abs(b - map.getBearing()) > .01) map.easeTo({ bearing: b, around: [frame.lon, frame.lat], duration: 350 }); };
+const straighten = () => { const b = gridNorth(frame); if (Math.abs(b - map.getBearing()) > .01) map.easeTo({ bearing: b, around: [frame.lon, frame.lat], duration: 350, essential: true }); };
 
 // Move and resize, straight on the map: press inside the frame to move it; press on an edge or corner of the
 // rectangle, or anywhere on the circle's rim, to resize. The opposite side stays put (Shift: resize about the centre).
@@ -210,7 +221,7 @@ const startDrag = e => {
   map.getCanvas().style.cursor = h.kind === 'move' ? 'grabbing' : CURSOR(h);
 };
 const moveDrag = e => {
-  if (!drag) { if (!e.originalEvent.touches && map.getSource('frame')) map.getCanvas().style.cursor = CURSOR(hitFrame(e.point, false)); return; }
+  if (!drag) { if (!e.originalEvent.touches) map.getCanvas().style.cursor = CURSOR(hitFrame(e.point, false)); return; }
   const [pe, pn] = TC.toUTM(drag.zone, e.lngLat.lng, e.lngLat.lat), f0 = drag.f0, sym = e.originalEvent.shiftKey;
   const to = (ce, cn, w, h) => { const [lon, lat] = TC.fromUTM(drag.zone, ce, cn); setFrame({ lat, lon, width: w, height: h }, { quiet: true }); };
   if (drag.kind === 'move') return to(f0.e + pe - drag.pe, f0.n + pn - drag.pn, f0.width, f0.height);
@@ -285,7 +296,6 @@ async function runCoverage() {
 // ---------- Photo or Ground: the shaded ground of the whole map ----------
 // The ground lies under the photo as map tiles. Once the photo has settled, the tiles for the same view and a little
 // around it are fetched as well, so the switch is only a fade and panning in Ground is as quick as in Photo.
-let ground = false;
 const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') === 'none') map.setLayoutProperty('ground', 'visibility', 'visible'); };
 if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
 const groundBusy = () => { const wait = ground && (!styled || !map.isSourceLoaded('relief')); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
@@ -351,7 +361,7 @@ function frameFile(f) {
   if (f.name) named = [f.name, lat, lon];
   if (Math.max(wide, high) * 1.25 <= 5000) { const W = size(wide), H = size(high); setFrame(frame.shape === 'circle' ? { lat, lon, width: Math.min(5000, Math.max(W, H)) } : { lat, lon, width: W, height: H }); fitFrame(); return; }
   const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
-  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, bearing: gridNorth(frame) });
+  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, essential: true, bearing: gridNorth(frame) });
 }
 // Eastings and northings alone do not say which zone they are in. When the file does not either, and no zone puts them
 // beside the box, the person says. Nothing is placed until then, so nothing lands in the wrong spot unseen.
