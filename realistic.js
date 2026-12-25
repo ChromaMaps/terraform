@@ -304,7 +304,7 @@ export function rogersPlaceSigns(originX, originZ) {
   for (const [x, z, y, w, h, rotY] of placements) {
     const m = signMesh('ROGERS PLACE', w, h, {
       color: '#da291c', emblem: 'red-ring',
-      font: '800 88px "Inter Tight","Segoe UI",system-ui,sans-serif', lit: 0.22,
+      font: '800 88px "Inter Tight","Segoe UI",system-ui,sans-serif', lit: 0.24,
     });
     if (!m) continue;
     m.position.set(originX + x, z, originZ - y);
@@ -312,88 +312,6 @@ export function rogersPlaceSigns(originX, originZ) {
     group.add(m);
   }
   return group;
-}
-
-// Exact-wall crown architectural channel-letter signage mounted directly onto surveyed Edmonton & Calgary 3D municipal meshes.
-// Wall centers (cx, cy, cz) and outward normals (nx, ny) are measured directly from data/ab/*.json mesh faces.
-const MUNI_CROWN_SIGNS = {
-  stantec: {
-    text: 'Stantec', emblem: null, color: '#ffffff', lit: 0.42,
-    font: '700 116px "Inter Tight","Segoe UI",system-ui,sans-serif', letterSpacing: 3,
-    walls: [
-      [57.20, 39.01, 236.5, -0.999, 0.042, 24.0, 4.4],  // West (55.1 m wide)
-      [81.41, 35.34, 236.5, 0.999, -0.038, 24.0, 4.4],  // East (47.9 m wide)
-      [68.30, 11.33, 236.5, -0.002, -1.000, 17.0, 3.6], // South (24.2 m wide)
-      [67.88, 64.24, 236.5, 0.227, 0.974, 14.5, 3.2],   // North (19.2 m wide)
-    ],
-  },
-  jw: {
-    text: 'JW MARRIOTT', emblem: null, color: '#f3d98b', lit: 0.36,
-    font: '700 88px Georgia, "Times New Roman", serif', letterSpacing: 6,
-    walls: [
-      [31.40, 46.67, 192.2, -0.998, 0.061, 24.0, 3.6],  // West (43.9 m)
-      [62.23, 48.57, 192.2, 1.000, -0.025, 20.5, 3.4],  // East (31.8 m)
-      [47.74, 66.55, 192.2, 0.138, 0.990, 19.5, 3.2],   // North (29.8 m)
-      [43.52, 24.02, 192.2, -0.070, -0.998, 18.5, 3.2], // South (26.5 m)
-    ],
-  },
-  epcor: {
-    text: 'EPCOR', emblem: 'epcor', color: '#ffffff', lit: 0.42,
-    font: '800 108px "Inter Tight","Segoe UI",system-ui,sans-serif', letterSpacing: 5,
-    walls: [
-      [36.55, 45.50, 136.8, -0.053, 0.999, 23.0, 4.4],  // North (48.9 m)
-      [37.52, 22.95, 136.8, 0.038, -0.999, 23.0, 4.4],  // South (48.7 m)
-      [61.20, 35.29, 136.8, 0.999, 0.038, 15.5, 3.3],   // East (22.8 m)
-      [12.43, 33.06, 136.8, -0.999, -0.048, 15.5, 3.3], // West (22.1 m)
-    ],
-  },
-  bell: {
-    text: 'Bell', emblem: null, color: '#ffffff', backing: 0x0b4c8c, lit: 0.32,
-    font: '700 124px Georgia, "Times New Roman", serif', letterSpacing: 2,
-    walls: [
-      [26.37, 41.25, 124.2, 0.070, 0.998, 13.5, 4.0],   // North (32.0 m)
-      [3.44, 28.63, 124.2, -0.999, 0.050, 12.5, 3.8],   // West (25.1 m)
-      [40.67, 15.02, 124.2, 0.999, -0.042, 12.5, 3.8],  // East (24.8 m)
-      [14.74, 3.59, 124.2, -0.028, -1.000, 12.5, 3.8],  // South (24.6 m)
-    ],
-  },
-  brook: {
-    text: 'BROOKFIELD', emblem: null, color: '#ffffff', lit: 0.40,
-    font: '700 88px "Inter Tight","Segoe UI",system-ui,sans-serif', letterSpacing: 7,
-    walls: [
-      [30.35, 42.36, 223.2, 0.005, 1.000, 27.0, 4.2],   // North (60.0 m)
-      [31.29, 0.22, 223.2, -0.009, -1.000, 27.0, 4.2],  // South (59.7 m)
-      [64.57, 20.50, 223.2, 1.000, -0.003, 17.5, 3.4],  // East (stepped upper width)
-      [0.06, 17.73, 223.2, -1.000, 0.004, 17.5, 3.4],   // West
-    ],
-  },
-  telus: {
-    text: 'TELUS', emblem: null, color: '#4b286d', lit: 0.26,
-    font: '800 108px "Inter Tight","Segoe UI",system-ui,sans-serif', letterSpacing: 6,
-    walls: [
-      [0.14, 28.86, 222.2, -1.000, 0.005, 10.5, 2.8],   // West (17.5 m)
-      [52.04, 12.50, 220.6, 1.000, -0.004, 10.5, 2.8],  // East (centered on upper 17.7 m flat wall)
-    ],
-  },
-};
-
-export function municipalTowerSigns(key, originX, originZ) {
-  const cfg = MUNI_CROWN_SIGNS[key];
-  if (!cfg) return null;
-  const group = new THREE.Group();
-  for (const [cx, cy, cz, nx, ny, w, h] of cfg.walls) {
-    const m = signMesh(cfg.text, w, h, {
-      color: cfg.color, bg: cfg.bg || null, backing: cfg.backing || null, depth: 0.30,
-      emblem: cfg.emblem, font: cfg.font, letterSpacing: cfg.letterSpacing || 0, lit: cfg.lit,
-    });
-    if (!m) continue;
-    // Mount 0.24 m proud (or 0.34 m with cabinet) along exact outward normal so channel letters sit flush on the facade.
-    const pad = cfg.backing ? 0.34 : 0.24;
-    m.position.set(originX + cx + nx * pad, cz, originZ - cy - ny * pad);
-    m.rotation.y = Math.atan2(nx, -ny);
-    group.add(m);
-  }
-  return group.children.length ? group : null;
 }
 
 // Realistic industrial storage tanks: bright-white shells, wind-girder collars, helical stairs,

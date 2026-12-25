@@ -19,7 +19,7 @@ import { projectRoutes } from './rides.js?v=5.15.0';
 import {makeBridges} from './bridge-mesh.js?v=5.15.0';
 import {collectTrees} from './tree-placement.js?v=5.15.0';
 import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.15.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, municipalTowerSigns, tankFarmDetail } from './realistic.js?v=5.15.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.15.0';
 import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.15.0';
 import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.15.0';
 import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.15.0';
@@ -815,14 +815,7 @@ export function createViewer() {
   function makeBuildings(prepared) {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
     const arenaIdx=B.landmark?.indexOf('arena') ?? -1;
-    if (M.muniSigns) {
-      for (const sg of M.muniSigns) {
-        things.remove(sg);
-        sg.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { c.material.map?.dispose(); c.material.dispose(); } });
-      }
-      M.muniSigns = null;
-    }
-    const muniSigns = [];
+    if (M.arenaSign) { things.remove(M.arenaSign); M.arenaSign.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { c.material.map?.dispose(); c.material.dispose(); } }); M.arenaSign = null; }
     if (arenaIdx>=0) {
       const am=B.meshes?.[arenaIdx];
       if (am) {
@@ -830,7 +823,7 @@ export function createViewer() {
         const sign = rogersPlaceSigns(am.x, am.z);
         sign.userData = { base: B.base[arenaIdx] || 0 };
         sign.visible = isReal() && layers.buildings;
-        muniSigns.push(sign);
+        M.arenaSign = sign;
         things.add(sign);
       }
       else {
@@ -841,18 +834,6 @@ export function createViewer() {
         if(Number.isFinite(minX)) facadeMat.userData.arenaOrigin.value.set(minX,maxZ);
       }
     }
-    for (const key of ['stantec', 'jw', 'epcor', 'bell', 'brook', 'telus']) {
-      const idx = B.landmark?.indexOf(key) ?? -1;
-      if (idx < 0 || !B.meshes?.[idx]) continue;
-      const bm = B.meshes[idx];
-      const sg = municipalTowerSigns(key, bm.x, bm.z);
-      if (!sg) continue;
-      sg.userData = { base: B.base[idx] || 0 };
-      sg.visible = isReal() && layers.buildings;
-      muniSigns.push(sg);
-      things.add(sg);
-    }
-    if (muniSigns.length) M.muniSigns = muniSigns;
     const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.bldBase=base; M.bldTop=top; M.bldWho=who; M.bldPacks=packsUsed(B);
     const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
@@ -871,7 +852,7 @@ export function createViewer() {
     if (spare?.real === isReal() && spare.packs === packsUsed(B)) {
       M.bld = spare.mesh; M.bldBase = spare.base; M.bldTop = spare.top; M.bldWho = spare.who; M.bldPacks = spare.packs;
       things.add(M.bld); M.bld.visible = layers.buildings;
-      for (const sg of M.muniSigns || []) sg.visible = isReal() && layers.buildings;
+      if (M.arenaSign) M.arenaSign.visible = isReal() && layers.buildings;
       paintRoofs();
     } else { spare?.mesh.geometry.dispose(); makeBuildings(); }
     M.bldSpare = old || null;
@@ -2167,12 +2148,10 @@ export function createViewer() {
       things.remove(o);
       o.traverse(child => { child.geometry?.dispose(); if (child.material) { child.material.map?.dispose(); child.material.dispose(); } });
     }
-    if (M.muniSigns) {
-      for (const sg of M.muniSigns) {
-        things.remove(sg);
-        sg.traverse(c => { c.geometry?.dispose(); if (c.material) { c.material.map?.dispose(); c.material.dispose(); } });
-      }
-      M.muniSigns = null;
+    if (M.arenaSign) {
+      things.remove(M.arenaSign);
+      M.arenaSign.traverse(c => { c.geometry?.dispose(); if (c.material) { c.material.map?.dispose(); c.material.dispose(); } });
+      M.arenaSign = null;
     }
     M.details=null;
     if (M.fittings) {
@@ -2538,13 +2517,13 @@ export function createViewer() {
         });
       }
     }
-    for (const sg of M.muniSigns || []) {
-      sg.visible = isReal() && layers.buildings;
-      if (sg.userData.posEx !== ex) { sg.userData.posEx = ex; sg.position.y = sg.userData.base * ex; }
-      if (sg.userData.clipOn !== compareOn) {
-        sg.userData.clipOn = compareOn;
+    if (M.arenaSign) {
+      M.arenaSign.visible = isReal() && layers.buildings;
+      if (M.arenaSign.userData.posEx !== ex) { M.arenaSign.userData.posEx = ex; M.arenaSign.position.y = M.arenaSign.userData.base * ex; }
+      if (M.arenaSign.userData.clipOn !== compareOn) {
+        M.arenaSign.userData.clipOn = compareOn;
         const wantClip = compareOn ? [planeL] : null;
-        sg.traverse(c => { if (c.material) c.material.clippingPlanes = wantClip; });
+        M.arenaSign.traverse(c => { if (c.material) c.material.clippingPlanes = wantClip; });
       }
     }
   }

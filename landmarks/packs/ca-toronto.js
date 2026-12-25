@@ -178,13 +178,13 @@ export function build(key, add, extraSigns) {
     put(new THREE.CylinderGeometry(1.5, 2.2, 16.0, 12), 0, 320.1, 0, red, METAL);
     put(new THREE.CylinderGeometry(0.85, 1.4, 15.0, 10), 0, 335.6, 0, steel, METAL);
     put(new THREE.CylinderGeometry(0.35, 0.75, 11.9, 8), 0, 349.05, 0, red, METAL);
-    // Iconic BMO architectural channel-letter crown signage flush on all four white-marble parapet facades (y = 289.0 m).
+    // Iconic BMO architectural channel-letter crown signage (blue "BMO" on left, red M-roundel on right) flush on all four white-marble facades (y = 289.0 m).
     if (extraSigns) {
       const c = Math.cos(GRID), s = Math.sin(GRID);
       for (const [lx, lz, ry] of [[0, 27.95, 0], [0, -27.95, Math.PI], [29.45, 0, Math.PI / 2], [-29.45, 0, -Math.PI / 2]]) {
-        const bmo = signMesh('BMO', 19.0, 5.6, {
-          color: '#0075be', emblem: 'bmo',
-          font: '900 124px "Inter Tight","Segoe UI",sans-serif', letterSpacing: 6, lit: 0.32,
+        const bmo = signMesh('BMO', 19.5, 5.4, {
+          color: '#0075be', emblem: 'bmo', emblemSide: 'right',
+          font: '900 124px "Inter Tight","Segoe UI",sans-serif', letterSpacing: 4, lit: 0.34,
         });
         if (!bmo) continue;
         bmo.position.set(lx * c + lz * s, 289.0, -lx * s + lz * c);

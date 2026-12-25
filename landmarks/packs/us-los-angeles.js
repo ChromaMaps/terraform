@@ -5,25 +5,23 @@ const STONE = { r: .62, m: .03 }, GLASS = { r: .16, m: .28 }, METAL = { r: .24, 
 
 export function build(key, add, extraSigns) {
   if (key === 'us_bank_tower') {
-    const gran = 0xd6cfc2, glass = 0x2e4554, crown = 0xe8edf0;
+    const gran = 0xd6cfc2, glass = 0x2e4554, crown = 0x3b586d;
     // Iconic stepped cylindrical & notched-square granite/glass tower rising to 310.3 m crown ring.
     for (const [r, y0, y1] of [[28, 0, 170], [23, 170, 236], [18, 236, 286], [14.5, 286, 304]]) {
       add(new THREE.CylinderGeometry(r, r, y1 - y0, 16), 0, (y0 + y1) / 2, 0, gran, STONE);
       add(new THREE.BoxGeometry(r * 1.55, y1 - y0 - 2, r * 1.55), 0, (y0 + y1) / 2, 0, glass, GLASS);
     }
-    // Signature glowing glass crown parapet ring (304..310.3 m).
+    // Signature cylindrical glass crown parapet ring (304..310.3 m) carrying opposing 75-ft white "us bank" logos.
     add(new THREE.CylinderGeometry(14.8, 14.8, 6.3, 24), 0, 307.15, 0, crown, GLASS);
-    // Iconic curved flush "us bank" channel-letter crown logo fitting cleanly between the notched glass corners (y = 296.5 m).
     if (extraSigns) {
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2;
-        const ub = signMesh('us bank', 12.2, 3.2, {
-          color: '#0c2340', emblem: 'usbank',
+      for (const a of [0, Math.PI]) {
+        const ub = signMesh('us bank', 21.0, 4.4, {
+          color: '#ffffff', emblem: 'usbank',
           font: '800 96px "Inter Tight","Segoe UI",sans-serif',
-          curveRadius: 14.72, lit: 0.30,
+          curveRadius: 14.96, lit: 0.58,
         });
         if (!ub) continue;
-        ub.position.set(Math.sin(a) * 14.72, 296.5, Math.cos(a) * 14.72);
+        ub.position.set(Math.sin(a) * 14.96, 307.15, Math.cos(a) * 14.96);
         ub.rotation.y = a;
         extraSigns.push(ub);
       }

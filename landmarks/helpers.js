@@ -90,7 +90,7 @@ function drawEmblem(c, emblem, color, cx, cy, sz) {
 export const signMesh = (text, w, h, {
   color = '#ffffff', bg = null, border = null,
   font = '800 76px "Inter Tight","Segoe UI",system-ui,sans-serif',
-  emblem = null, sub = null, side = THREE.FrontSide,
+  emblem = null, emblemSide = 'left', sub = null, side = THREE.FrontSide,
   curveRadius = 0, backing = null, depth = 0.28, lit = 0.16,
   letterSpacing = 0,
 } = {}) => {
@@ -108,25 +108,36 @@ export const signMesh = (text, w, h, {
     if (border) { c.strokeStyle = border; c.lineWidth = 8; c.strokeRect(4, 4, logicalW - 8, logicalH - 8); }
   } else {
     // Crisp architectural drop-shadow depth behind individual channel letters mounted on glass or stone.
-    c.shadowColor = 'rgba(10,16,22,0.72)'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    c.shadowColor = 'rgba(10,16,22,0.55)'; c.shadowBlur = 8; c.shadowOffsetY = 3;
   }
   c.font = font;
   if (letterSpacing && 'letterSpacing' in c) c.letterSpacing = `${letterSpacing}px`;
   c.textBaseline = 'middle';
   const cy = sub ? logicalH * 0.39 : logicalH * 0.52;
-  const embSz = Math.min(logicalH * 0.72, 118);
+  const embSz = Math.min(logicalH * 0.72, 128);
   const textW = c.measureText(text).width;
   if (emblem) {
-    const gap = embSz * 0.32;
+    const gap = embSz * 0.28;
     const totalW = embSz + gap + textW;
     const x0 = Math.max(20, (logicalW - totalW) / 2);
-    drawEmblem(c, emblem, color, x0 + embSz * 0.5, cy, embSz);
-    c.fillStyle = color; c.textAlign = 'left';
-    c.fillText(text, x0 + embSz + gap, cy);
-    if (sub) {
-      c.font = '700 42px "Inter Tight","Segoe UI",system-ui,sans-serif';
-      c.globalAlpha = 0.92;
-      c.fillText(sub, x0 + embSz + gap, logicalH * 0.75);
+    if (emblemSide === 'right') {
+      c.fillStyle = color; c.textAlign = 'left';
+      c.fillText(text, x0, cy);
+      drawEmblem(c, emblem, color, x0 + textW + gap + embSz * 0.5, cy, embSz);
+      if (sub) {
+        c.font = '700 42px "Inter Tight","Segoe UI",system-ui,sans-serif';
+        c.globalAlpha = 0.92;
+        c.fillText(sub, x0, logicalH * 0.75);
+      }
+    } else {
+      drawEmblem(c, emblem, color, x0 + embSz * 0.5, cy, embSz);
+      c.fillStyle = color; c.textAlign = 'left';
+      c.fillText(text, x0 + embSz + gap, cy);
+      if (sub) {
+        c.font = '700 42px "Inter Tight","Segoe UI",system-ui,sans-serif';
+        c.globalAlpha = 0.92;
+        c.fillText(sub, x0 + embSz + gap, logicalH * 0.75);
+      }
     }
   } else {
     c.fillStyle = color; c.textAlign = 'center';
