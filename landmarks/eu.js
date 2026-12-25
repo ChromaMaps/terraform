@@ -3,8 +3,8 @@ import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.15.
 
 export function buildEU(key, add, extraSigns) {
   if (key === 'oslo_opera') {
-    // Oslo Opera House: sculpted Carrara marble roof wedges descending to Oslofjord + ribbed fly tower.
-    const marble = 0xeeeef0, stone = 0xd6d5d0, alu = 0xc5ccd0, dark = 0x7b868e;
+    // Oslo Opera House: Snøhetta's sculptural Carrara-marble roof ramps dipping to fjord level, curved oak foyer & ribbed aluminum fly tower.
+    const marble = 0xf2f2f0, stone = 0xd9d8d3, alu = 0xd2d8dd, oak = 0x9c6e42, dark = 0x62707a;
     const wedge = (pts, depth) => {
       const sh = new THREE.Shape();
       sh.moveTo(pts[0][0], pts[0][1]);
@@ -12,20 +12,22 @@ export function buildEU(key, add, extraSigns) {
       sh.closePath();
       return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
     };
-    // Broad marble plinth stepping down into the fjord apron.
-    add(new THREE.BoxGeometry(114, 2.2, 94), 0, 1.1, 2, marble);
-    add(new THREE.BoxGeometry(108, 2.4, 82), 0, 3.4, -2, stone);
-    // Main sloping public marble roof ramp descending eastward to sea level.
-    add(wedge([[-38, 2], [44, 2], [44, 4.5], [-18, 21], [-38, 21]], 62), 4, 0, -2, marble);
-    // Secondary southern terrace wedge descending toward the forecourt promenade.
-    add(wedge([[-32, 2], [28, 2], [28, 12], [-32, 4]], 36).rotateY(Math.PI / 2), -14, 0, 22, marble);
-    // Recessed sloped dark curtain-wall foyer glazing + slender vertical mullions.
-    add(new THREE.BoxGeometry(62, 13.5, 50), -4, 9.2, -3, 0x24485a, GLASS);
-    for (let x = -28; x <= 20; x += 8) add(new THREE.BoxGeometry(0.45, 13.6, 51), x, 9.2, -3, dark, STEEL);
-    // Backstage sculpted fly tower clad in white/silver vertical ribbed aluminum.
-    add(new THREE.BoxGeometry(36, 38, 34), -24, 19, -18, alu, STEEL);
-    for (let z = -32; z <= -4; z += 4) add(new THREE.BoxGeometry(36.8, 36, 0.7), -24, 19, z, marble);
-    add(new THREE.BoxGeometry(38.5, 2.2, 36.5), -24, 38.5, -18, stone);
+    // Broad marble fjord plinth dipping cleanly to water level.
+    add(new THREE.BoxGeometry(118, 1.4, 96), 0, 0.7, 2, marble, { r: 0.56, m: 0.03 });
+    // Sweeping dramatic main white Carrara marble roof ramp descending from west fly-tower edge down to east water edge!
+    add(wedge([[-42, 0.5], [56, 0.5], [56, 1.6], [-10, 22.5], [-42, 22.5]], 64), 0, 0, -2, marble, { r: 0.54, m: 0.03 });
+    // Sweeping angled south-facing public walkway ramp dipping smoothly to the forecourt plaza.
+    add(wedge([[-38, 0.5], [46, 0.5], [46, 1.8], [6, 15.5], [-38, 15.5]], 34).rotateY(Math.PI / 2), 6, 0, 22, marble, { r: 0.54, m: 0.03 });
+    // Crisp angled secondary roof plane bridging the north-west terrace.
+    add(wedge([[-42, 1.4], [14, 1.4], [14, 16.5], [-42, 24.5]], 26), -6, 0, -30, stone, { r: 0.58, m: 0.03 });
+    // Cantilevered glass lobby curtain wall wrapping the sunlit south & east sides + warm curved oak auditorium wave visible inside!
+    add(new THREE.BoxGeometry(58, 13.5, 48), -4, 7.5, -2, 0x2c566c, GLASS);
+    add(new THREE.CylinderGeometry(18, 18, 12.2, 20), -8, 6.8, -4, oak, { r: 0.62, m: 0.02 });
+    for (let x = -30; x <= 22; x += 6.5) add(new THREE.BoxGeometry(0.45, 13.8, 49.0), x, 7.6, -2, dark, STEEL);
+    // Signature vertical ribbed brushed-aluminum fly-tower cube (38 m).
+    add(new THREE.BoxGeometry(36, 38, 34), -24, 19, -14, alu, { r: 0.28, m: 0.56 });
+    for (let z = -30; z <= 2; z += 3.2) add(new THREE.BoxGeometry(37.0, 36.5, 0.65), -24, 19, z, marble, { r: 0.34, m: 0.44 });
+    add(new THREE.BoxGeometry(38.2, 2.0, 36.2), -24, 38.0, -14, stone, { r: 0.56, m: 0.04 });
   } else if (key === 'atomium') {
     // Atomium (Brussels): 102 m stainless-steel iron crystal with 9 spheres (R = 9 m), connecting tubes & bipods.
     const steel = 0xdce2e6, tube = 0xc4ccd2, baseCol = 0x454d54;
@@ -60,45 +62,69 @@ export function buildEU(key, add, extraSigns) {
     const low = worldPts.slice().sort((a, b) => a.y - b.y).slice(1, 4);
     for (const p of low) link(p, new THREE.Vector3(p.x * 1.12, 0, p.z * 1.12), 1.4, baseCol);
   } else if (key === 'cologne_dom') {
-    // Cologne Cathedral (Kölner Dom): twin 157 m Gothic west spires, nave, transept, buttresses & crossing flèche.
-    const stone = 0x8f8c84, dark = 0x5c5b56, roof = 0x587268, glass = 0x2a4552;
-    // Main nave (W–E along X, ~140 m) & crossing transept (~86 m along Z).
-    add(new THREE.BoxGeometry(118, 43, 34), 10, 21.5, 0, stone);
-    add(new THREE.BoxGeometry(122, 24, 48), 10, 12, 0, dark); // lower side aisles
-    add(new THREE.BoxGeometry(30, 43, 84), 18, 21.5, 0, stone); // transept
-    // Pitched copper-patina nave and transept roofs (crisp straight gable ridges).
+    // Cologne Cathedral (Kölner Dom): twin 157.4 m openwork Gothic west spires, angled flying buttresses, nave, transept & crossing flèche.
+    const stone = 0x9b968d, dark = 0x63605a, trim = 0xb5afa3, roof = 0x52766b, glass = 0x264454;
     const gableRoof = (len, span, rise) => {
       const sh = new THREE.Shape();
       sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
       return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
     };
-    add(gableRoof(118, 35, 18).rotateY(Math.PI / 2), 10, 43, 0, roof);
-    add(gableRoof(84, 31, 18), 18, 43, 0, roof);
-    // East choir apse cylinder & conical roof.
-    add(new THREE.CylinderGeometry(16, 17, 43, 12), 68, 21.5, 0, stone);
-    add(new THREE.ConeGeometry(17.5, 19, 12), 68, 52.5, 0, roof);
-    // Central crossing flèche spire (109 m).
-    add(new THREE.CylinderGeometry(1.6, 3.2, 26, 8), 18, 69, 0, dark);
-    add(new THREE.ConeGeometry(2.6, 31, 8), 18, 95, 0, roof);
-    // Twin iconic 157 m Gothic west facade spires flanking the west portal.
-    add(new THREE.BoxGeometry(24, 52, 54), -52, 26, 0, stone);
-    add(new THREE.BoxGeometry(2, 28, 12), -64.5, 18, 0, glass, GLASS);
+    const strut = (ax, ay, az, bx, by, bz, r, c) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.BoxGeometry(r * 1.4, len, r * 2.0);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()));
+      add(g, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, c, { r: 0.64, m: 0.03 });
+    };
+    // Main nave (W–E along X, ~140 m), lower side aisles & crossing transept (~86 m along Z).
+    add(new THREE.BoxGeometry(118, 43, 30), 10, 21.5, 0, stone, { r: 0.66, m: 0.03 });
+    add(new THREE.BoxGeometry(122, 22, 48), 10, 11, 0, dark, { r: 0.68, m: 0.03 });
+    add(new THREE.BoxGeometry(30, 43, 86), 18, 21.5, 0, stone, { r: 0.66, m: 0.03 });
+    // Pitched patinated-copper nave & transept roofs + ornate gable peaks on transept ends.
+    add(gableRoof(118, 31.2, 18.5).rotateY(Math.PI / 2), 10, 43, 0, roof, { r: 0.44, m: 0.32 });
+    add(gableRoof(86, 31.2, 18.5), 18, 43, 0, roof, { r: 0.44, m: 0.32 });
+    for (const sz of [-43.3, 43.3]) {
+      add(new THREE.BoxGeometry(12, 24, 1.0), 18, 24, sz, glass, GLASS);
+      add(new THREE.ConeGeometry(2.0, 12, 4), 18, 66, sz, trim, { r: 0.64, m: 0.03 });
+    }
+    // East polygonal choir apse & tall clerestory lancets.
+    add(new THREE.CylinderGeometry(15.5, 16.5, 43, 12), 68, 21.5, 0, stone, { r: 0.66, m: 0.03 });
+    add(new THREE.ConeGeometry(16.8, 18.5, 12), 68, 52.25, 0, roof, { r: 0.44, m: 0.32 });
+    // Slender central crossing flèche spire (109 m).
+    add(new THREE.CylinderGeometry(1.5, 3.0, 24, 8), 18, 70, 0, dark, { r: 0.50, m: 0.24 });
+    add(new THREE.ConeGeometry(2.4, 30, 8), 18, 95, 0, roof, { r: 0.44, m: 0.32 });
+    // Twin iconic 157.4 m multi-tiered openwork Gothic west spires flanking the west portal gable.
+    add(new THREE.BoxGeometry(24, 48, 56), -52, 24, 0, stone, { r: 0.66, m: 0.03 });
+    add(gableRoof(4, 24, 18).rotateY(Math.PI / 2), -64.5, 40, 0, trim, { r: 0.64, m: 0.03 });
+    add(new THREE.BoxGeometry(1.6, 26, 11), -64.5, 22, 0, glass, GLASS);
     for (const sz of [-18.5, 18.5]) {
-      add(new THREE.BoxGeometry(20, 74, 20), -52, 37, sz, stone);
-      add(new THREE.BoxGeometry(16, 22, 16), -52, 85, sz, dark);
-      add(new THREE.CylinderGeometry(5.6, 7.6, 18, 8), -52, 105, sz, stone);
-      add(new THREE.ConeGeometry(6.8, 46, 8), -52, 134.5, sz, dark);
-      // Four corner spirelets around each tower belfry.
-      for (const [ox, oz] of [[-8.5,-8.5],[8.5,-8.5],[-8.5,8.5],[8.5,8.5]]) {
-        add(new THREE.ConeGeometry(1.6, 16, 5), -52 + ox, 84, sz + oz, stone);
+      // Lower buttressed tower shaft + tall Gothic belfry lancets.
+      add(new THREE.BoxGeometry(20, 74, 20), -52, 37, sz, stone, { r: 0.66, m: 0.03 });
+      for (const wy of [26, 52]) {
+        add(new THREE.BoxGeometry(20.6, 16, 6.5), -52, wy, sz, glass, GLASS);
+        add(new THREE.BoxGeometry(6.5, 16, 20.6), -52, wy, sz, glass, GLASS);
+      }
+      // Corner buttress piers & upper Gothic lantern stages tapering smoothly to 157.4 m.
+      for (const [ox, oz] of [[-9.2, -9.2], [9.2, -9.2], [-9.2, 9.2], [9.2, 9.2]]) {
+        add(new THREE.BoxGeometry(3.4, 86, 3.4), -52 + ox, 43, sz + oz, dark, { r: 0.68, m: 0.03 });
+        add(new THREE.ConeGeometry(2.0, 18, 4), -52 + ox, 95, sz + oz, trim, { r: 0.64, m: 0.03 });
+      }
+      add(new THREE.BoxGeometry(15.5, 22, 15.5), -52, 85, sz, dark, { r: 0.68, m: 0.03 });
+      add(new THREE.CylinderGeometry(6.2, 8.2, 18, 8), -52, 105, sz, stone, { r: 0.66, m: 0.03 });
+      add(new THREE.ConeGeometry(7.2, 43.4, 8), -52, 135.7, sz, dark, { r: 0.66, m: 0.03 });
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        add(new THREE.ConeGeometry(1.3, 12, 4), -52 + Math.cos(a) * 7.6, 114, sz + Math.sin(a) * 7.6, trim, { r: 0.64, m: 0.03 });
       }
     }
-    // Flying buttress pinnacle rhythm along the nave walls.
-    for (let x = -34; x <= 56; x += 15) {
-      if (Math.abs(x - 18) < 12) continue;
-      for (const sz of [-23, 23]) {
-        add(new THREE.BoxGeometry(2.4, 34, 4.5), x, 17, sz, dark);
-        add(new THREE.ConeGeometry(1.6, 10, 4), x, 39, sz, stone);
+    // Rhythmic outer piers, pinnacles & true angled flying-buttress flyers along nave walls.
+    for (let x = -34; x <= 56; x += 12) {
+      if (Math.abs(x - 18) < 13) continue;
+      for (const side of [-1, 1]) {
+        add(new THREE.BoxGeometry(2.4, 33, 4.2), x, 16.5, side * 24.5, dark, { r: 0.68, m: 0.03 });
+        add(new THREE.ConeGeometry(1.6, 11, 4), x, 38.5, side * 24.5, trim, { r: 0.64, m: 0.03 });
+        strut(x, 26, side * 23.0, x, 37, side * 15.0, 0.9, trim);
+        strut(x, 20, side * 23.0, x, 30, side * 15.0, 0.9, dark);
+        add(new THREE.BoxGeometry(3.8, 12, 0.6), x, 32, side * 15.2, glass, GLASS);
       }
     }
   } else if (key === 'louvre_pyramid') {
@@ -159,38 +185,63 @@ export function buildEU(key, add, extraSigns) {
     }
     add(rot(new THREE.BoxGeometry(47.4, 1.5, 24.4).translate(0, 49.2, 0)), 0, 0, 0, dark);
   } else if (key === 'notre_dame') {
-    // Notre-Dame de Paris: twin 69 m flat-topped Gothic west towers, nave/transept lead roofs & 96 m crossing spire.
-    const stone = 0xd2cbb8, dark = 0x9b9484, lead = 0x5d6469, glass = 0x264354, bearing = -0.38;
+    // Notre-Dame de Paris: sculpted West triple-portal facade, rose windows, twin 69 m Gothic towers, angled flying buttresses & 96 m flèche.
+    const stone = 0xd9d1be, trim = 0xe6dfd0, dark = 0x9b9484, lead = 0x5c646b, glass = 0x28475a, gold = 0xd8b44c, bearing = -0.38;
     const rot = g => g.rotateY(bearing);
     const gable = (len, span, rise) => {
       const sh = new THREE.Shape();
       sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
       return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
     };
-    // Nave (W–E along local X), transept, east choir apse & crisp lead roofs.
-    add(rot(new THREE.BoxGeometry(108, 35, 32).translate(10, 17.5, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.BoxGeometry(110, 20, 42).translate(10, 10, 0)), 0, 0, 0, dark);
-    add(rot(new THREE.BoxGeometry(18, 35, 48).translate(14, 17.5, 0)), 0, 0, 0, stone);
-    add(rot(gable(108, 33, 13).rotateY(Math.PI / 2).translate(10, 35, 0)), 0, 0, 0, lead);
-    add(rot(gable(48, 19, 12).translate(14, 35, 0)), 0, 0, 0, lead);
-    add(rot(new THREE.CylinderGeometry(16, 17, 35, 12).translate(62, 17.5, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.ConeGeometry(17.2, 13, 12).translate(62, 41.5, 0)), 0, 0, 0, lead);
-    // Twin iconic 69 m flat-topped Gothic west bell towers + rose window.
-    add(rot(new THREE.BoxGeometry(20, 42, 42).translate(-48, 21, 0)), 0, 0, 0, stone);
-    add(rot(new THREE.CylinderGeometry(5.5, 5.5, 1.5, 16).rotateZ(Math.PI / 2).translate(-58.2, 24, 0)), 0, 0, 0, glass, GLASS);
-    for (const sz of [-14, 14]) {
-      add(rot(new THREE.BoxGeometry(16, 69, 14).translate(-48, 34.5, sz)), 0, 0, 0, stone);
-      add(rot(new THREE.BoxGeometry(16.8, 2.2, 14.8).translate(-48, 69, sz)), 0, 0, 0, dark);
+    const flyer = (ax, ay, az, bx, by, bz) => {
+      const v = new THREE.Vector3(bx - ax, by - ay, bz - az), len = v.length();
+      const g = new THREE.BoxGeometry(1.4, len, 1.8);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()));
+      add(rot(g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    };
+    // Nave, lower side aisles, transept, semicircular choir apse & crisp lead gable roofs.
+    add(rot(new THREE.BoxGeometry(108, 35, 28).translate(10, 17.5, 0)), 0, 0, 0, stone, { r: 0.64, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(110, 18, 42).translate(10, 9, 0)), 0, 0, 0, dark, { r: 0.66, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(18, 35, 50).translate(14, 17.5, 0)), 0, 0, 0, stone, { r: 0.64, m: 0.03 });
+    add(rot(gable(108, 29.2, 13.5).rotateY(Math.PI / 2).translate(10, 35, 0)), 0, 0, 0, lead, { r: 0.48, m: 0.24 });
+    add(rot(gable(50, 19.2, 12.5).translate(14, 35, 0)), 0, 0, 0, lead, { r: 0.48, m: 0.24 });
+    add(rot(new THREE.CylinderGeometry(14.5, 15.5, 35, 14).translate(62, 17.5, 0)), 0, 0, 0, stone, { r: 0.64, m: 0.03 });
+    add(rot(new THREE.ConeGeometry(15.6, 13.5, 14).translate(62, 41.75, 0)), 0, 0, 0, lead, { r: 0.48, m: 0.24 });
+    // North & South transept grand rose windows + Gothic gables.
+    for (const sz of [-25.3, 25.3]) {
+      add(rot(new THREE.CylinderGeometry(5.6, 5.6, 0.8, 18).rotateX(Math.PI / 2).translate(14, 24, sz)), 0, 0, 0, glass, GLASS);
+      add(rot(new THREE.TorusGeometry(5.7, 0.45, 6, 18).translate(14, 24, sz)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
     }
-    // Slender reconstructed 96 m central crossing flèche spire.
-    add(rot(new THREE.CylinderGeometry(1.4, 2.8, 18, 8).translate(14, 56, 0)), 0, 0, 0, dark);
-    add(rot(new THREE.ConeGeometry(2.1, 31, 8).translate(14, 80.5, 0)), 0, 0, 0, lead);
-    // Flying buttress pinnacles along nave flanks.
-    for (let x = -28; x <= 50; x += 13) {
-      if (Math.abs(x - 14) < 10) continue;
-      for (const sz of [-20, 20]) {
-        add(rot(new THREE.BoxGeometry(1.8, 28, 3.8).translate(x, 14, sz)), 0, 0, 0, dark);
-        add(rot(new THREE.ConeGeometry(1.2, 6, 4).translate(x, 31, sz)), 0, 0, 0, stone);
+    // Sculpted West Facade: triple recessed portals, Gallery of Kings band, West Rose Window & open arcade gallery.
+    add(rot(new THREE.BoxGeometry(20, 44, 43).translate(-48, 22, 0)), 0, 0, 0, stone, { r: 0.64, m: 0.03 });
+    for (const pz of [-13.5, 0, 13.5]) {
+      add(rot(new THREE.BoxGeometry(2.8, 12.5, 7.6).translate(-57.6, 6.25, pz)), 0, 0, 0, 0x3b3832, { r: 0.82, m: 0.0 });
+      add(rot(new THREE.ConeGeometry(5.2, 5.5, 4).rotateY(Math.PI / 4).translate(-58.0, 14.5, pz)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    }
+    add(rot(new THREE.BoxGeometry(21.0, 2.2, 44.2).translate(-48, 18.2, 0)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(21.0, 2.2, 44.2).translate(-48, 34.0, 0)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    add(rot(new THREE.CylinderGeometry(5.2, 5.2, 1.2, 18).rotateZ(Math.PI / 2).translate(-58.3, 26.2, 0)), 0, 0, 0, glass, GLASS);
+    add(rot(new THREE.TorusGeometry(5.3, 0.45, 6, 18).rotateY(Math.PI / 2).translate(-58.5, 26.2, 0)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    // Twin iconic 69 m flat-topped Gothic west bell towers with tall louvered twin belfry lancets.
+    for (const sz of [-14.2, 14.2]) {
+      add(rot(new THREE.BoxGeometry(16, 69, 14.5).translate(-48, 34.5, sz)), 0, 0, 0, stone, { r: 0.64, m: 0.03 });
+      for (const lz of [-2.8, 2.8]) {
+        add(rot(new THREE.BoxGeometry(16.6, 16.5, 2.8).translate(-48, 54.5, sz + lz)), 0, 0, 0, 0x35393e, { r: 0.68, m: 0.05 });
+      }
+      add(rot(new THREE.BoxGeometry(17.2, 2.2, 15.6).translate(-48, 68.5, sz)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+    }
+    // Slender reconstructed 96 m central crossing flèche spire + golden rooster finial.
+    add(rot(new THREE.CylinderGeometry(1.8, 3.2, 16, 8).translate(14, 54, 0)), 0, 0, 0, dark, { r: 0.50, m: 0.24 });
+    add(rot(new THREE.ConeGeometry(2.1, 31, 8).translate(14, 77.5, 0)), 0, 0, 0, lead, { r: 0.46, m: 0.28 });
+    add(rot(new THREE.CylinderGeometry(0.15, 0.25, 3.5, 6).translate(14, 94.5, 0)), 0, 0, 0, gold, { r: 0.24, m: 0.85 });
+    // True angled flying-buttress arches leaping from outer pinnacle piers to nave clerestory.
+    for (let x = -28; x <= 52; x += 11) {
+      if (Math.abs(x - 14) < 11) continue;
+      for (const side of [-1, 1]) {
+        add(rot(new THREE.BoxGeometry(2.0, 26, 3.8).translate(x, 13, side * 22.0)), 0, 0, 0, dark, { r: 0.66, m: 0.03 });
+        add(rot(new THREE.ConeGeometry(1.2, 6.2, 4).translate(x, 29.1, side * 22.0)), 0, 0, 0, trim, { r: 0.62, m: 0.03 });
+        flyer(x, 23, side * 20.8, x, 33, side * 13.8);
+        add(rot(new THREE.BoxGeometry(3.5, 10, 0.6).translate(x, 27, side * 14.2)), 0, 0, 0, glass, GLASS);
       }
     }
   } else if (key === 'grossmunster') {
@@ -272,33 +323,38 @@ export function buildEU(key, add, extraSigns) {
     add(new THREE.CylinderGeometry(3.2, 4.0, 9, 12), 0, 86.5, 0, stone);
     add(new THREE.ConeGeometry(3.4, 8.2, 12), 0, 94.6, 0, gold, STEEL);
   } else if (key === 'big_ben') {
-    // Elizabeth Tower ("Big Ben", London): 96 m Gothic Revival limestone clock tower with gilded dials & spire.
-    const stone = 0xcbb791, dark = 0x8f7e60, roof = 0x3b484e, gold = 0xd4b054, dial = 0xf4ecd6, win = 0x26323a;
-    // Main square masonry shaft with vertical Gothic corner pilasters & mullion grooves.
-    add(new THREE.BoxGeometry(12.2, 55, 12.2), 0, 27.5, 0, stone);
+    // Elizabeth Tower ("Big Ben", London): 96 m Gothic Revival limestone clock tower with vertical tracery, gilded dials & spire.
+    const stone = 0xd2be96, dark = 0x968566, roof = 0x3b4850, gold = 0xdcb852, win = 0x26343e;
+    // Main square masonry shaft with vertical Gothic corner pilasters, tracery mullions & string courses.
+    add(new THREE.BoxGeometry(12.2, 55, 12.2), 0, 27.5, 0, stone, { r: 0.64, m: 0.03 });
     for (const [ox, oz] of [[-6.1, -6.1], [6.1, -6.1], [-6.1, 6.1], [6.1, 6.1]]) {
-      add(new THREE.BoxGeometry(1.8, 57, 1.8), ox, 28.5, oz, dark);
+      add(new THREE.BoxGeometry(1.8, 57, 1.8), ox, 28.5, oz, dark, { r: 0.66, m: 0.03 });
     }
     for (const o of [-3.2, 0, 3.2]) {
-      add(new THREE.BoxGeometry(0.9, 50, 12.6), o, 26, 0, win, GLASS);
-      add(new THREE.BoxGeometry(12.6, 0.9, 0.9 + 11.7), 0, 26, o, win, GLASS);
+      add(new THREE.BoxGeometry(0.95, 50, 12.6), o, 26, 0, win, GLASS);
+      add(new THREE.BoxGeometry(12.6, 50, 0.95), 0, 26, o, win, GLASS);
     }
-    // Ornate projecting clock-stage box + four glowing Roman-numeral clock faces (55–68 m).
-    add(new THREE.BoxGeometry(15.2, 13, 15.2), 0, 61.5, 0, stone);
-    add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 55.2, 0, gold, STEEL);
-    add(new THREE.BoxGeometry(15.8, 1.6, 15.8), 0, 67.8, 0, gold, STEEL);
+    for (const sy of [16, 32, 48]) add(new THREE.BoxGeometry(13.0, 1.1, 13.0), 0, sy, 0, dark, { r: 0.64, m: 0.03 });
+    // Ornate projecting clock-stage box + four Roman-numeral clock faces + corner spirelets (55–68 m).
+    add(new THREE.BoxGeometry(15.2, 13, 15.2), 0, 61.5, 0, stone, { r: 0.64, m: 0.03 });
+    add(new THREE.BoxGeometry(15.8, 1.5, 15.8), 0, 55.2, 0, gold, { r: 0.26, m: 0.78 });
+    add(new THREE.BoxGeometry(15.8, 1.5, 15.8), 0, 67.8, 0, gold, { r: 0.26, m: 0.78 });
+    for (const [ox, oz] of [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]]) {
+      add(new THREE.ConeGeometry(1.2, 6.5, 4), ox, 71.2, oz, gold, { r: 0.26, m: 0.78 });
+    }
     const bbDial = clockDialMat();
     for (const [ox, oz, ry] of [[0, 7.85, 0], [0, -7.85, Math.PI], [7.85, 0, Math.PI / 2], [-7.85, 0, -Math.PI / 2]]) {
       const face = new THREE.Mesh(new THREE.CircleGeometry(3.85, 24), bbDial);
       face.position.set(ox, 61.5, oz); face.rotation.y = ry;
       extraSigns.push(face);
     }
-    for (const sz of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24), 0, 61.5, sz + Math.sign(sz) * 0.2, gold, STEEL);
-    for (const sx of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24).rotateY(Math.PI / 2), sx + Math.sign(sx) * 0.2, 61.5, 0, gold, STEEL);
-    // Open belfry lantern stage + steep Gothic slate/cast-iron spire with gold finial (68–96 m).
-    add(new THREE.BoxGeometry(11.6, 7.5, 11.6), 0, 71.5, 0, dark);
-    add(new THREE.ConeGeometry(8.8, 18.5, 4).rotateY(Math.PI / 4), 0, 84.5, 0, roof);
-    add(new THREE.CylinderGeometry(0.18, 0.35, 5.5, 6), 0, 93.8, 0, gold, STEEL);
+    for (const sz of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24), 0, 61.5, sz + Math.sign(sz) * 0.2, gold, { r: 0.26, m: 0.78 });
+    for (const sx of [-7.7, 7.7]) add(new THREE.TorusGeometry(3.9, 0.35, 6, 24).rotateY(Math.PI / 2), sx + Math.sign(sx) * 0.2, 61.5, 0, gold, { r: 0.26, m: 0.78 });
+    // Open belfry lantern stage + steep Gothic cast-iron/slate spire + Ayrton Light & golden orb finial (68–96 m).
+    add(new THREE.BoxGeometry(11.4, 7.5, 11.4), 0, 71.5, 0, dark, { r: 0.60, m: 0.10 });
+    add(new THREE.ConeGeometry(8.8, 17.0, 4).rotateY(Math.PI / 4), 0, 83.8, 0, roof, { r: 0.44, m: 0.28 });
+    add(new THREE.CylinderGeometry(1.4, 1.8, 2.6, 8), 0, 91.5, 0, gold, { r: 0.24, m: 0.85 });
+    add(new THREE.CylinderGeometry(0.18, 0.35, 4.2, 6), 0, 94.3, 0, gold, { r: 0.24, m: 0.85 });
   } else if (key === 'tower_bridge') {
     // Tower Bridge (London): 244 m twin neo-Gothic limestone towers (65 m), high-level walkways & blue suspension chains.
     const stone = 0xc9bfa8, roof = 0x42515a, blue = 0x2f6a99, white = 0xe8ebee, deckCol = 0x484f55, bearing = 1.19;

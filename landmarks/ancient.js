@@ -503,56 +503,79 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'machu_picchu') {
-    // Machu Picchu (Peru): preserve real mountain-saddle terrain; place Inca stone enclosures, Torreón & Intihuatana directly on ground.
-    const stone = 0x9b988e, roof = 0x766c5a, shade = 0x757268;
-    // Low retaining stone wall bands following the terrace contour (no giant artificial ground block).
-    for (let i = 0; i < 4; i++) {
-      add(new THREE.BoxGeometry(88 - i * 8, 2.2, 1.8), 10, 1.1 + i * 0.6, 36 - i * 9.5, shade, STONE);
+    // Machu Picchu (Peru): stepped green Inca agricultural terraces, curved granite Torreón, Intihuatana pyramid & gabled stone compounds.
+    const stone = 0xaba69b, shade = 0x7f7b72, roof = 0x8b7654, grass = 0x567442;
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Iconic stepped dry-stone retaining terraces with lush green turf benches climbing from south (+Z) to north (-Z).
+    for (let i = 0; i < 6; i++) {
+      const w = 104 - i * 6, h = 2.6 + i * 2.1, z = 44 - i * 8.5;
+      add(new THREE.BoxGeometry(w, h, 8.2), 6, h / 2 - 1.0, z, stone, STONE);
+      add(new THREE.BoxGeometry(w - 1.4, 0.7, 7.2), 6, h - 0.8, z, grass, { r: 0.92, m: 0 });
     }
-    // Urban sector stone walls and gabled Inca compound enclosures seated directly on terrain.
+    // Upper Sacred Plaza green esplanade + terraced Intihuatana sanctuary mound (NW, ~24 m total height).
+    add(new THREE.BoxGeometry(74, 13.5, 48), -6, 5.75, -18, stone, STONE);
+    add(new THREE.BoxGeometry(70, 0.7, 44), -6, 12.6, -18, grass, { r: 0.92, m: 0 });
+    for (let t = 0; t < 3; t++) {
+      add(new THREE.BoxGeometry(22 - t * 4.5, 2.8, 18 - t * 3.8), -32, 13.8 + t * 2.8, -22, shade, STONE);
+    }
+    add(new THREE.BoxGeometry(1.8, 3.2, 1.8), -32, 22.6, -22, stone, STONE);
+    // Urban & ceremonial stone Inca compounds with steep gabled thatch roofs around the Sacred Plaza.
     const huts = [
-      [18, 2, 16, 4.6, 8], [18, -12, 18, 4.4, 8], [34, -4, 14, 4.2, 9],
-      [-26, -28, 20, 4.8, 8], [-4, -30, 14, 4.6, 9], [-40, -6, 12, 4.6, 12],
-      [6, -34, 16, 4.2, 7], [28, -22, 12, 4.4, 8],
+      [16, -2, 16, 5.0, 8.5], [16, -16, 18, 4.8, 8.5], [32, -8, 14, 4.6, 9.5],
+      [-12, -32, 18, 5.2, 8.5], [8, -32, 16, 4.6, 8.0], [-28, -4, 14, 4.8, 11.0],
     ];
     for (const [hx, hz, w, h, d] of huts) {
-      add(new THREE.BoxGeometry(w, h + 2.0, d), hx, h / 2 - 1.0, hz, stone, STONE);
-      const r = new THREE.CylinderGeometry(0.4, Math.max(w, d) * 0.56, 2.4, 4);
-      r.rotateY(Math.PI / 4);
-      r.scale(w / Math.max(w, d), 1, d / Math.max(w, d));
-      add(r, hx, h + 1.1, hz, roof, STONE);
+      add(new THREE.BoxGeometry(w, h, d), hx, 12.6 + h / 2, hz, stone, STONE);
+      add(gable(w + 0.6, d + 0.8, 3.4).rotateY(Math.PI / 2), hx, 12.6 + h, hz, roof, { r: 0.84, m: 0 });
     }
-    // Temple of the Sun curved masonry bastion (Torreón).
-    add(new THREE.CylinderGeometry(6.2, 6.8, 8.2, 16), 24, 3.1, 10, stone, STONE);
-    add(new THREE.CylinderGeometry(4.8, 4.8, 2.0, 16), 24, 7.6, 10, shade, STONE);
-    // Intihuatana carved granite ritual pillar.
-    add(new THREE.BoxGeometry(12, 3.6, 10), -38, 1.2, -24, shade, STONE);
-    add(new THREE.BoxGeometry(1.4, 2.4, 1.4), -38, 4.2, -24, stone, STONE);
+    // Iconic curved-wall granite Temple of the Sun (Torreón) on the eastern outcrop.
+    add(new THREE.CylinderGeometry(7.2, 8.2, 11.0, 20), 26, 16.5, 10, stone, STONE);
+    add(new THREE.CylinderGeometry(5.8, 6.2, 2.2, 20), 26, 22.8, 10, shade, STONE);
     return true;
   }
 
   if (key === 'roman_forum') {
-    // Roman Forum cluster: omit artificial plaza slab so real terrain & aerial imagery stay visible.
-    const trav = 0xd6c6a8, marble = 0xebe3d3, brick = 0xb58667, dark = 0x4b4137;
-    // Temple of Saturn (west): tall podium + 8 surviving Ionic columns + entablature & pediment.
-    add(new THREE.BoxGeometry(24, 5.5, 16), -44, 3.1, 8, trav, STONE);
-    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.65, 0.78, 11.0, 12), -53 + i * 3.6, 11.3, 14, marble, MARBLE);
-    add(new THREE.BoxGeometry(22.5, 2.2, 5.0), -44, 17.8, 13.5, trav, STONE);
-    // Arch of Septimius Severus (triple triumphal arch).
-    add(new THREE.BoxGeometry(23.2, 20.8, 11.8), -12, 10.4, -14, marble, MARBLE);
-    for (const [ox, w, h] of [[0, 6.2, 11.8], [-7.2, 3.8, 8.2], [7.2, 3.8, 8.2]]) {
-      add(new THREE.BoxGeometry(w, h, 12.6), -12 + ox, h / 2, -14, dark, DARK);
+    // Roman Forum cluster: Temple of Saturn (pediment + 8 columns), true curved triple Arch of Septimius Severus, Basilica of Maxentius vaults & Temple of Vesta.
+    const trav = 0xd9c9ab, marble = 0xefe7d8, brick = 0xb87e5c, dark = 0x4b4137;
+    const gable = (len, span, rise) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-span / 2, 0); sh.lineTo(span / 2, 0); sh.lineTo(0, rise); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
+    };
+    // Temple of Saturn (west): high travertine podium, 8 fluted Ionic marble columns (6 front + 2 return) & full classical pediment!
+    add(new THREE.BoxGeometry(26, 6.2, 17), -44, 3.1, 10, trav, STONE);
+    for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.62, 0.76, 11.5, 12), -53.5 + i * 3.8, 11.95, 16.2, marble, MARBLE);
+    for (const sx of [-53.5, -34.5]) add(new THREE.CylinderGeometry(0.62, 0.76, 11.5, 12), sx, 11.95, 11.5, marble, MARBLE);
+    add(new THREE.BoxGeometry(23.5, 2.2, 7.6), -44, 18.8, 14.0, trav, STONE);
+    add(gable(7.8, 24.0, 4.4), -44, 19.9, 14.0, marble, MARBLE);
+    // Arch of Septimius Severus: true ExtrudeGeometry triple semicircular triumphal arch + 4 flanking detached columns + inscribed attic!
+    const archSh = new THREE.Shape();
+    archSh.moveTo(-12.0, 0); archSh.lineTo(-12.0, 17.0); archSh.lineTo(12.0, 17.0); archSh.lineTo(12.0, 0);
+    archSh.lineTo(9.4, 0); archSh.lineTo(9.4, 6.6); archSh.absarc(7.5, 6.6, 1.9, 0, Math.PI, false); archSh.lineTo(5.6, 0);
+    archSh.lineTo(3.2, 0); archSh.lineTo(3.2, 8.8); archSh.absarc(0, 8.8, 3.2, 0, Math.PI, false); archSh.lineTo(-3.2, 0);
+    archSh.lineTo(-5.6, 0); archSh.lineTo(-5.6, 6.6); archSh.absarc(-7.5, 6.6, 1.9, 0, Math.PI, false); archSh.lineTo(-9.4, 0);
+    archSh.closePath();
+    add(new THREE.ExtrudeGeometry(archSh, { depth: 11.2, bevelEnabled: false }).translate(-12, 0, -19.6), 0, 0, 0, marble, MARBLE);
+    add(new THREE.BoxGeometry(25.2, 1.4, 12.6), -12, 17.5, -14, trav, STONE);
+    add(new THREE.BoxGeometry(24.0, 4.6, 11.8), -12, 20.5, -14, marble, MARBLE);
+    for (const ox of [-10.5, -4.4, 4.4, 10.5]) {
+      for (const sz of [-7.7, -20.3]) add(new THREE.CylinderGeometry(0.42, 0.5, 14.2, 10), -12 + ox, 7.6, sz, marble, MARBLE);
     }
-    add(new THREE.BoxGeometry(24.4, 3.2, 12.8), -12, 19.6, -14, trav, STONE);
-    // Column of Phocas (13.6 m Corinthian column on stepped pedestal).
+    // Temple of Vesta (circular white marble Corinthian colonnade ruin) & Column of Phocas.
+    add(new THREE.CylinderGeometry(7.2, 7.8, 2.2, 20), 6, 1.1, 16, trav, STONE);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 1.45;
+      add(new THREE.CylinderGeometry(0.38, 0.44, 8.5, 10), 6 + Math.cos(a) * 6.0, 6.45, 16 + Math.sin(a) * 6.0, marble, MARBLE);
+    }
     add(new THREE.BoxGeometry(5.2, 4.2, 5.2), 10, 2.1, -2, trav, STONE);
-    add(new THREE.CylinderGeometry(0.62, 0.72, 13.6, 14), 10, 11.0, -2, marble, MARBLE);
-    // Basilica of Maxentius (three monumental brick-vaulted northern bays).
-    add(new THREE.BoxGeometry(46, 26.0, 22), 42, 13.0, -10, brick, STONE);
-    for (const ox of [-14, 0, 14]) {
-      add(new THREE.BoxGeometry(10.5, 19.5, 23.0), 42 + ox, 9.75, -10, dark, DARK);
-    }
-    add(new THREE.BoxGeometry(47.2, 2.4, 23.0), 42, 25.5, -10, trav, STONE);
+    add(new THREE.CylinderGeometry(0.58, 0.70, 13.6, 14), 10, 11.0, -2, marble, MARBLE);
+    // Basilica of Maxentius: true arched triple brick barrel vaults (archedTier)!
+    add(archedTier(48, 25.5, 22, 3, 12.2, 21.0), 42, 0, -10, brick, { r: 0.76, m: 0.02 });
+    add(new THREE.BoxGeometry(49.2, 2.0, 23.0), 42, 25.6, -10, trav, STONE);
     return true;
   }
 
@@ -663,28 +686,45 @@ export function buildAncient(key, add) {
   }
 
   if (key === 'ephesus') {
-    // Library of Celsus (Ephesus): iconic 21 m x 17 m two-tiered Roman marble facade on stepped podium.
-    const marble = 0xede5d4, warm = 0xd6c4a3, dark = 0x433b32;
-    // Broad marble forecourt + 9-stepped podium.
-    add(new THREE.BoxGeometry(36, 0.9, 24), 0, 0.45, 0, warm, STONE);
-    add(new THREE.BoxGeometry(23, 2.2, 8.5), 0, 1.8, 0, marble, STONE);
-    // Main rear masonry wall & 3 deep recessed lower doorways.
-    add(new THREE.BoxGeometry(21.5, 16.5, 3.6), 0, 11.1, 2.2, warm, STONE);
+    // Library of Celsus (Ephesus): iconic 21 m x 19.5 m two-tiered Corinthian Roman marble facade facing East (+X) with grand steps & aedicule pediments!
+    add = oriented(add, Math.PI / 2); // Orient monumental front columns toward East (+X)
+    const marble = 0xf2ead9, warm = 0xd9c7a6, trim = 0xc9b592, dark = 0x453d34;
+    const triPed = (w, h, d) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
+    };
+    // Broad marble forecourt + monumental 9-stepped grand entry stairway.
+    add(new THREE.BoxGeometry(34, 0.7, 22), 0, 0.35, 0, warm, STONE);
+    for (let s = 0; s < 4; s++) {
+      add(new THREE.BoxGeometry(23.2, 0.55, 10.5 - s * 1.4), 0, 0.95 + s * 0.55, -0.5 - s * 0.7, marble, MARBLE);
+    }
+    // Rear reading-room masonry wall & deep classical recessed doorways + four sculpted statue niches.
+    add(new THREE.BoxGeometry(21.6, 16.5, 3.8), 0, 11.0, -3.2, warm, STONE);
     for (const ox of [-5.8, 0, 5.8]) {
-      add(new THREE.BoxGeometry(3.2, 5.8, 4.2), ox, 5.8, 2.2, dark, DARK);
-      add(new THREE.BoxGeometry(3.0, 4.4, 4.2), ox, 13.6, 2.2, dark, DARK);
+      add(new THREE.BoxGeometry(3.2, 6.2, 1.4), ox, 6.0, -1.0, dark, DARK);
+      add(new THREE.BoxGeometry(3.0, 4.4, 1.4), ox, 13.8, -1.0, dark, DARK);
     }
-    // Lower paired Corinthian columns (4 pairs) + entablature.
-    for (const ox of [-8.8, -6.6, -3.2, -1.0, 1.0, 3.2, 6.6, 8.8]) {
-      add(new THREE.CylinderGeometry(0.38, 0.44, 7.6, 10), ox, 6.7, -1.2, marble, MARBLE);
+    // Lower storey: 4 projecting pairs of tall fluted Corinthian columns (8 columns) + sculpted entablature bays.
+    for (const ox of [-8.8, -6.4, -3.2, -1.0, 1.0, 3.2, 6.4, 8.8]) {
+      add(new THREE.BoxGeometry(1.1, 1.4, 1.3), ox, 3.4, 0.8, trim, STONE);
+      add(new THREE.CylinderGeometry(0.36, 0.43, 6.8, 12), ox, 7.5, 0.8, marble, MARBLE);
     }
-    add(new THREE.BoxGeometry(22.2, 1.6, 4.2), 0, 11.2, 0.2, marble, STONE);
-    // Upper paired columns (3 central pairs) + triangular & curved aedicula pediments.
-    for (const ox of [-7.6, -5.6, -2.0, 2.0, 5.6, 7.6]) {
-      add(new THREE.CylinderGeometry(0.32, 0.38, 6.2, 10), ox, 15.1, -1.2, marble, MARBLE);
+    add(new THREE.BoxGeometry(22.6, 1.5, 4.4), 0, 11.6, -0.6, marble, MARBLE);
+    // Upper storey: 3 straddling paired-column aedicules crowned by alternating triangular (center) & curved arched (flanking) pediments!
+    for (const ox of [-7.6, -5.2, -2.0, 2.0, 5.2, 7.6]) {
+      add(new THREE.CylinderGeometry(0.31, 0.37, 5.8, 12), ox, 15.2, 0.8, marble, MARBLE);
     }
-    for (const ox of [-6.6, 0, 6.6]) {
-      add(new THREE.BoxGeometry(4.8, 1.4, 2.4), ox, 18.8, -0.6, marble, STONE);
+    // Central triangular pediment + flanking curved semicircular Roman pediments peaking at ~19.8 m.
+    add(new THREE.BoxGeometry(5.6, 0.9, 2.8), 0, 18.4, 0.0, marble, MARBLE);
+    add(triPed(5.8, 1.8, 2.6), 0, 18.85, 0.0, marble, MARBLE);
+    for (const ox of [-6.4, 6.4]) {
+      add(new THREE.BoxGeometry(4.6, 0.9, 2.8), ox, 18.4, 0.0, marble, MARBLE);
+      const arch = new THREE.CylinderGeometry(2.2, 2.2, 2.6, 14, 1, false, 0, Math.PI);
+      arch.rotateZ(Math.PI / 2);
+      arch.rotateY(Math.PI / 2);
+      arch.scale(1, 0.72, 1);
+      add(arch, ox, 18.75, 0.0, marble, MARBLE);
     }
     return true;
   }
