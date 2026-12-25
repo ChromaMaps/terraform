@@ -30,7 +30,7 @@ export function groundMaterial() {
     sh.fragmentShader = vary + 'uniform sampler2D aerial,cover; uniform bool usePhoto, reflectSky; uniform vec3 horizon, sunDir, sunColor;\n' + noise + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
-        vec4 layer=texture2D(cover,groundUV);
+        vec4 layer=sRGBTransferEOTF(texture2D(cover,groundUV));
         vec4 orthoPhoto=texture2D(aerial,photoUV);
         vec2 p=site.xz;
         float patches=grain(p*.095);

@@ -152,11 +152,15 @@ export function createViewer() {
   const things = new THREE.Group(); scene.add(things);              // buildings and trees: true height, placed on the exaggerated ground
   const stack = new THREE.Group(); stack.visible = false; scene.add(stack);   // exploded contour model: one sheet per band, shown in place of group and things
   const mkMats = () => ({
-    model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
+    model: painted(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 })),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
     hillshade: hillshadeMaterial(),
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
   });
+  // The painted ground is a plain texture, and its colours are converted here. A colour-corrected (sRGB) texture says the
+  // same, but some graphics drivers take five times as long to build its smaller sizes, which showed as a pause at every layer switch.
+  const paintedTex = cv => { const t = canvasTex(cv); t.colorSpace = THREE.NoColorSpace; return t; };
+  const painted = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv));\n#endif'); }; return m; };
   const mats = mkMats(), mats30 = mkMats();
   mats.realistic = groundMaterial();
   for (const set of [mats, mats30]) for (const [key, m] of Object.entries(set)) withContourLines(m, { key, strength: key === 'realistic' || key === 'imagery' ? 0.6 : 1 });
@@ -588,7 +592,7 @@ export function createViewer() {
       if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#f1efe9'; c.fillRect(0, 0, W, H); }
       if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
       if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
-      const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
+      const old = into.map; into.map = paintedTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
     };
     const key=only ? only : look==='imagery' && !mats.imagery.map ? 'model' : look==='change' && !M.cmpZ ? 'hillshade' : look;
     if(key==='realistic') paintSurface();
@@ -628,7 +632,7 @@ export function createViewer() {
       c.setTransform(cv.width/M.m.width,0,0,cv.height/M.m.depth,cv.width/2,cv.height/2);
       paintInto(c,{ ...layers, natural:true });
     }
-    surface.cover.value?.dispose(); surface.cover.value=canvasTex(cv);
+    surface.cover.value?.dispose(); surface.cover.value=paintedTex(cv);
     M.coverDirty=false;
   }
   // Ponds found in the lidar, as an image the size of the grid.
