@@ -31,7 +31,7 @@ const style = {
   },
   layers: [
     { id: 'plain', type: 'background', paint: { 'background-color': '#c3cbd0' } },
-    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .62, 'hillshade-shadow-color': '#39444c', 'hillshade-highlight-color': '#fbf8ee', 'hillshade-accent-color': '#55626b' } },
+    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, 'hillshade-shadow-color': '#2b353c', 'hillshade-highlight-color': '#fbf8ee', 'hillshade-accent-color': '#55626b' } },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity-transition': { duration: 260 }, 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
@@ -274,8 +274,19 @@ const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') ===
 if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
 const groundBusy = () => { const wait = ground && !map.isSourceLoaded('relief'); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
 for (const n of ['sourcedata', 'movestart', 'moveend', 'idle']) map.on(n, groundBusy);
+// The ring of tiles just outside the view, so a pan finds them in the browser's cache.
+const fetched = new Set();
+map.on('idle', () => {
+  if (navigator.connection?.saveData || inModel() || map.getLayoutProperty('ground', 'visibility') === 'none') return;
+  const z = Math.max(0, Math.min(15, Math.round(map.getZoom()))), n = 2 ** z, b = map.getBounds(), X = lon => (lon + 180) / 360 * n, Y = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const [x0, x1, y0, y1] = [X(b.getWest()), X(b.getEast()), Y(b.getNorth()), Y(b.getSouth())].map(Math.floor); if ((x1 - x0 + 3) * (y1 - y0 + 3) > 60) return;
+  for (let x = x0 - 1; x <= x1 + 1; x++) for (let y = y0 - 1; y <= y1 + 1; y++) {
+    if (y < 0 || y >= n || x >= x0 && x <= x1 && y >= y0 && y <= y1) continue;
+    const u = `${TC.MAPTERHORN}/${z}/${(x + n) % n}/${y}.webp`; if (fetched.has(u)) continue; fetched.add(u); fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => fetched.delete(u));
+  }
+});
 function showGround() {
-  warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
+  warmGround(); document.body.classList.toggle('groundOn', ground); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   groundBusy();
 }
