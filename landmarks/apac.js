@@ -3,14 +3,31 @@ import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.15.
 
 export function buildAPAC(key, add, extraSigns) {
   if (key === 'globe') {
-    // Entrance fountain and globe at OSM sculpture node 4934746243.
+    // Entrance fountain and Universal Studios globe at OSM sculpture node 4934746243.
     add(new THREE.CylinderGeometry(6,6.5,.9,40),0,.3,0,0x958772);
     add(new THREE.CylinderGeometry(5.7,5.7,.2,40),0,.82,0,0x3595ab);
     add(new THREE.CylinderGeometry(1.5,2,2.5,20),0,1.6,0,0x647787);
     add(new THREE.SphereGeometry(4.7,48,32),0,7,0,0x126593);
     for(let i=0;i<10;i++) add(new THREE.TorusGeometry(4.72,.055,5,48).rotateY(i*Math.PI/10),0,7,0,0xbcd2d5);
     for(let i=-3;i<=3;i++) add(new THREE.TorusGeometry(Math.sqrt(4.72**2-(i*1.15)**2),.06,5,48).rotateX(Math.PI/2),0,7+i*1.15,0,0xbcd2d5);
-    add(new THREE.TorusGeometry(4.98,.42,10,60).rotateX(Math.PI/2).rotateZ(.22),0,7,0,0xd6af63);
+    add(new THREE.TorusGeometry(4.98,.42,10,60).rotateX(Math.PI/2).rotateZ(.22),0,7,0,0xd6af63, { r: 0.28, m: 0.65 });
+    // Iconic orbiting golden "UNIVERSAL" curved lettering tilted along the equatorial band.
+    if (extraSigns) {
+      const grp = new THREE.Group();
+      grp.position.set(0, 7, 0);
+      grp.rotation.z = 0.22;
+      for (const a of [0, Math.PI]) {
+        const u = signMesh('UNIVERSAL', 11.4, 1.45, {
+          color: '#f6d978', font: '900 112px Georgia, "Times New Roman", serif',
+          letterSpacing: 14, curveRadius: 5.55, lit: 0.42,
+        });
+        if (!u) continue;
+        u.position.set(Math.sin(a) * 5.55, 0, Math.cos(a) * 5.55);
+        u.rotation.y = a;
+        grp.add(u);
+      }
+      if (grp.children.length) extraSigns.push(grp);
+    }
   } else if (key === 'sky_tower_ak') {
     // Auckland Sky Tower: 328 m fluted concrete shaft, 8 flaring base fins, multi-tier sky pods & red/white mast.
     const concrete = 0xd9d8d3, trim = 0xc1c4c7, glassCol = 0x234c60, red = 0xc0392b, white = 0xf0f1f2;

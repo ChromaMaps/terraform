@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { signMesh, clockDialMat } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .16, m: .28 }, METAL = { r: .32, m: .54 };
 
@@ -10,7 +11,7 @@ function oriented(add, rad) {
   };
 }
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'salesforce_tower') {
     const glass = 0x7ba4ba, silver = 0xd6dee4, crown = 0xe6edf2;
     // Sleek smoothly tapering curved-corner glass obelisk (24 m radius base -> 16 m crown, 326.1 m).
@@ -44,15 +45,38 @@ export function build(key, add) {
   }
 
   if (key === 'sf_ferry_building') {
-    const put = oriented(add, 0.72); // Embarcadero shoreline bearing
-    const sand = 0xd6ceb9, trim = 0xb5ac97, dark = 0x3b444c, dial = 0xf4efe2;
+    const rad = 0.72, cR = Math.cos(rad), sR = Math.sin(rad);
+    const put = oriented(add, rad); // Embarcadero shoreline bearing (-X faces Market St / city)
+    const sand = 0xd6ceb9, trim = 0xb5ac97, dark = 0x3b444c, gold = 0xc9a84e;
     // Long 200 m Beaux-Arts arcade nave facing Market Street.
     put(new THREE.BoxGeometry(24, 19, 196), 0, 9.5, 0, sand, STONE);
     put(new THREE.BoxGeometry(25.2, 2.2, 198), 0, 19.6, 0, trim, STONE);
     // 74.7 m central Giralda-inspired clock tower + lantern + finial.
     put(new THREE.BoxGeometry(11.5, 54, 11.5), 0, 27, 0, sand, STONE);
-    for (const [dx, dz, ry] of [[5.9, 0, Math.PI / 2], [-5.9, 0, -Math.PI / 2], [0, 5.9, 0], [0, -5.9, Math.PI]]) {
-      put(new THREE.CylinderGeometry(3.2, 3.2, 0.3, 18).rotateX(Math.PI / 2).rotateY(ry), dx, 46, dz, dial, STONE);
+    // Four golden clock bezels + authentic illuminated Roman-numeral clock faces.
+    for (const [dx, dz, ry] of [[5.95, 0, Math.PI / 2], [-5.95, 0, -Math.PI / 2], [0, 5.95, 0], [0, -5.95, Math.PI]]) {
+      put(new THREE.TorusGeometry(3.25, 0.25, 6, 20).rotateY(ry), dx, 46, dz, gold, METAL);
+    }
+    if (extraSigns && typeof document !== 'undefined') {
+      const dialM = clockDialMat();
+      for (const [dx, dz, ry] of [[5.92, 0, Math.PI / 2], [-5.92, 0, -Math.PI / 2], [0, 5.92, 0], [0, -5.92, Math.PI]]) {
+        const face = new THREE.Mesh(new THREE.CircleGeometry(3.15, 24), dialM);
+        face.position.set(dx * cR + dz * sR, 46, -dx * sR + dz * cR);
+        face.rotation.y = rad + ry;
+        extraSigns.push(face);
+      }
+      // Iconic freestanding red neon roofline letters "PORT OF SAN" / "FRANCISCO" flanking the clock tower facing Market St (-X).
+      for (const [txt, lz, w] of [['PORT OF SAN', -48, 52], ['FRANCISCO', 46, 46]]) {
+        const s = signMesh(txt, w, 5.2, {
+          color: '#ff2b24', font: '900 104px "Inter Tight","Segoe UI",sans-serif',
+          letterSpacing: 10, lit: 0.65, side: THREE.DoubleSide,
+        });
+        if (!s) continue;
+        const lx = -12.3;
+        s.position.set(lx * cR + lz * sR, 23.0, -lx * sR + lz * cR);
+        s.rotation.y = rad - Math.PI / 2;
+        extraSigns.push(s);
+      }
     }
     put(new THREE.BoxGeometry(9.2, 12, 9.2), 0, 60, 0, trim, STONE);
     put(new THREE.CylinderGeometry(3.2, 4.4, 5.5, 12), 0, 68.75, 0, sand, STONE);

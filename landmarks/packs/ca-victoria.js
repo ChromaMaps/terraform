@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 };
 const COPPER = { r: .42, m: .34 };
@@ -12,7 +13,7 @@ function gable(len, span, rise) {
   return new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
 }
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'bc_parliament') {
     const stone = 0xbab7ae, trim = 0x9b988e, copper = 0x457566, gold = 0xdcb84e;
     // Symmetrical 148 m Neo-Baroque stone waterfront wings + flanking colonnaded pavilions.
@@ -39,10 +40,17 @@ export function build(key, add) {
     add(gable(108, 25, 12.5), 0, 24, 0, copper, COPPER);
     add(gable(46, 25, 11.0).rotateY(Math.PI / 2), 16, 23, -42, copper, COPPER);
     add(gable(46, 25, 11.0).rotateY(Math.PI / 2), 16, 23, 42, copper, COPPER);
-    // Central & corner château turrets reaching 39.0 m.
-    for (const tz of [-53, 0, 53]) {
-      add(new THREE.CylinderGeometry(4.2, 4.4, 27, 14), -11, 13.5, tz, stone, STONE);
-      add(new THREE.ConeGeometry(4.8, 12.0, 14), -11, 33.0, tz, copper, COPPER);
+    // Corner & recessed central château turrets reaching 39.0 m + iconic freestanding "THE EMPRESS" harbour roofline letters.
+    for (const [tx, tz] of [[-11, -53], [-4, 0], [-11, 53]]) {
+      add(new THREE.CylinderGeometry(4.2, 4.4, 27, 14), tx, 13.5, tz, stone, STONE);
+      add(new THREE.ConeGeometry(4.8, 12.0, 14), tx, 33.0, tz, copper, COPPER);
+    }
+    if (extraSigns) {
+      const emp = signMesh('THE EMPRESS', 28.0, 3.4, {
+        color: '#f7f1df', font: '700 94px Georgia, "Times New Roman", serif',
+        letterSpacing: 12, lit: 0.45, side: THREE.DoubleSide,
+      });
+      if (emp) { emp.position.set(-12.3, 25.8, 0); emp.rotation.y = -Math.PI / 2; extraSigns.push(emp); }
     }
     return true;
   }

@@ -80,6 +80,14 @@ export function build(key, add, extraSigns) {
       add(new THREE.CylinderGeometry(7.2, 7.6, 10.0, 18), sx, 5.0, 0, white, STONE);
       add(new THREE.SphereGeometry(6.8, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), sx, 9.7, 0, copper, COPPER);
     }
+    // Carved Art Deco "GRIFFITH OBSERVATORY" frieze lettering flush on the main north entrance parapet (-Z = -27.15).
+    if (extraSigns) {
+      const go = signMesh('GRIFFITH OBSERVATORY', 24.0, 1.8, {
+        color: '#4f4c45', font: '700 66px "Inter Tight","Segoe UI",sans-serif',
+        letterSpacing: 6, lit: 0.08,
+      });
+      if (go) { go.position.set(0, 9.2, -27.16); go.rotation.y = Math.PI; extraSigns.push(go); }
+    }
     return true;
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { signMesh } from './helpers.js?v=5.15.0';
 
 const STONE = { r: 0.62, m: 0.03 };
 const MARBLE = { r: 0.34, m: 0.08 };
@@ -39,7 +40,7 @@ function archedTier(width, height, depth, arches, archW, archH) {
   return geo;
 }
 
-export function buildAncient(key, add) {
+export function buildAncient(key, add, extraSigns) {
   if (key === 'giza') {
     // Great Pyramid of Giza: 230.4 m square base, 138.8 m tall + 3 flanking Queen's pyramids.
     const lim = 0xd6c39c, cap = 0xefe2c0, shade = 0xbda77f;
@@ -201,12 +202,19 @@ export function buildAncient(key, add) {
         add(new THREE.CylinderGeometry(0.75, 0.85, 14.0, 14), cx, 8.8, cz, stone, MARBLE);
       }
     }
-    // Entablature & triangular pediment.
+    // Entablature & triangular pediment + historic Agrippa bronze frieze inscription ("M·AGRIPPA·L·F·COS·TERTIVM·FECIT").
     add(new THREE.BoxGeometry(34.2, 3.2, 17.0), 0, 17.4, -34.0, stone, STONE);
     const pedShape = new THREE.Shape();
     pedShape.moveTo(-17.4, 0); pedShape.lineTo(17.4, 0); pedShape.lineTo(0, 7.6); pedShape.closePath();
     const ped = new THREE.ExtrudeGeometry(pedShape, { depth: 17.2, bevelEnabled: false });
     add(ped, 0, 19.0, -42.6, stone, STONE);
+    if (extraSigns) {
+      const inscr = signMesh('M·AGRIPPA·L·F·COS·TERTIVM·FECIT', 30.5, 1.9, {
+        color: '#4d3d28', font: '700 50px Georgia, "Times New Roman", serif',
+        letterSpacing: 3, lit: 0.08,
+      });
+      if (inscr) { inscr.position.set(0, 17.4, -42.62); inscr.rotation.y = Math.PI; extraSigns.push(inscr); }
+    }
     return true;
   }
 

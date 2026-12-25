@@ -115,7 +115,15 @@ export const signMesh = (text, w, h, {
   c.textBaseline = 'middle';
   const cy = sub ? logicalH * 0.39 : logicalH * 0.52;
   const embSz = Math.min(logicalH * 0.72, 128);
-  const textW = c.measureText(text).width;
+  let textW = c.measureText(text).width;
+  // Auto-scale font cleanly if long inscriptions exceed the logical canvas width so first/last letters never clip.
+  const maxTextW = emblem ? (logicalW - embSz * 1.32 - 48) : (logicalW - 48);
+  if (textW > maxTextW) {
+    const ratio = maxTextW / textW;
+    c.font = font.replace(/(\d+(?:\.\d+)?)px/, (_, px) => `${Math.max(18, Math.floor(+px * ratio))}px`);
+    if (letterSpacing && 'letterSpacing' in c) c.letterSpacing = `${(letterSpacing * ratio).toFixed(1)}px`;
+    textW = c.measureText(text).width;
+  }
   if (emblem) {
     const gap = embSz * 0.28;
     const totalW = embSz + gap + textW;
@@ -217,4 +225,60 @@ export const clockDialMat = () => {
     metalness: 0.08,
     side: THREE.DoubleSide,
   });
+};
+
+// Derek Besant's iconic 1980 trompe-l'oeil Flatiron Mural on Toronto's Gooderham Building west wall.
+export const flatironMuralMesh = (w, h) => {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768;
+  const c = cv.getContext('2d');
+  // Underlying warm red brick perimeter showing around pinned edges.
+  c.fillStyle = '#9c4532'; c.fillRect(0, 0, 1024, 768);
+  // Cast drop shadow behind the billowing trompe-l'oeil painted canvas sheet.
+  c.fillStyle = 'rgba(20,16,14,0.48)';
+  c.beginPath();
+  c.moveTo(64, 52); c.quadraticCurveTo(512, 86, 972, 48);
+  c.quadraticCurveTo(936, 400, 964, 728);
+  c.quadraticCurveTo(512, 686, 72, 726);
+  c.quadraticCurveTo(106, 390, 64, 52);
+  c.fill();
+  // Painted Perkins Building trompe-l'oeil facade canvas (warm sandstone arches & shadowed windows).
+  c.save();
+  c.beginPath();
+  c.moveTo(48, 38); c.quadraticCurveTo(512, 70, 962, 34);
+  c.quadraticCurveTo(924, 384, 952, 708);
+  c.quadraticCurveTo(512, 668, 56, 710);
+  c.quadraticCurveTo(92, 378, 48, 38);
+  c.closePath();
+  c.clip();
+  const grad = c.createLinearGradient(0, 0, 1024, 768);
+  grad.addColorStop(0, '#ddd3be'); grad.addColorStop(0.5, '#cbbca2'); grad.addColorStop(1, '#b8a68b');
+  c.fillStyle = grad; c.fillRect(0, 0, 1024, 768);
+  // Classical arched window grid of the trompe-l'oeil Perkins Building.
+  for (let row = 0; row < 4; row++) {
+    const ry = 108 + row * 148;
+    c.fillStyle = '#a39278'; c.fillRect(60, ry + 114, 904, 14);
+    for (let col = 0; col < 5; col++) {
+      const rx = 128 + col * 172;
+      c.fillStyle = '#2d3740';
+      c.beginPath();
+      c.arc(rx + 42, ry + 36, 38, Math.PI, 0);
+      c.lineTo(rx + 80, ry + 106); c.lineTo(rx + 4, ry + 106);
+      c.closePath(); c.fill();
+      c.strokeStyle = '#efe7d6'; c.lineWidth = 4; c.stroke();
+    }
+  }
+  c.restore();
+  // Crisp metallic corner pins holding the illusion canvas onto the brick wall.
+  for (const [px, py] of [[56, 46], [954, 42], [66, 700], [944, 698]]) {
+    c.fillStyle = '#383d42'; c.beginPath(); c.arc(px, py, 10, 0, Math.PI * 2); c.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.72, metalness: 0.04,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.renderOrder = 3;
+  return m;
 };
