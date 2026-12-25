@@ -1,0 +1,55 @@
+{
+  "id": "us-san-francisco",
+  "city": "San Francisco",
+  "country": "US",
+  "sites": [
+    {
+      "key": "salesforce_tower",
+      "name": "Salesforce Tower",
+      "lon": -122.39694,
+      "lat": 37.78972,
+      "height": 326.1,
+      "clear": 40,
+      "area": 1000,
+      "basis": "Published: 326.1 m (1,070 ft) tapering curved-corner glass obelisk with perforated crown in SoMa",
+      "source": "https://en.wikipedia.org/wiki/Salesforce_Tower",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "coit_tower",
+      "name": "Coit Tower",
+      "lon": -122.40582,
+      "lat": 37.80240,
+      "height": 64.0,
+      "clear": 22,
+      "area": 120,
+      "basis": "Published: 64 m (210 ft) fluted Art Deco reinforced-concrete cylinder crowning Telegraph Hill",
+      "source": "https://en.wikipedia.org/wiki/Coit_Tower",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "sf_ferry_building",
+      "name": "San Francisco Ferry Building",
+      "lon": -122.39370,
+      "lat": 37.79550,
+      "height": 74.7,
+      "clear": 80,
+      "area": 400,
+      "basis": "Published: ~201 m Beaux-Arts Embarcadero terminal arcade + 74.7 m (245 ft) Giralda-inspired clock tower",
+      "source": "https://en.wikipedia.org/wiki/San_Francisco_Ferry_Building",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "palace_fine_arts",
+      "name": "Palace of Fine Arts",
+      "lon": -122.44840,
+      "lat": 37.80290,
+      "height": 49.4,
+      "clear": 55,
+      "area": 200,
+      "basis": "Published: 49.4 m (162 ft) classical rotunda dome and flanking curved colonnade in the Marina District",
+      "source": "https://en.wikipedia.org/wiki/Palace_of_Fine_Arts",
+      "checked": "2026-12-25"
+    }
+  ]
+}

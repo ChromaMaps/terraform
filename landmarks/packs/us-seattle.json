@@ -1,0 +1,43 @@
+{
+  "id": "us-seattle",
+  "city": "Seattle",
+  "country": "US",
+  "sites": [
+    {
+      "key": "columbia_center",
+      "name": "Columbia Center",
+      "lon": -122.33065,
+      "lat": 47.60452,
+      "height": 284.4,
+      "clear": 42,
+      "area": 1000,
+      "basis": "Published: 284.4 m (933 ft) three-tier stepped curved black-glass skyscraper in downtown Seattle",
+      "source": "https://en.wikipedia.org/wiki/Columbia_Center",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "seattle_library",
+      "name": "Seattle Central Library",
+      "lon": -122.33250,
+      "lat": 47.60670,
+      "height": 56.4,
+      "clear": 38,
+      "area": 400,
+      "basis": "Published: 56.4 m (185 ft) faceted cantilevered steel-and-glass diamond diagrid library by OMA",
+      "source": "https://en.wikipedia.org/wiki/Seattle_Central_Library",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "smith_tower",
+      "name": "Smith Tower",
+      "lon": -122.33194,
+      "lat": 47.60194,
+      "height": 149.0,
+      "clear": 30,
+      "area": 400,
+      "basis": "Published: 149 m (489 ft) 1914 white terra-cotta tower crowned by steep pyramidal roof and lantern in Pioneer Square",
+      "source": "https://en.wikipedia.org/wiki/Smith_Tower",
+      "checked": "2026-12-25"
+    }
+  ]
+}

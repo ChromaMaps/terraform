@@ -1,0 +1,55 @@
+{
+  "id": "us-chicago",
+  "city": "Chicago",
+  "country": "US",
+  "sites": [
+    {
+      "key": "willis_tower",
+      "name": "Willis Tower",
+      "lon": -87.63591,
+      "lat": 41.87888,
+      "height": 527.0,
+      "clear": 45,
+      "area": 1500,
+      "basis": "Published: 9 bundled 23 m square tubes stepping off at 50/66/90/108 floors (442.1 m roof), twin antennas to 527 m",
+      "source": "https://en.wikipedia.org/wiki/Willis_Tower",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "hancock_chicago",
+      "name": "875 North Michigan Avenue",
+      "lon": -87.62290,
+      "lat": 41.89880,
+      "height": 456.9,
+      "clear": 42,
+      "area": 1200,
+      "basis": "Published: 343.7 m tapered X-braced diagrid tower + twin antennas to 456.9 m (John Hancock Center)",
+      "source": "https://en.wikipedia.org/wiki/875_North_Michigan_Avenue",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "marina_city",
+      "name": "Marina City",
+      "lon": -87.62889,
+      "lat": 41.88806,
+      "height": 179.0,
+      "clear": 48,
+      "area": 400,
+      "basis": "Published: twin 179 m cylindrical scalloped concrete towers along the Chicago River",
+      "source": "https://en.wikipedia.org/wiki/Marina_City",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "pritzker_pavilion",
+      "name": "Jay Pritzker Pavilion",
+      "lon": -87.62181,
+      "lat": 41.88322,
+      "height": 36.6,
+      "clear": 55,
+      "area": 300,
+      "basis": "Published: 36.6 m billowing brushed stainless-steel bandshell & pipe trellis by Frank Gehry in Millennium Park",
+      "source": "https://en.wikipedia.org/wiki/Jay_Pritzker_Pavilion",
+      "checked": "2026-12-25"
+    }
+  ]
+}

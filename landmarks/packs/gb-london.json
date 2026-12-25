@@ -1,0 +1,55 @@
+{
+  "id": "gb-london",
+  "city": "London",
+  "country": "United Kingdom",
+  "sites": [
+    {
+      "key": "the_shard",
+      "name": "The Shard",
+      "lon": -0.08650,
+      "lat": 51.50450,
+      "height": 309.6,
+      "clear": 42,
+      "area": 800,
+      "basis": "Published: 309.6 m tapering glass crystal pyramid with 8 fractured shards at London Bridge",
+      "source": "https://en.wikipedia.org/wiki/The_Shard",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "gherkin_london",
+      "name": "30 St Mary Axe (The Gherkin)",
+      "lon": -0.08035,
+      "lat": 51.51449,
+      "height": 180.0,
+      "clear": 34,
+      "area": 600,
+      "basis": "Published: 180 m tapered circular diagrid glass tower (max diameter 56.5 m) in City of London",
+      "source": "https://en.wikipedia.org/wiki/30_St_Mary_Axe",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "st_pauls_london",
+      "name": "St Paul's Cathedral",
+      "lon": -0.09835,
+      "lat": 51.51385,
+      "height": 111.3,
+      "clear": 80,
+      "area": 500,
+      "basis": "Published: 158 m long cruciform Portland stone cathedral, 111.3 m Baroque dome & twin west towers",
+      "source": "https://en.wikipedia.org/wiki/St_Paul%27s_Cathedral",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "walkie_talkie",
+      "name": "20 Fenchurch Street",
+      "lon": -0.08358,
+      "lat": 51.51128,
+      "height": 160.0,
+      "clear": 36,
+      "area": 800,
+      "basis": "Published: 160 m top-heavy flaring Sky Garden tower in City of London",
+      "source": "https://en.wikipedia.org/wiki/20_Fenchurch_Street",
+      "checked": "2026-12-25"
+    }
+  ]
+}

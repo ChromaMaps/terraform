@@ -1,0 +1,55 @@
+{
+  "id": "ca-vancouver",
+  "city": "Vancouver",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "science_world",
+      "name": "Science World",
+      "lon": -123.10383,
+      "lat": 49.27337,
+      "height": 47.0,
+      "clear": 42,
+      "area": 300,
+      "basis": "Published: Expo 86 geodesic dome 47 m total height atop concrete waterfront pavilion at False Creek",
+      "source": "https://en.wikipedia.org/wiki/Science_World_(Vancouver)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "harbour_centre",
+      "name": "Harbour Centre",
+      "lon": -123.11216,
+      "lat": 49.28466,
+      "height": 177.0,
+      "clear": 36,
+      "area": 600,
+      "basis": "Published: roof 147 m, observation deck + mast tip 177 m; downtown Vancouver grid (~36 deg W of N)",
+      "source": "https://en.wikipedia.org/wiki/Harbour_Centre",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "vancouver_house",
+      "name": "Vancouver House",
+      "lon": -123.13103,
+      "lat": 49.27471,
+      "height": 150.3,
+      "clear": 34,
+      "area": 500,
+      "basis": "Published: 150.3 m twisting tower morphing from triangular podium base to rectangular upper floorplate",
+      "source": "https://en.wikipedia.org/wiki/Vancouver_House",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "marine_building",
+      "name": "Marine Building",
+      "lon": -123.11689,
+      "lat": 49.28735,
+      "height": 97.8,
+      "clear": 30,
+      "area": 400,
+      "basis": "Published: 97.8 m Art Deco stepped setback tower on Burrard Street",
+      "source": "https://en.wikipedia.org/wiki/Marine_Building",
+      "checked": "2026-12-25"
+    }
+  ]
+}

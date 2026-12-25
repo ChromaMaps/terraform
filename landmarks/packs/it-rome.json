@@ -1,0 +1,31 @@
+{
+  "id": "it-rome",
+  "city": "Rome",
+  "country": "Italy",
+  "sites": [
+    {
+      "key": "st_peters_basilica",
+      "name": "St. Peter's Basilica",
+      "lon": 12.45394,
+      "lat": 41.90217,
+      "height": 136.6,
+      "clear": 120,
+      "area": 1500,
+      "basis": "Published: 136.6 m Renaissance basilica (186 m long, 114 m facade) crowned by Michelangelo's 42 m ribbed dome and lantern",
+      "source": "https://en.wikipedia.org/wiki/St._Peter%27s_Basilica",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "vittoriano_rome",
+      "name": "Altare della Patria (Vittoriano)",
+      "lon": 12.48310,
+      "lat": 41.89460,
+      "height": 70.0,
+      "clear": 70,
+      "area": 700,
+      "basis": "Published: 135 m wide x 70 m tall white Botticino marble national monument with curved Corinthian colonnade and bronze quadrigas",
+      "source": "https://en.wikipedia.org/wiki/Victor_Emmanuel_II_Monument",
+      "checked": "2026-12-25"
+    }
+  ]
+}

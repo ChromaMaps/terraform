@@ -1,0 +1,55 @@
+{
+  "id": "us-washington-dc",
+  "city": "Washington DC",
+  "country": "US",
+  "sites": [
+    {
+      "key": "washington_monument",
+      "name": "Washington Monument",
+      "lon": -77.03528,
+      "lat": 38.88948,
+      "height": 169.3,
+      "clear": 24,
+      "area": 100,
+      "basis": "Published: 169.29 m (555 ft) marble obelisk, 16.8 m square base tapering to 10.5 m at 152.4 m pyramidion",
+      "source": "https://en.wikipedia.org/wiki/Washington_Monument",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "us_capitol",
+      "name": "United States Capitol",
+      "lon": -77.00905,
+      "lat": 38.88994,
+      "height": 88.0,
+      "clear": 120,
+      "area": 800,
+      "basis": "Published: 229 m N-S span, 88 m (288 ft) tiered cast-iron dome & Statue of Freedom on Capitol Hill",
+      "source": "https://en.wikipedia.org/wiki/United_States_Capitol",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "lincoln_memorial",
+      "name": "Lincoln Memorial",
+      "lon": -77.05018,
+      "lat": 38.88927,
+      "height": 30.0,
+      "clear": 42,
+      "area": 300,
+      "basis": "Published: 30 m (99 ft) white marble Greek Doric temple (57.8 x 36.1 m) at west end of National Mall",
+      "source": "https://en.wikipedia.org/wiki/Lincoln_Memorial",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "jefferson_memorial",
+      "name": "Jefferson Memorial",
+      "lon": -77.03647,
+      "lat": 38.88139,
+      "height": 39.3,
+      "clear": 36,
+      "area": 250,
+      "basis": "Published: 39.3 m (129 ft) Neoclassical marble rotunda & Ionic portico on the Tidal Basin",
+      "source": "https://en.wikipedia.org/wiki/Jefferson_Memorial",
+      "checked": "2026-12-25"
+    }
+  ]
+}

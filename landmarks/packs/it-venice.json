@@ -1,0 +1,43 @@
+{
+  "id": "it-venice",
+  "city": "Venice",
+  "country": "Italy",
+  "sites": [
+    {
+      "key": "st_marks_campanile",
+      "name": "St. Mark's Campanile",
+      "lon": 12.33902,
+      "lat": 45.43404,
+      "height": 98.6,
+      "clear": 14,
+      "area": 60,
+      "basis": "Published: 98.6 m square fluted brick bell tower with Istrian-stone belfry, tall spire, and gilded Archangel Gabriel weathervane",
+      "source": "https://en.wikipedia.org/wiki/St_Mark%27s_Campanile",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "st_marks_basilica",
+      "name": "St. Mark's Basilica",
+      "lon": 12.33971,
+      "lat": 45.43456,
+      "height": 43.0,
+      "clear": 42,
+      "area": 480,
+      "basis": "Published: Byzantine Greek-cross basilica (76 x 62 m) crowned by five bulbous lead-sheathed domes up to 43 m",
+      "source": "https://en.wikipedia.org/wiki/Saint_Mark%27s_Basilica",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "rialto_bridge",
+      "name": "Rialto Bridge",
+      "lon": 12.33590,
+      "lat": 45.43798,
+      "height": 14.5,
+      "clear": 0,
+      "area": 180,
+      "basis": "Published: 48 m single-span white Istrian-stone stone arch over the Grand Canal with twin ascending arcaded shop galleries",
+      "source": "https://en.wikipedia.org/wiki/Rialto_Bridge",
+      "checked": "2026-12-25"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "ca-montreal",
+  "city": "Montreal",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "habitat_67",
+      "name": "Habitat 67",
+      "lon": -73.54361,
+      "lat": 45.50028,
+      "height": 36.0,
+      "clear": 75,
+      "area": 300,
+      "basis": "Published: 12-storey (~36 m) clustered modular concrete housing complex by Moshe Safdie on Cite du Havre",
+      "source": "https://en.wikipedia.org/wiki/Habitat_67",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "place_ville_marie",
+      "name": "Place Ville Marie",
+      "lon": -73.56862,
+      "lat": 45.50154,
+      "height": 188.0,
+      "clear": 48,
+      "area": 1000,
+      "basis": "Published: 188 m cruciform aluminum-and-glass tower by I. M. Pei on Montreal downtown grid",
+      "source": "https://en.wikipedia.org/wiki/Place_Ville_Marie",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "notre_dame_mtl",
+      "name": "Notre-Dame Basilica",
+      "lon": -73.55610,
+      "lat": 45.50455,
+      "height": 69.0,
+      "clear": 44,
+      "area": 400,
+      "basis": "Published: 69 m twin Gothic Revival grey limestone bell towers overlooking Place d'Armes",
+      "source": "https://en.wikipedia.org/wiki/Notre-Dame_Basilica_(Montreal)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "st_joseph_oratory",
+      "name": "Saint Joseph's Oratory",
+      "lon": -73.61667,
+      "lat": 45.49194,
+      "height": 97.0,
+      "clear": 60,
+      "area": 400,
+      "basis": "Published: 97 m copper-domed basilica on the northern slope of Mount Royal (39 m dome diameter)",
+      "source": "https://en.wikipedia.org/wiki/Saint_Joseph%27s_Oratory",
+      "checked": "2026-12-25"
+    }
+  ]
+}

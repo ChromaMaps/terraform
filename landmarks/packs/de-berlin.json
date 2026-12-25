@@ -1,0 +1,55 @@
+{
+  "id": "de-berlin",
+  "city": "Berlin",
+  "country": "Germany",
+  "sites": [
+    {
+      "key": "fernsehturm_berlin",
+      "name": "Fernsehturm Berlin",
+      "lon": 13.40942,
+      "lat": 52.52082,
+      "height": 368.0,
+      "clear": 26,
+      "area": 200,
+      "basis": "Published: 368 m TV tower with 32 m faceted stainless-steel sphere centered at 207 m at Alexanderplatz",
+      "source": "https://en.wikipedia.org/wiki/Fernsehturm_Berlin",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "brandenburg_gate",
+      "name": "Brandenburg Gate",
+      "lon": 13.37770,
+      "lat": 52.51627,
+      "height": 26.0,
+      "clear": 36,
+      "area": 120,
+      "basis": "Published: 65.5 m wide x 11 m deep x 26 m tall sandstone Doric gateway crowned by bronze Quadriga",
+      "source": "https://en.wikipedia.org/wiki/Brandenburg_Gate",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "reichstag_berlin",
+      "name": "Reichstag Building",
+      "lon": 13.37619,
+      "lat": 52.51862,
+      "height": 47.0,
+      "clear": 80,
+      "area": 600,
+      "basis": "Published: 137 x 97 m Neo-Renaissance limestone parliament crowned by 47 m Norman Foster glass cupola",
+      "source": "https://en.wikipedia.org/wiki/Reichstag_building",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "berliner_dom",
+      "name": "Berlin Cathedral (Berliner Dom)",
+      "lon": 13.40111,
+      "lat": 52.51906,
+      "height": 98.0,
+      "clear": 65,
+      "area": 400,
+      "basis": "Published: 98 m Neo-Baroque sandstone cathedral with grand central verdigris-copper dome and four corner domes",
+      "source": "https://en.wikipedia.org/wiki/Berlin_Cathedral",
+      "checked": "2026-12-25"
+    }
+  ]
+}

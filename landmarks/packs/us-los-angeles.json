@@ -1,0 +1,55 @@
+{
+  "id": "us-los-angeles",
+  "city": "Los Angeles",
+  "country": "US",
+  "sites": [
+    {
+      "key": "us_bank_tower",
+      "name": "U.S. Bank Tower",
+      "lon": -118.25444,
+      "lat": 34.05104,
+      "height": 310.3,
+      "clear": 42,
+      "area": 1000,
+      "basis": "Published: 310.3 m (1,018 ft) circular stepped-crown skyscraper in downtown Los Angeles",
+      "source": "https://en.wikipedia.org/wiki/U.S._Bank_Tower_(Los_Angeles)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "disney_hall",
+      "name": "Walt Disney Concert Hall",
+      "lon": -118.24984,
+      "lat": 34.05534,
+      "height": 42.0,
+      "clear": 55,
+      "area": 400,
+      "basis": "Published: ~42 m curved brushed stainless-steel concert hall sails by Frank Gehry on Grand Avenue",
+      "source": "https://en.wikipedia.org/wiki/Walt_Disney_Concert_Hall",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "griffith_observatory",
+      "name": "Griffith Observatory",
+      "lon": -118.30039,
+      "lat": 34.11843,
+      "height": 21.0,
+      "clear": 50,
+      "area": 200,
+      "basis": "Published: ~21 m Art Deco white-concrete observatory with three copper domes on Mount Hollywood",
+      "source": "https://en.wikipedia.org/wiki/Griffith_Observatory",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "capitol_records",
+      "name": "Capitol Records Building",
+      "lon": -118.32624,
+      "lat": 34.10315,
+      "height": 46.0,
+      "clear": 26,
+      "area": 200,
+      "basis": "Published: 46 m (150 ft) 13-storey circular stacked-vinyl mid-century tower + needle spire in Hollywood",
+      "source": "https://en.wikipedia.org/wiki/Capitol_Records_Building",
+      "checked": "2026-12-25"
+    }
+  ]
+}

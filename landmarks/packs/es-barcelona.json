@@ -1,0 +1,43 @@
+{
+  "id": "es-barcelona",
+  "city": "Barcelona",
+  "country": "Spain",
+  "sites": [
+    {
+      "key": "sagrada_familia",
+      "name": "Basílica de la Sagrada Família",
+      "lon": 2.17436,
+      "lat": 41.40363,
+      "height": 172.5,
+      "clear": 65,
+      "area": 500,
+      "basis": "Published: Gaudi basilica with 172.5 m central Tower of Jesus Christ, 138 m Virgin Mary star tower, 4 Evangelist towers & sculpted bell towers",
+      "source": "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "torre_glories",
+      "name": "Torre Glòries",
+      "lon": 2.18950,
+      "lat": 41.40347,
+      "height": 144.4,
+      "clear": 30,
+      "area": 400,
+      "basis": "Published: 144.4 m bullet-shaped glass-and-aluminum tower by Jean Nouvel at Plaça de les Glòries",
+      "source": "https://en.wikipedia.org/wiki/Torre_Gl%C3%B2ries",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "w_barcelona",
+      "name": "W Barcelona",
+      "lon": 2.19015,
+      "lat": 41.36850,
+      "height": 98.8,
+      "clear": 42,
+      "area": 400,
+      "basis": "Published: 98.8 m sail-shaped silver reflective-glass waterfront hotel by Ricardo Bofill on Barceloneta",
+      "source": "https://en.wikipedia.org/wiki/W_Barcelona",
+      "checked": "2026-12-25"
+    }
+  ]
+}

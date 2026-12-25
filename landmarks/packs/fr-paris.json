@@ -1,0 +1,55 @@
+{
+  "id": "fr-paris",
+  "city": "Paris",
+  "country": "France",
+  "sites": [
+    {
+      "key": "sacre_coeur",
+      "name": "Sacré-Cœur Basilica",
+      "lon": 2.34310,
+      "lat": 48.88671,
+      "height": 83.0,
+      "clear": 55,
+      "area": 300,
+      "basis": "Published: 83 m white travertine Romano-Byzantine basilica with elongated ovoid dome & campanile on Montmartre",
+      "source": "https://en.wikipedia.org/wiki/Sacr%C3%A9-C%C5%93ur,_Paris",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "les_invalides",
+      "name": "Les Invalides (Dôme)",
+      "lon": 2.31250,
+      "lat": 48.85500,
+      "height": 107.0,
+      "clear": 50,
+      "area": 400,
+      "basis": "Published: 107 m gilded Baroque dome crowning the Église du Dôme at Hôtel des Invalides",
+      "source": "https://en.wikipedia.org/wiki/Les_Invalides",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "centre_pompidou",
+      "name": "Centre Pompidou",
+      "lon": 2.35224,
+      "lat": 48.86064,
+      "height": 42.0,
+      "clear": 85,
+      "area": 600,
+      "basis": "Published: 166 x 60 x 42 m inside-out high-tech steel exoskeleton with diagonal escalator and coloured ducts",
+      "source": "https://en.wikipedia.org/wiki/Centre_Pompidou",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "grande_arche",
+      "name": "Grande Arche de la Défense",
+      "lon": 2.23611,
+      "lat": 48.89256,
+      "height": 110.9,
+      "clear": 65,
+      "area": 800,
+      "basis": "Published: 110.9 m high x 108 m wide x 112 m deep hollow white Carrara-marble cube on Axe Historique",
+      "source": "https://en.wikipedia.org/wiki/Grande_Arche",
+      "checked": "2026-12-25"
+    }
+  ]
+}
