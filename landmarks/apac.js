@@ -41,36 +41,40 @@ export function buildAPAC(key, add, extraSigns) {
     add(new THREE.CylinderGeometry(0.32, 0.55, 16, 8), 0, 313, 0, red, STEEL);
     add(new THREE.CylinderGeometry(0.16, 0.32, 11, 6), 0, 326, 0, white, STEEL);
   } else if (key === 'sydney_opera') {
-    // Sydney Opera House: stepped pink-granite Bennelong Point podium & sharp-ridged Utzon sail vaults.
-    const granite = 0xc9b4a0, step = 0xbba48e, shell = 0xf2eee6, rib = 0xd9d2c5, glass = 0x223845, bearing = -0.18;
+    // Sydney Opera House: stepped pink-granite Bennelong Point podium & sweeping spherical Utzon vaulted ceramic shells (65 m).
+    const granite = 0xcbb49e, step = 0xbaa28c, shell = 0xf6f3ec, bronze = 0x3b4852, bearing = -0.18;
     const rot = g => g.rotateY(bearing);
-    // Multi-tiered granite Bennelong Point podium & monumental south forecourt stairs.
-    add(rot(new THREE.BoxGeometry(108, 9, 146).translate(0, 4.5, -2)), 0, 0, 0, granite);
-    add(rot(new THREE.BoxGeometry(114, 5, 26).translate(0, 2.5, 76)), 0, 0, 0, step);
-    add(rot(new THREE.BoxGeometry(100, 7, 16).translate(0, 3.5, 68)), 0, 0, 0, granite);
-    add(rot(new THREE.BoxGeometry(96, 9, 10).translate(0, 4.5, 61)), 0, 0, 0, step);
-    // Sharp-ridged Utzon sail vault (arched triangular shell curving forward to a pointed peak).
+    // Multi-tiered pink-granite Bennelong Point podium & monumental south forecourt stairs.
+    add(rot(new THREE.BoxGeometry(108, 9, 148).translate(0, 4.5, -2)), 0, 0, 0, granite, { r: 0.66, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(114, 4.5, 28).translate(0, 2.25, 78)), 0, 0, 0, step, { r: 0.68, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(102, 6.8, 16).translate(0, 3.4, 68)), 0, 0, 0, granite, { r: 0.66, m: 0.03 });
+    add(rot(new THREE.BoxGeometry(96, 9.0, 10).translate(0, 4.5, 61)), 0, 0, 0, step, { r: 0.68, m: 0.03 });
+    // Doubly-curved spherical Utzon vault shell: wide vaulted arch billowing upward along a true spherical curve to a crisp crest.
     const sail = (w, h, d, sx, sy, sz, flip = 1) => {
-      const segs = 12, rows = 8, pos = [], idx = [];
-      for (let side of [-1, 1]) {
+      const segs = 14, rows = 10, pos = [], idx = [];
+      for (const wall of [0, 1]) {
         const base = pos.length / 3;
+        const inset = wall === 0 ? 1.0 : 0.92;
         for (let r = 0; r <= rows; r++) {
-          const v = r / rows; // 0 = rear/base spine, 1 = high front arch edge
+          const v = r / rows; // 0 = rear base pin, 1 = billowing front vault edge
+          const archSweep = Math.sin(v * Math.PI * 0.52); // spherical rise curve
+          const fwd = Math.sin(v * Math.PI * 0.5) * d * flip;
           for (let i = 0; i <= segs; i++) {
-            const u = -1 + 2 * i / segs; // -1..1 across shell width
+            const u = -1 + 2 * i / segs; // -1..1 across arch mouth
             const au = Math.abs(u);
-            const widthFactor = 1 - 0.88 * Math.pow(v, 1.35);
-            const x = u * (w * 0.5) * (0.28 + 0.72 * (1 - v * 0.55));
-            const ridge = Math.pow(1 - au, 0.72); // crisp pointed keel along center u=0
-            const y = h * (Math.pow(v, 0.78) * ridge + 0.14 * v * widthFactor);
-            const z = flip * d * (v - 0.55 * Math.pow(au, 1.3) * (1 - 0.45 * v));
-            pos.push(x, y, z + (side < 0 ? -0.45 * flip : 0));
+            // Smooth pointed-arch cross section (broad bell vault rising to a clean gothic ridge crest).
+            const halfSpan = (w * 0.5) * (0.20 + 0.80 * Math.pow(v, 0.55)) * inset;
+            const x = u * halfSpan;
+            const archProfile = Math.cos(au * Math.PI * 0.48) * (1 - 0.14 * au);
+            const y = h * archSweep * Math.pow(Math.max(0.001, archProfile), 0.78) * inset;
+            const z = fwd - flip * d * 0.32 * Math.pow(au, 1.6) * v + (wall === 1 ? -0.9 * flip : 0);
+            pos.push(x, y, z);
           }
         }
         const stride = segs + 1;
         for (let r = 0; r < rows; r++) for (let i = 0; i < segs; i++) {
           const a = base + r * stride + i, b = a + 1, c = a + stride, dd = c + 1;
-          if (side > 0) idx.push(a, b, c, b, dd, c);
+          if (wall === 0) idx.push(a, b, c, b, dd, c);
           else idx.push(a, c, b, b, c, dd);
         }
       }
@@ -82,19 +86,24 @@ export function buildAPAC(key, add, extraSigns) {
     };
     const addHall = (cx, clusters) => {
       for (const [w, h, d, z, flip] of clusters) {
-        add(rot(sail(w, h, d, cx, 9, z, flip)), 0, 0, 0, shell);
-        // Dark angled bronze-glass curtain wall nestled under each sail mouth.
-        add(rot(new THREE.BoxGeometry(w * 0.62, h * 0.34, 2.2).rotateX(flip * -0.35).translate(cx, 9 + h * 0.15, z + flip * d * 0.34)), 0, 0, 0, glass, GLASS);
-        add(rot(new THREE.BoxGeometry(0.9, h * 0.36, 2.6).rotateX(flip * -0.35).translate(cx, 9 + h * 0.16, z + flip * d * 0.36)), 0, 0, 0, rib);
+        add(rot(sail(w, h, d, cx, 9, z, flip)), 0, 0, 0, shell, { r: 0.34, m: 0.06 });
+        // Recessed arched bronze-glass curtain mouth tucked cleanly inside the open shell front (always above podium y=9).
+        const sh = new THREE.Shape();
+        sh.absarc(0, 0, 1, 0, Math.PI, false);
+        sh.closePath();
+        const mouth = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false });
+        mouth.translate(0, 0, -0.8);
+        mouth.scale(w * 0.36, h * 0.44, 1);
+        add(rot(mouth.translate(cx, 9, z + flip * d * 0.68)), 0, 0, 0, bronze, GLASS);
       }
     };
-    // Concert Hall (west, peak ~65 m) — four nested forward sails + counter-shell rear sail.
-    addHall(-22, [[42, 56, 28, -28, -1], [38, 48, 26, -6, -1], [32, 36, 22, 16, -1], [24, 24, 18, 36, -1], [34, 34, 22, -46, 1]]);
-    // Joan Sutherland Theatre (east, peak ~55 m) — slightly smaller nested sails.
-    addHall(24, [[36, 48, 25, -24, -1], [33, 40, 23, -3, -1], [28, 30, 19, 17, -1], [21, 20, 16, 35, -1], [30, 28, 20, -40, 1]]);
-    // Bennelong Restaurant twin sails (SW forecourt).
-    add(rot(sail(22, 22, 16, -34, 9, 52, 1)), 0, 0, 0, shell);
-    add(rot(sail(16, 16, 12, -26, 9, 58, 1)), 0, 0, 0, shell);
+    // Concert Hall (west, peak ~65 m) — four nested billowing harbor-facing shells + counter-shell rear vaults.
+    addHall(-23, [[42, 56, 30, -28, -1], [38, 46, 28, -4, -1], [32, 35, 24, 18, -1], [24, 24, 19, 36, -1], [36, 36, 24, -42, 1]]);
+    // Joan Sutherland Theatre (east, peak ~55 m) — four nested shells + counter-shell rear vault.
+    addHall(24, [[36, 48, 27, -24, -1], [33, 40, 25, -2, -1], [28, 30, 21, 18, -1], [21, 21, 17, 34, -1], [31, 30, 22, -38, 1]]);
+    // Bennelong Restaurant twin foreground shells (SW terrace).
+    add(rot(sail(22, 21, 17, -34, 9, 48, 1)), 0, 0, 0, shell, { r: 0.34, m: 0.06 });
+    add(rot(sail(16, 15, 13, -24, 9, 56, 1)), 0, 0, 0, shell, { r: 0.34, m: 0.06 });
   } else if (key === 'sydney_harbour') {
     // Sydney Harbour Bridge: iconic 503 m steel through-arch, twin granite pylons (89 m) & deck (134 m peak).
     const steel = 0x6f7a82, stone = 0xb8b2a6, deckCol = 0x4b5156, bearing = -0.33;
