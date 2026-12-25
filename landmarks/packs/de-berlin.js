@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .16, m: .30 }, METAL = { r: .26, m: .72 }, COPPER = { r: .42, m: .34 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'fernsehturm_berlin') {
     const conc = 0xd6d4ce, steel = 0xdbe2e7, glass = 0x263f4f, red = 0xc8372c, white = 0xf0f2f4;
     // Star-pavilion base + tapered concrete shaft (0..250 m).
@@ -43,9 +44,21 @@ export function build(key, add) {
     for (const sx of [-42, 42]) for (const sz of [-60, 60]) {
       add(new THREE.BoxGeometry(16, 38, 16), sx, 19, sz, trim, STONE);
     }
-    // West classical portico pediment (-X).
+    // West classical portico (-X) with triangular stone pediment & iconic "DEM DEUTSCHEN VOLKE" bronze architrave inscription.
     for (let z = -15; z <= 15; z += 6) add(new THREE.CylinderGeometry(0.8, 0.9, 18, 10), -49, 12, z, stone, STONE);
     add(new THREE.BoxGeometry(6, 4.5, 36), -49, 23, 0, trim, STONE);
+    const pedSh = new THREE.Shape();
+    pedSh.moveTo(-18.5, 0); pedSh.lineTo(18.5, 0); pedSh.lineTo(0, 6.8); pedSh.closePath();
+    const ped = new THREE.ExtrudeGeometry(pedSh, { depth: 6.2, bevelEnabled: false });
+    ped.rotateY(Math.PI / 2);
+    add(ped, -52.1, 25.25, 0, trim, STONE);
+    if (extraSigns) {
+      const dv = signMesh('DEM DEUTSCHEN VOLKE', 30.0, 2.3, {
+        color: '#3f372b', font: '700 68px Georgia, "Times New Roman", serif',
+        letterSpacing: 5, lit: 0.08,
+      });
+      if (dv) { dv.position.set(-52.18, 23.0, 0); dv.rotation.y = -Math.PI / 2; extraSigns.push(dv); }
+    }
     // Iconic Norman Foster central glass cupola dome (R = 20 m, y = 26..47.0 m).
     const dome = new THREE.SphereGeometry(20.0, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5);
     dome.scale(1, 1.05, 1);

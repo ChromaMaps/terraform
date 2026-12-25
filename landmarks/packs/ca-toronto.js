@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { signMesh } from '../helpers.js?v=5.15.0';
+import { signMesh, clockDialMat, flatironMuralMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };
@@ -131,12 +131,20 @@ export function build(key, add, extraSigns) {
     put(new THREE.BoxGeometry(14.6, 2.2, 14.6), tx, 50, tz, trim, STONE);
     // Belfry arches & clock stage (y = 62..78 m).
     put(new THREE.BoxGeometry(12.2, 16, 12.2), tx, 70, tz, trim, STONE);
-    // Four circular 6 m clock dials facing N/S/E/W.
-    for (const [dx, dz, ry] of [[0, 6.25, 0], [0, -6.25, Math.PI], [6.25, 0, Math.PI / 2], [-6.25, 0, -Math.PI / 2]]) {
-      const face = new THREE.CylinderGeometry(3.0, 3.0, 0.3, 20).rotateX(Math.PI / 2).rotateY(ry);
-      put(face, tx + dx, 68.5, tz + dz, dial, STONE);
-      const hand = new THREE.BoxGeometry(0.32, 2.2, 0.4).rotateY(ry);
-      put(hand, tx + dx * 1.03, 69.2, tz + dz * 1.03, dark, METAL);
+    // Four illuminated Roman-numeral 6 m clock dials facing N/S/E/W framed in bronze bezels.
+    const cG = Math.cos(GRID), sG = Math.sin(GRID);
+    for (const [dx, dz, ry] of [[0, 6.22, 0], [0, -6.22, Math.PI], [6.22, 0, Math.PI / 2], [-6.22, 0, -Math.PI / 2]]) {
+      put(new THREE.TorusGeometry(3.05, 0.24, 6, 20).rotateY(ry), tx + dx, 68.5, tz + dz, gold, METAL);
+    }
+    if (extraSigns && typeof document !== 'undefined') {
+      const chDial = clockDialMat();
+      for (const [dx, dz, ry] of [[0, 6.24, 0], [0, -6.24, Math.PI], [6.24, 0, Math.PI / 2], [-6.24, 0, -Math.PI / 2]]) {
+        const face = new THREE.Mesh(new THREE.CircleGeometry(2.96, 24), chDial);
+        const lx = tx + dx, lz = tz + dz;
+        face.position.set(lx * cG + lz * sG, 68.5, -lx * sG + lz * cG);
+        face.rotation.y = GRID + ry;
+        extraSigns.push(face);
+      }
     }
     // Corner bartizan spirelets around tower cornice.
     for (const cx of [-6.2, 6.2]) for (const cz of [-6.2, 6.2]) {
@@ -274,9 +282,16 @@ export function build(key, add, extraSigns) {
         }
       }
     }
-    // West flatiron mural back wall windows.
-    for (const wz of [-5.2, 0, 5.2]) {
-      for (const wy of [6.0, 10.3, 14.3]) put(new THREE.BoxGeometry(0.4, 2.4, 2.2), -22.15, wy, wz, dark, GLASS);
+    // Derek Besant's iconic Flatiron Trompe-l'oeil Mural covering the flat west brick wall (-22.18).
+    if (extraSigns) {
+      const mural = flatironMuralMesh(16.4, 12.2);
+      if (mural) {
+        const cG = Math.cos(GRID), sG = Math.sin(GRID);
+        const lx = -22.22, lz = 0;
+        mural.position.set(lx * cG + lz * sG, 10.1, -lx * sG + lz * cG);
+        mural.rotation.y = GRID - Math.PI / 2;
+        extraSigns.push(mural);
+      }
     }
     // Iconic round red-brick corner turret at acute east nose (+21.8 m) + conical copper spire to 22.0 m.
     put(new THREE.CylinderGeometry(2.2, 2.3, 17.5, 16), 21.8, 8.75, 0, brick, BRICK);
