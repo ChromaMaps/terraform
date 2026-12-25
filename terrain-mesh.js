@@ -12,7 +12,6 @@ export function meshArrays(g, { baseDepth, z = g.z, comparison = false, compact 
   // Comparison surfaces use the same grid. Reuse connectivity only for identical gap masks.
   let shareIndex = comparison;
   const ok = k => { const v = z[k]; return v === v; };
-  const h = (i, j) => { const v = z[j * nx + i]; return v === v ? v - zmin : NaN; };
   for (let j = 0; j < ny; j++) {
     const row = j * nx;
     const ju = j > 0 ? j - 1 : j, jd = j < ny - 1 ? j + 1 : j;

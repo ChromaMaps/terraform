@@ -92,8 +92,6 @@ export async function cacheStats() {
   let bytes = 0; for (const [, v] of m) bytes += v[0];
   return { bytes, entries: m.size, budget };
 }
-// For tests: put/get through the cache, and a smaller limit.
-export const _cache = { put: cachePut, get: cacheGet, setBudget: b => { budget = b; }, index, trim };
 export async function clearCache() {
   clearTimeout(flushT);
   if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME);

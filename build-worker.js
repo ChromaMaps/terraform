@@ -64,6 +64,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
   try {
     if (cmd === 'coverage') {
       send({ id, ok: true, result: await TC.checkCoverage(frame, opts) });   // opts.maxCells: the page's detail
+      import('./context-core.js?v=5.14.0').catch(() => {});          // the buildings and roads code, ready before Build
 
     } else if (cmd === 'build') {
       z30P = null; surf = null; last = null;

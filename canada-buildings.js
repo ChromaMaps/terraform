@@ -71,8 +71,9 @@ const edition = bytes => editionP ??= fetch(FILE, { method: 'HEAD', ...NO_STORE,
   .then(r => { if (!r.ok || Number(r.headers.get('content-length')) !== bytes) throw Error('NRCan building file changed'); })
   .catch(e => { editionP = null; throw e; });
 
+const reader = () => readerP ??= import(READER).catch(e => { readerP = null; throw e; });
 async function readBlock(g, bytes, columns) {
-  const { parquetReadObjects } = await (readerP ??= import(READER).catch(e => { readerP = null; throw e; }));
+  const { parquetReadObjects } = await reader();
   const file = { byteLength: bytes, slice: async (a, b = bytes) => {
     return (await Promise.all([cachedRange(FILE, a, b - a, 'low'), edition(bytes)]))[0];
   } };
@@ -84,6 +85,7 @@ export async function canadaBuildings(box, { deadline = DEADLINE, read = readBlo
   const out = []; if (!meets(BOUNDS, box)) return out;
   let done = false;
   const work = (async () => {
+    if (read === readBlock) reader().catch(() => {});                // beside the index, not after it
     const idx = index || await loadIndex(), near = [box[0] - PAD, box[1] - PAD, box[2], box[3]];
     const hits = (await Promise.all(candidates(idx, box).map(async g => {
       const rows = await keep(`${g.xmin[0]}/box`, () => read(g, idx.bytes, ['geometry_bbox']));

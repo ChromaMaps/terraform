@@ -165,7 +165,6 @@
   #layersPnl .hint b { color:var(--ink2); font-weight:500; }
   #layersPnl label.chk { display:flex; align-items:center; gap:9px; cursor:pointer; font-size:12.5px; }
   .lbl.cmp { font:500 12px var(--sans); background:rgba(255,255,255,.9); color:var(--ink); }
-  .lbl.rowf { border:1.5px solid; background:rgba(255,255,255,.9); color:var(--ink); font-size:10px; padding:1px 6px; border-radius:6px; white-space:nowrap; }
 
   .maplibregl-ctrl-attrib { background:rgba(255,255,255,.75) !important; color:var(--haze); font-size:10.5px; }
   .maplibregl-ctrl-group { border-radius:12px !important; box-shadow:0 10px 24px -14px rgba(29,42,49,.6) !important; }
