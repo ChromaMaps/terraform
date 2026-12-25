@@ -254,7 +254,7 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024, s
     }
   }
   if (!two.near && !one.near && inUS(f)) {                          // United States: USGS 3DEP 1 m
-    const us = await findUS(ll).catch(() => []);
+    const us = await usTilesSoon(f, ll);
     if (us.length) return { level: 'us', lidarShare: 1, tiles: us.length, newest: us[0].name, year: us[0].year, approx: true };
   }
   if (Math.max(two.has, one.has) < SAT_BELOW && inNorth(f)) {       // northern Canada: 2 m satellite surface
@@ -335,6 +335,13 @@ export async function findUS(ll) {
     const year = years ? +years[years.length - 1] : +String(i.publicationDate || '').slice(0, 4) || null;
     return { href: i.downloadURL, project, name: project.replace(/_[A-Z]\d\d$/, '').replace(/_/g, ' '), year, date: String(i.publicationDate || '').slice(0, 10) };
   }).sort((a, b) => (b.year || 0) - (a.year || 0) || b.date.localeCompare(a.date));
+}
+// The USGS catalogue sometimes hangs. Where Mapterhorn has lidar for the place, do not wait for it longer than this.
+const US_WAIT = 3000;
+async function usTilesSoon(f, ll) {
+  const list = findUS(ll).catch(() => []); let timer;
+  const soon = await Promise.race([list, new Promise(r => { timer = setTimeout(r, US_WAIT, null); })]); clearTimeout(timer);
+  return soon ?? (await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0) >= 13 ? [] : list);
 }
 // proj4 definition for the EPSG codes USGS and others use.
 function crsDef(epsg) {
@@ -680,7 +687,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let tiles = !ca || ['30m', 'mt', 'sat'].includes(coverage?.level) ? [] : await findTiles(collection, ll);
   if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   // United States: USGS 3DEP 1 m lidar.
-  const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await findUS(ll).catch(() => []) : [];
+  const usTiles = !tiles.length && inUS(f) && !['30m', 'mt'].includes(coverage?.level) ? await usTilesSoon(f, ll) : [];
   // British Columbia: LidarBC fills what HRDEM does not (all of the frame where HRDEM has nothing).
   const bcTiles = inBC(f) && BC_PROXY && coverage?.level !== '30m' && coverage?.level !== 'sat' && (!tiles.length || coverage?.level === 'bc' || !(coverage?.lidarShare >= 0.95))
     ? await findBcLidarTiles(ll).catch(() => []) : [];

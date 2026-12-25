@@ -6,7 +6,8 @@
 - Lidar, buildings and pipelines come from very large files, read in small pieces. The browser was fetching those pieces one after another. They now arrive side by side.
 - While you frame a site, only the data Build will use is loaded ahead, and moving the frame stops the old download.
 - Outside Canada, the search for lidar needs two waits instead of up to six.
-- The "Right of way" layer switch has its icon back. Unused code is gone.
+- In the United States, a USGS catalogue that does not answer holds a build for 3 seconds at most, not 15, where Mapterhorn has the lidar.
+- Fixed a drawing error logged for the Lighting switch. Unused code is gone.
 
 ## v5.14.0 — Faster builds
 

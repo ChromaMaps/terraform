@@ -19,7 +19,10 @@ test('RangeSource asks for the exact bytes and copes with the end of the file', 
   finally { globalThis.fetch = real; }
   assert.deepEqual(asked, [['bytes=10-17', 'no-store']]);
 });
-test('each layer switch has an icon', () => {
+test('each main layer switch has an icon, or brings its own', () => {
   const app = read('app.js'), paths = app.slice(app.indexOf('const paths = {'), app.indexOf('.lrow input'));
-  for (const [, id] of read('dev.html').matchAll(/<input[^>]*data-layer="(\w+)"/g)) assert.ok(paths.includes(`${id}:`), id);
+  for (const [, row] of read('dev.html').matchAll(/<div class="lrow"><label>(.*?)<\/label>/g)) {
+    const id = row.match(/(?:data-layer|name)="(\w+)"/)?.[1];
+    assert.ok(row.includes('<svg') || (id && paths.includes(`${id}:`)), row.slice(0, 90));
+  }
 });

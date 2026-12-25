@@ -648,13 +648,13 @@ const paths = {
   crossings:'M3 3l14 14M17 3L3 17M10 6a4 4 0 1 0 .01 0',
   power:'M11 1L4 11h5l-1 8 8-11h-6z',
   landuse:'M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12m6-10v12',
-  corridors:'M4 18V2M16 18V2M10 3v3m0 4v3m0 4v2',
   water:'M2 7q2-3 5 0t6 0t5 0M2 12q2-3 5 0t6 0t5 0',
   rows:'M3 16h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9',
   visible:'M2 6h9a5 5 0 0 1 5 5v7M2 10h9a1 1 0 0 1 1 1v7M5 4v8m5 3h8'
 };
 for (const input of document.querySelectorAll('.lrow input')) {
-  input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+paths[input.dataset.layer || input.name]+'"/></svg>');
+  const d = paths[input.dataset.layer || input.name];                // Lighting brings its own icon
+  if (d) input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+d+'"/></svg>');
 }
 // ---------- Map / 3D switch ----------
 function setMode(m) {
