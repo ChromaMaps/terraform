@@ -53,8 +53,8 @@ select { height:36px; border:1px solid var(--rule); border-radius:8px; backgroun
 /* ---------- top ---------- */
 #top .brand { position:fixed; z-index:30; left:calc(22px + var(--sl)); top:calc(18px + var(--st)); height:44px; display:flex; align-items:center; gap:8px; font-weight:600; font-size:17px; text-decoration:none; color:var(--ink); }
 #top .brand svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linejoin:round; } #top .brand path + path { stroke:var(--acc); stroke-linecap:round; }
-body.groundOn:not(.mode3d) #top .brand { color:var(--ink) !important; text-shadow:none !important; } body.groundOn:not(.mode3d) #top .brand svg { filter:none !important; }
-body:not(.mode3d) #top .brand { color:#fff; text-shadow:0 1px 6px #000a; } body:not(.mode3d) #top .brand svg { filter:drop-shadow(0 1px 3px #0008); }
+/* Over the map the logo sits on a card like the search box, so map names never run through it. */
+body:not(.mode3d) #top .brand { left:calc(18px + var(--sl)); padding:0 14px 0 10px; background:var(--card); border-radius:10px; box-shadow:0 1px 6px #0003; }
 .search { position:fixed; z-index:30; left:50%; top:calc(18px + var(--st)); width:min(400px, 40vw); transform:translateX(-50%); } body.mode3d .search { display:none; }
 .search > svg { position:absolute; left:14px; top:13px; width:18px; height:18px; fill:none; stroke:var(--soft); stroke-width:1.8; stroke-linecap:round; pointer-events:none; }
 .search input { width:100%; height:44px; padding:0 14px 0 42px; border:0; border-radius:10px; background:var(--card); font-size:16px; box-shadow:0 1px 6px #0003; } .search input::placeholder { color:var(--soft); }
@@ -166,7 +166,7 @@ body.mode3d.secOpen #view3d { bottom:calc(var(--secH, 230px) + 18px + var(--sb))
 @media (max-width:1100px) and (min-width:761px) { .search { left:auto; right:18px; transform:none; width:calc(100vw - var(--pl) - 60px); } }
 @media (max-width:760px) {
   :root { --pl:0px !important; }
-  #top .brand { left:calc(14px + var(--sl)); top:calc(10px + var(--st)); } #top .brand span { display:none; } .search { left:56px; right:10px; top:calc(10px + var(--st)); width:auto; transform:none; }
+  #top .brand { left:calc(14px + var(--sl)); top:calc(10px + var(--st)); } body:not(.mode3d) #top .brand { left:calc(8px + var(--sl)); padding:0; width:44px; justify-content:center; } #top .brand span { display:none; } .search { left:60px; right:10px; top:calc(10px + var(--st)); width:auto; transform:none; }
   .side { left:8px; right:8px; width:auto; top:auto; bottom:calc(8px + var(--sb)); max-height:52dvh; } #framePnl, #buildPnl { padding:6px 14px 12px; } #framePnl .badge { margin:6px 0 10px; } .maplibregl-ctrl-bottom-left { display:none; }
   /* the model's tabs stand along the bottom; the open one rises above them */
   #panel { max-height:62dvh; border-radius:12px; } #panel .cardTop { position:fixed; left:56px; right:74px; top:calc(10px + var(--st)); height:44px; padding:0; } #panelFold { display:none; } #panel h2 { font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

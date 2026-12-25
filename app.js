@@ -286,7 +286,7 @@ map.on('idle', () => {
   }
 });
 function showGround() {
-  warmGround(); document.body.classList.toggle('groundOn', ground); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
+  warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   groundBusy();
 }

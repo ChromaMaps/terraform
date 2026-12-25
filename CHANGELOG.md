@@ -9,6 +9,7 @@
 - The handles on the model fade out as you zoom in. Section and Pull apart are also in the View tab.
 - Pressing the north arrow turns the view north up.
 - New layer pictures, drawn as plain lines like SlopeWalk's.
+- Over the map the logo sits on a white card, so map names no longer run through it.
 - The zoom buttons on the map are gone. Scroll or pinch to zoom.
 
 ## v5.16.0 — A new tool screen
