@@ -95,14 +95,16 @@ export const signMesh = (text, w, h, {
   letterSpacing = 0,
 } = {}) => {
   if (typeof document === 'undefined') return null;
-  const scale = 2; // High-DPI crisp architectural lettering (2048 px wide)
-  const cw = 1024 * scale;
-  const ch = Math.max(128, Math.round(1024 * h / w)) * scale;
+  const aspect = w / h;
+  const logicalW = aspect > 8 ? Math.min(4096, Math.round(128 * aspect)) : 1024;
+  const logicalH = aspect > 8 ? 128 : Math.max(128, Math.round(1024 / aspect));
+  const scale = logicalW <= 2048 ? 2 : 1; // High-DPI crisp architectural lettering without squishing wide friezes
+  const cw = logicalW * scale;
+  const ch = logicalH * scale;
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
   const c = cv.getContext('2d');
   c.scale(scale, scale);
-  const logicalW = 1024, logicalH = ch / scale;
   if (bg) {
     c.fillStyle = bg; c.fillRect(0, 0, logicalW, logicalH);
     if (border) { c.strokeStyle = border; c.lineWidth = 8; c.strokeRect(4, 4, logicalW - 8, logicalH - 8); }
@@ -198,33 +200,174 @@ export const signMesh = (text, w, h, {
   return grp;
 };
 
-export const clockDialMat = () => {
-  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: 0xf5eedb, roughness: 0.45 });
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+export const clockDialMat = ({
+  bg = '#f5eedb',
+  rim = '#c89f3f',
+  ring = '#262b30',
+  num = '#1f252a',
+  hand = '#181c20',
+  four = 'IV',
+  singleHand = false,
+  handAngle = -2.35,
+  starCenter = false,
+  lit = 0.14,
+  emissiveColor = 0xfff6dc,
+} = {}) => {
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: bg || 0xf5eedb, roughness: 0.45 });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
   const c = cv.getContext('2d');
-  c.fillStyle = '#f5eedb'; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#c89f3f'; c.lineWidth = 10; c.stroke();
-  c.strokeStyle = '#262b30'; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 96, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = '#1f252a'; c.font = '700 22px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const rom = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  c.scale(2, 2);
+  if (bg) {
+    c.fillStyle = bg; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
+  }
+  c.strokeStyle = rim; c.lineWidth = 10; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = ring; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 98, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.arc(128, 128, 63, 0, Math.PI * 2); c.stroke();
+  if (starCenter) {
+    c.fillStyle = rim;
+    c.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? 34 : 13;
+      const px = 128 + Math.cos(a) * r, py = 128 + Math.sin(a) * r;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath(); c.fill();
+  }
+  c.fillStyle = num; c.font = '700 22px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const rom = ['XII', 'I', 'II', 'III', four, 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
   for (let i = 0; i < 12; i++) {
     const a = -Math.PI / 2 + i * Math.PI / 6;
     c.fillText(rom[i], 128 + Math.cos(a) * 80, 128 + Math.sin(a) * 80);
   }
-  c.strokeStyle = '#181c20'; c.lineCap = 'round';
-  c.lineWidth = 9; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 - 34, 128 - 28); c.stroke();
-  c.lineWidth = 6; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 48, 128 - 38); c.stroke();
-  c.fillStyle = '#c89f3f'; c.beginPath(); c.arc(128, 128, 8, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = hand; c.lineCap = 'round';
+  if (singleHand) {
+    c.lineWidth = 8;
+    c.beginPath();
+    c.moveTo(128 - Math.cos(handAngle) * 24, 128 - Math.sin(handAngle) * 24);
+    c.lineTo(128 + Math.cos(handAngle) * 76, 128 + Math.sin(handAngle) * 76);
+    c.stroke();
+  } else {
+    c.lineWidth = 9; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 - 34, 128 - 28); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 48, 128 - 38); c.stroke();
+  }
+  c.fillStyle = rim; c.beginPath(); c.arc(128, 128, 8, 0, Math.PI * 2); c.fill();
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return new THREE.MeshStandardMaterial({
     map: tex,
-    emissive: new THREE.Color(0xfff6dc),
+    emissive: new THREE.Color(emissiveColor),
     emissiveMap: tex,
-    emissiveIntensity: 0.14,
-    roughness: 0.42,
-    metalness: 0.08,
+    emissiveIntensity: lit,
+    roughness: 0.40,
+    metalness: 0.14,
+    transparent: !bg,
     side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
+};
+
+// High-relief Istrian marble sculptural panels on St. Mark's Campanile attic (Venice):
+// 'lion' (Winged Lion of Saint Mark on N/S faces) and 'justice' (Venice as Justice on E/W faces).
+export const veniceReliefMesh = (w, h, kind = 'lion') => {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384;
+  const c = cv.getContext('2d');
+  // Recessed weathered Venetian brick field framed by carved white Istrian marble molding.
+  c.fillStyle = '#a85540'; c.fillRect(0, 0, 512, 384);
+  c.strokeStyle = '#efeae0'; c.lineWidth = 20; c.strokeRect(10, 10, 492, 364);
+  c.strokeStyle = '#bfb6a5'; c.lineWidth = 4; c.strokeRect(22, 22, 468, 340);
+  // Recessed inner stone cornice trim.
+  c.strokeStyle = 'rgba(42,20,14,0.28)'; c.lineWidth = 5; c.strokeRect(27, 27, 458, 330);
+  // Sculpted high-relief shadow behind carved Istrian marble figures.
+  c.shadowColor = 'rgba(32,16,12,0.52)'; c.shadowBlur = 10; c.shadowOffsetX = 4; c.shadowOffsetY = 5;
+  c.fillStyle = '#f2ede3';
+  c.strokeStyle = '#cfc5b4';
+  c.lineWidth = 2.5;
+  if (kind === 'lion') {
+    // Classical stepped stone plinth ledge.
+    c.fillRect(54, 294, 404, 16);
+    // Layered feathered baroque wings arcing gracefully behind lion's back.
+    for (const [topX, topY, midX, midY] of [[84, 68, 152, 130], [66, 106, 138, 156], [76, 146, 146, 182]]) {
+      c.beginPath();
+      c.moveTo(222, 184);
+      c.quadraticCurveTo(midX, midY - 26, topX, topY);
+      c.quadraticCurveTo(midX - 10, midY + 12, 198, 206);
+      c.closePath(); c.fill(); c.stroke();
+    }
+    // Sculpted arched feline tail.
+    c.strokeStyle = '#f2ede3'; c.lineWidth = 9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(118, 222); c.bezierCurveTo(64, 212, 68, 148, 102, 146); c.stroke();
+    c.strokeStyle = '#cfc5b4'; c.lineWidth = 2.5;
+    // Muscular feline body, haunches, curved hind leg & striding forelegs.
+    c.beginPath();
+    c.moveTo(112, 232); c.quadraticCurveTo(132, 186, 196, 184);
+    c.quadraticCurveTo(258, 184, 298, 154); c.quadraticCurveTo(334, 168, 326, 214);
+    c.quadraticCurveTo(298, 240, 232, 238); c.quadraticCurveTo(176, 238, 148, 266);
+    c.lineTo(138, 294); c.lineTo(112, 294); c.quadraticCurveTo(106, 262, 112, 232);
+    c.closePath(); c.fill(); c.stroke();
+    // Curved stride legs + paw resting on open Gospel book.
+    c.beginPath();
+    c.moveTo(164, 236); c.quadraticCurveTo(182, 264, 174, 294); c.lineTo(194, 294);
+    c.quadraticCurveTo(202, 260, 188, 232); c.closePath(); c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(266, 222); c.quadraticCurveTo(260, 260, 250, 294); c.lineTo(272, 294);
+    c.quadraticCurveTo(286, 258, 290, 220); c.closePath(); c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(308, 198); c.quadraticCurveTo(336, 216, 358, 226); c.lineTo(352, 244);
+    c.quadraticCurveTo(322, 236, 296, 216); c.closePath(); c.fill(); c.stroke();
+    // Golden halo ring behind carved mane & lion head profile.
+    c.save(); c.shadowColor = 'transparent';
+    c.strokeStyle = '#e5c158'; c.lineWidth = 6;
+    c.beginPath(); c.arc(316, 140, 34, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    // Carved lion mane tufts & regal head profile facing right.
+    c.beginPath();
+    c.arc(312, 152, 30, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(324, 128); c.lineTo(352, 136); c.lineTo(356, 154); c.lineTo(338, 162); c.lineTo(318, 158);
+    c.closePath(); c.fill(); c.stroke();
+    // Open marble Gospel book with subtle carved Latin rule lines.
+    c.fillStyle = '#f8f4eb'; c.fillRect(352, 182, 82, 112);
+    c.strokeStyle = '#c8a244'; c.lineWidth = 3.5; c.strokeRect(352, 182, 82, 112);
+    c.beginPath(); c.moveTo(393, 182); c.lineTo(393, 294); c.stroke();
+    c.save(); c.shadowColor = 'transparent'; c.strokeStyle = '#a89a82'; c.lineWidth = 2;
+    for (let ly = 202; ly <= 274; ly += 14) {
+      c.beginPath(); c.moveTo(360, ly); c.lineTo(386, ly); c.moveTo(400, ly); c.lineTo(426, ly); c.stroke();
+    }
+    c.restore();
+  } else {
+    // Classical Venetian Justice enthroned on sculpted lion plinth with draped robe, raised sword & gilded scales.
+    c.fillRect(142, 294, 228, 16);
+    c.fillRect(166, 236, 180, 58);
+    // Draped classical figure.
+    c.beginPath();
+    c.moveTo(256, 118); c.quadraticCurveTo(294, 152, 306, 294);
+    c.lineTo(206, 294); c.quadraticCurveTo(218, 152, 256, 118);
+    c.closePath(); c.fill(); c.stroke();
+    // Head & Venetian Doge crown.
+    c.beginPath(); c.arc(256, 102, 20, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#e5c158';
+    c.beginPath(); c.moveTo(238, 86); c.lineTo(246, 68); c.lineTo(256, 78); c.lineTo(266, 68); c.lineTo(274, 86); c.closePath(); c.fill();
+    // Raised sword (left) & balanced gilded scales (right).
+    c.strokeStyle = '#e5c158'; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(220, 168); c.lineTo(154, 96); c.stroke();
+    c.beginPath(); c.moveTo(190, 152); c.lineTo(212, 134); c.stroke();
+    c.beginPath(); c.moveTo(292, 168); c.lineTo(356, 146); c.stroke();
+    c.beginPath(); c.moveTo(332, 146); c.lineTo(380, 146); c.stroke();
+    c.fillStyle = '#e5c158';
+    c.beginPath(); c.arc(332, 182, 14, 0, Math.PI); c.fill();
+    c.beginPath(); c.arc(380, 182, 14, 0, Math.PI); c.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.56, metalness: 0.08,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.renderOrder = 3;
+  return m;
 };
 
 // Derek Besant's iconic 1980 trompe-l'oeil Flatiron Mural on Toronto's Gooderham Building west wall.

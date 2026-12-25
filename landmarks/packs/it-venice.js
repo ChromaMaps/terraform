@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { veniceReliefMesh } from '../helpers.js?v=5.15.0';
 
 const BRICK = { r: .76, m: .02 }, STONE = { r: .58, m: .04 }, LEAD = { r: .50, m: .24 }, METAL = { r: .24, m: .76 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'st_marks_campanile') {
     const brick = 0xb55942, istrian = 0xeee9df, dark = 0x3b3532, roof = 0xc56b4d, gold = 0xe3bf4b;
     // Marble Loggetta pavilion at East base (+X) + tall fluted brick shaft (12 x 12 m, y = 0..49 m).
@@ -15,9 +16,29 @@ export function build(key, add) {
       add(new THREE.BoxGeometry(1.4, 11.5, 1.4), sx, 56.4, sz, istrian, STONE);
     }
     for (const sz of [-5.4, 5.4]) add(new THREE.BoxGeometry(1.4, 11.5, 1.4), 0, 56.4, sz, istrian, STONE);
-    // Sculpted marble attic (y = 62..72 m) + tall pyramidal spire (y = 72..95.2 m) + gilded angel (98.6 m).
+    // Sculpted brick-and-Istrian-marble attic (y = 62..72 m) + tall pyramidal spire (y = 72..95.2 m) + gilded angel (98.6 m).
     add(new THREE.BoxGeometry(13.2, 1.8, 13.2), 0, 62.9, 0, istrian, STONE);
-    add(new THREE.BoxGeometry(12.0, 8.4, 12.0), 0, 68.0, 0, istrian, STONE);
+    add(new THREE.BoxGeometry(12.0, 8.4, 12.0), 0, 68.0, 0, brick, BRICK);
+    add(new THREE.BoxGeometry(13.0, 1.2, 13.0), 0, 72.0, 0, istrian, STONE);
+    for (const sx of [-5.7, 5.7]) for (const sz of [-5.7, 5.7]) {
+      add(new THREE.BoxGeometry(1.1, 8.4, 1.1), sx, 68.0, sz, istrian, STONE);
+    }
+    // Istrian-stone high-relief panels: Winged Lion of St. Mark on N/S faces, Venice as Justice on E/W faces.
+    if (extraSigns) {
+      const panels = [
+        [0, 67.9, 6.14, 0, 'lion'],
+        [0, 67.9, -6.14, Math.PI, 'lion'],
+        [6.14, 67.9, 0, Math.PI / 2, 'justice'],
+        [-6.14, 67.9, 0, -Math.PI / 2, 'justice'],
+      ];
+      for (const [px, py, pz, ry, kind] of panels) {
+        const panel = veniceReliefMesh(8.2, 6.2, kind);
+        if (!panel) continue;
+        panel.position.set(px, py, pz);
+        panel.rotation.y = ry;
+        extraSigns.push(panel);
+      }
+    }
     add(new THREE.ConeGeometry(8.5, 23.2, 4).rotateY(Math.PI / 4), 0, 83.8, 0, roof, BRICK);
     add(new THREE.CylinderGeometry(0.45, 0.75, 3.4, 8), 0, 96.9, 0, gold, METAL);
     return true;
