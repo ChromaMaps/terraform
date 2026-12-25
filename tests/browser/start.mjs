@@ -79,6 +79,8 @@ await check('Ground and a file before the map is ready', 'dev.html#54.40200,-116
   await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Longitude,Site,Latitude\n-116.8066,BH-01,54.4012\n') });
   at('listing the file'); await page.waitForFunction(() => /points/.test(document.body.textContent), null, { polling: 100 });
   expect(await page.evaluate(() => document.querySelector('[data-peek=ground]').classList.contains('on')), 'Ground is not marked as on'); await page.waitForTimeout(4000);
+  at('asking for the UTM zone'); await page.setInputFiles('#ownPick', { name: 'far.csv', mimeType: 'text/csv', buffer: Buffer.from('Site,Easting,Northing\nA,300000,5500000\n') });
+  await page.waitForSelector('#askZone:visible'); await page.click('#askZoneList button:nth-child(3)'); await page.waitForFunction(() => /zone 12/.test(document.querySelector('#toast').textContent), null, { polling: 100 });
 }, () => {
   const raf = window.requestAnimationFrame.bind(window), t0 = Date.now(); window.requestAnimationFrame = f => Date.now() - t0 < 4000 ? setTimeout(() => raf(f), 1500) : raf(f);
   const t = setInterval(() => { const b = document.querySelector('[data-peek=ground]'); if (b?.onclick) { clearInterval(t); b.click(); window.early = true; } }, 5);

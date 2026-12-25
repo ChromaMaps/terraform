@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { packModel } from './landmark-packs.js?v=5.18.0';
+import { packModel } from './landmark-packs.js?v=5.19.0';
 
 // Buildings: footprints extruded (flat roofs), gable roofs from lidar, tanks as cylinders, lidar-found structures as boxes.
 // Each vertex keeps its building's base (scaled with the terrain) and its own height above it (true metres).
