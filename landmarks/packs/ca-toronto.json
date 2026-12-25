@@ -1,0 +1,67 @@
+{
+  "id": "ca-toronto",
+  "city": "Toronto",
+  "country": "Canada",
+  "sites": [
+    {
+      "key": "toronto_city_hall",
+      "name": "Toronto City Hall",
+      "lon": -79.38409,
+      "lat": 43.65344,
+      "height": 99.5,
+      "clear": 65,
+      "area": 400,
+      "basis": "Published: East Tower 99.5 m, West Tower 79.4 m, 2-storey podium and central saucer council chamber on Toronto grid (+16.5 deg); radii approximate",
+      "source": "https://en.wikipedia.org/wiki/Toronto_City_Hall",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "old_city_hall_to",
+      "name": "Old City Hall",
+      "lon": -79.38167,
+      "lat": 43.65250,
+      "height": 103.6,
+      "clear": 55,
+      "area": 400,
+      "basis": "Published: clock tower 103.64 m with ~6 m clock dials, Richardsonian Romanesque quadrangle on Toronto grid (+16.5 deg); wing proportions approximate",
+      "source": "https://en.wikipedia.org/wiki/Old_City_Hall_(Toronto)",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "first_canadian_place",
+      "name": "First Canadian Place",
+      "lon": -79.38169,
+      "lat": 43.64878,
+      "height": 355.0,
+      "clear": 42,
+      "area": 1500,
+      "basis": "Published: roof 298.1 m, antenna tip 355 m, plan ~58 x 55 m with notched corners on Toronto grid (+16.5 deg)",
+      "source": "https://en.wikipedia.org/wiki/First_Canadian_Place",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "rom_crystal",
+      "name": "Royal Ontario Museum (Crystal)",
+      "lon": -79.39481,
+      "lat": 43.66768,
+      "height": 37.0,
+      "clear": 65,
+      "area": 400,
+      "basis": "Published: Michael Lee-Chin Crystal 37 m peak intersecting 1914/1933 limestone wings on Bloor St (+16.5 deg); crystal shard angles approximate",
+      "source": "https://en.wikipedia.org/wiki/Royal_Ontario_Museum",
+      "checked": "2026-12-25"
+    },
+    {
+      "key": "gooderham_building",
+      "name": "Gooderham Building",
+      "lon": -79.37440,
+      "lat": 43.64837,
+      "height": 22.0,
+      "clear": 26,
+      "area": 120,
+      "basis": "Published: 5-storey red-brick wedge (cornice ~16.7 m, corner turret spire 22 m), tapering to ~1-2 m at Wellington & Front (+16.5 deg)",
+      "source": "https://en.wikipedia.org/wiki/Gooderham_Building",
+      "checked": "2026-12-25"
+    }
+  ]
+}
