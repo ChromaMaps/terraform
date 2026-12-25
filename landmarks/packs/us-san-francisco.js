@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { signMesh, clockDialMat } from '../helpers.js?v=5.17.0';
+import { signMesh, clockDialMat } from '../helpers.js?v=5.17.1';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .16, m: .28 }, METAL = { r: .32, m: .54 };
 

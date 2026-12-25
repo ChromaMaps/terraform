@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.17.1 — Early clicks
+
+- Pressing Ground, or adding a file, before the map has finished loading no longer fails. It takes effect once the map is ready.
+
 ## v5.17.0 — Your own files, names, AutoCAD
 
 - **Drop a KMZ, KML, CSV or Excel file** on the map or the model. Points show as pins with their names, lines and outlines lie on the ground, and a click shows what the file says about them. On the map the frame moves to the file. Columns can be in any order, as latitude and longitude or UTM. Files stay on the device and are not kept after the page closes. The readers come from SlopeWalk.

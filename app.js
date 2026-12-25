@@ -1,10 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=5.17.0';
-import * as TC from './terrain-core.js?v=5.17.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.17.0';
-import { offerPipes } from './map-tools.js?v=5.17.0';
-import { createViewer } from './viewer3d.js?v=5.17.0';
-import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.17.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.17.0';
+import {regional,regionPlan} from './regional.js?v=5.17.1';
+import * as TC from './terrain-core.js?v=5.17.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.17.1';
+import { offerPipes } from './map-tools.js?v=5.17.1';
+import { createViewer } from './viewer3d.js?v=5.17.1';
+import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.17.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.17.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -110,7 +110,9 @@ function setFrame(next, { quiet = false } = {}) {
 
 // Frame layers need only the style, not the imagery tiles ('load' waits for those, so a slow tile server held up the frame).
 updatePanel();
-const onStyle = fn => map.isStyleLoaded() ? fn() : map.once('style.load', fn);
+// isStyleLoaded() is also false while tiles load, long after 'style.load' has fired, so what has happened is kept here.
+let styled = map.isStyleLoaded(); if (!styled) map.once('style.load', () => { styled = true; });
+const onStyle = fn => styled ? fn() : map.once('style.load', fn);
 onStyle(() => {
   map.addSource('frame', { type: 'geojson', data: frameGeo() });
   map.addLayer({ id: 'frame-shade', type: 'fill', source: 'frame', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.1 } });
@@ -140,7 +142,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.17.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.17.1', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -272,7 +274,7 @@ async function runCoverage() {
 let ground = false;
 const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') === 'none') map.setLayoutProperty('ground', 'visibility', 'visible'); };
 if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
-const groundBusy = () => { const wait = ground && !map.isSourceLoaded('relief'); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
+const groundBusy = () => { const wait = ground && (!styled || !map.isSourceLoaded('relief')); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
 for (const n of ['sourcedata', 'movestart', 'moveend', 'idle']) map.on(n, groundBusy);
 // The ring of tiles just outside the view, so a pan finds them in the browser's cache.
 const fetched = new Set();
@@ -286,9 +288,8 @@ map.on('idle', () => {
   }
 });
 function showGround() {
-  warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
+  onStyle(() => { warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1); groundBusy(); });
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-  groundBusy();
 }
 for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };
 

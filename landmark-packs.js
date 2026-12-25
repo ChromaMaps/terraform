@@ -3,7 +3,7 @@
 //   landmarks/packs/<id>.json         { id, city, country, sites:[{ key,name,lon,lat,height,clear,... }] }
 //   landmarks/packs/<id>.js           export function build(key, add, extraSigns) -> true when it drew the key
 // The worker needs only the sites. The page also loads the model files. See automation/PLAYBOOK.md.
-import { landmarks } from './building-data.js?v=5.17.0';
+import { landmarks } from './building-data.js?v=5.17.1';
 
 const base = new URL('./landmarks/packs/', import.meta.url);
 const packs = new Map(), builders = new Map();

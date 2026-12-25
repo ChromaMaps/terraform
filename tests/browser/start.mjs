@@ -29,7 +29,7 @@ async function library(route) {
 
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
-async function check(name, path, steps) {
+async function check(name, path, steps, before) {
   const t = Date.now(), errors = [], context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   await context.route('**/*', library);
   const page = await context.newPage(); page.setDefaultTimeout(60000);
@@ -37,6 +37,7 @@ async function check(name, path, steps) {
   // Shader mistakes and errors the app catches only reach the console. Refused downloads are expected here.
   page.on('console', m => { if (m.type() === 'error' && !/Failed to fetch|AJAXError|NetworkError/.test(m.text()) && /THREE|[Ss]hader|TypeError|ReferenceError|RangeError|is not (a function|defined)/.test(m.text())) errors.push(m.text().slice(0, 400)); });
   let step = 'opening the page';
+  if (before) await page.addInitScript(before);
   try { await page.goto(base + path); await steps(page, s => { step = s; }); await page.waitForTimeout(1000); }
   catch (e) { errors.push(`Stopped at: ${step}. ${e.message.split('\n')[0]}`); }
   await context.close(); if (errors.length) failed++;
@@ -71,6 +72,16 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
   for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); await page.locator('.pull').press('ArrowUp'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
   at('putting it back together'); await page.click('.pull'); await page.waitForSelector('.sunpuck:visible');
+});
+// The map gets its style a moment after the page is up. Ground can be pressed and a file added before that.
+await check('Ground and a file before the map is ready', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {
+  at('pressing Ground early'); await page.waitForFunction(() => window.early, null, { polling: 50 });
+  await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Longitude,Site,Latitude\n-116.8066,BH-01,54.4012\n') });
+  at('listing the file'); await page.waitForFunction(() => /points/.test(document.body.textContent), null, { polling: 100 });
+  expect(await page.evaluate(() => document.querySelector('[data-peek=ground]').classList.contains('on')), 'Ground is not marked as on'); await page.waitForTimeout(4000);
+}, () => {
+  const raf = window.requestAnimationFrame.bind(window), t0 = Date.now(); window.requestAnimationFrame = f => Date.now() - t0 < 4000 ? setTimeout(() => raf(f), 1500) : raf(f);
+  const t = setInterval(() => { const b = document.querySelector('[data-peek=ground]'); if (b?.onclick) { clearInterval(t); b.click(); window.early = true; } }, 5);
 });
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);
