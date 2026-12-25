@@ -517,11 +517,10 @@ export function mapterhornMaxZoom(lon, lat) {
   const key = `${lon.toFixed(2)},${lat.toFixed(2)}`;
   if (!mtMax.has(key)) mtMax.set(key, (async () => {
     const s = Math.sin(lat * Math.PI / 180);
-    for (let z = 17; z >= 12; z--) {
-      const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
-      if (await elevationTile(z, x, y)) return z;
-    }
-    return 0;
+    const has = z => { const n = 2 ** z; return elevationTile(z, Math.floor((lon + 180) / 360 * n), Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n)); };
+    // The middle zoom first, then the finer or the coarser ones together: two waits instead of up to six.
+    const mid = await has(15), zooms = mid ? [17, 16] : [14, 13, 12], found = await Promise.all(zooms.map(has));
+    return zooms.find((z, i) => found[i]) ?? (mid ? 15 : 0);
   })());
   const pending=mtMax.get(key);
   pending.then(z=>{ if(!z && mtMax.get(key)===pending) mtMax.delete(key); });
@@ -803,7 +802,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 //   buildZ30 — the 30 m national model (MRDEM-30), for the before / after comparison.
 export async function surfaceWindows(g,cell,onStep=()=>{}) {
   const {lcc}=frameBounds(g.frame,cell*2);
-  const prog=progress(d=>onStep('surface','run',d));
+  const prog={...progress(d=>onStep('surface','run',d)),priority:'low'};   // the ground comes first
   const reads=g.tiles.map(h=>readWindow(h.replace(/-dtm\.tif$/, '-dsm.tif'),lcc,cell,prog).catch(()=>null));
   return (await Promise.all(reads)).filter(Boolean);
 }

@@ -1,5 +1,9 @@
 // Keep memory proportional to the requested slice even when a static server
 // ignores Range and streams a whole raster or 76 MB pipeline archive part.
+//
+// Range requests must skip the browser's own cache (NO_STORE). Chrome locks a cached file while one request reads it, so
+// parallel ranges of the same file otherwise wait for each other: 8 pieces took 2.0 to 2.4 s instead of 0.4 to 0.5 s.
+export const NO_STORE = { cache:'no-store' };
 export async function readRange(response,start,length,{allowEOF=false,onBytes}={}) {
   if(response.status!==206 && response.status!==200) {
     throw Error('Range request failed (HTTP '+response.status+')');

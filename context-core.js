@@ -21,7 +21,7 @@ import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
 import { toUTM, gridCorners } from './terrain-core.js?v=5.14.0';
-import { ChunkedSource } from './chunked-source.js?v=5.14.0';
+import { ChunkedSource, RangeSource } from './chunked-source.js?v=5.14.0';
 import { canadaBuildings, looksBuilt, SOURCE as NRCAN } from './canada-buildings.js?v=5.14.0';
 import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.14.0';
 
@@ -95,7 +95,7 @@ async function openFreeMapTile(z, x, y) {
 async function overtureTile(z, x, y) {
   const key = `ov/${z}/${x}/${y}`;
   if (!tileCache.has(key)) tileCache.set(key, (async () => {
-    overture ??= new PMTiles(OVERTURE_BUILDINGS);
+    overture ??= new PMTiles(new RangeSource(OVERTURE_BUILDINGS));
     const r = await overture.getZxy(z, x, y);
     return r ? new VectorTile(new Pbf(new Uint8Array(r.data))) : null;
   })().catch(() => null));
@@ -162,7 +162,7 @@ function partEntry(ring, base, minH, topH, shape, roofH) {
 export const OVERTURE_BASE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/base.pmtiles';
 let basePm = null;
 const baseTile = (z, x, y) => once(`base/${z}/${x}/${y}`, async () => {
-  basePm ??= new PMTiles(OVERTURE_BASE);
+  basePm ??= new PMTiles(new RangeSource(OVERTURE_BASE));
   const t = await basePm.getZxy(z, x, y); return t ? new VectorTile(new Pbf(new Uint8Array(t.data))) : null;
 });
 const OVERPASS = ['https://overpass-api.de/api/interpreter'];
