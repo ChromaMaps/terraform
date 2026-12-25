@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.18.0';
-import * as TC from './terrain-core.js?v=5.18.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.18.0';
-import { offerPipes } from './map-tools.js?v=5.18.0';
-import { createViewer } from './viewer3d.js?v=5.18.0';
-import { groundInFrame } from './ground-frame.js?v=5.18.0';
-import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.18.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.18.0';
+import {regional,regionPlan} from './regional.js?v=5.19.0';
+import * as TC from './terrain-core.js?v=5.19.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.19.0';
+import { offerPipes } from './map-tools.js?v=5.19.0';
+import { createViewer } from './viewer3d.js?v=5.19.0';
+import { groundInFrame } from './ground-frame.js?v=5.19.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.19.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.19.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -155,7 +155,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.18.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.19.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -353,18 +353,40 @@ function frameFile(f) {
   const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
   const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, bearing: gridNorth(frame) });
 }
+// Eastings and northings alone do not say which zone they are in. When the file does not either, and no zone puts them
+// beside the box, the person says. Nothing is placed until then, so nothing lands in the wrong spot unseen.
+const LAND = { 7: 'Yukon', 8: 'Yukon, BC', 9: 'BC', 10: 'BC', 11: 'BC, Alberta', 12: 'Alberta, Saskatchewan', 13: 'Saskatchewan', 14: 'Manitoba', 15: 'Manitoba, Ontario', 16: 'Ontario', 17: 'Ontario', 18: 'Ontario, Quebec', 19: 'Quebec, New Brunswick', 20: 'Maritimes', 21: 'Newfoundland, Labrador', 22: 'Newfoundland' };
+let asking = [];
+function askZone(files) {
+  asking.push(...files); const box = $('askZone'), one = asking.length === 1, z0 = Math.max(8, Math.min(21, frame.zone));
+  $('askZoneText').textContent = `Which UTM zone ${one ? `is “${asking[0].name}”` : `are these ${asking.length} files`} in?`;
+  const choose = z => { const fs = asking; asking = []; box.hidden = true; for (const f of fs) { f.zone = z; f.items = placeTable(f.rows, z).items; own.push(f); } showOwn(); settle(fs, true, V.fileCounts?.at(-1)); };
+  $('askZoneList').replaceChildren(...[z0 - 1, z0, z0 + 1].map(z => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<b>Zone ${z}</b><span>${LAND[z]}</span>`; b.onclick = () => choose(z); return b; }));
+  const more = $('askZoneMore'); more.replaceChildren(new Option('Another zone', ''), ...Object.keys(LAND).map(z => new Option(`Zone ${z}, ${LAND[z]}`, z))); more.onchange = () => { if (more.value) choose(+more.value); };
+  $('askZoneNo').onclick = () => { asking = []; box.hidden = true; };
+  box.hidden = false; box.focus({ preventScroll: true });
+}
 async function addFiles(list) {
-  const fresh = []; let n = 0;
+  const fresh = [], unsure = []; let n = 0;
   for (const file of list) {
     try {
       const r = await readUserFile(file, frame.zone), f = { id: ++ownId, on: true, color: COLOURS[(ownId - 1) % COLOURS.length], zone: frame.zone, ...r };
+      if (f.utm) {
+        const z = zoneFor(f.rows, f.name, frame.zone, [frame.lon, frame.lat]);
+        if (z.how === 'ask') { unsure.push(f); continue; }
+        if (z.zone !== f.zone) { f.zone = z.zone; f.items = placeTable(f.rows, f.zone).items; }
+      }
       own.push(f); fresh.push(f); showOwn(); n = V.fileCounts?.[own.length - 1];
     } catch (err) { console.warn(err); toast(`Could not open ${file.name}: ${err.message}`); }
   }
+  if (unsure.length) askZone(unsure);
   if (!fresh.length) return;
-  const all = { name: fresh.length === 1 ? fresh[0].name : '', items: fresh.flatMap(f => f.items) }, what = fresh.length === 1 ? fresh[0].name : `${fresh.length} files`;
-  if (!inModel()) { frameFile(all); if (fresh.length === list.length) toast(`Added ${say(all.items.length)} from ${what}`); }
-  else { hooks.openTab('layers'); if (fresh.length === list.length) toast(fresh.length > 1 || n ? `Added ${what}` : `${what} is not on this model. Press Go to under Layers`); }
+  settle(fresh, fresh.length + unsure.length === list.length, n);
+}
+function settle(fresh, clean, n) {
+  const all = { name: fresh.length === 1 ? fresh[0].name : '', items: fresh.flatMap(f => f.items) }, what = fresh.length === 1 ? fresh[0].name : `${fresh.length} files`, zone = fresh.length === 1 && fresh[0].utm ? `, UTM zone ${fresh[0].zone}` : '';
+  if (!inModel()) { frameFile(all); if (clean) toast(`Added ${say(all.items.length)} from ${what}${zone}`); }
+  else { hooks.openTab('layers'); if (clean) toast(fresh.length > 1 || n ? `Added ${what}${zone}` : `${what} is not on this model. Press Go to under Layers`); }
 }
 $('ownPick').accept = ACCEPT; $('ownPick').onchange = () => { addFiles([...$('ownPick').files]); $('ownPick').value = ''; };
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => $('ownPick').click();

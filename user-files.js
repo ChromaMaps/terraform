@@ -1,7 +1,7 @@
 // Files people drop on the tool: KML, KMZ, CSV, TSV and Excel. They are read here on the device and sent nowhere.
 // Result: { name, crs, utm, items: [{ name, kind: 'point' | 'line' | 'area', rings: [[[lon, lat], …]], color, data }] }
-import { readText, readDelimited, kmlDoc, detectColumns, readWorkbook, bestSheet, numOf, angleOf } from './table-reader.js?v=5.18.0';
-import { fromUTM } from './terrain-core.js?v=5.18.0';
+import { readText, readDelimited, kmlDoc, detectColumns, readWorkbook, bestSheet, numOf, angleOf } from './table-reader.js?v=5.19.0';
+import { fromUTM } from './terrain-core.js?v=5.19.0';
 
 export const ACCEPT = '.kml,.kmz,.csv,.tsv,.txt,.xlsx,.xlsm', COLOURS = ['#c2255c', '#1971c2', '#6741d9', '#2b8a3e', '#0b7285'];
 const MOST = 100 * 1048576;
@@ -75,6 +75,27 @@ export function placeTable(rows, zone) {
   }
   if (!items.length) throw new Error('its coordinates could not be read.');
   return { items, utm: utm && !own };
+}
+
+// The UTM zone a table or its file name says it is in: "UTM Zone 12N", "NAD83 / UTM 11", "UTM83-12", "sites_zone11". 0 if none, or if two are named.
+export function zoneNamed(rows, name = '') {
+  const said = new Set(), text = [name, ...rows.slice(0, 6).flat().map(v => String(v ?? ''))];
+  for (const t of text) for (const m of t.matchAll(/(?:utm[\s_-]*(?:27|83|84)[\s_-]+|utm[\s_-]*(?:zone)?[\s_-]*|zone[\s_-]*)(\d{1,2})(?!\d)/gi)) if (+m[1] >= 7 && +m[1] <= 22) said.add(+m[1]);
+  return said.size === 1 ? [...said][0] : 0;
+}
+// The zone for a table of eastings and northings that has no zone column: { zone, how }. how is 'named' where the file
+// says it, 'near' where one zone puts the places beside the box at [lon, lat], and 'ask' where nothing settles it: the
+// same numbers are a real place in every zone.
+const BESIDE = 60;                                                   // kilometres
+export function zoneFor(rows, name, zone, [lon, lat]) {
+  const named = zoneNamed(rows, name); if (named) return { zone: named, how: 'named' };
+  let best = null;
+  for (const z of [zone, zone - 1, zone + 1]) {
+    if (z < 1 || z > 60) continue;
+    const at = placeTable(rows, z).items.map(it => it.rings[0][0]), mid = k => at.map(p => p[k]).sort((a, b) => a - b)[at.length >> 1];
+    const km = 111.2 * Math.hypot((mid(0) - lon) * Math.cos(lat * Math.PI / 180), mid(1) - lat); if (km <= BESIDE && (!best || km < best.km)) best = { zone: z, how: 'near', km };
+  }
+  return best ? { zone: best.zone, how: 'near' } : { zone, how: 'ask' };
 }
 
 export async function readUserFile(file, zone) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.19.0 — Each file finds its own coordinates
+
+- A CSV or Excel file with eastings and northings takes its UTM zone from a zone column, a heading or the file name. Otherwise it takes the zone that puts its places beside the box, also just across a zone line.
+- If nothing settles the zone, the tool asks before it places anything.
+
 ## v5.18.0 — Straight frame, pins, a calmer pull apart
 
 - The frame stands straight on the map. The map turns by the small angle between UTM north and true north.
