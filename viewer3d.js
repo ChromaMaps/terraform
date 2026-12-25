@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.19.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.19.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.19.0';
-import {regional} from './regional.js?v=5.19.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.19.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.19.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.19.0';
-import {buildingBatches} from './building-batches.js?v=5.19.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.19.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.19.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.19.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.19.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.19.0';
-import {paintLayers} from './terrain-paint.js?v=5.19.0';
-import { coasters, removeKit } from './structures.js?v=5.19.0';
-import { profile } from './profiles.js?v=5.19.0';
-import { bindSection } from './cross-section.js?v=5.19.0';
-import { projectRoutes } from './rides.js?v=5.19.0';
-import {makeBridges} from './bridge-mesh.js?v=5.19.0';
-import {collectTrees} from './tree-placement.js?v=5.19.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.19.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.19.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.19.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.19.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.19.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.19.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.20.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.20.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.20.0';
+import {regional} from './regional.js?v=5.20.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.20.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.20.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.20.0';
+import {buildingBatches} from './building-batches.js?v=5.20.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.20.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.20.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.20.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.20.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.20.0';
+import {paintLayers} from './terrain-paint.js?v=5.20.0';
+import { coasters, removeKit } from './structures.js?v=5.20.0';
+import { profile } from './profiles.js?v=5.20.0';
+import { bindSection } from './cross-section.js?v=5.20.0';
+import { projectRoutes } from './rides.js?v=5.20.0';
+import {makeBridges} from './bridge-mesh.js?v=5.20.0';
+import {collectTrees} from './tree-placement.js?v=5.20.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.20.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.20.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.20.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.20.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.20.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.20.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,12 +34,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.19.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.19.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.19.0';
-import { makePins } from './pins3d.js?v=5.19.0';
-import { bindLabels } from './label-layer.js?v=5.19.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.19.0';
+import * as TC from './terrain-core.js?v=5.20.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.20.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.20.0';
+import { makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.20.0';
+import { makePins } from './pins3d.js?v=5.20.0';
+import { bindLabels } from './label-layer.js?v=5.20.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.20.0';
 
 export function createViewer() {
   return (() => {
@@ -96,10 +97,45 @@ export function createViewer() {
   const ctlP = new OrbitControls(persp, renderer.domElement), ctlO = new OrbitControls(ortho, renderer.domElement);
   for (const c of [ctlP, ctlO]) { c.enableDamping = true; c.dampingFactor = 0.08; c.maxPolarAngle = Math.PI * 0.495; c.screenSpacePanning = true; c.addEventListener('change', () => cameraDirty = true); }
   for(const controls of [ctlP,ctlO]) {
-    controls.addEventListener('start',()=>{interacting=true;});
+    controls.addEventListener('start',()=>{interacting=true; dissolve.hurry(); if(controls===ctlP) seatPivot();});
     controls.addEventListener('end',()=>{
       interacting=false;
     });
+  }
+  // A drag up or down moves the camera over the ground, not up into the air, and as fast as the ground passes on screen.
+  ctlP.screenSpacePanning=false;
+  const panUp=ctlP._panUp;
+  ctlP._panUp=function(distance,matrix) { panUp.call(this,this.screenSpacePanning ? distance : distance/Math.max(.3,Math.abs(matrix.elements[9])),matrix); };
+  // The point the camera turns round and zooms to: the ground in the middle of the view. Without this it drifts into the
+  // air or under a hill after a few pans, and the model then swings round nothing. Moving it along the line of sight
+  // changes nothing on screen.
+  const sight=new THREE.Vector3();
+  function seatPivot() {
+    if(!M || stackCam || cam!==persp) return;
+    const p=persp.position, S=Math.max(M.m.width,M.m.depth); sight.subVectors(ctlP.target,p); const now=sight.length(); if(now<1e-3) return; sight.divideScalar(now);
+    const gap=t=>{ const g=groundAt(p.x+sight.x*t,p.z+sight.z*t); return g===g ? p.y+sight.y*t-g*ex : NaN; };
+    let hit=0,before=0; const end=Math.min(now*6,now+S*3), n=240;
+    for(let i=1;i<=n;i++) { const t=end*(i/n)**1.5, q=gap(t); if(q<=0) { let a=before,b=t; for(let k=0;k<14;k++) { const c=(a+b)/2; if(gap(c)<=0) b=c; else a=c; } hit=b; break; } before=t; }
+    if(!hit && sight.y<-.08) { const t=(M.m.relief*.5*ex-p.y)/sight.y; if(t>0 && t<now*3) hit=t; }   // beside the model: its middle height
+    if(hit>2) ctlP.target.copy(p).addScaledVector(sight,hit);
+  }
+  // Keep the model within reach and the camera out of the ground.
+  function keepNear() {
+    if(!M || stackCam) return;
+    const t=ctl.target, W=M.m.width*.6, D=M.m.depth*.6, dx=Math.max(-W,Math.min(W,t.x))-t.x, dz=Math.max(-D,Math.min(D,t.z))-t.z;
+    if(dx || dz) { t.x+=dx; t.z+=dz; cam.position.x+=dx; cam.position.z+=dz; }
+    if(cam!==persp) return;
+    const g=groundAt(persp.position.x,persp.position.z), low=g*ex+Math.max(2,Math.min(12,persp.position.distanceTo(t)*.03));
+    if(persp.position.y<low) { persp.position.y=low; persp.lookAt(t); }
+  }
+  // The depth range hugs the model. One that reaches from a metre to 400 km cannot tell a road from the ground under it a
+  // few kilometres away, and the two flicker as the view turns.
+  function fitDepth() {
+    if(!M || stackCam || cam!==persp) return;
+    const p=persp.position, S=Math.max(M.m.width,M.m.depth), out=(v,h)=>Math.max(0,Math.abs(v)-h), top=M.m.relief*ex+(M.tall ??= M.bldTop ? M.bldTop.reduce((a,b)=>Math.max(a,b),0)+60 : 0);
+    const away=Math.hypot(out(p.x,M.m.width/2),out(p.z,M.m.depth/2),Math.max(0,p.y-top,M.m.base*ex-p.y)), g=groundAt(p.x,p.z);
+    const near=Math.max(1,Math.min(400,away>0 ? away*.7 : 1, S), away>0 ? 0 : g===g ? Math.min(8,(p.y-g*ex)*.05) : 1), far=p.length()+S*3;
+    if(near>persp.near*1.15 || near<persp.near*.98 || far>persp.far || far<persp.far*.5) { persp.near=near; persp.far=far*1.2; persp.updateProjectionMatrix(); }
   }
   // OrbitControls fires both start and end synchronously for each wheel tick.
   // Hold the motion budget through the burst without drawing idle frames.
@@ -146,6 +182,9 @@ export function createViewer() {
   };
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
+  // Buildings and trees grow from the ground. Their shadows need the same change of shape.
+  const rise = makeRise(() => { growThings(); forceShadow ||= brisk; shadowPending = dirty = true; }), bldShadow = rise.buildings(shadowOf()), treeShadow = rise.trees(shadowOf());
+  for (const m of [bldMat, facadeMat]) rise.buildings(m); for (const m of [treeMat, trunkMat]) rise.trees(m);
   let M = null;
   const layers = { lines:true, labels:false, rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, roadStyle: 'auto', water: true, rows: true, landuse: true, power: true };
 
@@ -354,7 +393,7 @@ export function createViewer() {
     let mesh30 = null;
     if (m30) { mesh30 = new THREE.Mesh(terrainGeo(m30), mats30.model); mesh30.castShadow = mesh30.receiveShadow = true; mesh30.visible = false; group.add(mesh30); }
     let extrasDone; const extrasReady = new Promise(r => extrasDone = r);
-    M = { abort:new AbortController(), mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone, savedImagery };
+    M = { abort:new AbortController(), mesh, walls, bottom, grid, mesh30, g, m, imagery: null, survey, ctx: null, hsCanvas, hs30Canvas, overlay: null, bld: null, trees: null, preview, extrasReady, extrasDone, savedImagery, quick: keepCamera };
     // Draw a lightweight terrain pass while local layers are on their way.
     // A slow or failed source must never strand a model at preview quality.
     if(!preview && m.motion && !regional(g.frame)) {
@@ -380,7 +419,7 @@ export function createViewer() {
     $('navPad').hidden=preview;
     $('cityZoom').textContent='Zoom to city';
     $('cityState').textContent='';
-    ctlP.screenSpacePanning=!wide;
+    
     $('focusSite').classList.toggle('hidden',!wide || preview);
     if (stackMode) buildStack();
     section.newModel(); lineUniforms.uLines.value = 0; names.setNames([]); placeFiles();
@@ -847,7 +886,7 @@ export function createViewer() {
 
   function makeStructures() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
-    M.structs = list.map(st => { const o = structModel(st); o.userData = st; o.visible = layers.buildings; things.add(o); return o; });
+    M.structs = list.map(st => { const o = structModel(st); o.userData = st; o.visible = rise.up('buildings'); o.scale.y = Math.max(.001, rise.level('buildings')); things.add(o); return o; });
     const counts = {}; for (const st of list) counts[st.kind] = (counts[st.kind] || 0) + 1;
     $('info3d').innerHTML += `<br>Structures: ${Object.entries(counts).map(([k, v]) => `${v} ${KIND_NAME[k]}${v > 1 ? 's' : ''}`).join(', ')}${list.some(s2 => s2.name) ? ` (${list.filter(s2 => s2.name).slice(0, 3).map(s2 => s2.name).join(', ')})` : ''}`;
     placeThings();
@@ -862,6 +901,23 @@ export function createViewer() {
     M.bld.geometry.dispose();
     M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.orbitStats=null;
   }
+
+  const footed = (mesh, base) => { mesh.geometry.setAttribute('foot', new THREE.BufferAttribute(base, 1)); mesh.customDepthMaterial = bldShadow; };
+  // The first buildings or trees of a model grow into it. Later ones, from fuller data, just take their place.
+  function firstUp(kind) {
+    const up = layers[kind], seen = (M.risen ??= {})[kind]; M.risen[kind] = true;
+    if (!seen && up && !M.cityActive && !M.quick) rise.move(kind, true, { from: 0 }); else if (!seen || !rise.moving) rise.set(kind, up ? 1 : 0);
+  }
+  // What stands with the buildings but is not in their mesh: masts and towers grow too, small roof parts wait for the end.
+  function growThings() {
+    if (!M) return; const g = rise.level('buildings'), up = rise.up('buildings');
+    if (M.bld) M.bld.visible = up;
+    for (const o of M.structs || []) { o.visible = up; o.scale.y = Math.max(.001, g); }
+    for (const o of M.details || []) o.scale.y = Math.max(.001, g);
+    for (const st of M.treeSets || []) st.inst.visible = rise.up('trees');
+  }
+  // Switched on or off by the person.
+  function raiseLayer(kind) { M.risen ??= {}; M.risen[kind] = true; if (M.cityActive || M.preview) { rise.set(kind, layers[kind] ? 1 : 0); growThings(); } else rise.move(kind, layers[kind], { from: layers[kind] && !rise.up(kind) ? 0 : undefined }); }
 
   function makeBuildings(prepared) {
     const B = M.ctx?.buildings; if (!B?.pts || !B.base.length) return;
@@ -887,8 +943,8 @@ export function createViewer() {
     }
     const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.bldBase=base; M.bldTop=top; M.bldWho=who; M.bldPacks=packsUsed(B);
-    const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true;
-    M.bld = mesh; things.add(mesh); placeThings(); mesh.visible = layers.buildings;
+    const mesh = new THREE.Mesh(geo, isReal() ? facadeMat : bldMat); mesh.castShadow = mesh.receiveShadow = true; footed(mesh, base);
+    M.bld = mesh; things.add(mesh); placeThings(); firstUp('buildings'); mesh.visible = rise.up('buildings');
     paintRoofs();
   }
 
@@ -902,7 +958,7 @@ export function createViewer() {
     if (old) { things.remove(M.bld); M.batches?.dispose(); M.bld = M.bldBase = M.bldTop = M.bldWho = M.batches = M.orbitStats = null; }
     if (spare?.real === isReal() && spare.packs === packsUsed(B)) {
       M.bld = spare.mesh; M.bldBase = spare.base; M.bldTop = spare.top; M.bldWho = spare.who; M.bldPacks = spare.packs;
-      things.add(M.bld); M.bld.visible = layers.buildings;
+      things.add(M.bld); M.bld.visible = rise.up('buildings');
       if (M.arenaSign) M.arenaSign.visible = isReal() && layers.buildings;
       paintRoofs();
     } else { spare?.mesh.geometry.dispose(); makeBuildings(); }
@@ -914,7 +970,7 @@ export function createViewer() {
     const ready = () => M === model && M.bld && !isReal() && !M.bldSpare && ownRealMesh(M.ctx?.buildings);
     return [
       () => { if (!ready()) return; const B = M.ctx.buildings, { geo, base, top, who } = buildingGeometry(B, M.hideB, M.ctx.structs?.list, true);
-        const mesh = new THREE.Mesh(geo, facadeMat); mesh.castShadow = mesh.receiveShadow = true; spare = { real: true, mesh, base, top, who, packs: packsUsed(B), from: M.bld }; },
+        const mesh = new THREE.Mesh(geo, facadeMat); mesh.castShadow = mesh.receiveShadow = true; footed(mesh, base); spare = { real: true, mesh, base, top, who, packs: packsUsed(B), from: M.bld }; },
       () => { if (spare) raise(spare.mesh, spare.base, spare.top, realScale); },
       () => { if (!spare) return; if (!ready() || M.bld !== spare.from) { spare.mesh.geometry.dispose(); return; }
         paintRoofs(spare.mesh, spare.who); delete spare.from; M.bldSpare = spare; },
@@ -975,17 +1031,17 @@ export function createViewer() {
     for (const conifer of [true, false]) {
       const list = keep.filter(t => t.conifer === conifer); if (!list.length) continue;
       const inst = new THREE.InstancedMesh(conifer ? cone : blob, treeMat, list.length);
-      inst.castShadow = inst.receiveShadow = true;
+      inst.castShadow = inst.receiveShadow = true; inst.customDepthMaterial = treeShadow;
       colourTrees({ inst, list, conifer });
       things.add(inst); sets.push({ inst, list, conifer });
     }
     if (keep.length) {                                              // trunks: crowns sit on the ground, not above it
       const cyl = new THREE.CylinderGeometry(0.7, 1, 1, 5); cyl.translate(0, 0.5, 0);
-      const inst = new THREE.InstancedMesh(cyl, trunkMat, keep.length); inst.castShadow = true; inst.receiveShadow = false;
+      const inst = new THREE.InstancedMesh(cyl, trunkMat, keep.length); inst.castShadow = true; inst.receiveShadow = false; inst.customDepthMaterial = treeShadow;
       things.add(inst); sets.push({ inst, list: keep, trunk: true });
     }
     M.treeSets = sets; M.trees = sets[0]?.inst || true; placeThings();
-    for (const st of sets) st.inst.visible = layers.trees;
+    firstUp('trees'); for (const st of sets) st.inst.visible = rise.up('trees');
   }
   async function loadTrees() {
     if (!M?.ctx || M.ctx.provisional || regional(M.g.frame) || M.trees || M.treesLoading) return;   // early buildings are enough to place trees
@@ -1329,6 +1385,7 @@ export function createViewer() {
   function placeThings() {
     if(M?.rides && M.rides.scale!==ex) rideVisibility();
     if (!M) return;
+    if (M.bld) { rise.base.value = ex; M.tall = undefined; }
     if (M.bld && M.bld.userData.ex!==ex) {
       M.batches?.dispose();
       M.batches=null;
@@ -2162,7 +2219,7 @@ export function createViewer() {
     geo.boundingSphere=M.mesh.geometry.boundingSphere;
     return geo;
   }
-  let previousFrame=0,slowFrames=0,brisk=!lightweight,late=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
+  let previousFrame=0,slowFrames=0,brisk=!lightweight,coarse=lightweight,late=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden')) return;
@@ -2172,7 +2229,9 @@ export function createViewer() {
     const elapsed=now-previousFrame;
     // Bound the damping tail on devices that miss frames.
     ctl.dampingFactor=interacting ? .12 : 1-Math.pow(.92,Math.max(1,Math.min(96,(now-previousFrame)/16.67)));
+    ctlP.screenSpacePanning=stackCam;
     const moved = ctl.update();
+    keepNear(); fitDepth();
     damping=moved;
     previousFrame=now;
     if(M?.starting && (interacting || wheelActive || compareOn || look!=='model')) finishStartup();
@@ -2183,7 +2242,7 @@ export function createViewer() {
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
     verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
     // Keep full sharpness while moving on devices that keep up. A run of late frames ends that for the session.
-    if(moving && inMotion && elapsed<400) { late=elapsed>24 ? late+1 : Math.max(0,late-.5); if(late>=6) brisk=false; }
+    if(moving && inMotion && elapsed<400) { late=elapsed>24 ? late+1 : Math.max(0,late-.5); if(late>=6) { late=0; if(brisk) brisk=false; else coarse=true; } }
     // The sheets are light to draw: keep full sharpness while they move, unless this device proves too slow for it.
     if(cover>0 && slowFrames>=6) stackSlow=true;
     const ratio=startup?pixels.moving:(cover>0 && !stackSlow) || brisk?pixels.still:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
@@ -2207,7 +2266,9 @@ export function createViewer() {
       M.overviewGeo.boundingSphere=full.boundingSphere;
       reduced=M.overviewGeo;
     }
-    if((moving || startup) && !M.cityActive && (!reduced || reduced.index.count>390000))
+    // The ground keeps its full shape while the view moves, unless this device cannot keep up: a coarser one makes hills jump
+    // and roads and buildings float at every touch.
+    if((moving && coarse || startup) && !M.cityActive && (!reduced || reduced.index.count>390000))
       reduced=movingGeometry(moving && M.m.wideMotion && M.m.wideError*ex<=M.metresPerPixel*1.5) || reduced;
     if(reduced) M.mesh.geometry=reduced;
     const buildings=moving && M.bld?.visible && M.bld.geometry.index.count>3000 && M.bld.geometry;
@@ -2230,12 +2291,14 @@ export function createViewer() {
       if(buildings) M.bld.geometry=buildings;
     }
     labelR.render(scene,cam);
-    section.track(); names.draw(); handles.follow();
+    section.track(); names.draw(); const gliding=handles.follow();
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;
-    dirty = falling;
+    dirty = falling || gliding;
   }
   requestAnimationFrame(loop);
+  // The present picture, drawn again because the browser does not keep the last one.
+  const dissolve = makeDissolve(el, renderer, () => { if (!M || M.preview || lost || el.classList.contains('hidden') || stackCam && P < 1) return false; renderer.render(scene, cam); return true; });
 
   function status(msg, ms) {
     const n = $('imgNote'); clearTimeout(status.h);
@@ -2457,7 +2520,7 @@ export function createViewer() {
     cityRequest({...M.cityWanted,model:M});
   }
   $('fineTerrain').onchange=()=>{dirty=true;};
-  $('home3d').onclick=()=>setView(view);
+  $('home3d').onclick=()=>dissolve(()=>setView(view));
   $('cityHere').onclick=()=>{
     if(!M || M.preview) return;
     if(!regional(M.g.frame) || !Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) { status('Move back over the terrain to load detail',2400); return; }
@@ -2581,7 +2644,7 @@ export function createViewer() {
     if (M.tanks) {
       const rebuilt = M.tanks.userData.scale !== ex;
       if (rebuilt) { M.tanks.userData.build(ex); M.tanks.userData.scale = ex; }
-      M.tanks.visible = isReal() && layers.buildings;
+      M.tanks.visible = isReal() && layers.buildings && rise.whole('buildings');
       if (rebuilt || M.tanks.userData.clipOn !== compareOn) {
         M.tanks.userData.clipOn = compareOn;
         const wantClip = compareOn ? [planeL] : null, wantShadow = !compareOn;
@@ -2595,7 +2658,7 @@ export function createViewer() {
     if (M.fittings) {
       const m=M.fittings;
       if (m.userData.scale!==ex) { m.userData.place(ex); m.userData.scale=ex; }
-      const showFit = isReal() && layers.buildings;
+      const showFit = isReal() && layers.buildings && rise.whole('buildings');
       if (m.visible!==showFit) { m.visible=showFit; dirty=true; }
       if (m.userData.clipOn !== compareOn) {
         m.userData.clipOn = compareOn;
@@ -2605,7 +2668,7 @@ export function createViewer() {
     }
     for (const o of M.details || []) {
       const st=o.userData;
-      o.visible=isReal() && layers.buildings;
+      o.visible=isReal() && rise.up('buildings');
       if (st.posEx !== ex) { st.posEx = ex; o.position.set(st.x,st.y*ex,st.z); }
       const wantClip = compareOn ? [planeL] : null, wantShadow = !compareOn;
       if (st.clipOn !== compareOn) {
@@ -2619,7 +2682,7 @@ export function createViewer() {
       }
     }
     if (M.arenaSign) {
-      M.arenaSign.visible = isReal() && layers.buildings;
+      M.arenaSign.visible = isReal() && layers.buildings && rise.whole('buildings');
       if (M.arenaSign.userData.posEx !== ex) { M.arenaSign.userData.posEx = ex; M.arenaSign.position.y = M.arenaSign.userData.base * ex; }
       if (M.arenaSign.userData.clipOn !== compareOn) {
         M.arenaSign.userData.clipOn = compareOn;
@@ -2636,10 +2699,10 @@ export function createViewer() {
   $('hsReset').onclick=()=>{ $('hsMany').checked=false; setLight({ az:315, alt:45 }); };
   $('roadStyle').onchange=()=>{ layers.roadStyle=$('roadStyle').value; composeTextures(); dirty=true; };
   // Controls in the card.
-  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => setLook(b.dataset.look));
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { if (b.dataset.look !== look) dissolve(() => setLook(b.dataset.look), 520); });
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
     if (b.dataset.view === view && opened) return setStack(null, false);   // back together smoothly
-    setView(b.dataset.view);
+    dissolve(() => setView(b.dataset.view));
   });
   let exTimer = 0;
   $('vx').oninput = () => {
@@ -2656,8 +2719,8 @@ export function createViewer() {
     setScale: v => { if (v === ex) return; $('vx').value = v; $('vx').oninput(); },
     setSplit: v => { split = v; $('cmpRange').value = v; applyClipping(); },
   });
-  $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
-  $('cmpBtn').onclick = () => { if (!compareOn && stackCam) finishStackNow(); setCompare(!compareOn); };
+  $('gridBtn').onclick = () => dissolve(() => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; });
+  $('cmpBtn').onclick = () => { if (!compareOn && stackCam) finishStackNow(); dissolve(() => setCompare(!compareOn)); };
   $('xrayBtn').onclick = () => setXray(!xray);
   $('pullTog').onclick = () => pull(opened ? 0 : .5);
   $('secTog').onclick = () => $('secBtn').click();
@@ -2669,9 +2732,10 @@ export function createViewer() {
       if (cb.checked !== on) { cb.checked = on; cb.onchange?.(); }
     });
   };
-  $('layersAllOn').onclick = () => setAllLayers(true);
-  $('layersAllOff').onclick = () => setAllLayers(false);
-  document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => {
+  $('layersAllOn').onclick = () => dissolve(() => setAllLayers(true));
+  $('layersAllOff').onclick = () => dissolve(() => setAllLayers(false));
+  document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => ['buildings', 'trees', 'labels'].includes(cb.dataset.layer) ? switched(cb) : dissolve(() => switched(cb)));
+  function switched(cb) {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
     if (cb.dataset.layer === 'lines') return showLines();
@@ -2679,17 +2743,16 @@ export function createViewer() {
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !regional(M.g.frame) && !M.surfaceAsked && TC.hasSurface(M.g)) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer==='rides') syncRides();
     if (cb.dataset.layer==='buildings' && layers.buildings && M.cityActive && !M.bld) makeBuildings();
-    if (cb.dataset.layer === 'buildings' && M.bld) M.bld.visible = cb.checked;
-    if (cb.dataset.layer === 'buildings') for (const o of M.structs || []) o.visible = cb.checked;
+    if (cb.dataset.layer === 'buildings') raiseLayer('buildings');
     if(M.cityActive && !M.cityFailed) $('cityState').textContent=citySummary();
     card.hidden=true;
     syncTransport();
     if(M.pipes?.crossMesh) M.pipes.crossMesh.visible=layers.crossings;
     if (M.power && ['power', 'water','crossings'].includes(cb.dataset.layer)) showPower();
-    if (cb.dataset.layer === 'trees') { if (M.treeSets) M.treeSets.forEach(st => st.inst.visible = cb.checked); else if (cb.checked) loadTrees(); }
+    if (cb.dataset.layer === 'trees') { if (M.treeSets) raiseLayer('trees'); else if (cb.checked) loadTrees(); }
     if (['roads','rails','corridors','water','rows','landuse'].includes(cb.dataset.layer)) composeTextures();
     dirty = true;
-  });
+  }
 
   // Lidar-fitted outlines: footprints slid (up to 4 m) onto the building the lidar shows; off to compare.
   const fitBuildings = () => { try { return localStorage.getItem('terraform.fitBuildings') !== '0'; } catch { return true; } };
@@ -2815,7 +2878,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.19.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.20.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2826,8 +2889,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.19.0'),
-        import('./share-view.js?v=5.19.0'),
+        import('./export-model.js?v=5.20.0'),
+        import('./share-view.js?v=5.20.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
@@ -2843,7 +2906,7 @@ export function createViewer() {
   setTimeout(() => {
     if (M) return;
     const geo = new THREE.BoxGeometry(), n = geo.attributes.position.count, group0 = new THREE.Group(), blankMap = canvasTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }));
-    for (const [name, size] of [['rcol', 3], ['details', 3], ['finishTone', 1], ['aerialUV', 2], ['occlusion', 1]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size));
+    for (const [name, size] of [['rcol', 3], ['details', 3], ['finishTone', 1], ['aerialUV', 2], ['occlusion', 1], ['foot', 1]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size));
     const add = (mat, inst, colour) => { const o = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); if (colour) o.setColorAt(0, new THREE.Color()); o.castShadow = o.receiveShadow = true; group0.add(o); };
     mats.model.map = blankMap; add(mats.model); add(wallMat); add(bldMat); add(treeMat, true, true); add(trunkMat, true);
     renderer.compileAsync(group0, persp, scene).catch(() => {}).then(() => { geo.dispose(); blankMap.dispose(); });

@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.20.0 — Smooth changes, steady turning
+
+- Buildings and trees rise out of the ground when they are switched on or first arrive, and sink back when they are switched off.
+- Looks, map layers, views and the 30 m comparison dissolve into each other. Turning the model hurries the change along.
+- Turning and panning no longer glitch. The view turns round the ground in the middle of the screen, a pan moves over the ground, the camera stays out of hills, and roads do not flicker far away. The ground keeps its full shape while the view moves, unless the device cannot keep up. The handles glide from corner to corner.
+
 ## v5.19.0 — Each file finds its own coordinates
 
 - A CSV or Excel file with eastings and northings takes its UTM zone from a zone column, a heading or the file name. Otherwise it takes the zone that puts its places beside the box, also just across a zone line.

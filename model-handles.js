@@ -2,7 +2,7 @@
 // corner, the cut between two surveys, and Section on the edge nearest the viewer. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.19.0';
+import { $ } from './app-shared.js?v=5.20.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -35,7 +35,14 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   }
   const P = (cam, x, y, z) => { v.set(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; };
   const put = (o, x, y) => { o.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
-  const show = (o, yes) => { if (o.hidden === yes) o.hidden = !yes; };
+  // Handles belong to a corner or a side of the block. When the view turns past it, they glide to the next one.
+  let last = 0, dt = 16, glides = false, frontAt = -1;
+  const glide = (o, x, y, spot) => {
+    const g = o.glide ??= { spot, x, y, ox: 0, oy: 0 }; if (g.spot !== spot) { g.ox = g.x - x; g.oy = g.y - y; g.spot = spot; }
+    const k = Math.exp(-dt / 95); g.ox *= k; g.oy *= k; if (Math.hypot(g.ox, g.oy) < .5) g.ox = g.oy = 0; else glides = true;
+    g.x = x + g.ox; g.y = y + g.oy; put(o, g.x, g.y);
+  };
+  const show = (o, yes) => { if (!yes) o.glide = null; if (o.hidden === yes) o.hidden = !yes; };
   const text = (o, t) => { if (o.textContent !== t) o.textContent = t; };
 
   // The sun's track runs round the block, a little outside it. az is a compass bearing.
@@ -53,7 +60,8 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   // Called after every picture.
   function follow() {
     const S = state(), { M, cam, ex, view, compareOn, stacked, sectionOn } = S, ready = !!M && !M.preview, phone = innerWidth <= 760;
-    w = el.clientWidth; h = el.clientHeight; if (!w || !h) return;
+    w = el.clientWidth; h = el.clientHeight; if (!w || !h) return false;
+    const t0 = performance.now(); dt = Math.min(50, t0 - last); last = t0; glides = false;
     const plan = view === 'plan', L = light(), free = ready && !compareOn && !stacked;
     show(sun, free && !plan && !(phone && sectionOn)); show(high, free && !plan && !(phone && sectionOn)); show(chip, ready && !compareOn && !stacked); show(cut, ready && compareOn);
     show(apart, ready && !compareOn && !sectionOn); show(kind, ready && stacked); show(pop, popped && !sun.hidden);
@@ -61,20 +69,20 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     if (ready) {
       fade(S);
       const yaw = Math.atan2(cam.position.x - S.target.x, cam.position.z - S.target.z), base = M.m.base * ex, left = S.inset, keep = x => clamp(x, left + 44, w - 48);
-      const spots = corners(M, plan ? 0 : yaw).map(([x, z]) => ({ x, z, p: P(cam, x, base, z) })), front = spots.reduce((a, b) => b.p[1] > a.p[1] + .5 ? b : a);
+      const spots = corners(M, plan ? 0 : yaw).map(([x, z]) => ({ x, z, p: P(cam, x, base, z) })), low = spots.reduce((a, b) => b.p[1] > a.p[1] + .5 ? b : a), held = spots[frontAt], front = held && held.p[1] > low.p[1] - 10 ? held : low; frontAt = spots.indexOf(front);
       const rest = plan ? spots : spots.filter(o => o !== front), right = rest.reduce((a, b) => b.p[0] > a.p[0] + (plan ? 9 : .5) || plan && Math.abs(b.p[0] - a.p[0]) <= 9 && b.p[1] > a.p[1] ? b : a);
-      if (!high.hidden) { put(high, keep(front.p[0]), clamp(front.p[1] - 26, 130, h - 70)); text(high.firstChild, `${(+ex).toFixed(2).replace(/\.?0+$/, '')}×`); }
+      if (!high.hidden) { glide(high, keep(front.p[0]), clamp(front.p[1] - 26, 130, h - 70), frontAt); text(high.firstChild, `${(+ex).toFixed(2).replace(/\.?0+$/, '')}×`); }
       if (!apart.hidden) {
         // While the model is apart its handle stays put, so a drag is not chasing the sheets it moves.
         const x = keep(right.p[0] + (plan ? 34 : 0)), y = clamp(right.p[1] - (plan ? 40 : 26), 150, h - 150);
         if (!stacked || !apart.at) apart.at = [x, y]; else apart.at = [clamp(apart.at[0], left + 44, w - 48), clamp(apart.at[1], 150, h - 110)];
-        put(apart, ...apart.at); text(apart.firstChild, stacked ? 'Pull' : 'Pull apart');
+        glide(apart, ...apart.at, stacked ? 'apart' : spots.indexOf(right)); text(apart.firstChild, stacked ? 'Pull' : 'Pull apart');
         if (stacked) { put(kind, clamp(apart.at[0] - 190, left + 8, w - 228), clamp(apart.at[1] + 72, 0, h - 60)); for (const b of kind.children) { const on = b.dataset.kind === S.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
       }
       if (!chip.hidden) {
         // On the edge of the block to the left of the front corner; the vertical scale has the corner itself.
         const l = spots.filter(o => o !== front).reduce((a, b) => b.p[0] < a.p[0] ? b : a), t = phone ? .2 : .45, m = P(cam, front.x * t + l.x * (1 - t), base, front.z * t + l.z * (1 - t)), round = M.g.frame.shape === 'circle';
-        put(chip, plan ? clamp((left + w) / 2, left + 60, w - 60) : keep(round ? (front.p[0] + l.p[0]) / 2 - 20 : m[0]), clamp(plan ? Math.max(...spots.map(o => o.p[1])) + 26 : (round ? (front.p[1] * .7 + l.p[1] * .3) + 14 : m[1] + 26), 120, h - 30));
+        glide(chip, plan ? clamp((left + w) / 2, left + 60, w - 60) : keep(round ? (front.p[0] + l.p[0]) / 2 - 20 : m[0]), clamp(plan ? Math.max(...spots.map(o => o.p[1])) + 26 : (round ? (front.p[1] * .7 + l.p[1] * .3) + 14 : m[1] + 26), 120, h - 30), `${view}${spots.indexOf(l)}`);
       }
       if (!sun.hidden) {
         const vx = Math.sin(yaw), vz = Math.cos(yaw), W = M.m.width / 2, D = M.m.depth / 2, top = M.m.relief * ex * .5, round = M.g.frame.shape === 'circle';
@@ -93,6 +101,7 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
       }
     } else apart.at = null;
     if (s !== drawn) { drawn = s; over.innerHTML = s; }
+    return glides;
   }
 
   // One drag for all of them. Moving less than 4 px is a press.

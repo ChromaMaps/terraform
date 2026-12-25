@@ -72,6 +72,12 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
   for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); await page.locator('.pull').press('ArrowUp'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
   at('putting it back together'); await page.click('.pull'); await page.waitForSelector('.sunpuck:visible');
+  at('sinking the buildings and raising them again'); await page.waitForTimeout(2500); await page.click('[data-tab=layers]');
+  const flip = on => page.evaluate(on => { const c = document.querySelector('[data-layer=buildings]'); c.checked = on; c.onchange(); }, on);
+  await flip(false); await page.waitForFunction(() => !window.terraform.viewer.model.bld.visible); await flip(true); await page.waitForFunction(() => window.terraform.viewer.model.bld.visible);
+  at('dissolving between looks'); await page.click('[data-tab=view]'); await page.click('[data-look=hillshade]'); await page.waitForFunction(() => document.querySelector('[data-look=hillshade]').classList.contains('on') && !document.querySelector('.veil'));
+  at('turning the model by hand'); await page.mouse.move(c.x + c.width * .6, c.y + c.height * .5); await page.mouse.down(); await page.mouse.move(c.x + c.width * .7, c.y + c.height * .5, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(800);
+  expect(await page.evaluate(() => { const v = window.terraform.viewer.getViewState(); return Math.abs(v.tx) < 400 && Math.abs(v.tz) < 400 && Number.isFinite(v.px); }), 'the view left the model');
 });
 // The map gets its style a moment after the page is up. Ground can be pressed and a file added before that.
 await check('Ground and a file before the map is ready', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {
