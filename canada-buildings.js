@@ -2,8 +2,8 @@
 // Extracted Buildings", Open Government Licence - Canada). The file is one 2.5 GB GeoParquet, but the server answers byte
 // ranges and web pages (CORS), so only the blocks that touch the framed ground are read. data/nrcan-buildings-index.json
 // says where each block is, which saves reading the file's own 4 MB table of contents. Details: docs/canada-buildings.md.
-import { NO_STORE } from './read-range.js?v=5.14.0';
-import { cachedRange } from './cog-lite.js?v=5.14.0';
+import { NO_STORE } from './read-range.js?v=5.15.0';
+import { cachedRange } from './cog-lite.js?v=5.15.0';
 export const FILE = 'https://download-telecharger.services.geo.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet';
 const READER = 'https://cdn.jsdelivr.net/npm/hyparquet@1.35.3/+esm';
 export const SOURCE = 'NRCan lidar buildings';

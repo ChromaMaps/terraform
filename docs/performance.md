@@ -12,6 +12,27 @@ Build a model, orbit it for several seconds, and open **… → Performance**. *
 - **Geometries and textures** count resources tracked by the 3D renderer. The map and worker have separate allocations. **JS heap** is a coarse browser estimate where supported. It excludes graphics memory and can fluctuate with garbage collection.
 - The last 24 event records use milliseconds since page start. A tab can retain one last stage across reloads if session storage works. An unfinished build could mean a refresh or navigation. The panel cannot diagnose an operating system process kill with certainty.
 
+## First visits (v5.15)
+
+Computing a model takes 0.3 to 2 seconds. The rest of a first visit is downloads, so these rules matter most:
+
+- **Byte ranges skip the browser cache** (`NO_STORE` in `read-range.js`). Chrome locks a cached file while one request reads it, so parallel ranges of one big file wait for each other. NRCan's buildings, the lidar files, Overture and the pipelines are all read this way. Lidar tiles and NRCan's building blocks have their own store (`cog-lite.js`).
+- **Only what Build will use is loaded ahead** while a site is framed (`warmUp` in `terrain-core.js`): the ground, then the lidar surface. Moving the frame stops it.
+- **Two ground sources race.** Mapterhorn is about ten times smaller but can take seconds the first time a place is asked for. NRCan's files start after 0.4 seconds while framing, or 0.5 seconds in a build. The loser is stopped.
+- **Ground before surface**, so the two do not share the line.
+
+Measured in Chrome on Windows (Radeon RX 6750 XT) on Dec 25, 2026, worker only, 1.5 seconds between framing and Build. Each version had its own places in the same towns, none opened before:
+
+| | v5.14.0, 6 places | v5.15.0, 12 places |
+| --- | --- | --- |
+| Terrain, median | 1.7 s | 0.7 s |
+| Everything, median | 6.4 s | 2.4 s |
+| Everything, range | 5.2 to 9.2 s | 1.6 to 4.9 s |
+
+Six of the twelve ran before the last two download changes. Results vary with the connection and the data servers.
+
+Seven rebuilds of a 1 million point, 9,025 building test site left memory, geometry and texture counts flat.
+
 ## Rendering choices
 
 The viewer keeps full-resolution terrain and buildings available for identification. When a dense scene moves, it tests 160 m cells against the camera view. Each cell includes the complete bounds of its buildings. Only a change in visible cells requires rewriting the building index buffer. Visible buildings keep their original triangles. Picking, comparison and settled rendering use the original indices.
