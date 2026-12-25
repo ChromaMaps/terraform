@@ -286,20 +286,23 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024, s
   return result;
 }
 
-// Load ahead what Build will read for this frame. Mapterhorn's tiles are about a tenth of the size of NRCan's files, so where
-// they will be used the time goes to the lidar surface model instead (building and tree heights). Moving on stops the rest.
+// Load ahead what Build will read for this frame: the ground and the lidar surface model (building and tree heights).
+// Mapterhorn's ground tiles are about a tenth of the size of NRCan's files but can take seconds the first time anyone asks
+// for them, so NRCan's files start too when they are not in after WARM_MS. Moving on, or a finished ground, stops the rest.
+const WARM_MS = 400;
 let warmed = null;
 const warmKey = (f, hrefs, cell) => [f.xmin, f.ymax, f.width, f.height, cell, ...hrefs].join('|');
 function warmUp(f, hrefs, lcc, cell, { small, surface, source }) {
   const surfCell = surface === 1 ? cell : Math.max(2, cell), key = warmKey(f, hrefs, surfCell);
   if (warmed?.key === key) return;
   warmed?.stop.abort();
-  const stop = new AbortController(), mine = warmed = { key, stop, surface: null };
-  const ground = () => { for (const h of hrefs) (small ? readWindow(h, lcc, cell, { signal: stop.signal }) : openCog(h)).catch(() => {}); };
+  const stop = new AbortController(), groundStop = new AbortController(), mine = warmed = { key, cell: surfCell, stop, groundStop, surface: null, ground: false };
+  stop.signal.addEventListener('abort', () => groundStop.abort());
+  const ground = () => { if (mine.ground || stop.signal.aborted) return; mine.ground = true; for (const h of hrefs) (small ? readWindow(h, lcc, cell, { signal: groundStop.signal }) : openCog(h)).catch(() => {}); };
   if (source === 'fast' && cell >= 2) {
-    const n = 64;
+    const n = 64, late = setTimeout(ground, WARM_MS);
     readTerrainTiles(f, n, n, f.width / n, new Float32Array(n * n), null, { zoom: mapterhornZoom(f.lat, cell) }).catch(() => null)
-      .then(r => { if (warmed !== mine) return; if (r?.filled > 0) for (const h of hrefs) openCog(h).catch(() => {}); else ground(); });
+      .then(r => { clearTimeout(late); if (r?.filled > 0) groundStop.abort(); else ground(); });
   } else ground();
   if (surface && small) mine.surface = surfaceWindows({ frame: f, tiles: hrefs }, surfCell, undefined, stop.signal).catch(() => []);
 }
@@ -627,7 +630,7 @@ const sampleInto = (out, xy, samplers, onlyNaN = false) => {
 // for cells of 2 m and up, Mapterhorn first (about 10× smaller download, same HRDEM lidar, RMS 0.10 m against
 // the COGs at Cheecham); NRCan's files start too if Mapterhorn has not finished within HEDGE_MS, and the first
 // complete answer wins. Cells under 2 m always read NRCan's files.
-const HEDGE_MS = 1500, GAP_WAIT_MS = 10000;
+const HEDGE_MS = 500, GAP_WAIT_MS = 10000;
 // Quick regional mosaic. No catalogue queries, point clouds or full-resolution city tiles.
 export async function overviewGrid(f,{maxCells=1024,preview=false,onStep=()=>{}}={}) {
   const start=performance.now(), {nx,ny,cell,zoom}=regionPlan(f,maxCells,preview);
@@ -692,6 +695,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   step('find', 'done', coverage?.level === 'sat' ? 'Satellite surface (2 m)' : tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
+  const groundWarm = !!warmed?.ground && warmed.key === warmKey(f, tiles.map(t => t.href), warmed.cell);
   onLayout?.({nx,ny,cell,zone:f.zone,x0:f.xmin,y0:f.ymax,frame:f,tiles:tiles.map(t=>t.href)});
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
@@ -712,7 +716,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const nrGo = new Promise(r => startNr = r);
     const mtP = readTerrainTiles(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
       .then(r => { if (r.filled > nx * ny * 0.9) return { z: zm, filled: r.filled, via: `Mapterhorn z${r.zoom}` }; startNr(); throw new Error('Mapterhorn incomplete'); });
-    const timer = setTimeout(startNr, HEDGE_MS);
+    const timer = setTimeout(startNr, groundWarm ? 0 : HEDGE_MS);     // already on its way: use it
     nrP = nrGo.then(async () => {
       const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, { ...prog, signal: nrStop.signal })))).filter(Boolean);
       return { z: zn, filled: sampleInto(zn, xy, lidar), via: 'NRCan COG' };
@@ -720,7 +724,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const win = await Promise.any([mtP, nrP]).catch(() => null);
     clearTimeout(timer);
     if (win) { z.set(win.z); lidarCells = win.filled; via = win.via; }
-    if (win?.z === zm) nrStop.abort();                               // leave the line to the surface model
+    if (win?.z === zm) { nrStop.abort(); warmed?.groundStop?.abort(); }   // leave the line to the surface model
     // In BC, NRCan can win with gaps that LidarBC would fill: one small file at a time through the proxy, which took over
     // three minutes at Kelowna. Mapterhorn is already on its way and usually whole, so give it a moment to fill them first.
     if (win?.z === zn && bcTiles.length && z.some(v => v !== v)) {
@@ -832,7 +836,7 @@ export function prefetchSurface(layout, cell, onStep = () => {}) {
   {
     const read = () => surfaceWindows(layout, cell, onStep).catch(() => []);
     const ready = warmed?.key === warmKey(layout.frame, layout.tiles, cell) ? warmed.surface : null;
-    if (ready) warmed = null;                                        // handed over: no longer stopped by the next frame
+    if (ready) warmed = { key: '', stop: warmed.groundStop, groundStop: warmed.groundStop };   // handed over: the next frame no longer stops it
     return { kind: 'windows', p: ready ? ready.then(w => w.length ? w : read()) : read() };
   }
   if (!dsmCandidates(layout.frame).length) return null;
