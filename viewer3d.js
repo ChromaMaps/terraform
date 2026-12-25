@@ -196,6 +196,7 @@ export function createViewer() {
     return gr;
   }
 
+  const sunAt = new THREE.Vector3();
   let mapLight = null;                                               // while the contour sheets are apart: where their steady light starts from
   // Where the light comes from. Hillshade has its own, northwest and 45 degrees up as on printed maps. The other looks
   // share the sun; until the person moves it, Model keeps the map's northwest light and Realistic a late afternoon.
@@ -255,7 +256,7 @@ export function createViewer() {
     facadeMat.userData.sunDir.value.copy(dir);
     surface.sunDir.value.copy(dir);
     landmarkUniforms.sunDir.value.copy(dir);
-    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
+    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5)); sunAt.copy(sun.position);
     mapLight = sheets ? { az, alt, far: S * 1.5 } : null;
     const c = sun.shadow.camera, half = S * (stackCam ? 1 : 0.72); c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();   // room for raised sheets
     if (stackCam) {                                                    // look or light changed while the model is apart
@@ -1597,7 +1598,7 @@ export function createViewer() {
     const corner = groundAt(-M.m.width / 2 + g.cell, M.m.depth / 2 - g.cell);
     sheets.forEach(([label, mat], k) => {
       const sheet = new THREE.Group(); sheet.userData.k = k;
-      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; mat.transparent = false;
+      const mesh = new THREE.Mesh(geo, mat); mat.transparent = false;
       const d = document.createElement('div'); d.className = 'lbl cmp'; d.textContent = label;
       const tag = new CSS2DObject(d); g.frame.shape === 'circle' ? tag.position.set(-M.m.width / 2, 0, 0) : tag.position.set(-M.m.width / 2, Number.isFinite(corner) ? corner : 0, M.m.depth / 2);
       sheet.add(mesh, tag); stack.add(sheet);
@@ -1686,7 +1687,11 @@ export function createViewer() {
       const turn = 4.05 - mapLight.az, az = mapLight.az + Math.atan2(Math.sin(turn), Math.cos(turn)) * open, alt = mapLight.alt + (0.85 - mapLight.alt) * open;
       sun.position.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(mapLight.far);
     }
-    if (whole || M.stack?.whole || layered) forceShadow = true;
+    if (whole || M.stack?.whole) forceShadow = true;
+    if (layered) {                                                   // the sun rises with the model, so its shadows stay as drawn and cost nothing
+      const up = things.position.y; sun.position.copy(sunAt).y += up; sun.target.position.y = up;
+      sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);
+    }
     if (M.stack) M.stack.whole = whole;
     backdrop.style.opacity = open;
     $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
@@ -2079,7 +2084,7 @@ export function createViewer() {
     };
     ctl.enabled = false;
     if (v === 'persp') {
-      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, wheel?.key==='eye'?-77:wheel?-52:-28, wheel?24:34, S * 2.4 * Math.max(1, 1.25 / aspect()));
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, wheel?.key==='eye'?-77:wheel?-52:-28, wheel?24:34, S * 2.3 * Math.max(1, 1.3 / aspect()));
       ctlP.enableRotate = true;
     } else {
       cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.66 : 0.88) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
@@ -2145,6 +2150,7 @@ export function createViewer() {
     if (M) updateDetail();
     cameraDirty = false;
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
+    lineUniforms.uPx.value=ratio;
     landmarkUniforms.pixelScale.value=ratio/pixels.still;
     // Preserve scene invalidations during drags. Orbit alone doesn't change sunlight.
     shadowPending ||= dirty;
@@ -2181,7 +2187,6 @@ export function createViewer() {
     }
     labelR.render(scene,cam);
     section.track(); handles.follow(); snap(moving);
-    lineUniforms.uPx.value = renderer.getPixelRatio();
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;
     dirty = false;
