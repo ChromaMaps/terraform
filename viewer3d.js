@@ -19,7 +19,7 @@ import { projectRoutes } from './rides.js?v=5.15.0';
 import {makeBridges} from './bridge-mesh.js?v=5.15.0';
 import {collectTrees} from './tree-placement.js?v=5.15.0';
 import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.15.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.15.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.15.0';
 import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.15.0';
 import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.15.0';
 import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.15.0';
@@ -214,10 +214,13 @@ export function createViewer() {
     sun.shadow.radius=real ? 2.2 : 1;
     facadeMat.userData.reflectSky.value=$('reflections').checked;
     surface.reflectSky.value=$('reflections').checked;
+    landmarkUniforms.reflectSky.value=$('reflections').checked;
     facadeMat.userData.horizon.value.setHex(light.haze ?? 0xffffff);
     facadeMat.userData.sunColor.value.setHex(light.sun);
     surface.horizon.value.setHex(light.haze ?? 0xffffff);
     surface.sunColor.value.setHex(light.sun);
+    landmarkUniforms.horizon.value.setHex(light.haze ?? 0xffffff);
+    landmarkUniforms.sunColor.value.setHex(light.sun);
     if (sun.shadow.mapSize.x !== resolution) {
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       sun.shadow.mapSize.set(resolution,resolution);
@@ -229,6 +232,7 @@ export function createViewer() {
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
     facadeMat.userData.sunDir.value.copy(dir);
     surface.sunDir.value.copy(dir);
+    landmarkUniforms.sunDir.value.copy(dir);
     sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
     mapLight = useLight ? null : { az, alt, far: S * 1.5 };
     const c = sun.shadow.camera, half = S * (stackCam ? 1 : 0.72); c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();   // room for raised sheets
@@ -2090,6 +2094,7 @@ export function createViewer() {
     if (M) updateDetail();
     cameraDirty = false;
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
+    landmarkUniforms.pixelScale.value=ratio/pixels.still;
     // Preserve scene invalidations during drags. Orbit alone doesn't change sunlight.
     shadowPending ||= dirty;
     renderer.shadowMap.needsUpdate = forceShadow || (!moving && !startup && shadowPending); forceShadow = false;

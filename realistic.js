@@ -104,22 +104,185 @@ export function crownGeometry(conifer) {
   return mergeGeometries(pieces);
 }
 
+// Shared lighting/sky uniforms updated from viewer3d.js so all 156+ custom landmarks reflect live sky, sun and haze.
+export const landmarkUniforms = {
+  pixelScale: { value: 1 },
+  reflectSky: { value: true },
+  horizon: { value: new THREE.Color(0xe8d9c8) },
+  sunDir: { value: new THREE.Vector3(-.6, .45, .65).normalize() },
+  sunColor: { value: new THREE.Color(0xffd29d) },
+};
+
+// Classify a landmark batch into shader material family:
+// 0 = stone/concrete/marble, 1 = glass, 2 = metal/steel/gold, 3 = copper/lead, 4 = brick/terracotta, 5 = turf/plain.
+function classifyLandmarkMat(color, matOpts) {
+  const explicit = matOpts?.kind;
+  if (explicit === 'stone') return 0;
+  if (explicit === 'glass') return 1;
+  if (explicit === 'metal') return 2;
+  if (explicit === 'copper') return 3;
+  if (explicit === 'brick') return 4;
+  if (explicit === 'turf' || explicit === 'plain') return 5;
+  const r = matOpts?.r ?? .46, m = matOpts?.m ?? 0;
+  if (r >= .90 && m < .05) return 5;
+  if (r <= .23 && m < .45) return 1;
+  if (m >= .45 || (r <= .36 && m >= .24)) return 2;
+  if (m >= .18 && r >= .36 && r <= .58) return 3;
+  if (r >= .70 && m < .10) {
+    const cr = (color >> 16) & 255, cg = (color >> 8) & 255, cb = color & 255;
+    if (cr > 130 && cr > cb * 1.45 && cr >= cg * 1.15) return 4;
+  }
+  return 0;
+}
+
+// Procedural architectural shader for custom landmarks: shares one compiled WebGL program across all batches
+// while preserving each landmark's curated palette, roughness, metalness and STL/GLB export compatibility.
+export function landmarkMaterial(color, matOpts) {
+  const r = matOpts?.r ?? .46, m = matOpts?.m ?? 0, wire = !!matOpts?.wire;
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: r, metalness: m, wireframe: wire });
+  if (wire) return mat;
+  const kind = classifyLandmarkMat(color, matOpts);
+  mat.userData.lmKind = kind;
+  mat.customProgramCacheKey = () => 'landmark-pbr-v1';
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.pixelScale = landmarkUniforms.pixelScale;
+    sh.uniforms.reflectSky = landmarkUniforms.reflectSky;
+    sh.uniforms.horizon = landmarkUniforms.horizon;
+    sh.uniforms.sunDir = landmarkUniforms.sunDir;
+    sh.uniforms.sunColor = landmarkUniforms.sunColor;
+    sh.uniforms.lmKind = { value: kind };
+    const vary = 'varying vec3 lmPos, lmNorm;\n';
+    sh.vertexShader = vary + sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      lmPos = position;
+      lmNorm = normalize(normal);`);
+    sh.fragmentShader = 'uniform float pixelScale, lmKind; uniform bool reflectSky; uniform vec3 horizon, sunDir, sunColor;\n'
+      + vary + noise + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `
+        #include <color_fragment>
+        vec3 an = abs(lmNorm);
+        float wallAmt = 1. - smoothstep(.62, .84, an.y);
+        // Seamless triplanar architectural mineral/surface grain in landmark-local metres.
+        vec3 tw = an / max(an.x + an.y + an.z, .001);
+        float gMacro = grain(lmPos.xy * .085) * tw.z + grain(lmPos.zy * .085) * tw.x + grain(lmPos.xz * .085) * tw.y;
+        float pxM = max(length(fwidth(lmPos)) * pixelScale, .001);
+        float fineMix = 1. - smoothstep(.16, 1.35, pxM);
+        float gFine = fineMix > .001
+          ? (grain(lmPos.xy * .65) * tw.z + grain(lmPos.zy * .65) * tw.x + grain(lmPos.xz * .65) * tw.y)
+          : .5;
+        vec3 lmBaseRgb = diffuseColor.rgb;
+        float lmGridMask = 0.;
+        if (lmKind < .5) {
+          // Stone / limestone / concrete / marble: subtle ashlar horizontal courses + tonal variation.
+          float cy = lmPos.y / 2.2;
+          float cyAA = clamp(fwidth(cy) * pixelScale, .012, .45);
+          float course = (1. - smoothstep(.015, .045 + cyAA, abs(fract(cy) - .5))) * (1. - smoothstep(.20, .44, cyAA));
+          float jointX = (1. - smoothstep(.012, .035 + cyAA, abs(fract((lmPos.x + lmPos.z) * .22) - .5))) * (1. - smoothstep(.18, .42, cyAA));
+          float masonry = (course * .065 + jointX * .03) * wallAmt;
+          float roofWear = (1. - wallAmt) * (gMacro - .5) * .12;
+          diffuseColor.rgb *= .92 + .15 * gMacro + .07 * (gFine - .5) * fineMix - masonry + roofWear;
+        } else if (lmKind < 1.5) {
+          // Architectural glass: derivative-filtered curtain-wall floor spandrels, slim mullions & bay variation.
+          float fy = lmPos.y / 3.8;
+          float fyAA = clamp(fwidth(fy) * pixelScale, .012, .45);
+          float spandrel = (1. - smoothstep(.03, .09 + fyAA, abs(fract(fy) - .5))) * (1. - smoothstep(.22, .45, fyAA));
+          float mx = lmPos.x / 2.8, mz = lmPos.z / 2.8;
+          float mxAA = clamp(fwidth(mx) * pixelScale, .012, .45), mzAA = clamp(fwidth(mz) * pixelScale, .012, .45);
+          float barX = (1. - smoothstep(.02, .055 + mxAA, abs(fract(mx) - .5))) * (1. - smoothstep(.20, .44, mxAA));
+          float barZ = (1. - smoothstep(.02, .055 + mzAA, abs(fract(mz) - .5))) * (1. - smoothstep(.20, .44, mzAA));
+          float mull = (barX * tw.z + barZ * tw.x) / max(tw.x + tw.z, .001);
+          lmGridMask = clamp(max(spandrel * .85, mull * .55) * wallAmt, 0., 1.);
+          float bayTone = grain(vec2((lmPos.x + lmPos.z) * .055, lmPos.y * .065));
+          float heightLift = .90 + .22 * smoothstep(0., 140., lmPos.y);
+          diffuseColor.rgb *= (.84 + .28 * bayTone) * heightLift * (1. - .34 * lmGridMask);
+        } else if (lmKind < 2.5) {
+          // Brushed steel / stainless / anodized metal / gold: subtle panel seams & brushed sheen variation.
+          float py = lmPos.y / 4.2;
+          float pyAA = clamp(fwidth(py) * pixelScale, .012, .45);
+          float seam = (1. - smoothstep(.012, .035 + pyAA, abs(fract(py) - .5))) * (1. - smoothstep(.18, .42, pyAA));
+          diffuseColor.rgb *= .94 + .12 * gMacro + .05 * (gFine - .5) * fineMix - .05 * seam * wallAmt;
+        } else if (lmKind < 3.5) {
+          // Patinated copper & lead roofs/domes: organic oxidation patches + standing-seam ribs.
+          float rx = (lmPos.x + lmPos.z) / 2.4;
+          float rxAA = clamp(fwidth(rx) * pixelScale, .012, .45);
+          float rib = (1. - smoothstep(.015, .045 + rxAA, abs(fract(rx) - .5))) * (1. - smoothstep(.18, .42, rxAA));
+          diffuseColor.rgb *= .88 + .24 * gMacro + .08 * (gFine - .5) * fineMix - .06 * rib;
+        } else if (lmKind < 4.5) {
+          // Brick & terracotta: fine horizontal courses + warm kiln shade variation.
+          float by = lmPos.y / .95;
+          float byAA = clamp(fwidth(by) * pixelScale, .012, .45);
+          float bLine = (1. - smoothstep(.02, .06 + byAA, abs(fract(by) - .5))) * (1. - smoothstep(.20, .44, byAA));
+          diffuseColor.rgb *= .89 + .22 * gMacro + .09 * (gFine - .5) * fineMix - .08 * bLine * wallAmt;
+        } else {
+          // Turf / earth / plain: soft organic variation without masonry lines.
+          diffuseColor.rgb *= .90 + .20 * gMacro + .06 * (gFine - .5) * fineMix;
+        }
+        // Universal architectural grounding: ground-contact ambient occlusion + overhang soffit darkening.
+        float contactAO = mix(.66, 1., smoothstep(-.3, 1.8, lmPos.y)) * mix(.90, 1., smoothstep(1.2, 6.5, lmPos.y));
+        float soffit = mix(1., .76, smoothstep(-.15, -.65, lmNorm.y));
+        float crownLift = 1. + .06 * smoothstep(25., 180., lmPos.y);
+        diffuseColor.rgb *= contactAO * soffit * crownLift;`)
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        if (lmKind > .5 && lmKind < 1.5) roughnessFactor = mix(roughnessFactor, .52, lmGridMask);
+        else if (lmKind > 2.5 && lmKind < 3.5) roughnessFactor = clamp(roughnessFactor + (gMacro - .5) * .16, .22, .72);`)
+      .replace('#include <opaque_fragment>', `
+        // Procedural sky/horizon/cloud IBL reflection & sun glint for glass, polished/brushed metals and patinated copper.
+        if (reflectSky && lmKind > .5 && lmKind < 3.5) {
+          vec3 eye = isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition);
+          vec3 rayDir = normalize(inverseTransformDirection(reflect(-eye, normal), viewMatrix));
+          float ndotv = clamp(abs(dot(eye, normal)), 0., 1.);
+          float fresnel = pow(1. - ndotv, 4.);
+          float elev = rayDir.y + min(.16, .0012 * max(lmPos.y, 0.));
+          vec3 zenith = mix(vec3(.07, .20, .38), horizon, .24);
+          vec3 skyBand = mix(horizon * 1.04, zenith, smoothstep(-.04, .58, elev));
+          vec3 groundCtx = mix(vec3(.055, .072, .090), horizon * .36, smoothstep(-.55, .02, elev));
+          float clouds = grain(rayDir.xz * 3.4 + vec2(lmPos.x + lmPos.z, lmPos.y) * vec2(.012, .016));
+          vec3 envRef = mix(groundCtx, skyBand * (.84 + .26 * clouds), smoothstep(-.14, .10, elev));
+          float sunAlign = max(dot(rayDir, sunDir), 0.);
+          float sunMask = smoothstep(-.05, .18, sunDir.y);
+          float baseMute = mix(.65, 1., smoothstep(0., 2.5, lmPos.y));
+          if (lmKind < 1.5) {
+            // Glass: crisp sky reflection + sharp sun glint, masked along mullions/spandrels.
+            float glint = (pow(sunAlign, 54.) * .95 + pow(sunAlign, 10.) * .18) * sunMask;
+            vec3 glassRef = envRef + sunColor * glint;
+            float amt = (.18 + .54 * fresnel) * (1. - .72 * lmGridMask) * baseMute;
+            outgoingLight = mix(outgoingLight, glassRef, clamp(amt, 0., .78));
+          } else if (lmKind < 2.5) {
+            // Metals & gold: conductor-tinted procedural IBL restores authentic metallic gleam without an envMap.
+            vec3 f0 = clamp(lmBaseRgb * 1.18, vec3(.22), vec3(1.));
+            vec3 condF = f0 + (vec3(1.) - f0) * fresnel;
+            float glint = (pow(sunAlign, 22.) * .68 + pow(sunAlign, 6.) * .18) * sunMask;
+            float gloss = 1. - clamp(roughnessFactor, .12, .75);
+            float mAmt = mix(.34, 1., smoothstep(.22, .78, metalnessFactor));
+            vec3 metalIBL = condF * (envRef * (.46 + .34 * gloss) + sunColor * glint * .65) * mAmt;
+            outgoingLight += metalIBL * baseMute * mix(.45, 1., smoothstep(-.3, 2., lmPos.y));
+          } else {
+            // Patinated copper & lead: soft directional metallic sky sheen.
+            float glint = pow(sunAlign, 14.) * .32 * sunMask;
+            vec3 sheen = mix(vec3(.08), lmBaseRgb, .55) * (envRef * .32 + sunColor * glint);
+            outgoingLight += sheen * (.35 + .65 * fresnel) * baseMute;
+          }
+        }
+        #include <opaque_fragment>`);
+  };
+  return mat;
+}
+
 // Lightweight landmark details grouped by material. Origins follow the terrain,
 // while the dimensions of the architecture remain in metres.
 export function landmarkDetail(site) {
   const group = new THREE.Group();
   const batches = new Map();
   const add = (geo, x, y, z, color, matOpts) => {
-    const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}:${matOpts.wire?1:0}` : String(color);
+    const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}:${matOpts.wire?1:0}:${matOpts.kind||''}` : String(color);
     if (!batches.has(key)) batches.set(key, { color, matOpts, geos: [] });
     batches.get(key).geos.push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
   };
   const extraSigns = [];
   if (!buildLandmark(site.key, add, extraSigns)) return null;
   for (const {color,matOpts,geos} of batches.values()) {
-    const m=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshStandardMaterial({
-      color, roughness:matOpts?.r ?? .46, metalness:matOpts?.m ?? 0, wireframe:!!matOpts?.wire
-    }));
+    const m=new THREE.Mesh(mergeGeometries(geos),landmarkMaterial(color,matOpts));
     geos.forEach(g=>g.dispose());
     m.castShadow=m.receiveShadow=true;
     group.add(m);
