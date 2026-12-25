@@ -2,7 +2,7 @@
 const LOOKS = new Set(['model', 'realistic', 'imagery', 'hillshade']);
 const VIEWS = new Set(['persp', 'axo', 'plan']);
 const DAYS = new Set(['low', 'high', 'warm']);
-const AZS = new Set(['45', '135', '225', '315']);
+const bearing = v => { const n = Number(v); return v !== '' && Number.isFinite(n) && n >= 0 && n <= 360 ? String(Math.round(n) % 360) : '225'; };
 const ROADS = new Set(['auto', 'model', 'realistic']);
 
 const r1 = v => Math.round(v * 10) / 10;
@@ -14,15 +14,17 @@ export function encodeViewState(s) {
   if (!nums.every(Number.isFinite)) return '';
   const ex = Math.min(5, Math.max(1, r2(s.ex)));
   const day = DAYS.has(s.day) ? s.day : 'warm';
-  const az = AZS.has(String(s.az)) ? String(s.az) : '225';
+  const az = bearing(s.az ?? '');
   const out = [
     s.look, s.view, ex, day, az,
     r1(s.px), r1(s.py), r1(s.pz),
     r1(s.tx), r1(s.ty), r1(s.tz),
     r2(Math.max(0.1, Math.min(50, s.zoom ?? 1))),
   ];
-  if ((s.roadStyle && s.roadStyle !== 'auto' && ROADS.has(s.roadStyle)) || s.allLookLight) {
+  const alt = s.sunMoved && Number.isFinite(s.alt) ? Math.round(s.alt) : null;
+  if ((s.roadStyle && s.roadStyle !== 'auto' && ROADS.has(s.roadStyle)) || s.allLookLight || alt !== null) {
     out.push(ROADS.has(s.roadStyle) ? s.roadStyle : 'auto', s.allLookLight ? 1 : 0);
+    if (alt !== null) out.push(alt);
   }
   return out.join(',');
 }
@@ -31,7 +33,7 @@ export function decodeViewState(raw) {
   if (!raw || typeof raw !== 'string') return null;
   const p = raw.split(',');
   if (p.length < 11) return null;
-  const [look, view, exS, day, az, pxS, pyS, pzS, txS, tyS, tzS, zoomS, roadS, allLightS] = p;
+  const [look, view, exS, day, az, pxS, pyS, pzS, txS, tyS, tzS, zoomS, roadS, allLightS, altS] = p;
   if (!LOOKS.has(look) || !VIEWS.has(view)) return null;
   const [ex, px, py, pz, tx, ty, tz] = [exS, pxS, pyS, pzS, txS, tyS, tzS].map(Number);
   const zoom = zoomS !== undefined ? Number(zoomS) : 1;
@@ -41,11 +43,12 @@ export function decodeViewState(raw) {
   const out = {
     look, view, ex,
     day: DAYS.has(day) ? day : 'warm',
-    az: AZS.has(String(az)) ? String(az) : '225',
+    az: bearing(az),
     px, py, pz, tx, ty, tz, zoom,
   };
   if (roadS !== undefined && ROADS.has(roadS)) out.roadStyle = roadS;
   if (allLightS !== undefined) out.allLookLight = allLightS === '1';
+  if (altS !== undefined && +altS >= 5 && +altS <= 85) { out.alt = +altS; out.sunMoved = true; }
   return out;
 }
 

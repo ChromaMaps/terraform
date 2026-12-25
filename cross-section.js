@@ -4,18 +4,18 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { $, fmt } from './app-shared.js?v=5.15.0';
-import { sampleSection, steepest, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.15.0';
-import { zoneLabel } from './terrain-core.js?v=5.15.0';
-import { exportFilename } from './share-view.js?v=5.15.0';
+import { $, fmt } from './app-shared.js?v=5.16.0';
+import { sampleSection, steepest, slopeBetween, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.16.0';
+import { zoneLabel } from './terrain-core.js?v=5.16.0';
+import { exportFilename } from './share-view.js?v=5.16.0';
 
 export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy }) {
   const box = $('secPnl'), svg = $('secSvg'), btn = $('secBtn'), note = $('secNote');
-  const over = new LineMaterial({ color: 0xc2257f, linewidth: 4, fog: false, toneMapped: false }), ghost = new LineMaterial({ color: 0xc2257f, linewidth: 4, transparent: true, opacity: .4, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+  const over = new LineMaterial({ color: 0xe07b00, linewidth: 4, fog: false, toneMapped: false }), ghost = new LineMaterial({ color: 0xe07b00, linewidth: 4, transparent: true, opacity: .4, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   const geo = [new LineSegmentsGeometry(), null], root = new THREE.Group(), lines = [new LineSegments2(geo[0], ghost), new LineSegments2(geo[0], over)]; lines.forEach((o, i) => { o.renderOrder = 6 + i; o.frustumCulled = false; root.add(o); }); root.visible = false; scene.add(root);
   const dot = document.createElement('i'); dot.className = 'secDot'; dot.hidden = true; el.append(dot);
   const ends = ['A', 'A′'].map((name, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secEnd'; b.textContent = name; b.hidden = true; b.setAttribute('aria-label', `End ${k ? 'A prime' : 'A'} of the section. Drag it, or use the arrow keys.`); el.append(b); return b; });
-  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0;
+  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0, span = null;
   const v = new THREE.Vector3(), ray = new THREE.Raycaster(), ok = p => { const h = groundAt(...p); return h === h; };
   const utm = (g, x, z) => [g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z];
 
@@ -37,19 +37,23 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     const c = compared(M), zmin = M.g.zmin, len = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
     s = sampleSection(...P, [(x, y) => groundAt(x, y) + zmin, ...c ? [c] : []], Math.max(M.g.cell, len / 1500)); names = ['This model', ...c ? [M.cmpLabel] : []];
     if (c && !s.rows[1].some(q => q === q)) { s.rows.pop(); names.pop(); }
-    k = drawSection(svg, s); hover = -1; dot.hidden = true;
+    k = drawSection(svg, s); hover = -1; span = null; $('secClear').hidden = true; dot.hidden = true;
     $('secKey').innerHTML = names.map((n, i) => `<span><i class="k${i}"></i></span>`).join(''); [...$('secKey').children].forEach((o, i) => o.append(names[i]));
     kept = P.map(p => utm(M.g, ...p)); kept.zone = M.g.zone; say(); place();
   }
   const soon = () => { queued ||= requestAnimationFrame(measure); };
   function say() {
     const { M } = state(), far = v => v >= 2000 ? `${fmt(v / 1000, 2)} km` : `${fmt(v)} m`;
+    const m = span && slopeBetween(s, ...span);
+    if (m) {
+      note.innerHTML = s.rows.map((_, i) => slopeBetween(s, ...span, i)).map((q, i) => q && `${i ? 'Dashed line' : 'Slope'} <b>${q.deg.toFixed(1)} degrees</b>, ${Math.abs(q.pct).toFixed(0)}%${q.hv < 50 ? `, ${q.hv.toFixed(1)}H:1V` : ''}${i ? '' : `. Run <b>${q.run.toFixed(1)} m</b>, ${q.rise < 0 ? 'drop' : 'rise'} <b>${Math.abs(q.rise).toFixed(1)} m</b>`}`).filter(Boolean).join('. '); return;
+    }
     if (hover >= 0) {
       const [a, b] = s.rows.map(r => r[hover]), at = `At ${far(hover * s.step)}: ${a === a ? `<b>${a.toFixed(1)} m</b>` : 'no data'}`;
       note.innerHTML = b === b && b !== undefined ? `${at}, dashed line <b>${b.toFixed(1)} m</b>${a === a ? `, difference <b>${a - b >= 0 ? '+' : '−'}${Math.abs(a - b).toFixed(1)} m</b>` : ''}` : at; return;
     }
     const q = relief(s.rows[0]), w = Math.max(20, Math.round(M.g.cell * 3)), deg = s.rows.map(r => steepest(r, s.step, w));
-    note.innerHTML = `Length <b>${far(s.len)}</b>, relief <b>${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m</b>, steepest ${w} m <b>${deg[0] === deg[0] ? Math.round(deg[0]) + '°' : 'no data'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (dashed line ${Math.round(deg[1])}°)` : ''}${k ? `. Heights drawn ${k.times < 10 ? k.times.toFixed(1) : Math.round(k.times)}×` : ''}`;
+    note.innerHTML = `Length <b>${far(s.len)}</b>, relief <b>${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m</b>, steepest ${w} m <b>${deg[0] === deg[0] ? Math.round(deg[0]) + ' degrees' : 'no data'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (dashed line ${Math.round(deg[1])} degrees)` : ''}${k ? `. Heights drawn ${k.times < 10 ? k.times.toFixed(1) : Math.round(k.times)}×` : ''}${innerWidth > 760 ? '. Drag along the ground to measure its slope' : ''}`;
   }
   // The line on the model, lying on the ground at the current vertical scale.
   function place() {
@@ -79,11 +83,20 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { id = null; });
     b.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = Math.max(state().M.g.cell, state().M.m.width / 200); move(i, [P[i][0] + d[0] * n, P[i][1] + d[1] * n]); });
   });
-  svg.addEventListener('pointermove', e => { if (!k) return; hover = readSection(svg, s, k, e.clientX - svg.getBoundingClientRect().left); say(); redraw(); });
-  for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { if (!k) return; hover = readSection(svg, s, k, null); say(); redraw(); });
+  let held = null, first = 0;
+  const at = e => Math.round(Math.min(1, Math.max(0, (e.clientX - svg.getBoundingClientRect().left - k.l) / (k.r - k.l))) * s.n);
+  svg.addEventListener('pointerdown', e => { if (!k || e.button) return; held = e.pointerId; first = at(e); span = null; $('secClear').hidden = true; svg.setPointerCapture(held); });
+  svg.addEventListener('pointermove', e => {
+    if (!k) return;
+    if (held === e.pointerId) { const i = at(e); if (span || Math.abs(i - first) * (k.r - k.l) / s.n > 4) { span = [first, i]; $('secClear').hidden = false; } }
+    hover = readSection(svg, s, k, e.clientX - svg.getBoundingClientRect().left, span); say(); redraw();
+  });
+  svg.addEventListener('pointerup', () => { held = null; });
+  $('secClear').onclick = () => { span = null; $('secClear').hidden = true; hover = readSection(svg, s, k, null); say(); redraw(); };
+  for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, s, k, null, span); say(); redraw(); });
   $('secFlip').onclick = () => { P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
-    const { M } = state(), { triggerDownload } = await import('./export-model.js?v=5.15.0');
+    const { M } = state(), { triggerDownload } = await import('./export-model.js?v=5.16.0');
     triggerDownload(new Blob(['\ufeff' + sectionCsv(s, names, (x, z) => utm(M.g, x, z))], { type: 'text/csv' }), exportFilename(M.g.frame, 'csv').replace('terraform-', 'terraform-section-')); status(`Coordinates: ${M.g.zone > 0 && M.g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(M.g.zone)}`, 3500);
   };
   function open(yes) {
@@ -95,7 +108,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     if (on) { P ||= firstLine(); measure(); } else { hover = -1; redraw(); track(); }
   }
   btn.onclick = () => open(!on); $('secClose').onclick = () => { open(false); btn.focus(); };
-  new ResizeObserver(() => { if (on && s) { k = drawSection(svg, s); hover = -1; say(); } }).observe(svg);
+  new ResizeObserver(() => { if (on && s) { k = drawSection(svg, s); hover = readSection(svg, s, k, null, span); say(); } }).observe(svg);
   // The 3D view gives up the space the panel takes, so the model stays in sight.
   new ResizeObserver(() => { document.body.style.setProperty('--secH', box.offsetHeight + 'px'); }).observe(box);
   return {

@@ -12,6 +12,12 @@ export function steepest(row, step, over = 20) {
   for (let i = k; i < row.length; i++) { const s = Math.abs(row[i] - row[i - k]) / (k * step); if (s === s && !(s <= m)) m = s; }
   return Math.atan(m) * 180 / Math.PI;
 }
+// Slope of the straight line between two samples of a row: degrees, percent (minus is down) and H:V. Null without ground.
+export function slopeBetween(s, i, j, row = 0) {
+  if (i > j) [i, j] = [j, i];
+  const r = s.rows[row], run = (j - i) * s.step, rise = r ? r[j] - r[i] : NaN; if (!(run > 0) || rise !== rise) return null;
+  return { run, rise, deg: Math.atan(Math.abs(rise) / run) * 180 / Math.PI, pct: rise / run * 100, hv: Math.abs(rise) > 1e-6 ? run / Math.abs(rise) : Infinity };
+}
 // Where the first two rows are furthest apart.
 export function widestGap(s) {
   let gap = 0, i = -1; if (s.rows[1]) for (let k = 0; k <= s.n; k++) { const d = Math.abs(s.rows[0][k] - s.rows[1][k]); if (d > gap) { gap = d; i = k; } }
@@ -58,10 +64,13 @@ export function drawSection(svg, s, { ends = ['A', 'A′'], gapLabel = true } = 
   return { X, Y, l, r, t, m, times: ((m - t) / (hi - lo)) / ((r - l) / s.len) };
 }
 // Reading line at a screen x inside the svg. Returns the sample's index, or -1 when it is cleared.
-export function readSection(svg, s, k, x) {
-  const g = svg.querySelector('.sec-read'); if (!g || !k) return -1; if (x === null) { g.innerHTML = ''; return -1; }
+// `span` is a stretch [i, j] being measured: it is drawn as a straight line between the two points.
+export function readSection(svg, s, k, x, span = null) {
+  const g = svg.querySelector('.sec-read'); if (!g || !k) return -1;
+  const [p, q] = span || [], y = i => s.rows[0][i], hold = span && y(p) === y(p) && y(q) === y(q) ? `<path class="sec-span" d="M${k.X(p).toFixed(1)} ${k.Y(y(p)).toFixed(1)}L${k.X(q).toFixed(1)} ${k.Y(y(q)).toFixed(1)}"/>${[p, q].map(i => `<circle class="sec-dot0" cx="${k.X(i).toFixed(1)}" cy="${k.Y(y(i)).toFixed(1)}" r="5"/>`).join('')}` : '';
+  if (x === null) { g.innerHTML = hold; return -1; }
   const i = Math.round(Math.min(1, Math.max(0, (x - k.l) / (k.r - k.l))) * s.n), px = k.X(i).toFixed(1);
-  g.innerHTML = `<path class="sec-mark" d="M${px} ${k.t - 6}V${k.m}"/>` + s.rows.map((row, n) => row[i] === row[i] ? `<circle class="sec-dot${n}" cx="${px}" cy="${k.Y(row[i]).toFixed(1)}" r="4.5"/>` : '').reverse().join('');
+  g.innerHTML = hold + `<path class="sec-mark" d="M${px} ${k.t - 6}V${k.m}"/>` + s.rows.map((row, n) => row[i] === row[i] ? `<circle class="sec-dot${n}" cx="${px}" cy="${k.Y(row[i]).toFixed(1)}" r="4.5"/>` : '').reverse().join('');
   return i;
 }
 export function sectionCsv(s, names, place) {

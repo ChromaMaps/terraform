@@ -1,22 +1,15 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.15.0';
-import { fromUTM } from './terrain-core.js?v=5.15.0';
-import { groundFeature } from './map-tools.js?v=5.15.0';
-import { trackTap } from './pointer-tap.js?v=5.15.0';
+import { $, fmt } from './app-shared.js?v=5.16.0';
+import { fromUTM } from './terrain-core.js?v=5.16.0';
+import { groundFeature } from './map-tools.js?v=5.16.0';
+import { trackTap } from './pointer-tap.js?v=5.16.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
 export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel}) {
   const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
-  const card=$('featureCard'), identify=$('identifyBtn');
+  const card=$('featureCard');
   $('closeFeature').onclick=()=>card.hidden=true;
-  identify.onclick=()=>{
-    const on=identify.classList.toggle('on');
-    identify.setAttribute('aria-pressed',String(on));
-    canvas.style.cursor=on?'crosshair':'';
-    card.hidden=true;
-    if(on) status('Tap a building, road, railway or watercourse',3000);
-  };
   function describe(point,title,detail) {
     const {M}=state();
     if(M.sel) disposeSel();
@@ -50,12 +43,12 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
   canvas.addEventListener('pointerup', e => {
     if (!tap.end(e)) return;
     const current=state(), {M,cam,compareOn,planeL,xray}=current;
-    if (!M?.ctx) return;
+    if (!M?.ctx || current.sheets) return;                             // the contour sheets have their own label
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
     ray.camera=cam;
     card.hidden=true;
-    if(identify.classList.contains('on') && M.power?.marks?.visible) {
+    if(M.power?.marks?.visible) {
       const mark=ray.intersectObject(M.power.marks)[0];
       if(mark) {
         const c=M.power.cross[mark.instanceId];
@@ -85,7 +78,6 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     const pipe=M.pipes?.line.visible && ray.intersectObject(M.pipes.line)[0];
     if(pipe && pipe.faceIndex!=null) return selectPipe(M.pipes.segKey[pipe.faceIndex]);
     if(M.sel) disposeSel();
-    if(!identify.classList.contains('on')) return;
     const hit=ray.intersectObjects(M.patchMesh?[M.patchMesh,M.mesh]:[M.mesh])[0];
     if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
     const {x,z}=hit.point;

@@ -61,6 +61,10 @@ test('share-view preserves optional roadStyle and allLookLight while keeping leg
   assert.equal(custom.roadStyle, 'realistic');
   assert.equal(custom.allLookLight, true);
   assert.equal(!!decodeViewState('model,persp,1.5,low,135,100,80,120,0,0,0,1.2').allLookLight, false);
+  const sun = decodeViewState(encodeViewState({ ...base, az: 287, alt: 33, sunMoved: true }));   // a light the person moved
+  assert.deepEqual([sun.az, sun.alt, sun.sunMoved], ['287', 33, true]);
+  assert.equal(decodeViewState(encodeViewState({ ...base, alt: 33, sunMoved: false })).alt, undefined);
+  assert.equal(decodeViewState('imagery,persp,1.5,low,135,100,80,120,0,0,0,1.2').look, 'imagery');   // old links still open; the viewer shows Realistic
 });
 
 test('external CDN imports stay pinned to valid upstream versions', () => {

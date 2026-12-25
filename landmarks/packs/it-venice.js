@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { veniceReliefMesh } from '../helpers.js?v=5.15.0';
+import { veniceReliefMesh } from '../helpers.js?v=5.16.0';
 
 const BRICK = { r: .76, m: .02 }, STONE = { r: .58, m: .04 }, LEAD = { r: .50, m: .24 }, METAL = { r: .24, m: .76 };
 
