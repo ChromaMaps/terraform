@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .62, m: .03 }, GLASS = { r: .16, m: .28 }, METAL = { r: .24, m: .72 }, COPPER = { r: .42, m: .34 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'us_bank_tower') {
     const gran = 0xd6cfc2, glass = 0x2e4554, crown = 0xe8edf0;
     // Iconic stepped cylindrical & notched-square granite/glass tower rising to 310.3 m crown ring.
@@ -12,6 +13,21 @@ export function build(key, add) {
     }
     // Signature glowing glass crown parapet ring (304..310.3 m).
     add(new THREE.CylinderGeometry(14.8, 14.8, 6.3, 24), 0, 307.15, 0, crown, GLASS);
+    // Iconic curved flush "us bank" channel-letter crown logo fitting cleanly between the notched glass corners (y = 296.5 m).
+    if (extraSigns) {
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2;
+        const ub = signMesh('us bank', 12.2, 3.2, {
+          color: '#0c2340', emblem: 'usbank',
+          font: '800 96px "Inter Tight","Segoe UI",sans-serif',
+          curveRadius: 14.72, lit: 0.30,
+        });
+        if (!ub) continue;
+        ub.position.set(Math.sin(a) * 14.72, 296.5, Math.cos(a) * 14.72);
+        ub.rotation.y = a;
+        extraSigns.push(ub);
+      }
+    }
     return true;
   }
 
