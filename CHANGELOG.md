@@ -6,7 +6,7 @@
 - Lidar, buildings and pipelines come from very large files, read in small pieces. The browser was fetching those pieces one after another. They now arrive side by side.
 - While you frame a site, only the data Build will use is loaded ahead, and moving the frame stops the old download.
 - Outside Canada, the search for lidar needs two waits instead of up to six.
-- The Rights-of-way layer switch has its icon back. Unused code is gone.
+- The "Right of way" layer switch has its icon back. Unused code is gone.
 
 ## v5.14.0 — Faster builds
 
