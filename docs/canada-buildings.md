@@ -30,4 +30,4 @@ That server answers byte ranges and web pages (CORS). `ftp.maps.canada.ca`, whic
 
 ## When NRCan publishes a new edition
 
-Every block moves. The tool compares the file size with the index and leaves the outlines out when they differ. Run `node tools/nrcan-buildings-index.mjs` from a machine that can reach the server, then raise the version.
+Every block moves. The tool asks for the file size once a visit, compares it with the index and leaves the outlines out when they differ. Run `node tools/nrcan-buildings-index.mjs` from a machine that can reach the server, then raise the version.

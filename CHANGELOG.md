@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.15.0 — Faster first visits
+
+- A place you have not opened before is ready in about 2.4 seconds instead of 6.4 (typical of the Canadian sites tested). Terrain shows in about 0.7 seconds instead of 1.7.
+- Lidar, buildings and pipelines come from very large files, read in small pieces. The browser was fetching those pieces one after another. They now arrive side by side.
+- While you frame a site, only the data Build will use is loaded ahead, and moving the frame stops the old download.
+- Outside Canada, the search for lidar needs two waits instead of up to six.
+- In the United States, a USGS catalogue that does not answer holds a build for 3 seconds at most, not 15, where Mapterhorn has the lidar.
+- Fixed a drawing error logged for the Lighting switch. Unused code is gone.
+
 ## v5.14.0 — Faster builds
 
 - Large sites finish sooner: Kelowna at 4 km went from about 12.4 to 8.5 seconds in side-by-side tests. The map projection was being set up again for every corner of every building.

@@ -1,9 +1,9 @@
-import {regional,regionPlan} from './regional.js?v=5.14.0';
-import * as TC from './terrain-core.js?v=5.14.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.14.0';
-import { offerPipes } from './map-tools.js?v=5.14.0';
-import { createViewer } from './viewer3d.js?v=5.14.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.14.0';
+import {regional,regionPlan} from './regional.js?v=5.15.0';
+import * as TC from './terrain-core.js?v=5.15.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.15.0';
+import { offerPipes } from './map-tools.js?v=5.15.0';
+import { createViewer } from './viewer3d.js?v=5.15.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.15.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -126,7 +126,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.14.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.15.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -226,7 +226,7 @@ function scheduleCoverage(delay = 700) {
 async function runCoverage() {
   const token = ++covToken, f = frame;
   try {
-    const c = await work('coverage', f, { maxCells: maxCellsFor() });
+    const c = await work('coverage', f, { maxCells: maxCellsFor(), surface: V.requestedSurface(), source: $('fastSrc').checked ? 'fast' : 'nrcan' });
     if (token !== covToken || f!==frame || !c) return;
     lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
@@ -653,7 +653,8 @@ const paths = {
   visible:'M2 6h9a5 5 0 0 1 5 5v7M2 10h9a1 1 0 0 1 1 1v7M5 4v8m5 3h8'
 };
 for (const input of document.querySelectorAll('.lrow input')) {
-  input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+paths[input.dataset.layer || input.name]+'"/></svg>');
+  const d = paths[input.dataset.layer || input.name];                // Lighting brings its own icon
+  if (d) input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+d+'"/></svg>');
 }
 // ---------- Map / 3D switch ----------
 function setMode(m) {

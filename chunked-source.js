@@ -1,4 +1,4 @@
-import {readRange} from './read-range.js?v=5.14.0';
+import {readRange,NO_STORE} from './read-range.js?v=5.15.0';
 // Terraform chunked source — a PMTiles archive split into parts (GitHub Pages allows files up to 100 MB),
 // read as one file. A manifest lists the parts in order: { total, parts: [{ url, size }] } (see data/pipelines.json).
 // Each byte range is read from the part or parts it falls in, with HTTP range requests.
@@ -21,10 +21,21 @@ export class ChunkedSource {
     const end = Math.min(offset + length, this.total), out = new Uint8Array(Math.max(0, end - offset));
     await Promise.all(this.parts.filter(p => p.end > offset && p.start < end).map(async p => {
       const a = Math.max(offset, p.start) - p.start, b = Math.min(end, p.end) - p.start;   // [a, b) within the part
-      const r = await fetch(p.url, { headers: { Range: `bytes=${a}-${b - 1}` }, signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) });
+      const r = await fetch(p.url, { ...NO_STORE, headers: { Range: `bytes=${a}-${b - 1}` }, signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) });
       const buf=await readRange(r,a,b-a);
       out.set(new Uint8Array(buf),p.start+a-offset);
     }));
     return { data: out.buffer };
+  }
+}
+
+// One file on a server that answers byte ranges, for PMTiles: pieces arrive side by side (see read-range.js).
+export class RangeSource {
+  constructor(url) { this.url = url; }
+  getKey() { return this.url; }
+  async getBytes(offset, length, signal) {
+    const limit = AbortSignal.timeout(20000);
+    const r = await fetch(this.url, { ...NO_STORE, headers: { Range: `bytes=${offset}-${offset + length - 1}` }, signal: signal ? AbortSignal.any([signal, limit]) : limit });
+    return { data: await readRange(r, offset, length, { allowEOF: true }) };
   }
 }

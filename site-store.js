@@ -58,9 +58,6 @@ export function patch(key, fields, meta = {}) {
 export async function touch(key) {
   try { await tx(['meta'], 'readwrite', async m => { const r = await req(m.get(key)); if (r) { r.usedAt = Date.now(); m.put(r); } }); } catch {}
 }
-export async function pin(key, name, on = true) {
-  await tx(['meta'], 'readwrite', async m => { const r = await req(m.get(key)); if (r) { r.pinned = on; if (name) r.name = name; m.put(r); } });
-}
 export async function remove(key) { await tx(['data', 'meta'], 'readwrite', (d, m) => { d.delete(key); m.delete(key); }); }
 
 // Bound both the number and estimated binary size of unpinned models.

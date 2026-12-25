@@ -2,6 +2,8 @@
 // Extracted Buildings", Open Government Licence - Canada). The file is one 2.5 GB GeoParquet, but the server answers byte
 // ranges and web pages (CORS), so only the blocks that touch the framed ground are read. data/nrcan-buildings-index.json
 // says where each block is, which saves reading the file's own 4 MB table of contents. Details: docs/canada-buildings.md.
+import { NO_STORE } from './read-range.js?v=5.15.0';
+import { cachedRange } from './cog-lite.js?v=5.15.0';
 export const FILE = 'https://download-telecharger.services.geo.ca/pub/nrcan_rncan/extraction/auto_building/auto_building_opti_2/auto_building_opti_2.parquet';
 const READER = 'https://cdn.jsdelivr.net/npm/hyparquet@1.35.3/+esm';
 export const SOURCE = 'NRCan lidar buildings';
@@ -63,14 +65,17 @@ const keep = (key, make) => {
 const loadIndex = () => indexP ??= fetch(new URL('./data/nrcan-buildings-index.json', import.meta.url)).then(r => { if (!r.ok) throw Error('index'); return r.json(); }).then(unpackIndex)
   .catch(e => { indexP = null; throw e; });
 
+// A new edition moves every block: better no outlines than wrong ones. Asked once a visit, beside the first pieces.
+let editionP = null;
+const edition = bytes => editionP ??= fetch(FILE, { method: 'HEAD', ...NO_STORE, signal: AbortSignal.timeout(20000) })
+  .then(r => { if (!r.ok || Number(r.headers.get('content-length')) !== bytes) throw Error('NRCan building file changed'); })
+  .catch(e => { editionP = null; throw e; });
+
+const reader = () => readerP ??= import(READER).catch(e => { readerP = null; throw e; });
 async function readBlock(g, bytes, columns) {
-  const { parquetReadObjects } = await (readerP ??= import(READER).catch(e => { readerP = null; throw e; }));
+  const { parquetReadObjects } = await reader();
   const file = { byteLength: bytes, slice: async (a, b = bytes) => {
-    const r = await fetch(FILE, { headers: { Range: `bytes=${a}-${b - 1}` }, signal: AbortSignal.timeout(20000) });
-    // A new edition moves every block: better no outlines than wrong ones.
-    const total = Number(r.headers.get('content-range')?.split('/')[1]);
-    if (r.status !== 206 || (total && total !== bytes)) { r.body?.cancel(); throw Error('NRCan building file changed'); }
-    return r.arrayBuffer();
+    return (await Promise.all([cachedRange(FILE, a, b - a, 'low'), edition(bytes)]))[0];
   } };
   return parquetReadObjects({ file, metadata: blockMetadata(g), columns });
 }
@@ -80,6 +85,7 @@ export async function canadaBuildings(box, { deadline = DEADLINE, read = readBlo
   const out = []; if (!meets(BOUNDS, box)) return out;
   let done = false;
   const work = (async () => {
+    if (read === readBlock) reader().catch(() => {});                // beside the index, not after it
     const idx = index || await loadIndex(), near = [box[0] - PAD, box[1] - PAD, box[2], box[3]];
     const hits = (await Promise.all(candidates(idx, box).map(async g => {
       const rows = await keep(`${g.xmin[0]}/box`, () => read(g, idx.bytes, ['geometry_bbox']));
