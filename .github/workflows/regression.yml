@@ -5,13 +5,18 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Check syntax and run offline regression tests
-        run: |
-          for file in *.js landmarks/*.js landmarks/packs/*.js; do node --check "$file"; done
-          npm i --no-save three@0.170.0 >/dev/null
-          node --test tests/*.mjs
+          package-manager-cache: false
+      - name: Check syntax
+        run: for file in *.js landing/*.js landmarks/*.js landmarks/packs/*.js; do node --check "$file"; done
+      - name: Get the test libraries
+        run: npm i --no-save --no-audit --no-fund three@0.170.0 proj4@2.12.1 maplibre-gl@4.7.1 playwright-core@1.56.1
+      - name: Run offline regression tests
+        run: node --test tests/*.mjs
+      - name: Open the landing page and the 3D tool in Chrome
+        run: node tests/browser/start.mjs

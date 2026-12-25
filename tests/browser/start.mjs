@@ -1,0 +1,66 @@
+// Opens the landing page and the 3D tool in a real browser and fails on any script error or missing piece. No internet:
+// libraries come from npm, everything else is refused, and tests/browser/worker.js builds a small made-up site.
+//   npm i --no-save three@0.170.0 proj4@2.12.1 maplibre-gl@4.7.1 playwright-core@1.56.1 && node tests/browser/start.mjs
+// Uses the installed Chrome, or the browser named in CHROME.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = fileURLToPath(new URL('../../', import.meta.url)), npm = join(root, 'node_modules');
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const server = createServer(async (q, a) => {
+  try { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)), body = await readFile(join(root, p === '/build-worker.js' ? 'tests/browser/worker.js' : p === '/' ? 'index.html' : p)); a.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream' }); a.end(body); }
+  catch { a.writeHead(404); a.end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`, js = body => ({ contentType: 'text/javascript', body });
+const proj4 = `const module={exports:{}},exports=module.exports;${await readFile(join(npm, 'proj4/dist/proj4-src.js'), 'utf8')}\nexport default module.exports;`;
+async function library(route) {
+  const u = route.request().url(); let m;
+  if (u.startsWith(base) || /^(data|blob):/.test(u)) return route.continue();
+  if (m = u.match(/npm\/three@[\d.]+\/([^?]+)/)) return route.fulfill(js(await readFile(join(npm, 'three', m[1]), 'utf8')));
+  if (m = u.match(/maplibre-gl@[\d.]+\/([^?]+)/)) return route.fulfill({ contentType: TYPE[extname(m[1])], body: await readFile(join(npm, 'maplibre-gl', m[1]), 'utf8') });
+  if (/npm\/proj4@/.test(u)) return route.fulfill(js(proj4));
+  if (/npm\/.*\+esm/.test(u)) return route.fulfill(js('export class PMTiles{} export class FileSource{} export class VectorTile{} export default class{}'));
+  return route.abort();
+}
+
+const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = 0;
+async function check(name, path, steps) {
+  const t = Date.now(), errors = [], context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  await context.route('**/*', library);
+  const page = await context.newPage(); page.setDefaultTimeout(60000);
+  page.on('pageerror', e => errors.push(e.message));
+  // Shader mistakes and errors the app catches only reach the console. Refused downloads are expected here.
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to fetch|AJAXError|NetworkError/.test(m.text()) && /THREE|[Ss]hader|TypeError|ReferenceError|RangeError|is not (a function|defined)/.test(m.text())) errors.push(m.text().slice(0, 400)); });
+  let step = 'opening the page';
+  try { await page.goto(base + path); await steps(page, s => { step = s; }); await page.waitForTimeout(1000); }
+  catch (e) { errors.push(`Stopped at: ${step}. ${e.message.split('\n')[0]}`); }
+  await context.close(); if (errors.length) failed++;
+  console.log(`${errors.length ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${[...new Set(errors)].slice(0, 6).map(e => `\n     ${e}`).join('')}`);
+}
+const expect = (ok, text) => { if (!ok) throw Error(text); };
+
+await check('landing page', 'index.html', async (page, at) => {
+  at('drawing the 3D model'); await page.waitForSelector('canvas');
+  await page.waitForFunction(() => { const c = document.querySelector('canvas'); return c.width > 100 && c.height > 100; });
+  at('scrolling to the end'); await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+});
+await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {
+  at('pressing Build model'); await page.click('#buildBtn');
+  at('building the terrain'); await page.waitForFunction(() => window.terraform?.viewer.model?.mesh);
+  at('adding buildings, roads and pipelines'); await page.waitForFunction(() => window.terraform.viewer.model.ctxDone && window.terraform.viewer.model.pipes);
+  const m = await page.evaluate(() => { const v = window.terraform.viewer.model; return { buildings: v.ctx.buildings.base.length, drawn: !!v.bld, pipes: v.pipes.groups.size, crossings: v.pipes.cross.map(c => c.kind).sort().join() }; });
+  expect(m.buildings === 6 && m.drawn, `expected 6 drawn buildings, got ${JSON.stringify(m)}`);
+  expect(m.pipes === 1 && m.crossings === 'road,stream', `expected 1 pipeline with a road and a stream crossing, got ${JSON.stringify(m)}`);
+  at('selecting the pipeline'); await page.click('[data-view=plan]'); await page.waitForTimeout(1500);
+  const c = await page.locator('canvas:visible').last().boundingBox(); await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+  await page.waitForFunction(() => /12345/.test(document.querySelector('#pipeInfo:not(.hidden)')?.textContent || ''), null, { timeout: 10000 });
+  for (const look of ['realistic', 'hillshade', 'model']) { at(`switching to the ${look} look`); await page.click(`[data-look=${look}]`); await page.waitForTimeout(1500); }
+  at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500);
+});
+await browser.close(); server.close();
+process.exit(failed ? 1 : 0);
