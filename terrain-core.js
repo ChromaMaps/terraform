@@ -338,9 +338,9 @@ export async function findUS(ll) {
 }
 // The USGS catalogue sometimes hangs. Where Mapterhorn has lidar for the place, do not wait for it longer than this.
 const US_WAIT = 3000;
-async function usTilesSoon(f, ll) {
+async function usTilesSoon(f, ll, wait = US_WAIT) {
   const list = findUS(ll).catch(() => []); let timer;
-  const soon = await Promise.race([list, new Promise(r => { timer = setTimeout(r, US_WAIT, null); })]); clearTimeout(timer);
+  const soon = await Promise.race([list, new Promise(r => { timer = setTimeout(r, wait, null); })]); clearTimeout(timer);
   return soon ?? (await mapterhornMaxZoom(f.lon, f.lat).catch(() => 0) >= 13 ? [] : list);
 }
 // proj4 definition for the EPSG codes USGS and others use.
@@ -687,7 +687,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let tiles = !ca || ['30m', 'mt', 'sat'].includes(coverage?.level) ? [] : await findTiles(collection, ll);
   if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
   // United States: USGS 3DEP 1 m lidar.
-  const usTiles = !tiles.length && inUS(f) && !['30m', 'mt'].includes(coverage?.level) ? await usTilesSoon(f, ll) : [];
+  const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await usTilesSoon(f, ll, coverage?.level === 'mt' ? 0 : US_WAIT) : [];   // 'mt': the check already waited
   // British Columbia: LidarBC fills what HRDEM does not (all of the frame where HRDEM has nothing).
   const bcTiles = inBC(f) && BC_PROXY && coverage?.level !== '30m' && coverage?.level !== 'sat' && (!tiles.length || coverage?.level === 'bc' || !(coverage?.lidarShare >= 0.95))
     ? await findBcLidarTiles(ll).catch(() => []) : [];
