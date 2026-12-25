@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {noise} from './surface-noise.js?v=5.20.0';
+import {noise} from './surface-noise.js?v=5.21.0';
 
-import { buildLandmark } from './landmarks/index.js?v=5.20.0';
-import { signMesh } from './landmarks/helpers.js?v=5.20.0';
-import { terrainOcclusion } from './terrain-mesh.js?v=5.20.0';
+import { buildLandmark } from './landmarks/index.js?v=5.21.0';
+import { signMesh } from './landmarks/helpers.js?v=5.21.0';
+import { terrainOcclusion } from './terrain-mesh.js?v=5.21.0';
 // Local horizon occlusion from opposite samples. Ignore missing cells and edges.
 export function terrainShade(g) {
   return new THREE.BufferAttribute(terrainOcclusion(g), 1, true);
@@ -30,7 +30,7 @@ export function groundMaterial() {
     sh.fragmentShader = vary + 'uniform sampler2D aerial,cover; uniform bool usePhoto, reflectSky; uniform vec3 horizon, sunDir, sunColor;\n' + noise + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
-        vec4 layer=texture2D(cover,groundUV);
+        vec4 layer=sRGBTransferEOTF(texture2D(cover,groundUV));
         vec4 orthoPhoto=texture2D(aerial,photoUV);
         vec2 p=site.xz;
         float patches=grain(p*.095);
@@ -82,7 +82,7 @@ export function groundMaterial() {
 
 // Façade coordinates follow each wall in metres. Use derivatives to fade
 // subpixel mullions and sills, preventing moiré when viewed from far away.
-export {buildingMaterial} from './facade-material.js?v=5.20.0';
+export {buildingMaterial} from './facade-material.js?v=5.21.0';
 
 // Unit crown bounds match the original instanced meshes (0..1 and 0..2).
 export function crownGeometry(conifer) {

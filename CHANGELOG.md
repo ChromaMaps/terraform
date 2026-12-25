@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.21.0 — Motion for everyone, a frame that stays straight
+
+- Buildings rising, looks dissolving and the map gliding also work where the computer asks for less motion. **Smooth motion** on the View tab turns them off.
+- A look or layer fades only once the new picture is ready, so a slow first switch no longer swallows the fade. The other looks are made ready after a build.
+- The frame on the map is drawn with the map and stands straight at every moment, also while it is dragged into another UTM zone.
+
 ## v5.20.0 — Smooth changes, steady turning
 
 - Buildings and trees rise out of the ground when they are switched on or first arrive, and sink back when they are switched off.

@@ -2,7 +2,7 @@
 // corner, the cut between two surveys, and Section on the edge nearest the viewer. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.20.0';
+import { $ } from './app-shared.js?v=5.21.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];

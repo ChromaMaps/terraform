@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.20.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.20.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.20.0';
-import {regional} from './regional.js?v=5.20.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.20.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.20.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.20.0';
-import {buildingBatches} from './building-batches.js?v=5.20.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.20.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.20.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.20.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.20.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.20.0';
-import {paintLayers} from './terrain-paint.js?v=5.20.0';
-import { coasters, removeKit } from './structures.js?v=5.20.0';
-import { profile } from './profiles.js?v=5.20.0';
-import { bindSection } from './cross-section.js?v=5.20.0';
-import { projectRoutes } from './rides.js?v=5.20.0';
-import {makeBridges} from './bridge-mesh.js?v=5.20.0';
-import {collectTrees} from './tree-placement.js?v=5.20.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.20.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.20.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.20.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.20.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.20.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.20.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.21.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.21.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.21.0';
+import {regional} from './regional.js?v=5.21.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.21.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.21.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.21.0';
+import {buildingBatches} from './building-batches.js?v=5.21.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.21.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.21.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.21.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.21.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.21.0';
+import {paintLayers} from './terrain-paint.js?v=5.21.0';
+import { coasters, removeKit } from './structures.js?v=5.21.0';
+import { profile } from './profiles.js?v=5.21.0';
+import { bindSection } from './cross-section.js?v=5.21.0';
+import { projectRoutes } from './rides.js?v=5.21.0';
+import {makeBridges} from './bridge-mesh.js?v=5.21.0';
+import {collectTrees} from './tree-placement.js?v=5.21.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.21.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.21.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.21.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.21.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.21.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.21.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,13 +34,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.20.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.20.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.20.0';
-import { makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.20.0';
-import { makePins } from './pins3d.js?v=5.20.0';
-import { bindLabels } from './label-layer.js?v=5.20.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.20.0';
+import * as TC from './terrain-core.js?v=5.21.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.21.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.21.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.21.0';
+import { makePins } from './pins3d.js?v=5.21.0';
+import { bindLabels } from './label-layer.js?v=5.21.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.21.0';
 
 export function createViewer() {
   return (() => {
@@ -152,11 +152,15 @@ export function createViewer() {
   const things = new THREE.Group(); scene.add(things);              // buildings and trees: true height, placed on the exaggerated ground
   const stack = new THREE.Group(); stack.visible = false; scene.add(stack);   // exploded contour model: one sheet per band, shown in place of group and things
   const mkMats = () => ({
-    model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
+    model: painted(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 })),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
     hillshade: hillshadeMaterial(),
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
   });
+  // The painted ground is a plain texture, and its colours are converted here. A colour-corrected (sRGB) texture says the
+  // same, but some graphics drivers take five times as long to build its smaller sizes, which showed as a pause at every layer switch.
+  const paintedTex = cv => { const t = canvasTex(cv); t.colorSpace = THREE.NoColorSpace; return t; };
+  const painted = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv));\n#endif'); }; return m; };
   const mats = mkMats(), mats30 = mkMats();
   mats.realistic = groundMaterial();
   for (const set of [mats, mats30]) for (const [key, m] of Object.entries(set)) withContourLines(m, { key, strength: key === 'realistic' || key === 'imagery' ? 0.6 : 1 });
@@ -576,7 +580,7 @@ export function createViewer() {
     ensureTextures();
     queueLayers(); staleTop();
   }
-  function ensureTextures() {
+  function ensureTextures(only) {
     const { g } = M, ov = M.overlay;
     const k=Math.min(2,budget().texture/Math.max(g.nx,g.ny));
     const W=ov?.w || Math.ceil(g.nx*k), H=ov?.h || Math.ceil(g.ny*k);
@@ -588,9 +592,9 @@ export function createViewer() {
       if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#f1efe9'; c.fillRect(0, 0, W, H); }
       if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
       if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
-      const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
+      const old = into.map; into.map = paintedTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
     };
-    const key=look==='imagery' && !mats.imagery.map ? 'model' : look==='change' && !M.cmpZ ? 'hillshade' : look;
+    const key=only ? only : look==='imagery' && !mats.imagery.map ? 'model' : look==='change' && !M.cmpZ ? 'hillshade' : look;
     if(key==='realistic') paintSurface();
     if(key==='model' || (compareOn && key==='realistic')) {
       if(!mats.model.map) draw(null,mats.model);
@@ -628,7 +632,7 @@ export function createViewer() {
       c.setTransform(cv.width/M.m.width,0,0,cv.height/M.m.depth,cv.width/2,cv.height/2);
       paintInto(c,{ ...layers, natural:true });
     }
-    surface.cover.value?.dispose(); surface.cover.value=canvasTex(cv);
+    surface.cover.value?.dispose(); surface.cover.value=paintedTex(cv);
     M.coverDirty=false;
   }
   // Ponds found in the lidar, as an image the size of the grid.
@@ -1706,8 +1710,8 @@ export function createViewer() {
   // A change of mind half way turns round without a jump.
   // Explode moves even where the system asks for less motion: it is the point of the button. "Animate" under More turns it off.
   let still = false; try { still = localStorage.getItem('terraform.explodeStill') === '1'; } catch {}
-  $('explodeMove').checked = !still;
-  $('explodeMove').onchange = () => { still = !$('explodeMove').checked; try { localStorage.setItem('terraform.explodeStill', still ? '1' : '0'); } catch {} };
+  const setStill = () => { motion.still = still; document.body.classList.toggle('still', still); $('explodeMove').checked = !still; }; setStill();
+  $('explodeMove').onchange = () => { still = !$('explodeMove').checked; try { localStorage.setItem('terraform.explodeStill', still ? '1' : '0'); } catch {} setStill(); };
   const SPEED = 6.5, DAMP = 0.72;
   let home = null, opened = false, stackCam = false, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
   let animFrame = 0, lastTick = 0, tilt = null, warm = false, warmTimer = 0, stackSlow = false;
@@ -2018,8 +2022,14 @@ export function createViewer() {
   // fittings, tree crowns and shaders. One piece at a time, and never while the person is moving the view.
   function warmRealistic(model) {
     const revision = model.revision, B = model.ctx?.buildings;
+    const load = t => { if (t?.image) renderer.initTexture(t); };
     const jobs = [
+      // Pictures for the other looks go to the graphics card ahead of the first switch, one at a time.
+      () => { if (look !== 'hillshade') { ensureTextures('hillshade'); load(mats.hillshade.map); } },
+      () => { const ground = model.mesh.material; model.mesh.material = mats.hillshade; const ready = renderer.compileAsync(scene, cam); model.mesh.material = ground; return ready.catch(() => {}); },
       () => paintSurface(),
+      () => load(surface.cover.value),
+      () => load(mats.imagery.map),
       () => { if (B?.base && layers.buildings && model.fittings === undefined) { model.fittings = fittings(B, model.hideB, inside); if (model.fittings) { model.fittings.visible = false; things.add(model.fittings); } } },
       () => { for (const st of model.treeSets || []) st.rich ??= st.trunk ? branchGeometry() : crownGeometry(st.conifer); },
       ...spareSteps(model),
@@ -2200,7 +2210,7 @@ export function createViewer() {
   $('compass').onclick = () => {
     if (!M || view === 'plan') return;
     letGo(); cancelAnimationFrame(turning);
-    const c = cam, at = ctl.target, off = new THREE.Spherical().setFromVector3(c.position.clone().sub(at)), from = Math.atan2(Math.sin(off.theta), Math.cos(off.theta)), t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 250 + 350 * Math.abs(from) / Math.PI;
+    const c = cam, at = ctl.target, off = new THREE.Spherical().setFromVector3(c.position.clone().sub(at)), from = Math.atan2(Math.sin(off.theta), Math.cos(off.theta)), t0 = performance.now(), ms = still ? 1 : 250 + 350 * Math.abs(from) / Math.PI;
     const step = now => {
       if (cam !== c || interacting) return;
       const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); off.theta = from * (1 - e);
@@ -2242,7 +2252,7 @@ export function createViewer() {
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
     verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
     // Keep full sharpness while moving on devices that keep up. A run of late frames ends that for the session.
-    if(moving && inMotion && elapsed<400) { late=elapsed>24 ? late+1 : Math.max(0,late-.5); if(late>=6) { late=0; if(brisk) brisk=false; else coarse=true; } }
+    if(moving && inMotion && elapsed<400) { late=elapsed>30 ? late+1 : Math.max(0,late-.5); if(late>=10) { late=0; if(brisk) brisk=false; else coarse=true; } }
     // The sheets are light to draw: keep full sharpness while they move, unless this device proves too slow for it.
     if(cover>0 && slowFrames>=6) stackSlow=true;
     const ratio=startup?pixels.moving:(cover>0 && !stackSlow) || brisk?pixels.still:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
@@ -2699,7 +2709,7 @@ export function createViewer() {
   $('hsReset').onclick=()=>{ $('hsMany').checked=false; setLight({ az:315, alt:45 }); };
   $('roadStyle').onchange=()=>{ layers.roadStyle=$('roadStyle').value; composeTextures(); dirty=true; };
   // Controls in the card.
-  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { if (b.dataset.look !== look) dissolve(() => setLook(b.dataset.look), 520); });
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { if (b.dataset.look === look) return; document.querySelectorAll('[data-look]').forEach(o => o.classList.toggle('on', o === b)); soon(() => dissolve(() => setLook(b.dataset.look), 700)); });
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
     if (b.dataset.view === view && opened) return setStack(null, false);   // back together smoothly
     dissolve(() => setView(b.dataset.view));
@@ -2726,15 +2736,18 @@ export function createViewer() {
   $('secTog').onclick = () => $('secBtn').click();
   new MutationObserver(() => $('secTog').classList.toggle('on', document.body.classList.contains('secOpen'))).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
+  // The switch itself answers first. What it changes follows once the browser has shown that.
+  const soon = f => requestAnimationFrame(() => setTimeout(f));
   const setAllLayers = on => {
     document.querySelectorAll('#layersPnl input[data-layer], #layersPnl input[name="visible"]').forEach(cb => {
       if (cb.closest('.lg')?.hidden) return;
       if (cb.checked !== on) { cb.checked = on; cb.onchange?.(); }
     });
   };
-  $('layersAllOn').onclick = () => dissolve(() => setAllLayers(true));
-  $('layersAllOff').onclick = () => dissolve(() => setAllLayers(false));
-  document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => ['buildings', 'trees', 'labels'].includes(cb.dataset.layer) ? switched(cb) : dissolve(() => switched(cb)));
+  let together = false; const all = on => soon(() => dissolve(() => { together = true; try { setAllLayers(on); } finally { together = false; } }));
+  $('layersAllOn').onclick = () => all(true);
+  $('layersAllOff').onclick = () => all(false);
+  document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => together || ['buildings', 'trees', 'labels'].includes(cb.dataset.layer) ? switched(cb) : soon(() => dissolve(() => switched(cb))));
   function switched(cb) {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
@@ -2878,7 +2891,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.20.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.21.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2889,8 +2902,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.20.0'),
-        import('./share-view.js?v=5.20.0'),
+        import('./export-model.js?v=5.21.0'),
+        import('./share-view.js?v=5.21.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
