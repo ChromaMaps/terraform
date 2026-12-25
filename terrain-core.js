@@ -298,13 +298,19 @@ function warmUp(f, hrefs, lcc, cell, { small, surface, source }) {
   warmed?.stop.abort();
   const stop = new AbortController(), groundStop = new AbortController(), mine = warmed = { key, cell: surfCell, stop, groundStop, surface: null, ground: false };
   stop.signal.addEventListener('abort', () => groundStop.abort());
-  const ground = () => { if (mine.ground || stop.signal.aborted) return; mine.ground = true; for (const h of hrefs) (small ? readWindow(h, lcc, cell, { signal: groundStop.signal }) : openCog(h)).catch(() => {}); };
+  // The surface model waits for the ground, so the two do not share the line.
+  let groundIn; const grounded = new Promise(r => groundIn = r);
+  const ground = async () => {
+    if (mine.ground || stop.signal.aborted) return; mine.ground = true;
+    await Promise.all(hrefs.map(h => (small ? readWindow(h, lcc, cell, { signal: groundStop.signal }) : openCog(h)).catch(() => {})));
+    groundIn();
+  };
   if (source === 'fast' && cell >= 2) {
     const n = 64, late = setTimeout(ground, WARM_MS);
-    readTerrainTiles(f, n, n, f.width / n, new Float32Array(n * n), null, { zoom: mapterhornZoom(f.lat, cell) }).catch(() => null)
-      .then(r => { clearTimeout(late); if (r?.filled > 0) groundStop.abort(); else ground(); });
+    readTerrainTiles(f, n, n, f.width / n, new Float32Array(n * n), null, { zoom: mapterhornZoom(f.lat, cell), together: true }).catch(() => null)
+      .then(r => { clearTimeout(late); if (r?.filled > 0) { groundStop.abort(); groundIn(); } else ground(); });
   } else ground();
-  if (surface && small) mine.surface = surfaceWindows({ frame: f, tiles: hrefs }, surfCell, undefined, stop.signal).catch(() => []);
+  if (surface && small) mine.surface = grounded.then(() => stop.signal.aborted ? [] : surfaceWindows({ frame: f, tiles: hrefs }, surfCell, undefined, stop.signal)).catch(() => []);
 }
 
 // ---------- United States: USGS 3DEP (G2) ----------
@@ -551,7 +557,7 @@ export function mapterhornMaxZoom(lon, lat) {
 // Read Mapterhorn onto the grid cells (lon/lat per cell). Returns the number of cells filled, or -1 when the
 // lidar zoom is not available here (then the caller uses NRCan's files).
 // opts.maxZ: finest zoom to use (15 in Canada; mapterhornMaxZoom elsewhere); opts.zoom forces one (12: Copernicus 30 m).
-async function readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: forceZoom, provider='mt', allowPartial = false, onlyNaN = false } = {}) {
+async function readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: forceZoom, provider='mt', allowPartial = false, onlyNaN = false, together = false } = {}) {
   const zoom = forceZoom ?? mapterhornZoom(f.lat, cell, maxZ);
   if (zoom < 13 && forceZoom == null) return { zoom, filled: -1 };
   const size=provider==='mt'?512:256, W=2 ** zoom * size;
@@ -563,8 +569,8 @@ async function readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: for
   for (let k = 0; k < nx * ny; k++) { const px = lonlat[2 * k], py = lonlat[2 * k + 1]; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
   const tx0 = Math.floor((x0 - 1) / size), tx1 = Math.floor((x1 + 1) / size), ty0 = Math.floor((y0 - 1) / size), ty1 = Math.floor((y1 + 1) / size);
   if ((tx1-tx0+1)*(ty1-ty0+1)>64) return {zoom,filled:-1};
-  // one tile first: if this zoom has no lidar tiles here, stop before fetching the rest
-  if (!allowPartial && !(await elevationTile(zoom, Math.floor((x0 + x1) / (2*size)), Math.floor((y0 + y1) / (2*size)), prog, provider))) return { zoom, filled: -1 };
+  // one tile first: if this zoom has no lidar tiles here, stop before fetching the rest (`together`: known to have lidar)
+  if (!allowPartial && !together && !(await elevationTile(zoom, Math.floor((x0 + x1) / (2*size)), Math.floor((y0 + y1) / (2*size)), prog, provider))) return { zoom, filled: -1 };
   const tiles = new Map(), jobs = [];
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push([tx,ty]);
   await mapLimited(jobs,6,async ([tx,ty])=>tiles.set(`${tx}/${ty}`,await elevationTile(zoom,tx,ty,prog,provider)));
@@ -714,7 +720,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const zm = new Float32Array(nx * ny).fill(NaN), zn = new Float32Array(nx * ny).fill(NaN);
     let startNr, nrP = null; const nrStop = new AbortController();
     const nrGo = new Promise(r => startNr = r);
-    const mtP = readTerrainTiles(f, nx, ny, cell, zm, prog).catch(() => ({ filled: -1 }))
+    const mtP = readTerrainTiles(f, nx, ny, cell, zm, prog, { together: true }).catch(() => ({ filled: -1 }))
       .then(r => { if (r.filled > nx * ny * 0.9) return { z: zm, filled: r.filled, via: `Mapterhorn z${r.zoom}` }; startNr(); throw new Error('Mapterhorn incomplete'); });
     const timer = setTimeout(startNr, groundWarm ? 0 : HEDGE_MS);     // already on its way: use it
     nrP = nrGo.then(async () => {
