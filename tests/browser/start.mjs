@@ -59,10 +59,15 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   at('selecting the pipeline'); await page.click('[data-view=plan]'); await page.waitForTimeout(1500);
   const c = await page.locator('canvas:visible').last().boundingBox(); await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
   await page.waitForFunction(() => /12345/.test(document.querySelector('#pipeInfo:not(.hidden)')?.textContent || ''), null, { timeout: 10000 });
+  await page.click('#pipeClose');
   for (const look of ['realistic', 'hillshade', 'model']) { at(`switching to the ${look} look`); await page.click(`[data-look=${look}]`); await page.waitForTimeout(1500); }
   at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500); await page.click('#secClose');
   at('opening every tab of the card'); for (const t of ['layers', 'light', 'out', 'view']) { await page.click(`[data-tab=${t}]`); await page.waitForSelector(`[data-pane=${t}]:visible`); }
   at('comparing with 30 m'); await page.click('[data-view=persp]'); await page.click('#cmpBtn'); await page.waitForSelector('.cut:visible'); await page.click('#cmpBtn'); await page.waitForSelector('.sunpuck:visible');
+  at('dropping a file on the model');
+  await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Depth,Longitude,Site,Latitude\n12,-116.8066,BH-01,54.4012\n4,-116.70,BH-99,54.35\n') });
+  await page.waitForSelector('#panel .ownRow:has-text("1 of 2 places")'); await page.click('[data-tab=view]');
+  at('turning north'); await page.click('#compass'); await page.waitForFunction(() => /rotate\((-?0(\.0\d*)?(e-\d+)?|-?\d(\.\d+)?e-\d+)rad\)/.test(document.querySelector('#compass svg').style.transform));
   at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
   for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); await page.locator('.pull').press('ArrowUp'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
   at('putting it back together'); await page.click('.pull'); await page.waitForSelector('.sunpuck:visible');

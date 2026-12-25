@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clockDialMat } from '../helpers.js?v=5.16.0';
+import { clockDialMat } from '../helpers.js?v=5.17.0';
 
 const GLASS = { r: .14, m: .34 }, METAL = { r: .30, m: .56 }, STONE = { r: .64, m: .03 }, GOLD = { r: .24, m: .85 };
 

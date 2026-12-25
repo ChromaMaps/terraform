@@ -1,0 +1,120 @@
+// Names on the model: streets, water and places from the map, and the points of people's own files. They are drawn on
+// a flat canvas over the 3D view, so they stay sharp and cost the 3D view nothing. A street's name runs along the
+// street and shows only where it fits. Names that would touch are left out, and they come and go softly.
+import * as THREE from 'three';
+
+const FONT = { road: '500 12px Figtree, sans-serif', water: 'italic 500 13px Figtree, sans-serif', place: '600 14px Figtree, sans-serif', pin: '600 13px Figtree, sans-serif' };
+const INK = { road: '#1a1f22', water: '#1f5f7d', place: '#14484c', pin: '#1a1f22' }, MOST = 90;
+
+// Pieces of one street, joined end to end where they meet.
+export function joinNamed(list, tol = 2) {
+  const groups = new Map(), out = [];
+  for (const l of list) { const k = l.kind + '|' + l.name; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); }
+  for (const pieces of groups.values()) {
+    const left = pieces.map(p => ({ ...p, pts: [...p.pts] })), near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
+    while (left.length) {
+      const c = left.pop(); let grew = true;
+      while (grew) {
+        grew = false;
+        for (let i = 0; i < left.length; i++) {
+          const q = left[i].pts, a = c.pts[0], z = c.pts[c.pts.length - 1];
+          if (near(z, q[0])) c.pts.push(...q.slice(1)); else if (near(z, q[q.length - 1])) c.pts.push(...q.slice(0, -1).reverse());
+          else if (near(a, q[q.length - 1])) c.pts.unshift(...q.slice(0, -1)); else if (near(a, q[0])) c.pts.unshift(...q.slice(1).reverse()); else continue;
+          left.splice(i, 1); grew = true; break;
+        }
+      }
+      out.push(c);
+    }
+  }
+  return out;
+}
+// Places along a line where its name could stand: { x, z, dx, dz (direction), room (metres of fairly straight line) }
+export function anchorsOf(pts, every = 90) {
+  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = s[s.length - 1], n = Math.max(1, Math.round(L / every)), out = [];
+  const at = d => { d = Math.min(L, Math.max(0, d)); let i = 1; while (i < s.length - 1 && s[i] < d) i++; const t = (d - s[i - 1]) / (s[i] - s[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; };
+  for (let k = 0; k < n; k++) {
+    const d = L * (k + .5) / n, [x, z] = at(d); let room = 0, a, b;
+    for (const half of [20, 40, 80, 160, 320]) { const h = Math.min(half, d, L - d), p = at(d - h), q = at(d + h), chord = Math.hypot(q[0] - p[0], q[1] - p[1]); if (chord < 2 * h * .985) break; a = p; b = q; room = 2 * h; if (h < half) break; }
+    if (a && room) out.push({ x, z, dx: (b[0] - a[0]) / room, dz: (b[1] - a[1]) / room, room });
+  }
+  return out;
+}
+
+export function bindLabels(el, { state, groundAt }) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), v = new THREE.Vector3(); cv.className = 'names'; el.append(cv);
+  let names = [], pins = [], shown = new Map(), hits = [], w = 0, h = 0, last = 0, ticking = false, empty = true;
+  const widths = new Map(), wide = (t, f) => { const k = f + t; let n = widths.get(k); if (!n) { c.font = FONT[f]; widths.set(k, n = c.measureText(t).width); } return n; };
+  document.fonts?.ready.then(() => { widths.clear(); draw(); });
+
+  const RANK = { place: 0, water: 2, road: 3 };
+  function setNames(list) {
+    names = []; shown.clear();
+    const lines = joinNamed((list || []).filter(l => l.pts.length > 1)), dots = (list || []).filter(l => l.pts.length === 1);
+    for (const l of lines) for (const [i, a] of anchorsOf(l.pts).entries()) names.push({ ...a, key: `${l.kind}|${l.name}|${i}|${a.x | 0}`, name: l.name, kind: l.kind, rank: (RANK[l.kind] ?? 3) + (l.rank || 0) / 20 });
+    for (const l of dots) names.push({ x: l.pts[0][0], z: l.pts[0][1], room: 0, key: `${l.kind}|${l.name}`, name: l.name, kind: l.kind, rank: (RANK[l.kind] ?? 3) + (l.rank || 0) / 20 });
+    names = names.filter(n => { n.y = groundAt(n.x, n.z); return n.y === n.y; });
+    draw();
+  }
+  function setPins(list) { pins = list.map(p => ({ ...p, y: groundAt(p.x, p.z) })).filter(p => p.y === p.y); draw(); }
+
+  // Is there higher ground between a point and the eye?
+  function hidden(p, S, lift) {
+    const { M, cam, ex } = S, y0 = p.y * ex, top = (M.g.zmax - M.g.zmin) * ex, dir = cam.isOrthographicCamera ? cam.getWorldDirection(v).negate() : v.set(cam.position.x - p.x, cam.position.y - y0 - lift, cam.position.z - p.z).normalize();
+    if (dir.y <= .001) return false;
+    const reach = Math.min((top - y0) / dir.y, Math.max(M.m.width, M.m.depth)), dx = dir.x, dy = dir.y, dz = dir.z;
+    for (let i = 1; i <= 24; i++) { const t = reach * i / 24, g = groundAt(p.x + dx * t, p.z + dz * t); if (g === g && g * ex > y0 + dy * t + 2) return true; }
+    return false;
+  }
+
+  function draw() {
+    const S = state(), { M, cam, ex, on, off, lift = 0 } = S, now = performance.now(), dt = Math.min(100, now - last); last = now; hits = [];
+    const idle = !M || off || (!on || !names.length) && !pins.length && !shown.size;
+    if (idle) { if (!empty) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); empty = true; shown.clear(); } return; }
+    const k = Math.min(2, devicePixelRatio || 1), W = el.clientWidth, H = el.clientHeight;
+    if (W !== w || H !== h || cv.width !== Math.round(W * k)) { w = W; h = H; cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
+    c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); empty = false; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.textAlign = 'center';
+    const P = (x, y, z) => { v.set(x, y * ex + lift, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; }, boxes = [], left = S.inset || 0;
+    const free = (x, y, r, half, ux, uy) => { const n = Math.max(1, Math.ceil(half / r)), mine = []; for (let i = -n; i <= n; i++) mine.push([x + ux * half * i / n, y + uy * half * i / n, r]); for (const a of mine) for (const b of boxes) if (Math.abs(a[0] - b[0]) < a[2] + b[2] && Math.abs(a[1] - b[1]) < a[2] + b[2]) return false; boxes.push(...mine); return true; };
+
+    // People's own points come first.
+    const check = pins.length <= 600;
+    for (const p of pins) {
+      const q = P(p.x, p.y, p.z); if (q[2] > 1 || q[0] < left - 20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20 || check && hidden(p, S, lift)) continue;
+      hits.push([q[0], q[1], p]); boxes.push([q[0], q[1], 7]); c.beginPath(); c.arc(q[0], q[1], 6, 0, 7); c.fillStyle = p.color; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+    }
+    for (const [x, y, p] of hits) { if (!p.name) continue; const t = p.name.length > 40 ? p.name.slice(0, 39) + '…' : p.name, half = wide(t, 'pin') / 2; if (free(x + 17 + half, y, 8, half, 1, 0)) write(t, 'pin', x + 11 + half, y, 0, 1); }
+
+    // Names from the map: the ones on screen already are placed first, so they do not jump about.
+    const want = new Set(), said = new Map();
+    if (on) {
+      const list = [];
+      for (const n of names) {
+        const q = P(n.x, n.y, n.z); if (q[2] > 1 || q[0] < left || q[0] > w || q[1] < 0 || q[1] > h) continue;
+        let ang = 0; const tw = wide(n.name, n.kind);
+        if (n.room) { const e = P(n.x + n.dx * n.room / 2, n.y, n.z + n.dz * n.room / 2), len = 2 * Math.hypot(e[0] - q[0], e[1] - q[1]); if (e[2] > 1 || len < tw * (shown.has(n.key) ? .95 : 1.1)) continue; ang = Math.atan2(e[1] - q[1], e[0] - q[0]); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI; }
+        list.push([n, q[0], q[1], ang, tw / 2, (shown.has(n.key) ? -.5 : 0) + n.rank]);
+      }
+      list.sort((a, b) => a[5] - b[5]);
+      for (const [n, x, y, ang, half] of list) {
+        if (want.size >= MOST) break;
+        const before = said.get(n.kind + n.name) || []; if (before.some(b => Math.hypot(b[0] - x, b[1] - y) < 320)) continue;
+        if (!free(x, y, 8, half, Math.cos(ang), Math.sin(ang))) continue;
+        want.add(n.key); before.push([x, y]); said.set(n.kind + n.name, before);
+        const s = shown.get(n.key) || { a: 0 }; Object.assign(s, { n, x, y, ang }); shown.set(n.key, s);
+      }
+    }
+    let changing = false;
+    for (const [key, s] of shown) {
+      const to = want.has(key) ? 1 : 0; s.a += Math.max(-dt / 160, Math.min(dt / 220, to - s.a)); if (!to && s.a <= .01) { shown.delete(key); continue; }
+      if (Math.abs(to - s.a) > .01) changing = true;
+      if (!to) { const q = P(s.n.x, s.n.y, s.n.z); s.x = q[0]; s.y = q[1]; }
+      write(s.n.name, s.n.kind, s.x, s.y, s.ang, s.a);
+    }
+    c.globalAlpha = 1;
+    if (changing && !ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; draw(); }); }
+  }
+  function write(t, f, x, y, ang, a) { c.save(); c.globalAlpha = a; c.translate(x, y); if (ang) c.rotate(ang); c.font = FONT[f]; c.lineWidth = 3.5; c.strokeStyle = '#ffffffe6'; c.strokeText(t, 0, 0); c.fillStyle = INK[f]; c.fillText(t, 0, 0); c.restore(); }
+  const pick = (x, y) => { let best = null, d = 16; for (const [a, b, p] of hits) { const q = Math.hypot(a - x, b - y); if (q < d) { d = q; best = p; } } return best; };
+  return { setNames, setPins, draw, pick, get count() { return [...shown.values()].filter(s => s.a > .5).length; } };
+}

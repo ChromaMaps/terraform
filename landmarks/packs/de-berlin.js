@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { signMesh } from '../helpers.js?v=5.16.0';
+import { signMesh } from '../helpers.js?v=5.17.0';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .16, m: .30 }, METAL = { r: .26, m: .72 }, COPPER = { r: .42, m: .34 };
 

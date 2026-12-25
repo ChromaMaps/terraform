@@ -1,22 +1,22 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.16.0';
-import { fromUTM } from './terrain-core.js?v=5.16.0';
-import { groundFeature } from './map-tools.js?v=5.16.0';
-import { trackTap } from './pointer-tap.js?v=5.16.0';
+import { $, fmt } from './app-shared.js?v=5.17.0';
+import { fromUTM } from './terrain-core.js?v=5.17.0';
+import { groundFeature } from './map-tools.js?v=5.17.0';
+import { trackTap } from './pointer-tap.js?v=5.17.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
-export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel}) {
+export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel,pickOwn}) {
   const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
   const card=$('featureCard');
   $('closeFeature').onclick=()=>card.hidden=true;
-  function describe(point,title,detail) {
+  function describe(point,title,detail,sep=' · ') {
     const {M}=state();
     if(M.sel) disposeSel();
     const g=M.g;
     const [lon,lat]=fromUTM(g.zone,g.x0+g.nx*g.cell/2+point.x,g.y0-g.ny*g.cell/2-point.z);
     card.querySelector('strong').textContent=title;
-    card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(' · ');
+    card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(sep);
     card.hidden=false;
   }
   function pickBuilding({M,compareOn,planeL}) {
@@ -48,6 +48,8 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
     ray.camera=cam;
     card.hidden=true;
+    const own=pickOwn(e.clientX-r.left,e.clientY-r.top,ray);
+    if(own) return describe(...own,'\n');
     if(M.power?.marks?.visible) {
       const mark=ray.intersectObject(M.power.marks)[0];
       if(mark) {

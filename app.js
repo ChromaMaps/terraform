@@ -1,9 +1,10 @@
-import {regional,regionPlan} from './regional.js?v=5.16.0';
-import * as TC from './terrain-core.js?v=5.16.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.16.0';
-import { offerPipes } from './map-tools.js?v=5.16.0';
-import { createViewer } from './viewer3d.js?v=5.16.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.16.0';
+import {regional,regionPlan} from './regional.js?v=5.17.0';
+import * as TC from './terrain-core.js?v=5.17.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.17.0';
+import { offerPipes } from './map-tools.js?v=5.17.0';
+import { createViewer } from './viewer3d.js?v=5.17.0';
+import { readUserFile, placeTable, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.17.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.17.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -25,9 +26,13 @@ const style = {
   sources: {
     imagery: { ...esri('World_Imagery'), maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
     labels: { ...esri('Reference/World_Boundaries_and_Places'), maxzoom: 19 },
+    // Ground: the national lidar as map tiles, shaded on the graphics card.
+    relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },
   },
   layers: [
-    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
+    { id: 'plain', type: 'background', paint: { 'background-color': '#c3cbd0' } },
+    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, 'hillshade-shadow-color': '#2b353c', 'hillshade-highlight-color': '#fbf8ee', 'hillshade-accent-color': '#55626b' } },
+    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity-transition': { duration: 260 }, 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
@@ -55,7 +60,6 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 // Sources start folded behind the ⓘ button. MapLibre opens them until the map is first moved.
 for (const el of document.querySelectorAll('.maplibregl-ctrl-attrib')) { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 
@@ -100,7 +104,7 @@ function updatePanel() {
 }
 function setFrame(next, { quiet = false } = {}) {
   frame = TC.makeFrame({ ...frame, ...next });
-  drawFrame(); updatePanel(); writeHash(); dropGround();
+  drawFrame(); updatePanel(); writeHash();
   if (!quiet) scheduleCoverage();
 }
 
@@ -136,7 +140,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.16.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.17.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -238,7 +242,7 @@ async function runCoverage() {
   try {
     const c = await work('coverage', f, { maxCells: maxCellsFor(), surface: V.requestedSurface(), source: $('fastSrc').checked ? 'fast' : 'nrcan' });
     if (token !== covToken || f!==frame || !c) return;
-    lastCov = { key: frameKey(f), c }; gridEstimate(); showGround();
+    lastCov = { key: frameKey(f), c }; gridEstimate();
     const pct = Math.round(c.lidarShare * 100);
     const dsmTag = c.dsm ? ' · + DSM' : '';
     const dsmSub = c.dsm ? ` · Building & tree heights from ${c.dsm}` : '';
@@ -262,27 +266,98 @@ async function runCoverage() {
   }
 }
 
-// ---------- Photo or Ground: the frame's ground in shades, laid on the map ----------
-// Read only when asked for, at about 4 m, and once per frame. A moved frame goes back to the photo until it rests.
-let ground = false, groundKey = '';
-function dropGround() { if (groundKey && groundKey !== frameKey(frame)) { groundKey = ''; if (map.getLayer('ground')) map.setLayoutProperty('ground', 'visibility', 'none'); } }
-async function showGround() {
+// ---------- Photo or Ground: the shaded ground of the whole map ----------
+// The ground lies under the photo as map tiles. Once the photo has settled, the tiles for the same view and a little
+// around it are fetched as well, so the switch is only a fade and panning in Ground is as quick as in Photo.
+let ground = false;
+const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') === 'none') map.setLayoutProperty('ground', 'visibility', 'visible'); };
+if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
+const groundBusy = () => { const wait = ground && !map.isSourceLoaded('relief'); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
+for (const n of ['sourcedata', 'movestart', 'moveend', 'idle']) map.on(n, groundBusy);
+// The ring of tiles just outside the view, so a pan finds them in the browser's cache.
+const fetched = new Set();
+map.on('idle', () => {
+  if (navigator.connection?.saveData || inModel() || map.getLayoutProperty('ground', 'visibility') === 'none') return;
+  const z = Math.max(0, Math.min(15, Math.round(map.getZoom()))), n = 2 ** z, b = map.getBounds(), X = lon => (lon + 180) / 360 * n, Y = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const [x0, x1, y0, y1] = [X(b.getWest()), X(b.getEast()), Y(b.getNorth()), Y(b.getSouth())].map(Math.floor); if ((x1 - x0 + 3) * (y1 - y0 + 3) > 60) return;
+  for (let x = x0 - 1; x <= x1 + 1; x++) for (let y = y0 - 1; y <= y1 + 1; y++) {
+    if (y < 0 || y >= n || x >= x0 && x <= x1 && y >= y0 && y <= y1) continue;
+    const u = `${TC.MAPTERHORN}/${z}/${(x + n) % n}/${y}.webp`; if (fetched.has(u)) continue; fetched.add(u); fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => fetched.delete(u));
+  }
+});
+function showGround() {
+  warmGround(); map.setPaintProperty('imagery', 'raster-opacity', ground ? 0 : 1);
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-  const f = frame, key = frameKey(f), see = yes => { if (map.getLayer('ground')) map.setLayoutProperty('ground', 'visibility', yes ? 'visible' : 'none'); };
-  if (!ground) return see(false);
-  if (groundKey === key) return see(true);
-  if (lastCov?.key !== key) return;                                 // the coverage check comes first, and calls here again
-  $('peek').classList.add('busy');
-  try {
-    const { grid: g, hs } = await work('ground', f, { coverage: lastCov.c, source: $('fastSrc').checked ? 'fast' : 'nrcan' });
-    if (frameKey(frame) !== key || !ground) return;
-    const url = paintHillshade(g, hs, g.z).toDataURL(), coordinates = TC.gridCorners(g), src = map.getSource('ground');
-    if (src) src.updateImage({ url, coordinates }); else { map.addSource('ground', { type: 'image', url, coordinates }); map.addLayer({ id: 'ground', type: 'raster', source: 'ground', paint: { 'raster-fade-duration': 0 } }, 'frame-shade'); }
-    groundKey = key; see(true);
-  } catch (err) { console.warn(err); if (frameKey(frame) === key) { ground = false; toast('Could not read the ground here'); showGround(); } }
-  finally { $('peek').classList.remove('busy'); }
+  groundBusy();
 }
 for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };
+
+// ---------- people's own files ----------
+const own = []; let ownId = 0;
+const inModel = () => document.body.classList.contains('mode3d');
+const say = n => `${fmt(n)} ${n === 1 ? 'place' : 'places'}`;
+function listOwn() {
+  const inside = V.fileCounts;
+  for (const box of document.querySelectorAll('.ownFiles')) {
+    box.replaceChildren(...own.map((f, i) => {
+      const row = document.createElement('div'); row.className = 'ownRow'; row.innerHTML = '<label><input type="checkbox"><i></i><span><b></b><small></small></span></label><button type="button" class="x" aria-label="Remove file">×</button>';
+      const n = inside?.[i], box3d = !!box.closest('#panel'); row.querySelector('i').style.background = f.color; row.querySelector('b').textContent = f.name; row.querySelector('input').checked = f.on;
+      row.querySelector('small').textContent = box3d && n !== undefined && n < f.items.length ? (n ? `${fmt(n)} of ${say(f.items.length)} on this model` : 'Not on this model') : say(f.items.length);
+      row.querySelector('input').onchange = e => { f.on = e.target.checked; showOwn(); };
+      row.querySelector('.x').onclick = () => { own.splice(own.indexOf(f), 1); showOwn(); };
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'link'; go.textContent = 'Go to'; if (!box3d || !n) { row.insertBefore(go, row.lastChild); go.onclick = () => { if (inModel()) setMode('map'); frameFile(f); }; }
+      if (f.utm) { const z = document.createElement('select'); z.setAttribute('aria-label', 'UTM zone of this file'); for (let k = 7; k <= 22; k++) z.add(new Option(`Zone ${k}N`, k)); if (!(f.zone >= 7 && f.zone <= 22)) z.add(new Option(`Zone ${TC.zoneLabel(f.zone)}`, f.zone)); z.value = f.zone; z.onchange = () => { f.zone = +z.value; f.items = placeTable(f.rows, f.zone).items; showOwn(); if (!inModel()) frameFile(f); }; row.insertBefore(z, row.querySelector('.link') || row.lastChild); }
+      return row;
+    }));
+  }
+}
+addEventListener('ownplaced', listOwn);
+function showOwn() {
+  V.setFiles(own.map(({ name, color, items, on }) => ({ name, color, items, on }))); listOwn();
+  onStyle(() => {
+    const features = own.filter(f => f.on).flatMap(f => f.items.map((it, k) => ({ type: 'Feature', properties: { file: own.indexOf(f), k, color: it.color || f.color, kind: it.kind }, geometry: it.kind === 'point' ? { type: 'Point', coordinates: it.rings[0][0] } : it.kind === 'line' ? { type: 'LineString', coordinates: it.rings[0] } : { type: 'Polygon', coordinates: it.rings } }))), data = { type: 'FeatureCollection', features };
+    if (map.getSource('own')) return map.getSource('own').setData(data);
+    if (!features.length) return;
+    map.addSource('own', { type: 'geojson', data });
+    map.addLayer({ id: 'own-area', type: 'fill', source: 'own', filter: ['==', ['get', 'kind'], 'area'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': .18 } });
+    map.addLayer({ id: 'own-line', type: 'line', source: 'own', filter: ['!=', ['get', 'kind'], 'point'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3 } });
+    map.addLayer({ id: 'own-point', type: 'circle', source: 'own', filter: ['==', ['get', 'kind'], 'point'], paint: { 'circle-color': ['get', 'color'], 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+    map.on('click', e => {
+      const at = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], hit = map.queryRenderedFeatures(at, { layers: ['own-point', 'own-line', 'own-area'] })[0]; if (!hit) return;
+      const it = own[hit.properties.file]?.items[hit.properties.k]; if (!it) return;
+      const box = document.createElement('div'), b = document.createElement('b'), t = document.createElement('div'); b.textContent = it.name || own[hit.properties.file].name; t.textContent = Object.entries(it.data).slice(0, 12).map(([k, v]) => k === 'Notes' ? v.slice(0, 300) : `${k}: ${v}`).join('\n'); box.append(b, t);
+      new maplibregl.Popup({ maxWidth: '280px', className: 'ownPop' }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+    });
+  });
+}
+// The frame goes round the file where one model can hold it. Otherwise it keeps its size, where most places are, and the map shows them all.
+function frameFile(f) {
+  const [w, s, e, n] = boundsOf(f.items), lat = (s + n) / 2, lon = (w + e) / 2, wide = (e - w) * 111320 * Math.cos(lat * Math.PI / 180), high = (n - s) * 110574, size = v => Math.max(1000, Math.ceil(v * 1.25 / 50) * 50);
+  if (f.name) named = [f.name, lat, lon];
+  if (Math.max(wide, high) * 1.25 <= 5000) { const W = size(wide), H = size(high); setFrame(frame.shape === 'circle' ? { lat, lon, width: Math.min(5000, Math.max(W, H)) } : { lat, lon, width: W, height: H }); fitFrame(); return; }
+  const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
+  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14 });
+}
+async function addFiles(list) {
+  const fresh = []; let n = 0;
+  for (const file of list) {
+    try {
+      const r = await readUserFile(file, frame.zone), f = { id: ++ownId, on: true, color: COLOURS[(ownId - 1) % COLOURS.length], zone: frame.zone, ...r };
+      own.push(f); fresh.push(f); showOwn(); n = V.fileCounts?.[own.length - 1];
+    } catch (err) { console.warn(err); toast(`Could not open ${file.name}: ${err.message}`); }
+  }
+  if (!fresh.length) return;
+  const all = { name: fresh.length === 1 ? fresh[0].name : '', items: fresh.flatMap(f => f.items) }, what = fresh.length === 1 ? fresh[0].name : `${fresh.length} files`;
+  if (!inModel()) { frameFile(all); if (fresh.length === list.length) toast(`Added ${say(all.items.length)} from ${what}`); }
+  else { hooks.openTab('layers'); if (fresh.length === list.length) toast(fresh.length > 1 || n ? `Added ${what}` : `${what} is not on this model. Press Go to under Layers`); }
+}
+$('ownPick').accept = ACCEPT; $('ownPick').onchange = () => { addFiles([...$('ownPick').files]); $('ownPick').value = ''; };
+for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => $('ownPick').click();
+{
+  const files = e => [...e.dataTransfer?.types || []].includes('Files'); let off = 0;
+  addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); $('drop').hidden = false; clearTimeout(off); off = setTimeout(() => { $('drop').hidden = true; }, 250); });
+  addEventListener('drop', e => { if (!files(e)) return; e.preventDefault(); $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
+}
 
 // ---------- search: places in Canada, lat/long, UTM ----------
 function parseCoords(s) {
@@ -657,23 +732,24 @@ openTab(phone() ? '' : 'view'); placePanel();
 matchMedia('(max-width:760px)').addEventListener('change', () => { openTab(phone() ? '' : 'view'); placePanel(); });
 function closePanels() { $('featureCard').hidden = true; if (phone()) openTab(''); }
 addEventListener('keydown', e => { if (e.key==='Escape') closePanels(); });
-const paths = {                                                     // each layer's map symbol, which is also its switch
-  lines:'<path d="M3 17c8-9 14 2 20-5s10-6 18-5M3 10c7-7 13 2 19-3s11-4 19-4" stroke="#8a6a4c" stroke-width="1.8"/>',
-  buildings:'<path d="M8 21V7h12v14M20 21V11h12v10" fill="#59646c"/>',
-  trees:'<circle cx="14" cy="13" r="7" fill="#6d8f5f"/><circle cx="29" cy="15" r="5" fill="#86a578"/>',
-  roads:'<path d="M3 9h38M3 16h38" stroke="#1a1f22" stroke-width="2"/>',
-  rides:'<path d="M3 20c6 0 6-15 13-15s5 13 12 13 6-9 13-9" stroke="#e07b00" stroke-width="2.4"/>',
-  rails:'<path d="M3 12h38" stroke="#1a1f22" stroke-width="2"/><path d="M8 8v8m7-8v8m7-8v8m7-8v8m7-8v8" stroke="#1a1f22" stroke-width="1.6"/>',
-  tunnels:'<path d="M3 12h38" stroke="#1a1f22" stroke-width="2" stroke-dasharray="6 4"/>',
-  crossings:'<path d="M22 4l7 8-7 8-7-8z" stroke="#c3301c" stroke-width="2"/>',
-  power:'<path d="M3 9c12 6 26 6 38 0M22 13v8" stroke="#1a1f22" stroke-width="1.6"/>',
-  landuse:'<path d="M4 4h36v16H4z" fill="#dfe6c8" stroke="#8a9270"/>',
-  water:'<path d="M3 8c8-6 14 6 38 0v11H3z" fill="#8fc0dc"/>',
-  rows:'<path d="M3 17L41 7" stroke="#8a4f25" stroke-width="2" stroke-dasharray="4 3"/>',
-  visible:'<path d="M3 7h38" stroke="#e0b400" stroke-width="3"/><path d="M3 13h38" stroke="#5b3a29" stroke-width="3"/><path d="M3 19h38" stroke="#3a8fd6" stroke-width="3"/>'
+const paths = {                                                     // each layer's picture, which is also its switch: plain line drawings, one weight, as in SlopeWalk
+  lines:'<path d="M3 17c4-7 7-2 10-6s4-6 8-6M3 11c3-4 5-2 7-5M8 21c4-5 7-2 13-8"/>',
+  labels:'<path d="M4 6.5V4.5h16v2M12 4.5v15M9 19.5h6"/>',
+  buildings:'<path d="M4 20.5V9l7-4.5v16M11 9.5h9v11M2.5 20.5h19M14.5 13h2M14.5 16.5h2M7 12v.01M7 15.5v.01"/>',
+  trees:'<path d="M12 21v-4M12 3l5 6.5h-2.6L18.5 17h-13l4.1-7.5H7z"/>',
+  water:'<path d="M12 3.5c3.6 4.3 6 7.4 6 10.6a6 6 0 0 1-12 0c0-3.2 2.4-6.3 6-10.600z"/><path d="M9.3 14.600a2.8 2.8 0 0 0 2.7 2.7"/>',
+  roads:'<path d="M8.5 3.5 4.5 20.500M15.5 3.500l4 17M12 4.500v2.500M12 10.500v3M12 17v3"/>',
+  rails:'<path d="M8 3.500v17M16 3.500v17M5 7h14M5 12h14M5 17h14"/>',
+  tunnels:'<path d="M3.5 20V12.500a8.5 8.5 0 0 1 17 0V20M8 20v-7a4 4 0 0 1 8 0v7M2.5 20h19"/>',
+  rides:'<path d="M3 19c3.5 0 4-12 8-12s4 9 7 9 3-3 3-5M7.5 19v-5M11 19V11M15 19v-4.500M3 19.500h18"/>',
+  visible:'<path d="M3 9.500h11a4 4 0 0 1 4 4V21M3 14.500h9.500a.5.5 0 0 1 .5.5v6M6.5 7.500v9M11 21h9"/>',
+  crossings:'<circle cx="12" cy="12" r="3.2"/><path d="M4 4l5.7 5.700M20 4l-5.7 5.700M4 20l5.7-5.700M20 20l-5.7-5.7"/>',
+  power:'<path d="M12 3 7 21M12 3l5 18M9.7 12.500h4.600M8.3 17h7.400M5 8h14M5 8v2.500M19 8v2.5"/>',
+  landuse:'<path d="M3.5 6.5 9 4l6 2.500L20.5 4v13.500L15 20l-6-2.500L3.5 20zM9 4v13.500M15 6.500V20"/>',
+  rows:'<path d="M9.5 21 14 3M4 20v-3.500M4 9l2.3 7.500H1.700zM20 20v-3.500M20 9l2.3 7.500h-4.600z"/>'
 };
 for (const input of document.querySelectorAll('.lrow input')) {
-  input.insertAdjacentHTML('afterend',`<svg aria-hidden="true" viewBox="0 0 44 24" fill="none">${paths[input.dataset.layer || input.name]}</svg>`);
+  input.insertAdjacentHTML('afterend',`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[input.dataset.layer || input.name]}</svg>`);
 }
 // ---------- Map / 3D switch ----------
 function setMode(m) {
@@ -724,7 +800,7 @@ $('shareViewBtn').onclick = async () => {
     prompt('Copy 3D view link:', url);
   }
 };
-for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb']]) {
+for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb'], ['exportDxfBtn', 'dxf']]) {
   $(id).onclick = async () => {
     const btn = $(id); btn.disabled = true;
     try {
