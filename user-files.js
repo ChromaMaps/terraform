@@ -1,7 +1,7 @@
 // Files people drop on the tool: KML, KMZ, CSV, TSV and Excel. They are read here on the device and sent nowhere.
 // Result: { name, crs, utm, items: [{ name, kind: 'point' | 'line' | 'area', rings: [[[lon, lat], …]], color, data }] }
-import { readText, readDelimited, kmlDoc, detectColumns, readWorkbook, bestSheet, numOf, angleOf } from './table-reader.js?v=5.17.1';
-import { fromUTM } from './terrain-core.js?v=5.17.1';
+import { readText, readDelimited, kmlDoc, detectColumns, readWorkbook, bestSheet, numOf, angleOf } from './table-reader.js?v=5.18.0';
+import { fromUTM } from './terrain-core.js?v=5.18.0';
 
 export const ACCEPT = '.kml,.kmz,.csv,.tsv,.txt,.xlsx,.xlsm', COLOURS = ['#c2255c', '#1971c2', '#6741d9', '#2b8a3e', '#0b7285'];
 const MOST = 100 * 1048576;

@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.17.1';
-import {bridgeOffsets} from './infrastructure.js?v=5.17.1';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.17.1';
-import {regional} from './regional.js?v=5.17.1';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.17.1';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.17.1';
-import {roofColourOf,exg} from './roof-colour.js?v=5.17.1';
-import {buildingBatches} from './building-batches.js?v=5.17.1';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.17.1';
-import {renderBudget,motionScale} from './render-budget.js?v=5.17.1';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.17.1';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.17.1';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.17.1';
-import {paintLayers} from './terrain-paint.js?v=5.17.1';
-import { coasters, removeKit } from './structures.js?v=5.17.1';
-import { profile } from './profiles.js?v=5.17.1';
-import { bindSection } from './cross-section.js?v=5.17.1';
-import { projectRoutes } from './rides.js?v=5.17.1';
-import {makeBridges} from './bridge-mesh.js?v=5.17.1';
-import {collectTrees} from './tree-placement.js?v=5.17.1';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.17.1';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.17.1';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.17.1';
-import { autoInterval, contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.17.1';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.17.1';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.17.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.18.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.18.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.18.0';
+import {regional} from './regional.js?v=5.18.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.18.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.18.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.18.0';
+import {buildingBatches} from './building-batches.js?v=5.18.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.18.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.18.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.18.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.18.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.18.0';
+import {paintLayers} from './terrain-paint.js?v=5.18.0';
+import { coasters, removeKit } from './structures.js?v=5.18.0';
+import { profile } from './profiles.js?v=5.18.0';
+import { bindSection } from './cross-section.js?v=5.18.0';
+import { projectRoutes } from './rides.js?v=5.18.0';
+import {makeBridges} from './bridge-mesh.js?v=5.18.0';
+import {collectTrees} from './tree-placement.js?v=5.18.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.18.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.18.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.18.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.18.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.18.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.18.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,11 +34,12 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.17.1';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.17.1';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.17.1';
-import { bindLabels } from './label-layer.js?v=5.17.1';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.17.1';
+import * as TC from './terrain-core.js?v=5.18.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.18.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.18.0';
+import { makePins } from './pins3d.js?v=5.18.0';
+import { bindLabels } from './label-layer.js?v=5.18.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.18.0';
 
 export function createViewer() {
   return (() => {
@@ -198,7 +199,6 @@ export function createViewer() {
   }
 
   const sunAt = new THREE.Vector3();
-  let mapLight = null;                                               // while the contour sheets are apart: where their steady light starts from
   // Where the light comes from. Hillshade has its own, northwest and 45 degrees up as on printed maps. The other looks
   // share the sun; until the person moves it, Model keeps the map's northwest light and Realistic a late afternoon.
   const hsLight = { az: 315, alt: 45 }; let sunMoved = false;
@@ -219,8 +219,7 @@ export function createViewer() {
   function placeSun() {
     setShade(hsLight.az, hsLight.alt, $('hsMany').checked); sayLighting();
     if (!M) return;
-    const sheets = stackCam && M.stack?.mode === 'contours';          // the contour sheets are lit the same way in every look
-    const real = isReal() && !sheets, useLight = coloured() && !sheets, preset = $('daylight').value, quality = $('shadows').value;
+    const real = isReal(), useLight = coloured(), preset = $('daylight').value, quality = $('shadows').value;
     const S = Math.max(M.m.width, M.m.depth);
     const from = light(), az = from.az * Math.PI / 180;
     sun.castShadow = !useLight || quality !== 'off';
@@ -258,7 +257,7 @@ export function createViewer() {
     surface.sunDir.value.copy(dir);
     landmarkUniforms.sunDir.value.copy(dir);
     sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5)); sunAt.copy(sun.position);
-    mapLight = sheets ? { az, alt, far: S * 1.5 } : null;
+    staleTop();
     const c = sun.shadow.camera, half = S * (stackCam ? 1 : 0.72); c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();   // room for raised sheets
     if (stackCam) {                                                    // look or light changed while the model is apart
       restoreFog();
@@ -536,7 +535,7 @@ export function createViewer() {
     mats.model.map=mats30.model.map=mats.hillshade.map=mats30.hillshade.map=null;
     M.coverDirty=true;
     ensureTextures();
-    queueLayers(); styleContours();
+    queueLayers(); staleTop();
   }
   function ensureTextures() {
     const { g } = M, ov = M.overlay;
@@ -1528,7 +1527,7 @@ export function createViewer() {
     hovered = null; hoverTip.hidden = true;
     stack.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.ownMap) o.material.map?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     stack.clear();
-    if (M) { M.stack?.uni?.tField.value.dispose(); M.stack = null; }
+    if (M) { M.stack?.uni?.tField.value.dispose(); M.stack?.print?.dispose(); M.stack = null; }
   }
   const sheetCut = () => ({ interval: stackIv, maxCells: lightweight ? 200 : 340, maxSheets: MAX_SHEETS });
   // Cut the sheets in the worker while nothing is waiting for them, so Contours opens without a freeze.
@@ -1537,7 +1536,7 @@ export function createViewer() {
     work('contours', g.frame, { nx: g.nx, ny: g.ny, cut }).catch(() => M === model ? contourSheets(g, cut) : null).then(r => {
       if (M !== model || !r || cut.interval !== stackIv) return;
       if (!model.cutSheets) lineHeights(r.field);
-      model.cutSheets = { interval: cut.interval, r }; showLines();
+      model.cutSheets = { interval: cut.interval, r }; showLines(); if (!model.preview) readyStack(model);
     });
   }
   function buildStack() {
@@ -1546,34 +1545,65 @@ export function createViewer() {
     if (stackMode === 'layers') return buildLayers();
     const cut = sheetCut(), r = M.cutSheets?.interval === cut.interval ? M.cutSheets.r : contourSheets(M.g, cut);
     if (!r.sheets.length) return;
-    const uni = sheetUniforms(THREE, r), line = o => new THREE.LineBasicMaterial({ color: 0x5d4a38, transparent: true, opacity: o, depthWrite: false });   // faded lines must not hide the rim under them
-    const lineMats = [line(0.6), line(1)];                                // every fifth contour stronger
+    const uni = sheetUniforms(THREE, r);
     r.sheets.forEach((b, k) => {
       const sheet = new THREE.Group(); Object.assign(sheet.userData, { k, level: b.level, box: b.box });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(gridUV(b.pos, M.g), 2));
-      const mat = sheetMaterial(THREE, uni, b.index);
-      mat.userData.ramp = bandColour(k, r.sheets.length);
+      const mat = sheetMaterial(THREE, uni, b.index, { printed: true });
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
       sheet.add(mesh);
-      if (b.lines.length) {
-        const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(b.lines, 3));
-        const o = new THREE.LineSegments(lg, lineMats[Math.round(b.level / r.interval) % 5 ? 0 : 1]); o.frustumCulled = false; sheet.add(o);
-      }
       stack.add(sheet);
     });
     uni.uCount.value = r.sheets.at(-1).index + 1;
-    M.stack = { mode: 'contours', interval: r.interval, first: r.first, count: r.sheets.length, edgeShare: r.edgeShare, field: r.field, uni, lineMats };
+    M.stack = { mode: 'contours', interval: r.interval, first: r.first, count: r.sheets.length, edgeShare: r.edgeShare, field: r.field, uni, asked: stackIv, stale: true };
     warmStack();
-    styleContours();
     $('stackIvVal').textContent = `${r.interval} m`;
     placeStack();
   }
-  // Contour sheets are plain coloured card, low ground green to high ground pale, whatever the look.
-  function styleContours() {
+  // The sheets carry the ground as the present look draws it: its picture is taken from straight above, light and map
+  // layers included, without buildings or trees. It is taken again when the look, the light or a layer changes.
+  const topCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10); topCam.up.set(0, 0, -1);
+  let printTimer = 0;
+  function staleTop() {
     if (M?.stack?.mode !== 'contours') return;
-    for (const sheet of stack.children) { const m = sheetMesh(sheet)?.material; if (m) m.color.setRGB(...m.userData.ramp, THREE.SRGBColorSpace); }
-    dirty = true;
+    M.stack.stale = true; dirty = true;
+    clearTimeout(printTimer); if (!stackCam) printTimer = setTimeout(function rest() { if (inMotion || interacting) printTimer = setTimeout(rest, 400); else if (M?.stack?.stale) printTop(); }, 700);
+  }
+  function printTop() {
+    const st = M?.stack; if (st?.mode !== 'contours' || lost) return;
+    st.stale = false; clearTimeout(printTimer);
+    const { g } = M, W = (g.nx - 1) * g.cell, D = (g.ny - 1) * g.cell, most = Math.min(lightweight ? 1024 : 2048, renderer.capabilities.maxTextureSize), k = most / Math.max(W, D);
+    st.print ??= new THREE.WebGLRenderTarget(Math.max(2, Math.round(W * k)), Math.max(2, Math.round(D * k)), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+    const high = Math.max(1, M.m.relief) * ex + 100; Object.assign(topCam, { left: -W / 2, right: W / 2, top: D / 2, bottom: -D / 2, near: 1, far: high * 2 + 1000 }); topCam.position.set(0, high, 0); topCam.lookAt(0, 0, 0); topCam.updateProjectionMatrix();
+    // Only the ground is in the picture. Everything is put back as it was before the next frame.
+    const kept = [...scene.children, ...group.children].map(o => [o, o.visible]), fog = scene.fog?.density, shade = sun.shadow.intensity, planes = M.mesh.material.clippingPlanes, clear = new THREE.Color(), alpha = renderer.getClearAlpha(), px = lineUniforms.uPx.value, y = group.scale.y;
+    renderer.getClearColor(clear);
+    for (const [o] of kept) if (!o.isLight && o !== sun.target) o.visible = o === group || o === M.mesh;
+    if (scene.fog) scene.fog.density = 0; sun.shadow.intensity = 1; M.mesh.material.clippingPlanes = null; group.scale.y = ex; lineUniforms.uPx.value = 1.3;
+    renderer.shadowMap.needsUpdate = true; renderer.setClearColor(0xb9b5aa, 1);
+    renderer.setRenderTarget(st.print);
+    try { renderer.clear(); renderer.render(scene, topCam); }
+    finally {
+      renderer.setRenderTarget(null); renderer.setClearColor(clear, alpha);
+      for (const [o, v] of kept) o.visible = v;
+      if (scene.fog) scene.fog.density = fog; sun.shadow.intensity = shade; M.mesh.material.clippingPlanes = planes; group.scale.y = y; lineUniforms.uPx.value = px;
+      forceShadow = dirty = true;
+    }
+    const tone = M.mesh.material.toneMapped;
+    for (const sheet of stack.children) { const m = sheetMesh(sheet).material; if (m.map !== st.print.texture || m.toneMapped !== tone) { m.map = st.print.texture; m.toneMapped = tone; m.needsUpdate = true; } }
+    if (!stackCam) warmStack();
+  }
+  // Once the model is finished and nothing is moving, the sheets are made and drawn once out of sight, so pulling the
+  // model apart starts at once.
+  function readyStack(model) {
+    if (lightweight || regional(model.g.frame)) return;
+    const look = () => {
+      if (M !== model || M.stack) return;
+      if (!M.shotsReady || M.starting || inMotion || interacting || compareOn || stackMode) return setTimeout(look, 600);
+      buildStack(); if (M.stack) printTop();
+    };
+    setTimeout(look, 600);
   }
 
   // Raster (RGBA per grid cell, row 0 north) to a texture on the sheet's grid UVs.
@@ -1612,18 +1642,17 @@ export function createViewer() {
     placeStack();
   }
   function queueLayers() { if (stackMode !== 'layers' || !M) return; clearTimeout(stackTimer); stackTimer = setTimeout(() => { if (stackMode === 'layers' && M) buildStack(); }, 80); }
-  // Two steps. Contours draws the contour lines on the plan and gets the sheets ready out of sight; Explode then
-  // takes the model apart in one motion. State: stackMode (which sheets), opened (wanted apart or together).
-  //   lineA  contour lines on the plan, 0 to 1        cover  sheets faded in over the terrain, 0 to 1
-  //   P      progress, 0 flat plan to 1 apart         X      Explode value being drawn
+  // Pulling apart. State: stackMode (which sheets), opened (wanted apart or together).
+  //   cover  sheets faded in over the terrain, 0 to 1
+  //   P      progress, 0 together to 1 apart           X      Explode value being drawn
   // P runs on one lightly bouncing spring and everything follows from it: camera, thickness, gaps, shade, backdrop.
   // A change of mind half way turns round without a jump.
   // Explode moves even where the system asks for less motion: it is the point of the button. "Animate" under More turns it off.
   let still = false; try { still = localStorage.getItem('terraform.explodeStill') === '1'; } catch {}
   $('explodeMove').checked = !still;
   $('explodeMove').onchange = () => { still = !$('explodeMove').checked; try { localStorage.setItem('terraform.explodeStill', still ? '1' : '0'); } catch {} };
-  const SPEED = 6, DAMP = 0.6;
-  let home = null, opened = false, stackCam = false, lineA = 0, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
+  const SPEED = 6.5, DAMP = 0.72;
+  let home = null, opened = false, stackCam = false, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
   let animFrame = 0, lastTick = 0, tilt = null, warm = false, warmTimer = 0, stackSlow = false;
   const clamp01 = t => Math.max(0, Math.min(1, t)), smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
   const toward = (x, to, step) => x < to ? Math.min(to, x + step) : Math.max(to, x - step);
@@ -1634,10 +1663,9 @@ export function createViewer() {
   function tickStack(now) {
     animFrame = 0;
     const dt = Math.min(0.034, Math.max(0, now - lastTick) / 1000); lastTick = now;   // a slow frame delays the motion, never skips it
-    const want = opened ? 1 : 0, lineTo = layers.lines && M?.stack?.mode === 'contours' ? 1 : 0;
-    if (still) { lineA = lineTo; P = want; X = explode; vP = vX = 0; }
+    const want = opened ? 1 : 0;
+    if (still) { P = want; X = explode; vP = vX = 0; }
     else {
-      lineA = toward(lineA, lineTo, dt / 0.25);
       for (let n = 0; n < 4; n++) {
         if (!opened || cover >= 0.5 || M?.stack?.mode === 'layers') [P, vP] = spring(P, vP, want, opened ? SPEED : 4.6, dt / 4, opened ? DAMP : 0.9);   // the sheets cover the terrain before they stir
         [X, vX] = spring(X, vX, explode, 11, dt / 4);
@@ -1651,23 +1679,22 @@ export function createViewer() {
     cover = still ? coverTo : toward(cover, coverTo, dt / 0.12);
     placeStack(); tiltCamera();
     if (!opened && P === 0 && stackCam) toHomeCamera();
-    const settled = !moved && !gapping && cover === coverTo && lineA === lineTo;
+    const settled = !moved && !gapping && cover === coverTo;
     if (settled && !stackMode) return finishStack();
     if (!settled) animFrame = requestAnimationFrame(tickStack);
     else dirty = true;
   }
-  // Sizes at Explode value x. Contours: card thickness from the contour step, gaps to about the model's width in all at 100 %.
+  // Sizes at Explode value x. Contours: how far each sheet stands from its true height (contour-stack.js, partSheets).
   // Layers: each sheet clears the relief below it, plus up to a fifth of the model's width.
   function stackSizes(x) {
-    const S = Math.max(M.m.width, M.m.depth), n = M.stack.count, relief = (M.g.zmax - M.g.zmin) * ex;
-    return M.stack.mode === 'layers' ? { S, gap: x * (relief * 1.1 + S * 0.2), relief }
-      : contourSizes(x, S, n);
+    const S = Math.max(M.m.width, M.m.depth), relief = (M.g.zmax - M.g.zmin) * ex;
+    return { S, gap: x * (relief * 1.1 + S * 0.2), relief };
   }
-  // Card about a hundredth of the model wide. At the middle of the slider a peak stands about half as tall as it is wide;
-  // ground that mostly runs out to the edges (a plateau cut by a valley) stays lower, so it reads as land and not as shelving.
-  function contourSizes(x, S, n) {
-    const wide = smooth((M.stack.edgeShare - 0.2) / 0.35), pitch = Math.min(0.046, (0.5 - 0.08 * wide) / Math.max(1, n - 1)), thick = Math.min(0.0105, pitch * 0.28);
-    return { S, thick: S * thick, gap: 2 * x * S * (pitch - thick) };
+  // Card about a hundredth of the model wide. Ground that mostly runs out to the edges (a plateau cut by a valley) opens
+  // less, so it reads as land and not as shelving.
+  function sheetsAt(p, x) {
+    const S = Math.max(M.m.width, M.m.depth), n = M.stack.count, wide = smooth((M.stack.edgeShare - 0.2) / 0.35), pitch = Math.min(0.046, (0.5 - 0.08 * wide) / Math.max(1, n - 1)), step = M.stack.interval * ex;
+    return partSheets(stack.children.map((s, k) => k ? (s.userData.level - M.g.zmin) * ex : 0), p, x, { step, foot: Math.max(S * 2e-4, -M.m.base * ex), card: S * 0.0105, room: 1.25 * S * pitch });
   }
   const backdrop = document.createElement('div'); backdrop.className = 'backdrop'; el.prepend(backdrop);
   // A table for the lowest sheet to rest its shadow on.
@@ -1675,21 +1702,17 @@ export function createViewer() {
   function placeStack() {
     if (!M) return;
     const layered = M.stack?.mode === 'layers', n = M.stack?.count || 0, z = M.stack && stackSizes(X);
-    const c = M.stack && !layered ? smooth(cover) : 0, whole = c >= 1, lines = smooth(lineA), open = smooth(P / 0.8);
+    const c = M.stack && !layered ? smooth(cover) : 0, whole = c >= 1, open = smooth(P / 0.8);
+    if (M.stack && !layered && !stackCam && !P && !cover) return restStack();
     group.visible = !whole; things.visible = !whole && (view !== 'plan' || layered && P > 0.25);
     // Map layers: sheet k rises by its share of the gaps, which open from the top down. The model rides on top.
     const riseOf = k => k * z.gap * (smooth((P - 0.3 * (1 - k / n)) / 0.7) + Math.max(0, P - 1)), solid = !layered || P < 0.02;
     group.position.y = things.position.y = layered ? riseOf(n) : 0;
     if (M.walls.visible !== solid) { M.walls.visible = M.bottom.visible = solid; M.grid.visible = solid && $('gridBtn').classList.contains('on'); }
-    stack.visible = !!M.stack && (c > 0 || lines > 0 || warm || layered && P > 0);
+    stack.visible = !!M.stack && (c > 0 || warm || layered && P > 0);
     if (!whole) group.scale.y = ex;
     // Shadows between the sheets grow as they part, redrawn with every step; the terrain keeps its own until covered.
     sun.shadow.intensity = whole ? 0.85 * smooth(P / 0.5) : 1;
-    // As the contour sheets part, the light swings round to the front left, onto their cut edges, and stays there.
-    if (stackCam && mapLight) {
-      const turn = 4.05 - mapLight.az, az = mapLight.az + Math.atan2(Math.sin(turn), Math.cos(turn)) * open, alt = mapLight.alt + (0.85 - mapLight.alt) * open;
-      sun.position.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(mapLight.far);
-    }
     if (whole || M.stack?.whole) forceShadow = true;
     if (layered) {                                                   // the sun rises with the model, so its shadows stay as drawn and cost nothing
       const up = things.position.y; sun.position.copy(sunAt).y += up; sun.target.position.y = up;
@@ -1703,8 +1726,8 @@ export function createViewer() {
     const lift = z.S * 2e-4;
     stack.scale.y = layered ? ex : 1;
     table.visible = whole && open > 0; table.scale.setScalar(z.S * 6); table.material.opacity = 0.16 * open;
-    table.position.y = layered ? Math.min(0, M.m.base * ex) : -lift;
-    const at = layered ? null : stackHeights(n, P, z.thick, z.gap), uni = M.stack.uni;
+    const at = layered ? null : sheetsAt(P, X); table.position.y = layered ? Math.min(0, M.m.base * ex) : at.top[0] - at.th[0] - lift;
+    const uni = M.stack.uni;
     if (uni) { uni.uApart.value = open; uni.uEx.value = ex; }
     for (const sheet of stack.children) {
       const k = sheet.userData.k;
@@ -1712,9 +1735,7 @@ export function createViewer() {
         sheet.position.y = (sheet.userData.y = riseOf(k)) / ex;
         sheet.visible = riseOf(k + 1) - sheet.userData.y > z.S * 0.004;      // hidden until it is clear of the sheet above
       } else {
-        // Together, the sheets are steps at their true heights over the block; apart, an even stack of card.
-        const t = smooth(P / 0.45), up = k ? (sheet.userData.level - M.g.zmin) * ex : 0, deep = k ? M.stack.interval * ex : Math.max(lift, -M.m.base * ex);
-        const top = up + (at.top[k] + k * lift - up) * t, th = deep + (Math.max(lift * 0.5, at.th[k]) - deep) * t;
+        const top = at.top[k] + k * lift, th = at.th[k];
         sheet.scale.y = th; sheet.position.y = top - th; sheet.userData.y = uni.uTops.value[Math.min(MAX_SHEETS - 1, Math.round((sheet.userData.level - M.stack.first) / M.stack.interval))] = top;
       }
       for (const o of sheet.children) {
@@ -1723,13 +1744,14 @@ export function createViewer() {
           o.visible = c > 0 || warm; o.material.opacity = c;
           o.material.depthTest = o.material.depthWrite = whole; o.renderOrder = whole ? -1 - k : k;   // apart: top sheet first, so hidden ground is skipped, not shaded
           o.castShadow = o.receiveShadow = whole;
-        } else if (o.isLineSegments) {
-          o.visible = lines > 0; o.material.depthTest = whole && (view !== 'plan' || P > 0.12);   // nearly flat, neighbouring sheets are too close to tell apart and would blotch the lines
-           o.renderOrder = whole ? 0 : 1000; o.position.y = whole ? 0.02 : 0;
         } else if (o.isCSS2DObject) o.element.style.opacity = smooth(P * 2);
       }
     }
-    if (M.stack.lineMats) M.stack.lineMats.forEach((m, i) => { m.opacity = lines * (i ? 1 : 0.6) * (1 - open); m.visible = m.opacity > 0.003; });   // printed lines give way to the cut edges
+  }
+  // Made but not in use: out of sight, or for a moment drawn fully clear.
+  function restStack() {
+    stack.visible = warm; dirty = true;
+    for (const sheet of stack.children) { const o = sheetMesh(sheet); o.visible = warm; o.material.opacity = 0; o.material.depthTest = o.material.depthWrite = false; o.castShadow = o.receiveShadow = false; sheet.scale.y = 1; }
   }
   // Exploded views open from Plan view only. The plan's orthographic camera hands over to a perspective camera
   // straight overhead with the same framing, which then tilts down and turns a little as the sheets pull apart.
@@ -1737,7 +1759,9 @@ export function createViewer() {
   // Overhead, the perspective camera starts almost orthographic (a 2 degree lens from far away, framed like the plan),
   // so the hand-over from the plan shows no jump; the lens widens to the normal 35 degrees as it tilts down.
   // The end pose is fitted to the window, and refitted as the gap changes, until the person takes the camera by drag or zoom.
-  const OVER = 89.95 * Math.PI / 180, END_E = 34 * Math.PI / 180, END_A = 0.16, FOV0 = 2, FOV1 = 35, APART = 28;
+  const OVER = 89.95 * Math.PI / 180, FOV0 = 2, FOV1 = 35, APART = 28;
+  // Apart, the camera keeps facing the way it did and only steps back and tips to a good height.
+  let endA = 0.16, endE = 34 * Math.PI / 180;
   const halfOf = (d, fov) => d * Math.tan(fov * Math.PI / 360);
   function sphereOf(c, target) {
     const off = c.position.clone().sub(target), d = off.length();
@@ -1749,19 +1773,19 @@ export function createViewer() {
     const z = stackSizes(x), w = M.m.width / 2, d = M.m.depth / 2, pts = [], n = M.stack.count;
     const box = (x0, z0, x1, z1, y) => pts.push([x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]);
     if (M.stack.mode === 'layers') { box(-w, -d, w, d, 0); box(-w, -d, w, d, n * z.gap + z.relief); }
-    else { const { top } = stackHeights(n, 1, z.thick, z.gap); box(-w, -d, w, d, 0); for (const s of stack.children) box(...s.userData.box, top[s.userData.k]); }
+    else { const { top } = sheetsAt(1, x); box(-w, -d, w, d, 0); for (const s of stack.children) box(...s.userData.box, top[s.userData.k]); }
     const H = Math.max(1, el.clientHeight), hi = 1 - 2 * Math.min(0.2, 92 / H), lo = -1 + 2 * Math.min(0.25, 104 / H);
     const at = new THREE.Vector3(0, pts.at(-1)[1] * 0.4, 0); let half = Math.max(w, d) * 1.2;
     fitCam.fov = APART; fitCam.aspect = aspect(); fitCam.near = 1; fitCam.far = 1e7; fitCam.updateProjectionMatrix();
     for (let i = 0; i < 7; i++) {
-      standAt(fitCam, at, END_A, END_E, half / Math.tan(APART * Math.PI / 360)); fitCam.updateMatrixWorld();
+      standAt(fitCam, at, endA, endE, half / Math.tan(APART * Math.PI / 360)); fitCam.updateMatrixWorld();
       let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
       for (const p of pts) { fitV.set(...p).project(fitCam); x0 = Math.min(x0, fitV.x); x1 = Math.max(x1, fitV.x); y0 = Math.min(y0, fitV.y); y1 = Math.max(y1, fitV.y); }
       const e = fitCam.matrixWorld.elements;
       at.addScaledVector(fitV.set(e[0], e[1], e[2]), (x0 + x1) / 2 * half * fitCam.aspect).addScaledVector(fitV.set(e[4], e[5], e[6]), ((y0 + y1) - (hi + lo)) / 2 * half);
       half *= Math.max((x1 - x0) / 1.88, (y1 - y0) / (hi - lo));
     }
-    return { a: END_A, e: END_E, half, at };
+    return { a: endA, e: endE, half, at };
   }
   function standAt(c, t, a, e, d) { c.position.set(t.x + Math.sin(a) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(a) * Math.cos(e) * d); c.lookAt(t); }
   // Where the camera was before the model came apart, and where it goes back to.
@@ -1770,6 +1794,7 @@ export function createViewer() {
     const target = ctl.target.clone(), off = cam.position.clone().sub(target), d = off.length();
     const pose = { a: view === 'plan' ? 0 : Math.atan2(off.x, off.z), e: view === 'plan' ? OVER : Math.asin(Math.max(-1, Math.min(1, off.y / d))), half: cam === persp ? halfOf(d, FOV1) : halfH / ortho.zoom, at: target, fov: cam === persp ? FOV1 : FOV0 };
     home = { pose, pos: cam.position.clone(), d };
+    endA = view === 'plan' ? 0.16 : pose.a; endE = view === 'plan' ? 34 * Math.PI / 180 : Math.max(24 * Math.PI / 180, Math.min(42 * Math.PI / 180, pose.e));
     cam = persp; ctl = ctlP; ctlO.enabled = false; ctlP.enabled = false; ctlP.enableRotate = true;
     persp.up.set(0, 1, 0); ctlP.target.copy(target);
     tilt = { from: homePose(), to: fitPose(explode), auto: true, last: new THREE.Vector3() };
@@ -1888,8 +1913,8 @@ export function createViewer() {
     group.position.y = things.position.y = 0;
     if (M) { M.walls.visible = M.bottom.visible = true; M.grid.visible = $('gridBtn').classList.contains('on'); }
     cancelAnimationFrame(animFrame); animFrame = 0;
-    opened = stackSlow = false; lineA = cover = P = vP = vX = 0; X = explode; backdrop.style.opacity = 0; table.visible = false;
-    disposeStack();
+    opened = stackSlow = false; cover = P = vP = vX = 0; X = explode; backdrop.style.opacity = 0; table.visible = false;
+    if (lightweight || M?.stack?.mode !== 'contours') disposeStack(); else { setHover(null); restStack(); }   // kept for next time
     group.scale.y = ex; group.visible = true; things.visible = view !== 'plan'; stack.visible = false;
     sun.shadow.intensity = 1; forceShadow = true;                        // redraw shadows now, without the sheets
     dirty = true;
@@ -1898,15 +1923,15 @@ export function createViewer() {
   // mode: 'contours', 'layers' or null (none). open: apart or together. Works from any view.
   function setStack(mode, open) {
     if (!M || M.preview) mode = null;
-    if (mode) { pullKind = mode; if (compareOn) setCompare(false); lineA = layers.lines && mode === 'contours' ? 1 : 0; }
-    const was = stackMode;
+    if (mode) { pullKind = mode; if (compareOn) setCompare(false); }
     stackMode = mode; opened = !!mode && open;
-    if (mode && (mode !== was || !M.stack)) {
+    if (mode && (M.stack?.mode !== mode || M.stack.asked !== (mode === 'contours' ? stackIv : undefined))) {
       buildStack();
       if (stackCam && M.stack) { placeSun(); P = Math.min(P, 0.3); vP = 0; if (tilt) tilt.done = false; else tilt = { from: homePose(), to: null, auto: true, last: new THREE.Vector3() }; }   // new sheets part from together
     }
     if (mode && !M.stack) { stackMode = null; opened = false; status('This site is too flat for contours', 2600); }
     if (opened && explode < 0.02) { explode = 0.5; $('explode').value = 50; }
+    if (opened && mode === 'contours' && M.stack.stale) printTop();
     if (opened && !stackCam) { X = explode; toExplodedCamera(); }
     if (!opened && stackCam) {
       // Once the person has moved the camera, go back from where it is; otherwise the same path runs backwards.
@@ -1972,7 +1997,7 @@ export function createViewer() {
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
     if(M.patchMesh) M.patchMesh.material=M.mesh.material;
     M.mesh.castShadow = key !== 'hillshade';
-    styleContours();
+    staleTop();
     applyClipping(); dirty = true;
   }
   function setLook(l) {
@@ -2164,6 +2189,7 @@ export function createViewer() {
     const ratio=startup?pixels.moving:(cover>0 && !stackSlow) || brisk?pixels.still:motionScale(pixels,moving,slowFrames,renderer.getPixelRatio(),verySlow);
     if(renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
     inMotion=moving;
+    if (M?.stack?.stale && stackCam) printTop();
     if (M) updateDetail();
     cameraDirty = false;
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
@@ -2193,6 +2219,7 @@ export function createViewer() {
     const sleepers=moving && M.sleepers?.visible && M.metresPerPixel>.75 ? M.sleepers : null;
     const boxes=sleepers?.geometry;
     if(sleepers) sleepers.geometry=M.sleeperTop;
+    const falling = pins3d.place({ cam, ex, lift: things.position.y, height: Math.max(1, el.clientHeight), span: M ? Math.max(M.m.width, M.m.depth) : 1, on: !!M && !M.preview && !compareOn && !contoursApart() });
     const cast=sun.castShadow;
     if(startup) sun.castShadow=false;
     try { renderer.render(scene,cam); }
@@ -2203,23 +2230,12 @@ export function createViewer() {
       if(buildings) M.bld.geometry=buildings;
     }
     labelR.render(scene,cam);
-    section.track(); names.draw(); handles.follow(); snap(moving);
+    section.track(); names.draw(); handles.follow();
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;
-    dirty = false;
+    dirty = falling;
   }
   requestAnimationFrame(loop);
-
-  // The small pictures in the card: each look's own picture is taken from the screen the first time it is shown, so
-  // they cost nothing. Until then the card shows a sample.
-  function snap(moving) {
-    if (!M || moving || M.preview || !M.shotsReady || stackCam || compareOn || interacting || view !== 'persp' || (M.shots ??= {})[look] || (isReal() && !mats.imagery.map)) return;
-    M.shots[look] = true;
-    const from = renderer.domElement, k = from.width / Math.max(1, el.clientWidth), h = from.height, w = Math.min(from.width - inset * k, h * 1.45), cv = Object.assign(document.createElement('canvas'), { width: 152, height: 96 }), c = cv.getContext('2d');
-    c.fillStyle = isReal() ? '#cfdce3' : '#e6e6e2'; c.fillRect(0, 0, 152, 96);
-    const hh = w / 152 * 96; c.drawImage(from, inset * k + (from.width - inset * k - w) / 2, (h - hh) / 2, w, hh, 0, 0, 152, 96);
-    const img = document.querySelector(`[data-look="${look}"] img`); if (img) img.src = cv.toDataURL('image/webp', .8);
-  }
 
   function status(msg, ms) {
     const n = $('imgNote'); clearTimeout(status.h);
@@ -2627,13 +2643,13 @@ export function createViewer() {
   });
   let exTimer = 0;
   $('vx').oninput = () => {
-    ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; placeStack();
+    ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; placeStack(); staleTop();
     clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
   };
   $('slopeKey').innerHTML = 'Slope, degrees ' + SLOPE_CLASSES.map(([top, c], i) => `<span><i style="background:rgb(${c})"></i>${i ? SLOPE_CLASSES[i - 1][0] : 0}${top > 90 ? '+' : '–' + top}</span>`).join('')
     + '<br>Curvature <span><i style="background:rgb(40,92,168)"></i>hollow</span><span><i style="background:rgb(196,52,40)"></i>crest</span>';
   $('explode').oninput = () => { letGo(); explode = +$('explode').value / 100; animateStack(); };
-  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackMode === 'contours') buildStack(); showLines(); if (M && !M.preview) warmSheets(M); };
+  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackMode === 'contours') buildStack(); else if (M?.stack && !stackCam) disposeStack(); showLines(); if (M && !M.preview) warmSheets(M); };
   const handles = bindHandles(el, {
     state: () => ({ M, cam, ex, view, split, compareOn, inset, target: ctl.target, stacked: stackCam, kind: stackMode || pullKind, sectionOn: document.body.classList.contains('secOpen') }),
     light, setLight, pull, setKind: k => { if (stackCam && stackMode !== k) setStack(k, true); },
@@ -2721,7 +2737,8 @@ export function createViewer() {
   }
   // ---------- people's own files: points as pins with their names, lines and outlines laid on the ground ----------
   let ownFiles = [];
-  const names = bindLabels(el, { groundAt: (x, z) => M ? groundAt(x, z) : NaN, state: () => ({ M, cam, ex, on: layers.labels, off: !M || M.preview || compareOn || stackMode === 'contours' || M.stack?.mode === 'contours', lift: things.position.y, inset }) });
+  const pins3d = makePins(scene), contoursApart = () => stackCam && M.stack?.mode === 'contours';
+  const names = bindLabels(el, { groundAt: (x, z) => M ? groundAt(x, z) : NaN, state: () => ({ M, cam, ex, on: layers.labels, off: !M || M.preview || compareOn || contoursApart(), lift: things.position.y, inset }) });
   function setFiles(list) { ownFiles = list; placeFiles(); return M && !M.preview ? M.files.map(f => f.inside) : null; }
   function placeFiles() {
     if (!M) return;
@@ -2753,6 +2770,8 @@ export function createViewer() {
       const geo = new LineSegmentsGeometry().setPositions(xyz).setColors(col), mat = new LineMaterial({ vertexColors: true, linewidth: 3.5, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, toneMapped: false });
       mat.resolution.copy(pipeMat.resolution); M.ownLines = new LineSegments2(geo, mat); M.ownLines.renderOrder = 4; M.ownLines.frustumCulled = false; M.ownOwner = owner; group.add(M.ownLines);
     }
+    for (const p of pins) { p.y = groundAt(p.x, p.z); p.key = `${p.file}|${p.x.toFixed(1)}|${p.z.toFixed(1)}|${p.name}`; }
+    if (!M.preview) { if (M.pinned !== true) { pins3d.forget(); M.pinned = true; } pins3d.set(pins); }
     names.setPins(pins); dirty = true; dispatchEvent(new Event('ownplaced'));
   }
   function pickOwn(x, y, ray) {
@@ -2796,7 +2815,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.17.1'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.18.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2807,8 +2826,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.17.1'),
-        import('./share-view.js?v=5.17.1'),
+        import('./export-model.js?v=5.18.0'),
+        import('./share-view.js?v=5.18.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

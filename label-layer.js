@@ -56,7 +56,7 @@ export function bindLabels(el, { state, groundAt }) {
     names = names.filter(n => { n.y = groundAt(n.x, n.z); return n.y === n.y; });
     draw();
   }
-  function setPins(list) { pins = list.map(p => ({ ...p, y: groundAt(p.x, p.z) })).filter(p => p.y === p.y); draw(); }
+  function setPins(list) { pins = list; draw(); }
 
   // Is there higher ground between a point and the eye?
   function hidden(p, S, lift) {
@@ -80,10 +80,10 @@ export function bindLabels(el, { state, groundAt }) {
     // People's own points come first.
     const check = pins.length <= 600;
     for (const p of pins) {
-      const q = P(p.x, p.y, p.z); if (q[2] > 1 || q[0] < left - 20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20 || check && hidden(p, S, lift)) continue;
-      hits.push([q[0], q[1], p]); boxes.push([q[0], q[1], 7]); c.beginPath(); c.arc(q[0], q[1], 6, 0, 7); c.fillStyle = p.color; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+      if (!p.shown) continue; v.set(p.x, p.head, p.z).project(cam); const q = [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; if (q[2] > 1 || q[0] < left - 20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20 || check && hidden(p, S, lift)) continue;
+      hits.push([q[0], q[1], p]); boxes.push([q[0], q[1], 11], [q[0], q[1] + 16, 7]);
     }
-    for (const [x, y, p] of hits) { if (!p.name) continue; const t = p.name.length > 40 ? p.name.slice(0, 39) + '…' : p.name, half = wide(t, 'pin') / 2; if (free(x + 17 + half, y, 8, half, 1, 0)) write(t, 'pin', x + 11 + half, y, 0, 1); }
+    for (const [x, y, p] of hits) { if (!p.name) continue; const t = p.name.length > 40 ? p.name.slice(0, 39) + '…' : p.name, half = wide(t, 'pin') / 2; if (free(x + 23 + half, y, 8, half, 1, 0)) write(t, 'pin', x + 16 + half, y, 0, 1); }
 
     // Names from the map: the ones on screen already are placed first, so they do not jump about.
     const want = new Set(), said = new Map();
