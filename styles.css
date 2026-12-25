@@ -120,6 +120,7 @@ body.folded #panel > :is(.tabs, .panes, .foot) { display:none; } body.folded #pa
 /* ---------- the model and what stands on it ---------- */
 #view3d { position:fixed; inset:0; z-index:10; background:var(--bg); } #view3d::before { content:""; position:fixed; inset:0; z-index:-1; background:inherit; }   /* the sky runs on under an open section */
 #view3d canvas { position:relative; display:block; outline:none; touch-action:none; cursor:grab; } #view3d canvas:active { cursor:grabbing; }
+#view3d .veil { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #view3d .backdrop { position:absolute; inset:0; opacity:0; pointer-events:none; background:#e9e9e5; } #view3d .labels, #view3d .over { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden; } #view3d .labels { z-index:1; } #view3d .names { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; cursor:inherit; }
 #view3d .far { pointer-events:none !important; } #view3d :is(.sunpuck, .bar, .cut, .kind, .chip, .over):focus-visible { opacity:1 !important; }
 #view3d.real { background:linear-gradient(#89b2d8,#ecdcc8 68%,#d6d9d5); } #view3d.real[data-sky="low"] { background:linear-gradient(#94badc,#dce5ec 66%,#cfd8df); } #view3d.real[data-sky="high"] { background:linear-gradient(#79aedc,#cbe0f2 68%,#d7e2ea); }
