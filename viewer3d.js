@@ -21,7 +21,7 @@ import {collectTrees} from './tree-placement.js?v=5.16.0';
 import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.16.0';
 import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.16.0';
 import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.16.0';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.16.0';
+import { autoInterval, contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.16.0';
 import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.16.0';
 import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.16.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
@@ -281,7 +281,7 @@ export function createViewer() {
     const c = M?.cutSheets, on = !!c && !M.preview && layers.lines;
     lineUniforms.uLines.value = on ? 1 : 0; dirty = true;
     if (!c) return;
-    const iv = stackIv || c.r.interval || 5;
+    const iv = stackIv || autoInterval(M.g.zmax - M.g.zmin, 28);      // twice as many as there are sheets, at most
     lineUniforms.uIv.value = iv; lineUniforms.uBase.value = M.g.zmin % (iv * 5);
     $('stackIvVal').textContent = `${iv} m`;
   }
