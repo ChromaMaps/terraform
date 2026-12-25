@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contourSheets, stackHeights, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
+import {contourSheets, stackHeights, partSheets, fieldAt, dropSpecks, autoInterval, sampleStep, bandColour} from '../contour-stack.js';
 
 // A round hill on a 2 m grid, with a gap ring outside radius 70 cells.
 function hill(n = 161, gap = true) {
@@ -127,3 +127,10 @@ test('a plateau cut by a valley reaches the edges, a lone peak does not', () => 
   assert.ok(valley.edgeShare > 0.7, `valley ${valley.edgeShare}`);
   assert.ok(peak.edgeShare < 0.1, `peak ${peak.edgeShare}`);
 });
+
+// The tool's pull apart: together it is the true steps, and no sheet ever sinks or runs into the one below it.
+{
+  const up = Array.from({ length: 12 }, (_, k) => k * 8), size = { step: 8, foot: 20, card: 3, room: 30 };
+  const shut = partSheets(up, 0, 0.5, size); assert.deepEqual([...shut.top], up); assert.equal(shut.th[5], 8); assert.equal(shut.th[0], 20);
+  for (const x of [0.05, 0.3, 1]) { let before = shut; for (let p = 0; p <= 1.0001; p += 0.05) { const s = partSheets(up, p, x, size); for (let k = 1; k < 12; k++) { assert.ok(s.top[k] >= before.top[k] - 1e-3); assert.ok(s.top[k] - s.th[k] >= s.top[k - 1] - 1e-3); } before = s; } }
+}
