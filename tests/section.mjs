@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleSection, steepest, widestGap, rayToGround, sectionCsv } from '../section.js';
+import { sampleSection, steepest, slopeBetween, widestGap, rayToGround, sectionCsv } from '../section.js';
 
 test('a section samples both ends and every surface', () => {
   const s = sampleSection([0, 0], [30, 40], [x => x, () => 5], 2);
@@ -24,4 +24,10 @@ test('a ray stops at the first ground it meets, and misses when there is none', 
 test('CSV carries coordinates, leaves gaps empty and quotes names', () => {
   const s = sampleSection([0, 0], [4, 0], [x => x < 3 ? 1.234 : NaN], 2), rows = sectionCsv(s, ['Lidar, "new"'], (x, z) => [1000 + x, 2000 - z]).trim().split('\r\n');
   assert.equal(rows[0], 'distance_m,easting_m,northing_m,"Lidar, ""new"" elevation_m"'); assert.equal(rows[1], '0.00,1000.00,2000.00,1.23'); assert.equal(rows[3], '4.00,1004.00,2000.00,');
+});
+test('slope between two points of a section: degrees, percent and H:V, either way round', () => {
+  const s = sampleSection([0, 0], [100, 0], [x => 50 - x / 2], 1), a = slopeBetween(s, 20, 60), b = slopeBetween(s, 60, 20);
+  assert.ok(Math.abs(a.run - 40) < 1e-9 && Math.abs(a.rise + 20) < 1e-9 && Math.abs(a.pct + 50) < 1e-9 && Math.abs(a.hv - 2) < 1e-9 && Math.abs(a.deg - 26.565) < .001);
+  assert.deepEqual(a, b); assert.equal(slopeBetween(s, 5, 5), null);
+  assert.equal(slopeBetween({ ...s, rows: [s.rows[0].map(() => NaN)] }, 5, 9), null);
 });

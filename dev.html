@@ -6,7 +6,7 @@
 <title>Terraform · ChromaMaps</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -20,119 +20,107 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineMaterial.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/renderers/CSS2DRenderer.js">
-<link rel="modulepreload" href="./app.js?v=5.15.0">
-<link rel="modulepreload" href="./regional.js?v=5.15.0">
-<link rel="modulepreload" href="./terrain-core.js?v=5.15.0">
-<link rel="modulepreload" href="./request-cache.js?v=5.15.0">
-<link rel="modulepreload" href="./cog-lite.js?v=5.15.0">
-<link rel="modulepreload" href="./read-range.js?v=5.15.0">
-<link rel="modulepreload" href="./terrain-mesh.js?v=5.15.0">
-<link rel="modulepreload" href="./app-shared.js?v=5.15.0">
-<link rel="modulepreload" href="./map-tools.js?v=5.15.0">
-<link rel="modulepreload" href="./viewer3d.js?v=5.15.0">
-<link rel="modulepreload" href="./detail-terrain.js?v=5.15.0">
-<link rel="modulepreload" href="./infrastructure.js?v=5.15.0">
-<link rel="modulepreload" href="./city-stream.js?v=5.15.0">
-<link rel="modulepreload" href="./lighting.js?v=5.15.0">
-<link rel="modulepreload" href="./viewer-identify.js?v=5.15.0">
-<link rel="modulepreload" href="./pointer-tap.js?v=5.15.0">
-<link rel="modulepreload" href="./roof-colour.js?v=5.15.0">
-<link rel="modulepreload" href="./building-batches.js?v=5.15.0">
-<link rel="modulepreload" href="./diagnostics.js?v=5.15.0">
-<link rel="modulepreload" href="./render-budget.js?v=5.15.0">
-<link rel="modulepreload" href="./landmark-packs.js?v=5.15.0">
-<link rel="modulepreload" href="./building-data.js?v=5.15.0">
-<link rel="modulepreload" href="./building-mesh.js?v=5.15.0">
-<link rel="modulepreload" href="./landmark-mesh.js?v=5.15.0">
-<link rel="modulepreload" href="./terrain-paint.js?v=5.15.0">
-<link rel="modulepreload" href="./structures.js?v=5.15.0">
-<link rel="modulepreload" href="./profiles.js?v=5.15.0">
-<link rel="modulepreload" href="./cross-section.js?v=5.15.0">
-<link rel="modulepreload" href="./section.js?v=5.15.0">
-<link rel="modulepreload" href="./share-view.js?v=5.15.0">
-<link rel="modulepreload" href="./rides.js?v=5.15.0">
-<link rel="modulepreload" href="./bridge-mesh.js?v=5.15.0">
-<link rel="modulepreload" href="./tree-placement.js?v=5.15.0">
-<link rel="modulepreload" href="./realistic.js?v=5.15.0">
-<link rel="modulepreload" href="./surface-noise.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/index.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/na.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/helpers.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/eu.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/apac.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/ancient.js?v=5.15.0">
-<link rel="modulepreload" href="./landmarks/castles.js?v=5.15.0">
-<link rel="modulepreload" href="./facade-material.js?v=5.15.0">
-<link rel="modulepreload" href="./contour-stack.js?v=5.15.0">
-<link rel="modulepreload" href="./sheet-material.js?v=5.15.0">
-<link rel="modulepreload" href="./layer-stack.js?v=5.15.0">
+<link rel="modulepreload" href="./app.js?v=5.16.0">
+<link rel="modulepreload" href="./regional.js?v=5.16.0">
+<link rel="modulepreload" href="./terrain-core.js?v=5.16.0">
+<link rel="modulepreload" href="./request-cache.js?v=5.16.0">
+<link rel="modulepreload" href="./cog-lite.js?v=5.16.0">
+<link rel="modulepreload" href="./read-range.js?v=5.16.0">
+<link rel="modulepreload" href="./terrain-mesh.js?v=5.16.0">
+<link rel="modulepreload" href="./app-shared.js?v=5.16.0">
+<link rel="modulepreload" href="./map-tools.js?v=5.16.0">
+<link rel="modulepreload" href="./viewer3d.js?v=5.16.0">
+<link rel="modulepreload" href="./detail-terrain.js?v=5.16.0">
+<link rel="modulepreload" href="./infrastructure.js?v=5.16.0">
+<link rel="modulepreload" href="./city-stream.js?v=5.16.0">
+<link rel="modulepreload" href="./lighting.js?v=5.16.0">
+<link rel="modulepreload" href="./viewer-identify.js?v=5.16.0">
+<link rel="modulepreload" href="./pointer-tap.js?v=5.16.0">
+<link rel="modulepreload" href="./roof-colour.js?v=5.16.0">
+<link rel="modulepreload" href="./building-batches.js?v=5.16.0">
+<link rel="modulepreload" href="./diagnostics.js?v=5.16.0">
+<link rel="modulepreload" href="./render-budget.js?v=5.16.0">
+<link rel="modulepreload" href="./landmark-packs.js?v=5.16.0">
+<link rel="modulepreload" href="./building-data.js?v=5.16.0">
+<link rel="modulepreload" href="./building-mesh.js?v=5.16.0">
+<link rel="modulepreload" href="./landmark-mesh.js?v=5.16.0">
+<link rel="modulepreload" href="./terrain-paint.js?v=5.16.0">
+<link rel="modulepreload" href="./structures.js?v=5.16.0">
+<link rel="modulepreload" href="./profiles.js?v=5.16.0">
+<link rel="modulepreload" href="./cross-section.js?v=5.16.0">
+<link rel="modulepreload" href="./section.js?v=5.16.0">
+<link rel="modulepreload" href="./share-view.js?v=5.16.0">
+<link rel="modulepreload" href="./rides.js?v=5.16.0">
+<link rel="modulepreload" href="./bridge-mesh.js?v=5.16.0">
+<link rel="modulepreload" href="./tree-placement.js?v=5.16.0">
+<link rel="modulepreload" href="./realistic.js?v=5.16.0">
+<link rel="modulepreload" href="./surface-noise.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/index.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/na.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/helpers.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/eu.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/apac.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/ancient.js?v=5.16.0">
+<link rel="modulepreload" href="./landmarks/castles.js?v=5.16.0">
+<link rel="modulepreload" href="./facade-material.js?v=5.16.0">
+<link rel="modulepreload" href="./contour-stack.js?v=5.16.0">
+<link rel="modulepreload" href="./sheet-material.js?v=5.16.0">
+<link rel="modulepreload" href="./layer-stack.js?v=5.16.0">
+<link rel="modulepreload" href="./look-shaders.js?v=5.16.0">
+<link rel="modulepreload" href="./model-handles.js?v=5.16.0">
 <!-- modules:end -->
-<link rel="stylesheet" href="./styles.css?v=5.15.0">
+<link rel="stylesheet" href="./styles.css?v=5.16.0">
 </head>
 <body>
 <div id="map" role="application" aria-label="Map: frame your site"></div>
 
 <header id="top">
   <a class="brand" href="index.html" title="Back to the landing page" aria-label="Terraform, back to the landing page">
-    <svg width="22" height="22" viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 L10 12 L15 18 L21 8 L28 24 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 27h20" stroke="#e0a43a" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <span>Terraform</span><small id="ver">dev</small>
+    <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M2 24 10 12l5 6 6-10 7 16z"/><path d="M5 27.5h20"/></svg><span>Terraform</span>
   </a>
   <div class="search">
-    <svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    <input id="q" type="search" placeholder="Place, lat/long or UTM (e.g. 12U 476000 6285000)" aria-label="Search for a place, or enter coordinates" autocomplete="off">
-    <div id="results" class="pnl hidden" role="listbox"></div>
-  </div>
-  <div class="sp"></div>
-  <div class="seg" id="modeSeg" role="group" aria-label="Viewer mode">
-    <button type="button" data-mode="map" class="on">Map</button>
-    <button type="button" data-mode="3d" disabled title="Build a model first">3D</button>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="Place, lat/long or UTM" aria-label="Search for a place, or enter coordinates" autocomplete="off">
+    <div id="results" class="hidden" role="listbox"></div>
   </div>
 </header>
 
-<aside id="framePnl" class="pnl" aria-label="Frame your site">
-  <button class="xbtn keep" id="foldBtn" type="button" aria-label="Show or hide frame settings" aria-expanded="true">▾</button>
-  <h2 class="keep">Frame your site</h2>
-
-  <div class="seg full" role="group" aria-label="Frame shape">
+<!-- Map: frame the site -->
+<aside id="framePnl" class="card side" aria-label="Site">
+  <div class="cardTop keep"><h2>Site</h2><button class="fold" id="foldBtn" type="button" aria-label="Show or hide the site settings" aria-expanded="true"></button></div>
+  <div class="seg" role="group" aria-label="Shape">
     <button type="button" data-shape="rect" class="on">Rectangle</button>
     <button type="button" data-shape="circle">Circle</button>
   </div>
-
-  <h4 id="sizeHead">Size</h4>
-  <div class="row"><span class="k" id="wLabel">Width (m)</span><input id="wNum" class="num" type="number" min="500" max="20000" step="50"></div>
+  <div class="line"><label for="wNum" id="wLabel">Width</label><span class="unit"><input id="wNum" class="num" type="number" min="500" max="20000" step="50"> m</span></div>
   <input id="wRange" type="range" min="500" max="20000" step="50" aria-label="Width in metres">
   <div id="hBox">
-    <div class="row"><span class="k">Height (m)</span><input id="hNum" class="num" type="number" min="500" max="20000" step="50"></div>
+    <div class="line"><label for="hNum">Height</label><span class="unit"><input id="hNum" class="num" type="number" min="500" max="20000" step="50"> m</span></div>
     <input id="hRange" type="range" min="500" max="20000" step="50" aria-label="Height in metres">
   </div>
-
-  <p class="hint" id="regionalHint" hidden>Regional view · terrain, imagery, roads and water. Choose Zoom to city after building to load nearby buildings and trees.</p>
-  <h4>Detail</h4>
-  <div class="seg full" role="group" aria-label="Model detail">
+  <p class="hint" id="regionalHint" hidden>Regional view: terrain, imagery, roads and water. After building, zoom to a city to load its buildings and trees.</p>
+  <div class="line"><span>Detail</span><div class="seg" role="group" aria-label="Model detail">
     <button type="button" data-detail="standard" class="on" title="Up to about 1000 cells across">Standard</button>
     <button type="button" data-detail="high" title="Up to about 2000 cells across: four times the data">High</button>
-  </div>
-  <label class="check" title="Grids of 2 m cells and coarser: try Mapterhorn web tiles first (same NRCan lidar, about 10× smaller download, within about 0.1 m). Off: NRCan files only."><input id="fastSrc" type="checkbox"> Fastest source for 2 m+ grids</label>
-  <dl class="stats">
-    <div><dt>Grid</dt><dd id="gridEst">–</dd></div>
-    <div><dt>Area</dt><dd id="area">–</dd></div>
-    <div><dt>Centre</dt><dd id="ctr" class="mono">–</dd></div>
-    <div><dt>UTM</dt><dd id="utm" class="mono">–</dd></div>
+  </div></div>
+  <label class="line" title="Grids of 2 m cells and coarser: try Mapterhorn web tiles first (same NRCan lidar, about 10× smaller download, within about 0.1 m). Off: NRCan files only."><span>Fastest source, 2 m and up</span><input id="fastSrc" class="sw" type="checkbox"></label>
+  <dl class="facts">
+    <dt>Grid</dt><dd id="gridEst">–</dd>
+    <dt>Area</dt><dd id="area">–</dd>
+    <dt>Centre</dt><dd id="ctr">–</dd>
+    <dt>UTM</dt><dd id="utm">–</dd>
   </dl>
-
   <div id="cov" class="badge wait keep" aria-live="polite"><i></i><div><b>Checking…</b><span>Looking for lidar in this frame</span></div></div>
-
-  <button id="buildBtn" class="gb go build keep" type="button">
-    <svg viewBox="0 0 20 20"><path d="M2 15l5-7 4 5 3-4 4 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Build model</span>
-  </button>
-
+  <button id="buildBtn" class="go keep" type="button"><span>Build model</span></button>
+  <button type="button" class="plain keep" data-mode="3d" disabled title="Build a model first">Back to the model</button>
 </aside>
+<div id="peek" class="peek" role="group" aria-label="What the frame shows">
+  <button type="button" data-peek="photo" class="on">Photo</button><button type="button" data-peek="ground">Ground</button>
+</div>
 
-<aside id="buildPnl" class="pnl hidden" aria-label="Build progress">
-  <button class="xbtn" id="buildClose" type="button" aria-label="Close">✕</button>
-  <button class="xbtn fold keep" id="buildFold" type="button" aria-label="Show or hide build details" aria-expanded="true">▾</button>
-  <h2 class="keep" id="buildTitle">Building model</h2>
-  <p class="lead keep" id="buildSub">–</p>
+<aside id="buildPnl" class="card side hidden" aria-label="Build progress">
+  <div class="cardTop keep"><h2 id="buildTitle">Building model</h2><button class="fold" id="buildFold" type="button" aria-label="Show or hide build details" aria-expanded="true"></button><button class="x" id="buildClose" type="button" aria-label="Close">×</button></div>
+  <p class="hint keep" id="buildSub">–</p>
   <ol id="steps">
     <li data-id="find"><span class="ic"></span><span class="t">Find lidar tiles<small></small></span></li>
     <li data-id="read"><span class="ic"></span><span class="t">Read elevation<small></small></span></li>
@@ -140,202 +128,196 @@
     <li data-id="grid"><span class="ic"></span><span class="t">Make height grid<small></small></span></li>
     <li data-id="mesh"><span class="ic"></span><span class="t">Build 3D model<small></small></span></li>
   </ol>
-  <div id="result" class="hidden">
-    <div class="row"><span class="k">Source</span><b id="rSrc">–</b></div>
-    <div class="row"><span class="k">Lidar survey</span><b id="rSurvey">–</b></div>
-    <div class="row"><span class="k">Grid</span><b id="rGrid">–</b></div>
-    <div class="row"><span class="k">Elevation</span><b id="rElev">–</b></div>
-    <div class="row"><span class="k">Time</span><b id="rTime">–</b></div>
-  </div>
+  <dl id="result" class="facts hidden">
+    <dt>Source</dt><dd id="rSrc">–</dd>
+    <dt>Lidar survey</dt><dd id="rSurvey">–</dd>
+    <dt>Grid</dt><dd id="rGrid">–</dd>
+    <dt>Elevation</dt><dd id="rElev">–</dd>
+    <dt>Time</dt><dd id="rTime">–</dd>
+  </dl>
 </aside>
 
 <div id="view3d" class="hidden" aria-label="3D terrain model. Drag to orbit, right-drag to pan, scroll to zoom."></div>
+
+<!-- Model: one card with four tabs -->
+<aside id="panel" class="card side hidden" aria-label="Model">
+  <div class="cardTop"><h2 id="siteName">Model</h2><button class="fold" id="panelFold" type="button" aria-label="Show or hide the card" aria-expanded="true"></button></div>
+  <div class="tabs" role="tablist" aria-label="Model settings">
+    <button type="button" role="tab" data-tab="view" class="on" aria-selected="true">View</button>
+    <button type="button" role="tab" data-tab="layers" aria-selected="false">Layers</button>
+    <button type="button" role="tab" data-tab="light" aria-selected="false">Light</button>
+    <button type="button" role="tab" data-tab="out" aria-selected="false">Export</button>
+  </div>
+  <div class="panes">
+    <section data-pane="view" role="tabpanel" aria-label="View">
+      <div class="looks" role="group" aria-label="Look">
+        <button type="button" data-look="model" class="on"><img alt="" src="./data/looks/model.webp?v=5.16.0">Model</button>
+        <button type="button" data-look="realistic"><img alt="" src="./data/looks/realistic.webp?v=5.16.0">Realistic</button>
+        <button type="button" data-look="hillshade"><img alt="" src="./data/looks/hillshade.webp?v=5.16.0">Hillshade</button>
+        <button type="button" data-look="change" disabled title="Change between this model and the one compared: blue higher now, red lower now"><img alt="" src="./data/looks/change.webp?v=5.16.0">Change</button>
+      </div>
+      <p id="realNote" class="hint hidden">Illustrative: textures and building fronts are estimated.</p>
+      <div id="chgPnl" class="inset hidden" aria-label="Change between surveys">
+        <h3 id="chgTitle">Change</h3>
+        <div class="line"><span>Show changes beyond</span><b id="chgThrV">0.30 m</b><button type="button" id="chgAuto" class="link" title="Set from the measured noise">Auto</button></div>
+        <input id="chgThr" type="range" min="0.05" max="1.5" step="0.05" value="0.3" aria-label="Smallest change shown, in metres">
+        <label class="line"><span>Correct survey offset</span><input id="chgFix" class="sw" type="checkbox" checked></label>
+        <p id="chgNote" class="hint"></p>
+      </div>
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" data-view="persp" class="on">Perspective</button>
+        <button type="button" data-view="axo" title="Axonometric">Axo</button>
+        <button type="button" data-view="plan" title="Plan, north up">Plan</button>
+      </div>
+      <label class="line" for="vx"><span>Vertical</span><b><span id="vxVal">1.5</span>×</b></label>
+      <input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration">
+      <button type="button" id="cmpBtn" class="tog" title="Before and after: 30 m model against lidar">Compare with 30 m</button>
+      <button type="button" id="gridBtn" class="tog on" title="Grid and distances">Grid and distances</button>
+      <button type="button" id="xrayBtn" class="tog hidden" title="Estimated underground pipelines and rail tunnels">See through the ground</button>
+      <div id="stackRow" class="inset hidden">
+        <label class="line" for="explode"><span>Pulled apart</span><b id="explodeVal">50%</b></label>
+        <input id="explode" type="range" min="0" max="100" step="1" value="50" aria-label="Gap between the sheets">
+        <label class="line"><span>Smooth motion</span><input id="explodeMove" class="sw" type="checkbox" checked></label>
+        <div id="slopeKey" class="hint stackKey hidden"></div>
+      </div>
+      <button id="infoBtn" class="more" type="button" aria-expanded="false" aria-controls="info3d">Model details</button>
+      <div id="info3d" class="hint hidden"></div>
+    </section>
+
+    <section data-pane="layers" id="layersPnl" role="tabpanel" aria-label="Layers" hidden>
+      <div class="lall" role="group" aria-label="All layers"><button type="button" class="link" id="layersAllOn">All on</button><button type="button" class="link" id="layersAllOff">All off</button></div>
+      <p class="hint" id="regionalLayers" hidden>Choose Load here to move building detail. Heights and canopy may be estimated.</p>
+      <label id="fineRow" class="line" hidden><span>Local terrain, automatic</span><input type="checkbox" class="sw" id="fineTerrain" checked></label>
+      <div class="lg">
+        <div class="lrow"><label><input type="checkbox" data-layer="lines" checked> Contour lines</label><button class="exp" type="button" aria-expanded="false" aria-label="Contour options"></button></div>
+        <div class="lsub"><label class="line" id="stackIvRow"><span>Every <b id="stackIvVal"></b></span><select id="stackIv" aria-label="Contour interval">
+          <option value="0" selected>Automatic</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option>
+          <option value="10">10 m</option><option value="25">25 m</option><option value="50">50 m</option><option value="100">100 m</option></select></label></div>
+      </div>
+      <div class="lg">
+        <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
+        <div class="lsub">
+          <div class="opt"><span class="ot">Outlines</span>
+            <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
+          </div>
+          <input type="checkbox" id="fitBld" hidden checked>
+          <div class="opt"><span class="ot">Roof colour</span>
+            <div class="seg mini" data-for="roofCol" role="group" aria-label="Roof colour"><button type="button" data-v="0">Plain</button><button type="button" data-v="1">From imagery</button></div>
+          </div>
+          <input type="checkbox" id="roofCol" hidden checked>
+          <label class="opt"><span class="ot">Fill gaps from a GeoJSON file</span>
+            <input type="file" id="footprints" accept=".geojson,.json">
+          </label>
+          <p id="fileStatus" role="status" class="hint">WGS84, 25 MB at most. The file stays on this device.</p>
+          <button type="button" class="plain" id="clearFootprints" hidden>Remove local footprints</button>
+        </div>
+      </div>
+      <div class="lg">
+        <div class="lrow"><label><input type="checkbox" data-layer="trees" checked> Trees</label><button class="exp" type="button" aria-expanded="false" aria-label="Tree options"></button></div>
+        <div class="lsub">
+          <label class="line"><span>Tree colour</span><input id="treeColour" class="sw" type="checkbox" checked></label>
+          <select id="palette" aria-label="Tree colour palette">
+            <option value="natural">Natural greens</option><option value="autumn">Autumn</option><option value="height">Height, light to dark</option>
+          </select>
+          <div class="opt"><span class="ot">Detail. Sharp uses 4× the data</span>
+            <div class="seg mini" data-for="surface1m" role="group" aria-label="Tree detail"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
+          </div>
+          <input type="checkbox" id="surface1m" hidden>
+        </div>
+      </div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
+      <div class="lg">
+        <div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads</label><button class="exp" type="button" aria-expanded="false" aria-label="Road options"></button></div>
+        <div class="lsub">
+          <label class="line"><span>Style</span>
+            <select id="roadStyle" aria-label="Road style"><option value="auto">Match look</option><option value="model">Model</option><option value="realistic">Realistic</option></select>
+          </label>
+        </div>
+      </div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rails" checked> Railways</label></div></div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="tunnels" checked> Rail tunnels, estimated</label></div></div>
+      <div class="lg" id="rideLayer" hidden><div class="lrow"><label><input id="rideToggle" type="checkbox" data-layer="rides" checked> Coaster routes</label></div></div>
+      <div class="lg pipeOptions"><div class="lrow">
+          <label><input type="checkbox" name="visible" checked> Pipelines</label><button class="exp" type="button" aria-expanded="false" aria-label="Pipeline options"></button></div>
+        <div class="lsub"><p id="pipeNote" class="hint">Loading AER filters…</p>
+          <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
+          <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
+          <label class="line"><span>Right of way, estimated</span><input type="checkbox" class="sw" data-layer="corridors" checked></label>
+          <div class="key"><i></i>Gas <i></i>Oil <i></i>Water. Pale is inactive.</div>
+        </div></div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="crossings" checked> Crossing markers</label></div></div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
+      <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Cutlines and trails</label></div></div>
+    </section>
+
+    <section data-pane="light" id="lightOptions" role="tabpanel" aria-label="Light" hidden>
+      <div class="sunbox">
+        <svg id="dial" viewBox="0 0 132 132" role="slider" tabindex="0" aria-label="Light direction and height. Arrow keys turn it and raise it." aria-valuemin="0" aria-valuemax="359" aria-valuenow="315"></svg>
+        <div><b id="lightWhat">Sun</b><span id="lightPos"></span>
+          <div data-light="sun" role="group" aria-label="Time of day"><button type="button" class="link" data-day="low">Morning</button><button type="button" class="link" data-day="high">Midday</button><button type="button" class="link" data-day="warm">Late afternoon</button></div>
+          <div data-light="shade"><button type="button" class="link" id="hsReset">Standard, northwest</button></div>
+        </div>
+      </div>
+      <label class="line" data-light="shade"><span>Light from four sides</span><input id="hsMany" class="sw" type="checkbox"></label>
+      <label class="line" data-light="sun"><span>Daylight colours in every look</span><input id="allLookLight" class="sw" type="checkbox"></label>
+      <label class="line"><span>Shadows</span><select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
+      <label class="line"><span>Sky reflections</span><input id="reflections" class="sw" type="checkbox" checked></label>
+      <input id="azimuth" type="hidden" value="225"><input id="sunAlt" type="hidden" value="27"><input id="daylight" type="hidden" value="warm">
+    </section>
+
+    <section data-pane="out" role="tabpanel" aria-label="Export" hidden>
+      <button type="button" id="shareViewBtn" class="act" title="Copy a link to this exact 3D camera, look and lighting">Copy a link to this view</button>
+      <button type="button" id="exportStlBtn" class="act" title="Download a 3D-printable binary STL (150 mm wide, Z-up)">STL for 3D printing</button>
+      <button type="button" id="exportGlbBtn" class="act" title="Download a textured glTF binary (.glb) for Blender and 3D viewers">GLB for Blender</button>
+      <details id="performancePanel"><summary class="more">Performance</summary>
+        <output></output><button type="button" class="plain">Save diagnostics</button>
+      </details>
+    </section>
+  </div>
+  <footer class="foot">
+    <dl class="trio"><div><dt>Area</dt><dd id="fArea">–</dd></div><div><dt>Grid</dt><dd id="fGrid">–</dd></div><div><dt>Relief</dt><dd id="fRelief">–</dd></div></dl>
+    <div id="cityTools" hidden><button type="button" class="plain" id="cityZoom">Zoom to city</button><button type="button" class="plain" id="cityHere" hidden>Load here</button><span id="cityState" role="status"></span></div>
+    <div class="acts"><button type="button" class="plain" data-mode="map">Change area</button>
+      <button type="button" id="hiBtn" class="plain hidden" title="Rebuild this site at High detail (finer cells), keeping the view">High detail</button>
+      <button type="button" id="focusSite" class="plain hidden" title="Frame 2 km around the current view on the map for a detailed build">2 km detail</button></div>
+  </footer>
+</aside>
+
 <div id="loadScreen" class="hidden" role="status" aria-live="polite">
-  <div class="lsCard">
-    <div class="lsHead"><span class="lsTitle" id="lsTitle">Building model</span><button type="button" id="lsDismiss" class="lsX" aria-label="Hide progress">&times;</button></div>
+  <div class="lsCard card">
+    <div class="cardTop"><b id="lsTitle">Building model</b><button type="button" id="lsDismiss" class="x" aria-label="Hide progress">×</button></div>
     <ol class="lsSteps" id="lsSteps"></ol>
     <div class="lsBar"><i id="lsFill"></i></div>
   </div>
 </div>
-<div id="realNote" class="hidden">Illustrative details · estimated textures and architecture</div>
-<div id="rideKey" hidden>
+<div id="rideKey" class="card" hidden>
   <select id="rideMenu" aria-label="Filter coaster routes"></select>
-  <button id="fitRide" aria-label="Fit visible routes in plan view" title="Fit visible routes in plan view">Fit</button>
-  <button id="hideRides" title="Hide routes" aria-label="Hide coaster routes">×</button>
-  <label id="trackOption" hidden><input type="checkbox" id="track3d"> 3D track · illustrative</label>
-  <small id="trackNote">Plan overlay · Heights unknown · Dashes mark tunnels</small>
+  <button id="fitRide" class="link" aria-label="Fit visible routes in plan view" title="Fit visible routes in plan view">Fit</button>
+  <button id="hideRides" class="x" title="Hide routes" aria-label="Hide coaster routes">×</button>
+  <label id="trackOption" hidden><input type="checkbox" id="track3d"> 3D track, illustrative</label>
+  <small id="trackNote">Plan overlay. Heights unknown. Dashes mark tunnels.</small>
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 </div>
-<div id="infoBox" class="hidden"><button id="infoBtn" type="button" aria-expanded="false" aria-controls="info3d">Model details</button><span id="cityTools" hidden><button type="button" id="cityZoom">Zoom to city</button><button type="button" id="cityHere" hidden>Load here</button><span id="cityState" role="status"></span></span><div id="info3d" class="hidden"></div></div>
 <nav id="navPad" hidden aria-label="Move the view">
   <button id="home3d" aria-label="Fit model" title="Fit model"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 9.5 10 4l6.5 5.5M5.5 8.5V16h9V8.5"/></svg></button>
   <button data-scale="1.5" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg></button>
   <button data-scale="0.66666667" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11"/></svg></button>
 </nav>
 <div id="compass" class="hidden" title="North">
-  <svg viewBox="0 0 48 48" role="img" aria-label="North arrow">
-    <path class="ticks" d="M42.5 24h-3.4M5.5 24h3.4"/>
-    <text x="24" y="12.4" text-anchor="middle">N</text>
-    <path d="M24 14.6 16.8 27H24z" fill="#ffc56b"/><path d="M24 14.6 31.2 27H24z" fill="#e0922f"/>
-    <path d="M24 41 16.8 27H24z" fill="#e4eef0"/><path d="M24 41 31.2 27H24z" fill="#a3b7be"/>
-  </svg>
+  <svg viewBox="0 0 48 48" role="img" aria-label="North arrow"><path d="M24 4.5l5.5 11h-11z" fill="#e07b00"/><text x="24" y="31" text-anchor="middle">N</text></svg>
 </div>
 <div id="imgNote" class="hidden" role="status"></div>
-<div id="cmpBar" class="hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
-<div id="layersPnl" class="hidden" role="dialog" aria-label="Layers">
-  <h4 class="lh">Layers <button id="closeLayers" aria-label="Close layers">×</button></h4>
-  <div class="lall" role="group" aria-label="Toggle all layers">
-    <button type="button" id="layersAllOn">All on</button>
-    <button type="button" id="layersAllOff">All off</button>
-  </div>
-  <p class="hint" id="regionalLayers" hidden>Choose Load here to move building detail. Heights and canopy may be estimated.</p>
-  <label id="fineRow" hidden><input type="checkbox" id="fineTerrain" checked> Local terrain <small>Auto</small></label>
-  <div class="lg" id="lightOptions">
-    <div class="lrow"><label><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M15.5 4.5l-1.6 1.6M6.1 13.9l-1.6 1.6"/></svg><input id="allLookLight" type="checkbox"> Lighting &amp; shadows</label><button class="exp" type="button" aria-expanded="false" aria-label="Lighting &amp; shadows options"></button></div>
-    <div class="lsub lightSub">
-      <label>Daylight <select id="daylight"><option value="low">Morning</option><option value="high">Midday</option><option value="warm" selected>Late afternoon</option></select></label>
-      <label>Light from <select id="azimuth"><option value="45">Northeast</option><option value="135">Southeast</option><option value="225" selected>Southwest</option><option value="315">Northwest</option></select></label>
-      <label>Sky reflections <input id="reflections" type="checkbox" checked></label>
-      <label>Shadows <select id="shadows"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Lightweight</option><option value="off">Off</option></select></label>
-    </div>
-  </div>
+<div id="cmpBar" class="card hidden"><select id="cmpWith" aria-label="Compare with"><option value="30m">30 m model</option></select><input id="cmpRange" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Move the cut between the 30 m model and lidar"><span>Lidar</span></div>
+<button type="button" id="secBtn" class="chip" title="Draw a line and see the ground along it" aria-pressed="false">Section</button>
 
-  <div class="lg">
-    <div class="lrow"><label><input type="checkbox" data-layer="buildings" checked> Buildings</label><button class="exp" type="button" aria-expanded="false" aria-label="Building options"></button></div>
-    <div class="lsub">
-      
-      <div class="opt"><span class="ot">Outline position</span>
-        <div class="seg mini" data-for="fitBld" role="group" aria-label="Outline position"><button type="button" data-v="0">As mapped</button><button type="button" data-v="1">Match lidar</button></div>
-      </div>
-      <input type="checkbox" id="fitBld" hidden checked>
-      <div class="opt"><span class="ot">Roof colour</span>
-        <div class="seg mini" data-for="roofCol" role="group" aria-label="Roof colour"><button type="button" data-v="0">Plain</button><button type="button" data-v="1">From imagery</button></div>
-      </div>
-      <input type="checkbox" id="roofCol" hidden checked>
-      <label class="opt">Fill gaps from local GeoJSON
-        <input type="file" id="footprints" accept=".geojson,.json">
-      </label>
-      <p id="fileStatus" role="status" class="hint">WGS84 · 25 MB max · Local only</p>
-      <button type="button" id="clearFootprints" hidden>Remove local footprints</button>
-    </div>
-  </div>
-  <div class="lg">
-    <div class="lrow"><label><input type="checkbox" data-layer="trees" checked> Trees</label><button class="exp" type="button" aria-expanded="false" aria-label="Tree options"></button></div>
-    <div class="lsub">
-      <label class="chk"><input id="treeColour" type="checkbox" checked> Tree colour</label>
-      <select id="palette" aria-label="Tree colour palette">
-        <option value="natural">Natural greens</option><option value="autumn">Autumn</option><option value="height">Height · light to dark</option>
-      </select>
-      <div class="opt"><span class="ot">Detail · Sharp uses 4× data</span>
-        <div class="seg mini" data-for="surface1m" role="group" aria-label="Detail · Sharp uses 4× data"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Sharp</button></div>
-      </div>
-      <input type="checkbox" id="surface1m" hidden>
-    </div>
-  </div>
-  <div class="lg" id="rideLayer" hidden><div class="lrow"><label><input id="rideToggle" type="checkbox" data-layer="rides" checked> Coaster routes</label></div></div>
-  <div class="lg">
-    <div class="lrow"><label><input type="checkbox" data-layer="roads" checked> Roads</label><button class="exp" type="button" aria-expanded="false" aria-label="Road options"></button></div>
-    <div class="lsub">
-      <label class="opt">Style
-        <select id="roadStyle" aria-label="Road style">
-          <option value="auto">Match look</option>
-          <option value="model">Model</option>
-          <option value="realistic">Realistic</option>
-        </select>
-      </label>
-    </div>
-  </div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rails" checked> Railways</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="tunnels" checked> Rail tunnels · estimated</label></div></div>
-  <div class="lg pipeOptions"><div class="lrow">
-      <label><input type="checkbox" name="visible" checked> Pipelines</label><button class="exp" type="button" aria-expanded="false" aria-label="Pipeline options"></button></div>
-    <div class="lsub"><p id="pipeNote" class="hint">Loading AER filters…</p>
-      <select name="st" aria-label="Pipeline status"><option value="">All statuses</option></select>
-      <select name="sub" aria-label="Pipeline substance"><option value="">All substances</option></select>
-      <label class="chk"><input type="checkbox" data-layer="corridors" checked> Right of way · estimated</label>
-      <div class="key"><i></i>Gas <i></i>Oil <i></i>Water · pale = inactive</div>
-    </div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="crossings" checked> Crossing markers</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="power" checked> Power lines</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="landuse" checked> Land use</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="water" checked> Water and streams</label></div></div>
-  <div class="lg"><div class="lrow"><label><input type="checkbox" data-layer="rows" checked> Cutlines and trails</label></div></div>
-
-</div>
-<div id="bar3d" class="hidden">
-  <select id="lookMenu" aria-label="Display style"></select>
-  <select id="viewMenu" aria-label="Camera"></select>
-  <div class="seg" role="group" aria-label="Look">
-    <button type="button" data-look="model" class="on">Model</button>
-    <button type="button" data-look="realistic">Realistic</button>
-    <button type="button" data-look="imagery">Imagery</button>
-    <button type="button" data-look="hillshade">Hillshade</button>
-    <button type="button" data-look="change" disabled title="Change between this model and the one compared: blue higher now, red lower now">Change</button>
-  </div>
-  <div class="seg" role="group" aria-label="View">
-    <button type="button" data-view="persp" class="on" title="Perspective">Persp</button>
-    <button type="button" data-view="axo" title="Axonometric">Axo</button>
-    <button type="button" data-view="plan" title="Plan, north up">Plan</button>
-  </div>
-  <button type="button" id="stackBtn" class="gb dim" data-tip="Contour lines on the plan. Scroll up or press Explode to pull them apart; Ctrl + scroll zooms." title="Switch to Plan view for contours">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 15.5l7 2.5 7-2.5-7-2.5z M5 10.5l5 1.8 5-1.8-5-1.8z M7 5.5l3 1.1 3-1.1-3-1.1z"/></svg><span class="t">Contours</span></button>
-  <button type="button" id="explodeBtn" class="gb dim" data-tip="Pull the sheets apart, or put them back together. Scroll up to open and widen, down to close." title="Turn on Contours first">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7V2 M7.5 4.2L10 1.8l2.5 2.4 M10 13v5 M7.5 15.8l2.5 2.4 2.5-2.4 M3 10h14"/></svg><span class="t">Explode</span></button>
-  <button type="button" id="layerStackBtn" class="gb dim" data-tip="Take the model apart into map layers: imagery, hillshade, slope, curvature, infrastructure. Scroll to pull them apart." title="Switch to Plan view for the layer stack">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 15l7.5 3 7.5-3-7.5-3z M2.5 9.5l7.5 3 7.5-3-7.5-3z M2.5 4l7.5 3 7.5-3-7.5-3z"/></svg><span class="t">Layer stack</span></button>
-  <button type="button" id="layersBtn" class="gb" aria-label="Layers" aria-expanded="false" aria-controls="layersPnl" title="Layers">
-    <svg viewBox="0 0 20 20"><path d="M10 2l8 4-8 4-8-4z M2 10l8 4 8-4 M2 14l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Layers</span></button>
-  <button id="identifyBtn" aria-label="Identify" class="gb" title="Identify features" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M10 0v6m0 8v6M0 10h6m8 0h6"/></svg><span class="t">Identify</span></button>
-  <button type="button" id="secBtn" class="gb" title="Cross-section: draw a line and see the ground along it" aria-label="Cross-section" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5l3 1 3 7 3 0 3-6 4-2M2 17h16"/></svg><span class="t">Section</span></button>
-  <button id="moreBtn" class="gb" title="View settings" aria-label="View settings" aria-expanded="false" aria-controls="morePanel"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M3 10h.1M10 10h.1M17 10h.1"/></svg></button>
-</div>
-<div id="morePanel" class="hidden" role="group" aria-label="View settings">
-  <label class="vx">Vertical × <b id="vxVal">1.5</b><input id="vx" type="range" min="1" max="5" step="0.25" value="1.5" aria-label="Vertical exaggeration"></label>
-  <button type="button" id="cmpBtn" class="gb" title="Before and after: 30 m model against lidar">
-    <svg viewBox="0 0 20 20"><path d="M10 2v16 M3 5h5v10H3z M12 5h5v10h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="t">Compare</span></button>
-  <button type="button" id="gridBtn" class="gb on" title="Grid and distances">
-    <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3z M3 8h14 M3 13h14 M8 3v14 M13 3v14" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">Grid</span></button>
-  <button type="button" id="xrayBtn" class="gb hidden" title="Estimated underground pipelines and rail tunnels">
-    <svg viewBox="0 0 20 20"><path d="M2 8h16 M2 13h16" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 15.5h16" stroke="currentColor" stroke-width="2.2"/></svg><span class="t">X-ray</span></button>
-  <button type="button" id="focusSite" class="gb hidden" title="Frame 2 km around the current view on the map for a detailed build">2 km detail area</button>
-  <button type="button" id="hiBtn" class="gb hidden" title="Rebuild this site at High detail (finer cells), keeping the view">
-    <svg viewBox="0 0 20 20"><path d="M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h2v2h-2z M15 12h2v2h-2z M12 15h2v2h-2z M15 15h2v2h-2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span class="t">High detail</span></button>
-  <div id="stackRow" class="stackRow hidden">
-    <label class="vx">Explode <b id="explodeVal">50%</b><input id="explode" type="range" min="0" max="100" step="1" value="50" aria-label="Gap between contour sheets"></label>
-    <label class="vx" id="stackIvRow">Interval <b id="stackIvVal"></b><select id="stackIv" aria-label="Contour interval">
-      <option value="0" selected>Auto</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option>
-      <option value="10">10 m</option><option value="25">25 m</option><option value="50">50 m</option><option value="100">100 m</option></select></label>
-    <label class="vx" style="justify-content:flex-start"><input id="explodeMove" type="checkbox" checked> Animate Explode</label>
-    <div id="slopeKey" class="stackKey hidden"></div>
-  </div>
-  <button type="button" id="resetBtn" class="gb" title="Reset view">
-    <svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5 M4 3v3h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">Reset</span></button>
-  <button type="button" id="shareViewBtn" class="gb" title="Copy a link to this exact 3D camera, look and lighting">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="2.2"/><circle cx="5" cy="10" r="2.2"/><circle cx="15" cy="15.5" r="2.2"/><path d="M7 9l6-3.5M7 11l6 3.5"/></svg><span class="t">Share view</span></button>
-  <button type="button" id="exportStlBtn" class="gb" title="Download a 3D-printable binary STL (150 mm wide, Z-up)">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12"/></svg><span class="t">Export STL</span></button>
-  <button type="button" id="exportGlbBtn" class="gb" title="Download a textured glTF binary (.glb) for Blender and 3D viewers">
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5l6.5 3.7v7.6L10 17.5l-6.5-3.7V6.2zM10 10l6.5-3.8M10 10L3.5 6.2M10 10v7.5"/></svg><span class="t">Export GLB</span></button>
-  <details id="performancePanel"><summary>Performance</summary>
-    <output></output><button type="button" class="gb">Save diagnostics</button>
-  </details>
-</div>
-
-<aside id="featureCard" hidden aria-live="polite"><button id="closeFeature" aria-label="Close details">×</button><strong></strong><div></div></aside>
-<div id="pipeInfo" class="hidden" role="dialog" aria-label="Pipeline"></div>
-<section id="secPnl" class="hidden" aria-label="Cross-section">
-  <div class="sh"><h4>Section A to A′</h4><span id="secKey"></span><span class="sb"><button type="button" class="mini" id="secFlip" title="Swap A and A′">Flip</button><button type="button" class="mini" id="secCsv" title="Download distance, coordinates and elevations">Export CSV</button><button type="button" class="xbtn" id="secClose" aria-label="Close section">✕</button></span></div>
-  <div class="sc"><svg id="secSvg" role="img" aria-label="Ground along the section line"></svg></div>
-  <p id="secNote"></p>
+<aside id="featureCard" class="card" hidden aria-live="polite"><button id="closeFeature" class="x" aria-label="Close details">×</button><strong></strong><div></div></aside>
+<div id="pipeInfo" class="card hidden" role="dialog" aria-label="Pipeline"></div>
+<section id="secPnl" class="card hidden" aria-label="Cross-section">
+  <div class="sh"><p id="secNote"></p><span id="secKey"></span><span class="sb"><button type="button" class="link" id="secClear" hidden>Clear slope</button><button type="button" class="link" id="secFlip" title="Swap A and A′">Flip</button><button type="button" class="link" id="secCsv" title="Download distance, coordinates and elevations">CSV</button><button type="button" class="x" id="secClose" aria-label="Close section">×</button></span></div>
+  <div class="sc"><svg id="secSvg" role="img" aria-label="Ground along the section line. Drag along it to measure the slope."></svg></div>
 </section>
-<div id="chgPnl" class="hidden" aria-label="Change between surveys">
-  <h4 id="chgTitle">Change</h4>
-  <div class="row"><span class="k">Show changes beyond</span><b id="chgThrV">0.30 m</b><button type="button" id="chgAuto" class="mini" title="Set from the measured noise">Auto</button></div>
-  <input id="chgThr" type="range" min="0.05" max="1.5" step="0.05" value="0.3" aria-label="Smallest change shown, in metres">
-  <label class="check"><input id="chgFix" type="checkbox" checked> Correct survey offset on stable ground</label>
-  <p id="chgNote" class="sub"></p>
-</div>
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script type="module" src="./app.js?v=5.15.0"></script>
+<script type="module" src="./app.js?v=5.16.0"></script>

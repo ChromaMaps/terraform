@@ -101,7 +101,7 @@ Part of the [ChromaMaps tools](https://chromamaps.github.io/tools/). Inspired by
 
 See [sources and limitations](docs/data-sources.md#osaka-and-bridge-models-v090).
 
-Click a building for its available name, height basis, source and position. Enable **Identify** for terrain, roads, railways, water and yellow power crossing markers. Missing support data can leave valid power lines out.
+Click a building for its available name, height basis, source and position. The same click names terrain, roads, railways, water and yellow power crossing markers. Missing support data can leave valid power lines out.
 
 Try [Tempozan](https://chromamaps.github.io/terraform/dev.html#34.656203,135.430971,410,410,rect) or the [London Eye](https://chromamaps.github.io/terraform/dev.html#51.50334,-0.11968,430,430,rect). See the [global models roadmap](docs/global-models.md) for the USJ coaster pilot, bridge improvements and data sources.
 
@@ -144,6 +144,8 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | `app.js` | Map, framing and build wiring |
 | `viewer-identify.js`, `pointer-tap.js` | Feature identification and tap filtering |
 | `roof-colour.js`, `facade-material.js`, `lighting.js` | Imagery sampling, material shader and lighting presets |
+| `model-handles.js` | Handles on the model: sun, vertical scale, Pull apart, the compare cut and Section |
+| `look-shaders.js` | Contour lines on the ground, and Hillshade lit on the graphics card |
 | `viewer3d.js` | 3D viewer, scene lifecycle and controls (three.js) |
 | `*-mesh.js` | Terrain, building, landmark and bridge geometry |
 | `render-budget.js`, `tree-placement.js`, `terrain-paint.js` | Motion detail, canopy and surface drawing |

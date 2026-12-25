@@ -1,9 +1,9 @@
-import {regional,regionPlan} from './regional.js?v=5.15.0';
-import * as TC from './terrain-core.js?v=5.15.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.15.0';
-import { offerPipes } from './map-tools.js?v=5.15.0';
-import { createViewer } from './viewer3d.js?v=5.15.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.15.0';
+import {regional,regionPlan} from './regional.js?v=5.16.0';
+import * as TC from './terrain-core.js?v=5.16.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.16.0';
+import { offerPipes } from './map-tools.js?v=5.16.0';
+import { createViewer } from './viewer3d.js?v=5.16.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.16.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
@@ -60,8 +60,16 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
 
 // ---------- frame on the map ----------
-const sizeEl = Object.assign(document.createElement('div'), { className: 'sizeTag' });
-const sizeTag = new maplibregl.Marker({ element: sizeEl, anchor: 'bottom' });
+// Sizes stand on the frame's own edges and can be typed there. Photo or Ground is on its top right corner.
+const edgeTag = (key, name) => {
+  const el = Object.assign(document.createElement('label'), { className: 'sizeTag', innerHTML: `<input type="number" min="500" max="20000" step="50" aria-label="${name} in metres"><span>m</span>` }), input = el.firstChild;
+  for (const n of ['mousedown', 'touchstart', 'dblclick', 'wheel']) el.addEventListener(n, e => e.stopPropagation(), { passive: true });
+  input.onchange = () => { setFrame({ [key]: +input.value }); fitFrame(); };
+  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+  return { input, mark: new maplibregl.Marker({ element: el, anchor: 'center' }) };
+};
+const wTag = edgeTag('width', 'Width'), hTag = edgeTag('height', 'Height'), peekTag = new maplibregl.Marker({ element: $('peek'), anchor: 'right' });
+$('peek').addEventListener('mousedown', e => e.stopPropagation()); $('peek').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 const centre = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'centre', title: 'Drag to move' }), draggable: true });
 
 function frameGeo() {
@@ -70,9 +78,11 @@ function frameGeo() {
 function drawFrame() {
   const src = map.getSource('frame');
   if (src) src.setData(frameGeo());
-  const top = TC.fromUTM(frame.zone, frame.e, frame.ymax);
-  sizeEl.textContent = frame.shape === 'circle' ? `${fmt(frame.width)} m across` : `${fmt(frame.width)} × ${fmt(frame.height)} m`;
-  sizeTag.setLngLat(top);
+  const on = (e, n) => TC.fromUTM(frame.zone, e, n), round = frame.shape === 'circle';
+  for (const [t, v] of [[wTag, frame.width], [hTag, frame.height]]) if (document.activeElement !== t.input) { t.input.value = v; t.input.style.width = `${String(v).length + .4}ch`; }
+  wTag.mark.setLngLat(on(round ? frame.e : frame.xmin + frame.width * .27, frame.ymax)); hTag.mark.setLngLat(on(frame.xmin, frame.ymin + frame.height * .3));
+  hTag.mark.getElement().hidden = round;
+  peekTag.setLngLat(on(round ? frame.e + frame.width * .354 : frame.xmax, round ? frame.n + frame.width * .354 : frame.ymax));
   centre.setLngLat([frame.lon, frame.lat]);
 }
 function updatePanel() {
@@ -80,7 +90,7 @@ function updatePanel() {
   $('regionalHint').hidden=!regional(frame);
   $('fastSrc').closest('label').classList.toggle('hidden',regional(frame));
   $('hBox').classList.toggle('hidden', frame.shape === 'circle');
-  $('wLabel').textContent = frame.shape === 'circle' ? 'Diameter (m)' : 'Width (m)';
+  $('wLabel').textContent = frame.shape === 'circle' ? 'Diameter' : 'Width';
   document.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === frame.shape));
   const a = TC.frameArea(frame);
   $('area').textContent = a >= 1e6 ? `${fmt(a / 1e6, 2)} km²` : `${fmt(a / 1e4, 1)} ha`;
@@ -90,7 +100,7 @@ function updatePanel() {
 }
 function setFrame(next, { quiet = false } = {}) {
   frame = TC.makeFrame({ ...frame, ...next });
-  drawFrame(); updatePanel(); writeHash();
+  drawFrame(); updatePanel(); writeHash(); dropGround();
   if (!quiet) scheduleCoverage();
 }
 
@@ -100,9 +110,9 @@ const onStyle = fn => map.isStyleLoaded() ? fn() : map.once('style.load', fn);
 onStyle(() => {
   map.addSource('frame', { type: 'geojson', data: frameGeo() });
   map.addLayer({ id: 'frame-shade', type: 'fill', source: 'frame', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.1 } });
-  map.addLayer({ id: 'frame-halo', type: 'line', source: 'frame', paint: { 'line-color': '#1d2a31', 'line-width': 5, 'line-opacity': 0.45 } });
-  map.addLayer({ id: 'frame-line', type: 'line', source: 'frame', paint: { 'line-color': '#e0a43a', 'line-width': 2.5 } });
-  sizeTag.setLngLat([frame.lon, frame.lat]).addTo(map);
+  map.addLayer({ id: 'frame-halo', type: 'line', source: 'frame', paint: { 'line-color': '#1a1f22', 'line-width': 5, 'line-opacity': 0.4 } });
+  map.addLayer({ id: 'frame-line', type: 'line', source: 'frame', paint: { 'line-color': '#ffffff', 'line-width': 2.5 } });
+  for (const t of [wTag.mark, hTag.mark, peekTag]) t.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
 
@@ -126,7 +136,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.15.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.16.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -142,7 +152,7 @@ function fitFrame(animate = true) {
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   const wide = innerWidth > 760;
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: wide ? { top: 110, bottom: 60, left: 60, right: 360 } : { top: 80, bottom: innerHeight * 0.48, left: 30, right: 30 }, animate, duration: 900 });
+    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: 900 });
 }
 
 // Move and resize, straight on the map: press inside the frame to move it; press on an edge or corner of the
@@ -228,7 +238,7 @@ async function runCoverage() {
   try {
     const c = await work('coverage', f, { maxCells: maxCellsFor(), surface: V.requestedSurface(), source: $('fastSrc').checked ? 'fast' : 'nrcan' });
     if (token !== covToken || f!==frame || !c) return;
-    lastCov = { key: frameKey(f), c }; gridEstimate();
+    lastCov = { key: frameKey(f), c }; gridEstimate(); showGround();
     const pct = Math.round(c.lidarShare * 100);
     const dsmTag = c.dsm ? ' · + DSM' : '';
     const dsmSub = c.dsm ? ` · Building & tree heights from ${c.dsm}` : '';
@@ -251,6 +261,28 @@ async function runCoverage() {
     setBadge('', 'Could not check coverage', 'The elevation catalogue did not answer. You can still build.');
   }
 }
+
+// ---------- Photo or Ground: the frame's ground in shades, laid on the map ----------
+// Read only when asked for, at about 4 m, and once per frame. A moved frame goes back to the photo until it rests.
+let ground = false, groundKey = '';
+function dropGround() { if (groundKey && groundKey !== frameKey(frame)) { groundKey = ''; if (map.getLayer('ground')) map.setLayoutProperty('ground', 'visibility', 'none'); } }
+async function showGround() {
+  for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  const f = frame, key = frameKey(f), see = yes => { if (map.getLayer('ground')) map.setLayoutProperty('ground', 'visibility', yes ? 'visible' : 'none'); };
+  if (!ground) return see(false);
+  if (groundKey === key) return see(true);
+  if (lastCov?.key !== key) return;                                 // the coverage check comes first, and calls here again
+  $('peek').classList.add('busy');
+  try {
+    const { grid: g, hs } = await work('ground', f, { coverage: lastCov.c, source: $('fastSrc').checked ? 'fast' : 'nrcan' });
+    if (frameKey(frame) !== key || !ground) return;
+    const url = paintHillshade(g, hs, g.z).toDataURL(), coordinates = TC.gridCorners(g), src = map.getSource('ground');
+    if (src) src.updateImage({ url, coordinates }); else { map.addSource('ground', { type: 'image', url, coordinates }); map.addLayer({ id: 'ground', type: 'raster', source: 'ground', paint: { 'raster-fade-duration': 0 } }, 'frame-shade'); }
+    groundKey = key; see(true);
+  } catch (err) { console.warn(err); if (frameKey(frame) === key) { ground = false; toast('Could not read the ground here'); showGround(); } }
+  finally { $('peek').classList.remove('busy'); }
+}
+for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };
 
 // ---------- search: places in Canada, lat/long, UTM ----------
 function parseCoords(s) {
@@ -276,6 +308,10 @@ function parseCoords(s) {
   }
   return null;
 }
+// The card names the place when the frame came from a search, or sits on a known one. Otherwise it gives the coordinates.
+let named = null;
+const PLACES = [['Edmonton river valley', 53.5385, -113.4940], ['Frank Slide', 49.5925, -114.3950], ['Fort McMurray', 56.7267, -111.3810], ['Peace River', 56.2340, -117.2900], ['Drumheller', 51.4640, -112.7100]];   // the landing page's
+const nameOf = f => [named, ...PLACES, ...SEARCH_PRESETS].find(p => p && Math.hypot((p[1] - f.lat) * 111320, (p[2] - f.lon) * 111320 * Math.cos(f.lat * Math.PI / 180)) < 250)?.[0] || `${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
 function goTo(lat, lon) {
   $('results').classList.add('hidden');
   if(document.body.classList.contains('mode3d')) setMode('map');
@@ -376,11 +412,11 @@ async function renderResults(q, fetchRemote) {
     for (const p of hits) addRow(p[0], p[4], () => jumpPreset(p));
     for (const r of remote) {
       const [name, ...rest] = r.display_name.split(', ');
-      addRow(name, rest.slice(0, 3).join(', '), () => { $('q').value = name; goTo(+r.lat, +r.lon); });
+      addRow(name, rest.slice(0, 3).join(', '), () => { $('q').value = name; named = [name, +r.lat, +r.lon]; goTo(+r.lat, +r.lon); });
     }
     if (msg) {
       const sm = document.createElement('small');
-      sm.style.cssText = 'padding:8px 10px;display:block;color:' + (/not answering/i.test(msg) ? '#c2493d' : '#56636a');
+      sm.style.cssText = 'padding:8px 10px;display:block;color:' + (/not answering/i.test(msg) ? '#b3402f' : '#5b6469');
       sm.textContent = msg;
       box.appendChild(sm);
     }
@@ -519,10 +555,12 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
       $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Loading final terrain…`;
       const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
+      $('siteName').textContent = nameOf(f);
       previewShown = true; setMode('3d');
     });
     window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z);
+    $('siteName').textContent = nameOf(f);
     $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : '30 m'}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + 30 m` : g.source;
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
@@ -592,7 +630,6 @@ function setupCompare(g, f) {
 
 
 // ---------- 3D viewer ----------
-if ($('ver')) $('ver').textContent = `dev · v${VERSION}`;
 const V = createViewer();
 $('focusSite').onclick=()=>{
   if (!V.model || building) return;
@@ -603,68 +640,46 @@ $('focusSite').onclick=()=>{
 };
 hooks.extrasProgress = d => V.status(d);
 
-function closePanels() {
-  $('morePanel').classList.add('hidden');
-  $('moreBtn').setAttribute('aria-expanded','false');
-  $('layersPnl').classList.add('hidden');
-  $('layersBtn').classList.remove('on');
-  $('layersBtn').setAttribute('aria-expanded','false');
-  $('featureCard').hidden = true;
+// ---------- the model's card: four tabs, and it folds down to its title ----------
+const phone = () => innerWidth <= 760;
+function openTab(name) {
+  const panel = $('panel'); panel.dataset.open = name || '';
+  for (const b of panel.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+  for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
 }
-$('closeLayers').onclick = closePanels;
-$('moreBtn').onclick = () => {
-  const open = $('morePanel').classList.contains('hidden');
-  closePanels();
-  $('morePanel').classList.toggle('hidden',!open);
-  $('moreBtn').setAttribute('aria-expanded',String(open));
-};
-addEventListener('pointerdown', e => {
-  if (!e.target.closest('#morePanel,#moreBtn')) {
-    $('morePanel').classList.add('hidden');
-    $('moreBtn').setAttribute('aria-expanded','false');
-  }
-});
+hooks.openTab = name => { foldPanel(false); openTab(name); };
+// On a phone the tabs stand along the bottom, and a second press closes the one that is open.
+$('panel').querySelector('.tabs').onclick = e => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (t) { $('featureCard').hidden = true; openTab(phone() && $('panel').dataset.open === t ? '' : t); } };
+function foldPanel(on) { document.body.classList.toggle('folded', on); $('panelFold').setAttribute('aria-expanded', String(!on)); placePanel(); }
+const placePanel = () => { const px = phone() || document.body.classList.contains('folded') ? 0 : 340; document.body.style.setProperty('--pl', `${px}px`); V.setInset(px); };
+$('panelFold').onclick = () => foldPanel(!document.body.classList.contains('folded'));
+openTab(phone() ? '' : 'view'); placePanel();
+matchMedia('(max-width:760px)').addEventListener('change', () => { openTab(phone() ? '' : 'view'); placePanel(); });
+function closePanels() { $('featureCard').hidden = true; if (phone()) openTab(''); }
 addEventListener('keydown', e => { if (e.key==='Escape') closePanels(); });
-for (const key of ['look','view']) {
-  const menu = $(key+'Menu');
-  const buttons = [...document.querySelectorAll('[data-'+key+']')];
-  const sync = () => buttons.forEach((b,i) => {
-    if (!menu.options[i]) menu.add(new Option(b.textContent,b.dataset[key]));
-    menu.options[i].disabled=b.disabled;
-    if (b.classList.contains('on')) menu.selectedIndex=i;
-  });
-  const obs=new MutationObserver(sync);
-  buttons.forEach(b=>obs.observe(b,{attributes:true}));
-  menu.onchange=()=>buttons[menu.selectedIndex].click();
-  sync();
-}
-const paths = {
-  buildings:'M3 18V6h8v12M11 9h6v9M6 9h2m-2 3h2m-2 3h2M1 18h18',
-  trees:'M10 2l6 8h-3l4 5H3l4-5H4zM10 15v4',
-  roads:'M7 2L3 18M13 2l4 16M10 3v3m0 3v3m0 3v3',
-  rides:'M2 17V9c0-8 9-8 9 0s7 8 7 0M6 6v11m8-3v3',
-  rails:'M7 2L4 18M13 2l3 16M5 5h10M4 10h12M2 15h16',
-  tunnels:'M2 17V10a8 8 0 0 1 16 0v7M6 17l2-6h4l2 6M6 14h8',
-  crossings:'M3 3l14 14M17 3L3 17M10 6a4 4 0 1 0 .01 0',
-  power:'M11 1L4 11h5l-1 8 8-11h-6z',
-  landuse:'M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12m6-10v12',
-  water:'M2 7q2-3 5 0t6 0t5 0M2 12q2-3 5 0t6 0t5 0',
-  rows:'M3 16h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9',
-  visible:'M2 6h9a5 5 0 0 1 5 5v7M2 10h9a1 1 0 0 1 1 1v7M5 4v8m5 3h8'
+const paths = {                                                     // each layer's map symbol, which is also its switch
+  lines:'<path d="M3 17c8-9 14 2 20-5s10-6 18-5M3 10c7-7 13 2 19-3s11-4 19-4" stroke="#8a6a4c" stroke-width="1.8"/>',
+  buildings:'<path d="M8 21V7h12v14M20 21V11h12v10" fill="#59646c"/>',
+  trees:'<circle cx="14" cy="13" r="7" fill="#6d8f5f"/><circle cx="29" cy="15" r="5" fill="#86a578"/>',
+  roads:'<path d="M3 9h38M3 16h38" stroke="#1a1f22" stroke-width="2"/>',
+  rides:'<path d="M3 20c6 0 6-15 13-15s5 13 12 13 6-9 13-9" stroke="#e07b00" stroke-width="2.4"/>',
+  rails:'<path d="M3 12h38" stroke="#1a1f22" stroke-width="2"/><path d="M8 8v8m7-8v8m7-8v8m7-8v8m7-8v8" stroke="#1a1f22" stroke-width="1.6"/>',
+  tunnels:'<path d="M3 12h38" stroke="#1a1f22" stroke-width="2" stroke-dasharray="6 4"/>',
+  crossings:'<path d="M22 4l7 8-7 8-7-8z" stroke="#c3301c" stroke-width="2"/>',
+  power:'<path d="M3 9c12 6 26 6 38 0M22 13v8" stroke="#1a1f22" stroke-width="1.6"/>',
+  landuse:'<path d="M4 4h36v16H4z" fill="#dfe6c8" stroke="#8a9270"/>',
+  water:'<path d="M3 8c8-6 14 6 38 0v11H3z" fill="#8fc0dc"/>',
+  rows:'<path d="M3 17L41 7" stroke="#8a4f25" stroke-width="2" stroke-dasharray="4 3"/>',
+  visible:'<path d="M3 7h38" stroke="#e0b400" stroke-width="3"/><path d="M3 13h38" stroke="#5b3a29" stroke-width="3"/><path d="M3 19h38" stroke="#3a8fd6" stroke-width="3"/>'
 };
 for (const input of document.querySelectorAll('.lrow input')) {
-  const d = paths[input.dataset.layer || input.name];                // Lighting brings its own icon
-  if (d) input.insertAdjacentHTML('afterend','<svg aria-hidden="true" viewBox="0 0 20 20"><path d="'+d+'"/></svg>');
+  input.insertAdjacentHTML('afterend',`<svg aria-hidden="true" viewBox="0 0 44 24" fill="none">${paths[input.dataset.layer || input.name]}</svg>`);
 }
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m !== 'map';
   document.body.classList.toggle('mode3d', is3d);
-  document.querySelectorAll('#modeSeg button').forEach(b => {
-    b.classList.toggle('on',b.dataset.mode===m);
-    b.setAttribute('aria-pressed',String(b.dataset.mode===m));
-  });
-  for (const id of ['view3d', 'bar3d', 'infoBox', 'compass']) $(id).classList.toggle('hidden', !is3d);
+  for (const id of ['view3d', 'panel', 'compass']) $(id).classList.toggle('hidden', !is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) {
     const ab=alberta(V.model.g.frame);
@@ -674,7 +689,7 @@ function setMode(m) {
   if (!is3d) { V.stopCity(); closePanels(); }
   if (is3d) V.wake(); else map.resize();
 }
-document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
 addEventListener('keydown', e => {
   if (e.target.closest('input, textarea')) return;
   if (e.key === 'm' || e.key === 'M') setMode('map');
@@ -695,7 +710,6 @@ addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat 
     sync();
   });
   P.querySelectorAll('.exp').forEach(x => x.onclick = () => { const o = x.getAttribute('aria-expanded') !== 'true'; x.setAttribute('aria-expanded', String(o)); x.closest('.lg').classList.toggle('open', o); });
-  document.getElementById('layersBtn')?.addEventListener('click', sync);
   setTimeout(sync, 0);
 })();
 

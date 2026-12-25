@@ -77,7 +77,7 @@ Replanned 2026-12-14: refine the 3D model further before slope analysis.
 ### 2D — Look and readability
 - [ ] Render styles: Arctic (white, soft shadows, ambient occlusion, contours), Analytic (height tint, slope shading, water), Illustrative (imagery, soft shading), Signal (dark, glowing chosen layers)
 - [ ] Ambient occlusion and sky light
-- [ ] Contours in the terrain shader, user interval, labelled index contours
+- [ ] Labelled index contours (contours in the terrain shader with a chosen interval: done in v5.16.0)
 - [x] Exploded contours: terrain as stacked contour sheets with an Explode slider and interval choice (v5.2.0)
 - [x] Layer stack: imagery, hillshade, slope, curvature and infrastructure as floating sheets with the Explode slider (v5.2.1)
 - [ ] Full-resolution normal map for sharper relief
@@ -103,7 +103,7 @@ First geohazard release. Top priority.
 - [ ] Hillshade with adjustable sun; multi-direction hillshade for scarps
 - [ ] Slope in degrees with editable classes (e.g. 0–10, 10–20, 20–30, 30–45, >45)
 - [ ] Aspect, profile curvature, plan curvature, roughness
-- [ ] Contours at a chosen interval
+- [x] Contours at a chosen interval (v5.16.0)
 - [ ] Legend, opacity, click to read elevation, slope and curvature
 - [ ] Every layer on the 3D model and in 2D plan view
 

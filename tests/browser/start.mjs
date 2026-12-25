@@ -60,7 +60,12 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   const c = await page.locator('canvas:visible').last().boundingBox(); await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
   await page.waitForFunction(() => /12345/.test(document.querySelector('#pipeInfo:not(.hidden)')?.textContent || ''), null, { timeout: 10000 });
   for (const look of ['realistic', 'hillshade', 'model']) { at(`switching to the ${look} look`); await page.click(`[data-look=${look}]`); await page.waitForTimeout(1500); }
-  at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500);
+  at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500); await page.click('#secClose');
+  at('opening every tab of the card'); for (const t of ['layers', 'light', 'out', 'view']) { await page.click(`[data-tab=${t}]`); await page.waitForSelector(`[data-pane=${t}]:visible`); }
+  at('comparing with 30 m'); await page.click('[data-view=persp]'); await page.click('#cmpBtn'); await page.waitForSelector('.cut:visible'); await page.click('#cmpBtn'); await page.waitForSelector('.sunpuck:visible');
+  at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
+  for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); await page.locator('.pull').press('ArrowUp'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
+  at('putting it back together'); await page.click('.pull'); await page.waitForSelector('.sunpuck:visible');
 });
 await browser.close(); server.close();
 process.exit(failed ? 1 : 0);

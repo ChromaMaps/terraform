@@ -1,5 +1,18 @@
 # Changelog
 
+## v5.16.0 — A new tool screen
+
+- One look for the whole tool. Teal marks what is chosen and what to press. Orange marks what you hold on the map or the model.
+- Before Build, one Site card on the left holds shape, size and detail. The sizes stand on the frame's edges and can be typed there. **Photo or Ground** shows the frame's lidar ground on the map; it is read only when asked for.
+- After Build, one card with four tabs replaces the bar, the Layers card and the View settings: View, Layers, Light and Export. It folds down to its title, and the model slides to the middle.
+- Handles on the model: drag the sun round it, drag the vertical scale on the front corner, drag the cut when comparing.
+- **Pull apart** works from any view. Contours are plain coloured sheets in a steady light, without buildings. Map layers lifts the model, in the look it has, off curvature, slope, hillshade and imagery. The separate Infrastructure sheet is gone: the model on top already carries it.
+- Contour lines are drawn on the model, at an interval you can choose. Turn them off under Layers.
+- Hillshade has a light of its own: any direction, any height, or from four sides at once.
+- In a section, drag along the ground to measure its slope in degrees, percent and H:V.
+- Click the ground, a road or a building to see what it is. There is no Identify button to turn on first.
+- The Imagery look is gone. Realistic shows the same photo. Old links to it open Realistic.
+
 ## v5.15.0 — Faster first visits
 
 - A place you have not opened before is ready in about 2.4 seconds instead of 6.4 (typical of the Canadian sites tested). Terrain shows in about 0.7 seconds instead of 1.7.

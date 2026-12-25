@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.15.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.15.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.15.0';
-import {regional} from './regional.js?v=5.15.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.15.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.15.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.15.0';
-import {buildingBatches} from './building-batches.js?v=5.15.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.15.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.15.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.15.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.15.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.15.0';
-import {paintLayers} from './terrain-paint.js?v=5.15.0';
-import { coasters, removeKit } from './structures.js?v=5.15.0';
-import { profile } from './profiles.js?v=5.15.0';
-import { bindSection } from './cross-section.js?v=5.15.0';
-import { projectRoutes } from './rides.js?v=5.15.0';
-import {makeBridges} from './bridge-mesh.js?v=5.15.0';
-import {collectTrees} from './tree-placement.js?v=5.15.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.15.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.15.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.15.0';
-import { contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.15.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.15.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.15.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.16.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.16.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.16.0';
+import {regional} from './regional.js?v=5.16.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.16.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.16.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.16.0';
+import {buildingBatches} from './building-batches.js?v=5.16.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.16.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.16.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.16.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.16.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.16.0';
+import {paintLayers} from './terrain-paint.js?v=5.16.0';
+import { coasters, removeKit } from './structures.js?v=5.16.0';
+import { profile } from './profiles.js?v=5.16.0';
+import { bindSection } from './cross-section.js?v=5.16.0';
+import { projectRoutes } from './rides.js?v=5.16.0';
+import {makeBridges} from './bridge-mesh.js?v=5.16.0';
+import {collectTrees} from './tree-placement.js?v=5.16.0';
+import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.16.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.16.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.16.0';
+import { autoInterval, contourSheets, stackHeights, fieldAt, bandColour, gridUV, sampleGridUV } from './contour-stack.js?v=5.16.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.16.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.16.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,8 +34,10 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.15.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.15.0';
+import * as TC from './terrain-core.js?v=5.16.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.16.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.16.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.16.0';
 
 export function createViewer() {
   return (() => {
@@ -114,11 +116,12 @@ export function createViewer() {
   const mkMats = () => ({
     model: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }),
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
-    hillshade: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    hillshade: hillshadeMaterial(),
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
   });
   const mats = mkMats(), mats30 = mkMats();
   mats.realistic = groundMaterial();
+  for (const set of [mats, mats30]) for (const [key, m] of Object.entries(set)) withContourLines(m, { key, strength: key === 'realistic' || key === 'imagery' ? 0.6 : 1 });
   const facadeMat = buildingMaterial();
   const surface = mats.realistic.userData.surface;
   const lightweight = innerWidth <= 760 || navigator.hardwareConcurrency <= 4;
@@ -126,12 +129,12 @@ export function createViewer() {
   const isReal = () => look === 'realistic';
   // Base walls: matt, so the sun's grazing edge stays soft on a round model. Their triangles wind inwards, so seen from
   // outside the normal is always turned; doing that for every pixel keeps specks off the steps of a circle's rim.
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0xcfd6da, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0xc6c2b8, side: THREE.DoubleSide });
   wallMat.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '- 1.0'));
   };
   wallMat.customProgramCacheKey = () => 'base-walls';
-  const bldMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.85, side: THREE.DoubleSide });
+  const bldMat = new THREE.MeshStandardMaterial({ color: 0xfbf9f4, roughness: 0.85, side: THREE.DoubleSide });
   // Roof colour: an rcol attribute per vertex (white = plain); faces that look up take it, walls a faint tint.
   bldMat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rcol; varying vec3 vRc; varying float vUp;')
@@ -142,7 +145,7 @@ export function createViewer() {
   const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 });
   let M = null;
-  const layers = { rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, roadStyle: 'auto', water: true, rows: true, landuse: true, power: true };
+  const layers = { lines:true, rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, roadStyle: 'auto', water: true, rows: true, landuse: true, power: true };
 
   function dispose() {
     if (!M) return;
@@ -193,39 +196,59 @@ export function createViewer() {
     return gr;
   }
 
-  let mapLight = null;                                               // the map's own north-west light, when the person has not chosen one
+  const sunAt = new THREE.Vector3();
+  let mapLight = null;                                               // while the contour sheets are apart: where their steady light starts from
+  // Where the light comes from. Hillshade has its own, northwest and 45 degrees up as on printed maps. The other looks
+  // share the sun; until the person moves it, Model keeps the map's northwest light and Realistic a late afternoon.
+  const hsLight = { az: 315, alt: 45 }; let sunMoved = false;
+  const coloured = () => isReal() || $('allLookLight').checked;
+  const light = () => look === 'hillshade' ? { ...hsLight } : sunMoved || coloured() ? { az: +$('azimuth').value, alt: +$('sunAlt').value } : { az: 315, alt: 38 };
+  function setLight(o) {
+    const L = { ...light(), ...o };
+    if (look === 'hillshade') { Object.assign(hsLight, L); if (o.az !== undefined) $('hsMany').checked = false; }
+    else { sunMoved = true; $('azimuth').value = L.az; $('sunAlt').value = L.alt; $('daylight').value = o.day || (L.alt >= 45 ? 'high' : L.az < 180 ? 'low' : 'warm'); }
+    placeSun();
+  }
+  const drawDial = bindDial($('dial'), { light, setLight });
+  function sayLighting() {
+    const hs = look === 'hillshade';
+    for (const o of document.querySelectorAll('[data-light]')) o.hidden = (o.dataset.light === 'shade') !== hs;
+    $('lightWhat').textContent = hs ? 'Hillshade light' : 'Sun'; $('lightPos').textContent = sayLight(light()); drawDial();
+  }
   function placeSun() {
+    setShade(hsLight.az, hsLight.alt, $('hsMany').checked); sayLighting();
     if (!M) return;
-    const real = isReal(), useLight = real || $('allLookLight').checked, preset = $('daylight').value, quality = $('shadows').value;
+    const sheets = stackCam && M.stack?.mode === 'contours';          // the contour sheets are lit the same way in every look
+    const real = isReal() && !sheets, useLight = coloured() && !sheets, preset = $('daylight').value, quality = $('shadows').value;
     const S = Math.max(M.m.width, M.m.depth);
-    const az = (useLight ? +$('azimuth').value : 315) * Math.PI / 180;
+    const from = light(), az = from.az * Math.PI / 180;
     sun.castShadow = !useLight || quality !== 'off';
     const resolution=Math.min(renderer.capabilities.maxTextureSize,
       useLight && quality==='high' ? 4096 : quality==='low' || lightweight || M.preview ? 1024 : 2048);
-    const light=daylight(useLight ? preset : null,S,resolution);
-    const alt=light.angle*Math.PI/180;
-    sun.color.setHex(light.sun);
-    sun.intensity=light.intensity;
-    skyLight.color.setHex(light.sky);
-    skyLight.groundColor.setHex(light.ground);
-    skyLight.intensity=light.fill;
-    sun.shadow.bias=light.bias;
-    sun.shadow.normalBias=light.normalBias;
+    const tone=daylight(useLight ? preset : null,S,resolution);
+    const alt=from.alt*Math.PI/180;
+    sun.color.setHex(tone.sun);
+    sun.intensity=tone.intensity;
+    skyLight.color.setHex(tone.sky);
+    skyLight.groundColor.setHex(tone.ground);
+    skyLight.intensity=tone.fill;
+    sun.shadow.bias=tone.bias;
+    sun.shadow.normalBias=tone.normalBias;
     sun.shadow.radius=real ? 2.2 : 1;
     facadeMat.userData.reflectSky.value=$('reflections').checked;
     surface.reflectSky.value=$('reflections').checked;
     landmarkUniforms.reflectSky.value=$('reflections').checked;
-    facadeMat.userData.horizon.value.setHex(light.haze ?? 0xffffff);
-    facadeMat.userData.sunColor.value.setHex(light.sun);
-    surface.horizon.value.setHex(light.haze ?? 0xffffff);
-    surface.sunColor.value.setHex(light.sun);
-    landmarkUniforms.horizon.value.setHex(light.haze ?? 0xffffff);
-    landmarkUniforms.sunColor.value.setHex(light.sun);
+    facadeMat.userData.horizon.value.setHex(tone.haze ?? 0xffffff);
+    facadeMat.userData.sunColor.value.setHex(tone.sun);
+    surface.horizon.value.setHex(tone.haze ?? 0xffffff);
+    surface.sunColor.value.setHex(tone.sun);
+    landmarkUniforms.horizon.value.setHex(tone.haze ?? 0xffffff);
+    landmarkUniforms.sunColor.value.setHex(tone.sun);
     if (sun.shadow.mapSize.x !== resolution) {
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       sun.shadow.mapSize.set(resolution,resolution);
     }
-    scene.fog = real ? new THREE.FogExp2(light.haze, fogDensity(S, regional(M.g.frame))) : null;
+    scene.fog = real ? new THREE.FogExp2(tone.haze, fogDensity(S, regional(M.g.frame))) : null;
     el.classList.toggle('real',real);
     if (real) el.dataset.sky = preset; else delete el.dataset.sky;
     dirty = true;
@@ -233,8 +256,8 @@ export function createViewer() {
     facadeMat.userData.sunDir.value.copy(dir);
     surface.sunDir.value.copy(dir);
     landmarkUniforms.sunDir.value.copy(dir);
-    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5));
-    mapLight = useLight ? null : { az, alt, far: S * 1.5 };
+    sun.target.position.set(0, 0, 0); sun.position.copy(dir.multiplyScalar(S * 1.5)); sunAt.copy(sun.position);
+    mapLight = sheets ? { az, alt, far: S * 1.5 } : null;
     const c = sun.shadow.camera, half = S * (stackCam ? 1 : 0.72); c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = S * 4; c.updateProjectionMatrix();   // room for raised sheets
     if (stackCam) {                                                    // look or light changed while the model is apart
       restoreFog();
@@ -253,6 +276,21 @@ export function createViewer() {
     else geo.computeBoundingSphere();
     return geo;
   };
+  // Contour lines on the model. Their heights come from the smoothed ground the sheets are cut from, so both agree.
+  function showLines() {
+    const c = M?.cutSheets, on = !!c && !M.preview && layers.lines;
+    lineUniforms.uLines.value = on ? 1 : 0; dirty = true;
+    if (!c) return;
+    const iv = stackIv || autoInterval(M.g.zmax - M.g.zmin, 28);      // twice as many as there are sheets, at most
+    lineUniforms.uIv.value = iv; lineUniforms.uBase.value = M.g.zmin % (iv * 5);
+    $('stackIvVal').textContent = `${iv} m`;
+  }
+  function lineHeights(field) {
+    const pos = M.m.pos, n = pos.length / 3, h = new Float32Array(n), zmin = M.g.zmin;
+    for (let k = 0; k < n; k++) { const v = fieldAt(field, pos[3 * k], pos[3 * k + 2]); h[k] = v === v ? v - zmin : pos[3 * k + 1]; }
+    M.mesh.geometry.setAttribute('cline', new THREE.BufferAttribute(h, 1));
+  }
+  const ownHeights = pos => { const h = new Float32Array(pos.length / 3); for (let k = 0; k < h.length; k++) h[k] = pos[3 * k + 1]; return new THREE.BufferAttribute(h, 1); };
   const canvasTex = (cv, channel = 0) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy()); t.channel = channel; return t; };
 
   // Build progress: a small card over the model listing the real steps, each with its state and, when done,
@@ -289,7 +327,7 @@ export function createViewer() {
     $('lsTitle').textContent = all ? 'Model ready' : 'Building model';
     clearInterval(loadTick);
     const missed = steps.some(([k]) => loadState[k].state === 'err');
-    if (all) { clearTimeout(loadHide); loadHide = setTimeout(hideLoad, missed ? 4500 : 1600); }   // longer when something is missing
+    if (all) { if (M && !M.shotsReady) { const model = M; setTimeout(() => { if (M === model) { M.shotsReady = true; dirty = true; } }, 900); } clearTimeout(loadHide); loadHide = setTimeout(hideLoad, missed ? 4500 : 1600); }   // longer when something is missing
     else loadTick = setInterval(renderLoad, 1000);
     if (!loadClosed && !all) el.classList.remove('hidden', 'fade');
   }
@@ -325,6 +363,7 @@ export function createViewer() {
       M.finishTimer=setTimeout(()=>{if(M===model) finishStartup();},1200);
     }
     composeTextures();
+    shadeUniforms.uRelief.value = Math.max(1e-3, g.zmax - g.zmin);
     group.scale.y = ex; placeSun();
     if (cam0) { resize(); cam.position.copy(cam0.p); ctl.target.copy(cam0.t); cam.zoom = cam0.zoom; cam.updateProjectionMatrix(); ctl.update(); dirty = true; }
     else setView(view);
@@ -344,7 +383,8 @@ export function createViewer() {
     ctlP.screenSpacePanning=!wide;
     $('focusSite').classList.toggle('hidden',!wide || preview);
     if (stackMode) buildStack();
-    section.newModel();
+    section.newModel(); lineUniforms.uLines.value = 0;
+    if (!preview) { $('fArea').textContent = `${fmt((g.frame.shape === 'circle' ? Math.PI / 4 : 1) * g.frame.width * g.frame.height / 1e6, 2)} km²`; $('fGrid').textContent = `${g.cell} m`; $('fRelief').textContent = `${fmt(g.zmax - g.zmin)} m`; warmSheets(M); }
     if (preview) {
       status('Terrain preview · loading final elevation…');
       startLoad(!wide && layers.trees, wide); stepLoad('terrain', 'run', 'preview shown, refining');
@@ -505,7 +545,7 @@ export function createViewer() {
       const cv=document.createElement('canvas');
       cv.width=blank?1:W; cv.height=blank?1:H;
       const c=cv.getContext('2d');
-      if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#ebeef0'; c.fillRect(0, 0, W, H); }
+      if (base) { c.imageSmoothingEnabled = true; c.drawImage(base, 0, 0, W, H); } else { c.fillStyle = '#f1efe9'; c.fillRect(0, 0, W, H); }
       if (layers.water && M.g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
       if (ov) { c.save(); c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, base ? { ...layers, landuse: false } : layers); c.restore(); }   // land use tints in the Model look only
       const old = into.map; into.map = canvasTex(cv); into.needsUpdate = true; old?.dispose(); dirty = true;
@@ -519,9 +559,19 @@ export function createViewer() {
         mats30.model.needsUpdate=true;
       }
     }
-    if(key==='hillshade' && !mats.hillshade.map) draw(M.hsCanvas(),mats.hillshade);
-    if(compareOn && (key==='hillshade'||key==='change') && M.hs30Canvas && !mats30.hillshade.map)
-      draw(M.hs30Canvas(),mats30.hillshade);
+    if(key==='hillshade' || compareOn && key==='change') {
+      // The shading itself is worked out on the graphics card (look-shaders.js); this is only what lies on it.
+      if(!mats.hillshade.map) {
+        const blank=!ov && !(layers.water && g.ponds?.count), cv=document.createElement('canvas');
+        cv.width=blank?1:W; cv.height=blank?1:H;
+        const c=cv.getContext('2d');
+        if (layers.water && g.ponds?.count) c.drawImage(pondCanvas(), 0, 0, W, H);
+        if (ov) { c.setTransform(W / M.m.width, 0, 0, H / M.m.depth, W / 2, H / 2); paintInto(c, { ...layers, landuse: false }); }
+        const t=canvasTex(cv); t.colorSpace=THREE.NoColorSpace; t.premultiplyAlpha=true;
+        mats.hillshade.map=t; mats.hillshade.needsUpdate=true; dirty=true;
+      }
+      if(mats30.hillshade.map!==mats.hillshade.map) { mats30.hillshade.map=mats.hillshade.map; mats30.hillshade.needsUpdate=true; }
+    }
   }
   function paintSurface() {
     const geo = M.mesh.geometry;
@@ -1096,7 +1146,7 @@ export function createViewer() {
     const marks = cross.map(c => `<g><line x1="${X(c.s)}" x2="${X(c.s)}" y1="10" y2="${H - 16}" stroke="${ck[c.kind][0]}" stroke-dasharray="2 2"/><text x="${X(c.s)}" y="9" text-anchor="middle" font-size="8" fill="${ck[c.kind][0]}">${ck[c.kind][1]}</text><title>${c.kind === 'pipe' ? 'Pipeline ' + esc(c.name) : c.kind}</title></g>`).join('');
     const row = (k, v) => v === undefined || v === null || v === '' ? '' : `<div class="row"><span class="k">${k}</span><b>${esc(v)}</b></div>`;
     const nc = k => cross.filter(c => c.kind === k).length;
-    box.innerHTML = `<button class="xbtn" id="pipeClose" type="button" aria-label="Close">✕</button>
+    box.innerHTML = `<button class="x" id="pipeClose" type="button" aria-label="Close">×</button>
       <h3>${p?.src === 'OSM' ? esc(p.name || p.co || 'Pipeline') : `Licence ${esc(p?.lic)} · line ${esc(p?.line)}`}</h3><p class="sub">${esc(p?.co || 'Operator not listed')}</p>
       ${p?.src === 'OSM' ? '<p class="sub"><b>Mapped by volunteers.</b> Position is approximate and lines can be missing. Not for locating a pipe.</p>' : ''}${row('Name', p?.src === 'OSM' ? '' : p?.name)}
       ${row('Substance', p?.qual ? `${p.sub} (${p.qual})` : p?.sub)}${row('Status', p?.st)}${row('Outside diameter', p?.od ? `${p.od} mm` : '')}${row('Diameter', p?.dia)}${row('Built', p?.built)}${row('Material', p?.mat)}${row('MAOP', p?.maop ? `${fmt(p.maop)} kPa` : '')}${row('H₂S', p?.h2s ? `${p.h2s} mol/kmol` : '')}${row('From – to', p?.from && p?.to ? `${p.from} – ${p.to}` : '')}${row('Licensed length', p?.len ? `${p.len} km` : '')}${row('Source', PIPE_SOURCE[p?.src] || (p?.lic ? 'Alberta Energy Regulator' : ''))}
@@ -1109,7 +1159,7 @@ export function createViewer() {
     $('pipeClose').onclick = disposeSel;
   }
   const card=bindIdentify(renderer.domElement, {
-    state:()=>({M,cam,compareOn,planeL,xray}),layers,isReal,status,groundAt,selectPipe,disposeSel
+    state:()=>({M,cam,compareOn,planeL,xray,sheets:stackMode==='contours'}),layers,isReal,status,groundAt,selectPipe,disposeSel
   });
 
   const section = bindSection(el, scene, {
@@ -1387,6 +1437,7 @@ export function createViewer() {
     if (M.cmpModels[key]) return;
     const m = new THREE.Mesh(terrainGeo(mesh), mats30.model); m.castShadow = m.receiveShadow = true; m.visible = false;
     if (M.uv1) m.geometry.setAttribute('uv1', M.mesh.geometry.attributes.uv1);
+    m.geometry.setAttribute('cline', ownHeights(mesh.pos));
     group.add(m); M.cmpModels[key] = { mesh: m, hsCanvas, label, z };
   }
   function compareWith(key, { open = true } = {}) {
@@ -1394,8 +1445,6 @@ export function createViewer() {
     if (M.mesh30 && M.mesh30 !== c.mesh) M.mesh30.visible = false;
     M.mesh30 = c.mesh; M.hs30Canvas = c.hsCanvas; M.cmpLabel = c.label; M.cmpZ = c.z; M.cmpKey = key; section.changed();
     $('cmpBtn').disabled = false; document.querySelector('[data-look="change"]').disabled = !c.z;
-    mats30.hillshade.map?.dispose();
-    mats30.hillshade.map=null;
     // The comparison arriving in the background leaves the visible scene alone.
     if(!open && !compareOn && look!=='change') return true;
     if(open) setCompare(true); else applyLook();
@@ -1468,7 +1517,8 @@ export function createViewer() {
   $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
 
   // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
-  // 'contours': the ground as solid card sheets, one per contour. 'layers': the terrain drawn once per map layer.
+  // 'contours': the ground as solid card sheets, one per contour. 'layers': the model lifts off the ground drawn once
+  // per map layer: curvature, slope, hillshade, imagery.
   // Both pull apart vertically with the Explode slider.
   let stackMode = null, explode = 0.5, stackIv = 0, stackTimer = 0;   // explode: slider value; the view eases to it
   function disposeStack() {
@@ -1481,7 +1531,11 @@ export function createViewer() {
   // Cut the sheets in the worker while nothing is waiting for them, so Contours opens without a freeze.
   function warmSheets(model) {
     const cut = sheetCut(), { g } = model;
-    work('contours', g.frame, { nx: g.nx, ny: g.ny, cut }).then(r => { if (M === model) model.cutSheets = { interval: cut.interval, r }; }).catch(() => {});
+    work('contours', g.frame, { nx: g.nx, ny: g.ny, cut }).catch(() => M === model ? contourSheets(g, cut) : null).then(r => {
+      if (M !== model || !r || cut.interval !== stackIv) return;
+      if (!model.cutSheets) lineHeights(r.field);
+      model.cutSheets = { interval: cut.interval, r }; showLines();
+    });
   }
   function buildStack() {
     if (!M) return;
@@ -1489,13 +1543,12 @@ export function createViewer() {
     if (stackMode === 'layers') return buildLayers();
     const cut = sheetCut(), r = M.cutSheets?.interval === cut.interval ? M.cutSheets.r : contourSheets(M.g, cut);
     if (!r.sheets.length) return;
-    const uni = sheetUniforms(THREE, r), line = o => new THREE.LineBasicMaterial({ color: 0x10342e, transparent: true, opacity: o, depthWrite: false });   // faded lines must not hide the rim under them
+    const uni = sheetUniforms(THREE, r), line = o => new THREE.LineBasicMaterial({ color: 0x5d4a38, transparent: true, opacity: o, depthWrite: false });   // faded lines must not hide the rim under them
     const lineMats = [line(0.6), line(1)];                                // every fifth contour stronger
     r.sheets.forEach((b, k) => {
       const sheet = new THREE.Group(); Object.assign(sheet.userData, { k, level: b.level, box: b.box });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(gridUV(b.pos, M.g), 2));
-      if (M.uv1) geo.setAttribute('uv1', new THREE.BufferAttribute(sampleGridUV(b.pos, M.g, M.uv1), 2));
       const mat = sheetMaterial(THREE, uni, b.index);
       mat.userData.ramp = bandColour(k, r.sheets.length);
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
@@ -1513,24 +1566,10 @@ export function createViewer() {
     $('stackIvVal').textContent = `${r.interval} m`;
     placeStack();
   }
-  // Contour sheets take the look's colours: its texture (hillshade, imagery, model with map layers, change),
-  // falling back to the elevation ramp where the look has none (Realistic without imagery).
-  function lookMap() {
-    let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
-    if (key === 'change' && !M.cmpZ) key = 'hillshade';
-    if (key === 'realistic') return mats.imagery.map || null;
-    return mats[key]?.map || null;
-  }
+  // Contour sheets are plain coloured card, low ground green to high ground pale, whatever the look.
   function styleContours() {
     if (M?.stack?.mode !== 'contours') return;
-    for (const m of M.stack.lineMats) m.color.set(look === 'imagery' || look === 'realistic' ? 0xfff4d6 : 0x10342e);   // light lines on photos
-    const map = lookMap(), usable = map && (map.channel !== 1 || M.uv1);
-    for (const sheet of stack.children) {
-      const mesh = sheetMesh(sheet); if (!mesh) continue;
-      if (map?.channel === 1 && M.uv1 && !mesh.geometry.attributes.uv1) mesh.geometry.setAttribute('uv1', new THREE.BufferAttribute(sampleGridUV(mesh.geometry.attributes.position.array, M.g, M.uv1), 2));
-      const m = mesh.material; m.map = usable ? map : null;
-      m.color.setRGB(...(usable ? [1, 1, 1] : m.userData.ramp), THREE.SRGBColorSpace); m.needsUpdate = true;
-    }
+    for (const sheet of stack.children) { const m = sheetMesh(sheet)?.material; if (m) m.color.setRGB(...m.userData.ramp, THREE.SRGBColorSpace); }
     dirty = true;
   }
 
@@ -1550,24 +1589,18 @@ export function createViewer() {
     const own = m => { m.userData.ownMap = true; return m; };
     const lit = map => own(new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, transparent: true }));
     const flat = map => own(new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
-    // Bottom to top. Imagery and infrastructure only when they have loaded; they rebuild the stack when they arrive.
+    // Bottom to top, under the model itself. Imagery only when it has loaded; it rebuilds the stack when it arrives.
     const sheets = [];
     if (mats.imagery.map && geo.attributes.uv1) { const t = mats.imagery.map.clone(); t.needsUpdate = true; sheets.push(['Imagery', lit(t)]); }
     sheets.push(['Hillshade', flat(canvasTex(M.hsCanvas()))]);
     sheets.push(['Slope', lit(rasterTex(slopeRGBA(g)))]);
     sheets.push(['Curvature', lit(rasterTex(curvatureRGBA(g)))]);
-    if (M.overlay) {
-      const ov = M.overlay, cv = document.createElement('canvas'); cv.width = ov.w; cv.height = ov.h;
-      const c = cv.getContext('2d'); c.fillStyle = '#ebeef0'; c.fillRect(0, 0, ov.w, ov.h);
-      c.setTransform(ov.w / M.m.width, 0, 0, ov.h / M.m.depth, ov.w / 2, ov.h / 2); paintInto(c, { ...layers, landuse: false });
-      sheets.push(['Infrastructure', lit(canvasTex(cv))]);
-    }
     const corner = groundAt(-M.m.width / 2 + g.cell, M.m.depth / 2 - g.cell);
     sheets.forEach(([label, mat], k) => {
       const sheet = new THREE.Group(); sheet.userData.k = k;
-      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
+      const mesh = new THREE.Mesh(geo, mat); mat.transparent = false;
       const d = document.createElement('div'); d.className = 'lbl cmp'; d.textContent = label;
-      const tag = new CSS2DObject(d); tag.position.set(-M.m.width / 2, Number.isFinite(corner) ? corner : 0, M.m.depth / 2);
+      const tag = new CSS2DObject(d); g.frame.shape === 'circle' ? tag.position.set(-M.m.width / 2, 0, 0) : tag.position.set(-M.m.width / 2, Number.isFinite(corner) ? corner : 0, M.m.depth / 2);
       sheet.add(mesh, tag); stack.add(sheet);
     });
     M.stack = { mode: 'layers', count: sheets.length };
@@ -1587,7 +1620,7 @@ export function createViewer() {
   $('explodeMove').checked = !still;
   $('explodeMove').onchange = () => { still = !$('explodeMove').checked; try { localStorage.setItem('terraform.explodeStill', still ? '1' : '0'); } catch {} };
   const SPEED = 6, DAMP = 0.6;
-  const planAt = new THREE.Vector3(); let planHalf = 1, planHaze = 0, opened = false, stackCam = false, lineA = 0, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
+  let home = null, opened = false, stackCam = false, lineA = 0, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
   let animFrame = 0, lastTick = 0, tilt = null, warm = false, warmTimer = 0, stackSlow = false;
   const clamp01 = t => Math.max(0, Math.min(1, t)), smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
   const toward = (x, to, step) => x < to ? Math.min(to, x + step) : Math.max(to, x - step);
@@ -1598,12 +1631,12 @@ export function createViewer() {
   function tickStack(now) {
     animFrame = 0;
     const dt = Math.min(0.034, Math.max(0, now - lastTick) / 1000); lastTick = now;   // a slow frame delays the motion, never skips it
-    const want = opened ? 1 : 0, lineTo = stackMode === 'contours' ? 1 : 0;
+    const want = opened ? 1 : 0, lineTo = layers.lines && M?.stack?.mode === 'contours' ? 1 : 0;
     if (still) { lineA = lineTo; P = want; X = explode; vP = vX = 0; }
     else {
       lineA = toward(lineA, lineTo, dt / 0.25);
       for (let n = 0; n < 4; n++) {
-        if (!opened || cover >= 0.5) [P, vP] = spring(P, vP, want, opened ? SPEED : 4.6, dt / 4, opened ? DAMP : 0.9);   // the sheets cover the terrain before they stir
+        if (!opened || cover >= 0.5 || M?.stack?.mode === 'layers') [P, vP] = spring(P, vP, want, opened ? SPEED : 4.6, dt / 4, opened ? DAMP : 0.9);   // the sheets cover the terrain before they stir
         [X, vX] = spring(X, vX, explode, 11, dt / 4);
       }
     }
@@ -1614,9 +1647,9 @@ export function createViewer() {
     const coverTo = opened || P > 0 ? 1 : 0;                              // the terrain comes back once the sheets are flat again
     cover = still ? coverTo : toward(cover, coverTo, dt / 0.12);
     placeStack(); tiltCamera();
-    if (!opened && P === 0 && stackCam) toPlanCamera();
+    if (!opened && P === 0 && stackCam) toHomeCamera();
     const settled = !moved && !gapping && cover === coverTo && lineA === lineTo;
-    if (settled && !stackMode) { finishStack(); if (thenContours) { thenContours = false; setStack('contours', false); } return; }
+    if (settled && !stackMode) return finishStack();
     if (!settled) animFrame = requestAnimationFrame(tickStack);
     else dirty = true;
   }
@@ -1638,48 +1671,59 @@ export function createViewer() {
   const table = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0, color: 0x05080c })); table.receiveShadow = true; table.visible = false; scene.add(table);
   function placeStack() {
     if (!M) return;
-    const c = M.stack ? smooth(cover) : 0, whole = c >= 1, lines = smooth(lineA), open = smooth(P / 0.8);
-    group.visible = !whole; things.visible = !whole && view !== 'plan';
-    stack.visible = !!M.stack && (c > 0 || lines > 0 || warm);
+    const layered = M.stack?.mode === 'layers', n = M.stack?.count || 0, z = M.stack && stackSizes(X);
+    const c = M.stack && !layered ? smooth(cover) : 0, whole = c >= 1, lines = smooth(lineA), open = smooth(P / 0.8);
+    group.visible = !whole; things.visible = !whole && (view !== 'plan' || layered && P > 0.25);
+    // Map layers: sheet k rises by its share of the gaps, which open from the top down. The model rides on top.
+    const riseOf = k => k * z.gap * (smooth((P - 0.3 * (1 - k / n)) / 0.7) + Math.max(0, P - 1)), solid = !layered || P < 0.02;
+    group.position.y = things.position.y = layered ? riseOf(n) : 0;
+    if (M.walls.visible !== solid) { M.walls.visible = M.bottom.visible = solid; M.grid.visible = solid && $('gridBtn').classList.contains('on'); }
+    stack.visible = !!M.stack && (c > 0 || lines > 0 || warm || layered && P > 0);
     if (!whole) group.scale.y = ex;
     // Shadows between the sheets grow as they part, redrawn with every step; the terrain keeps its own until covered.
     sun.shadow.intensity = whole ? 0.85 * smooth(P / 0.5) : 1;
-    // Map light comes from behind the model; as the sheets part it swings round to the front left, onto their cut edges.
+    // As the contour sheets part, the light swings round to the front left, onto their cut edges, and stays there.
     if (stackCam && mapLight) {
-      const az = mapLight.az - 1.45 * open, alt = mapLight.alt + (0.85 - mapLight.alt) * open;
+      const turn = 4.05 - mapLight.az, az = mapLight.az + Math.atan2(Math.sin(turn), Math.cos(turn)) * open, alt = mapLight.alt + (0.85 - mapLight.alt) * open;
       sun.position.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(mapLight.far);
     }
     if (whole || M.stack?.whole) forceShadow = true;
+    if (layered) {                                                   // the sun rises with the model, so its shadows stay as drawn and cost nothing
+      const up = things.position.y; sun.position.copy(sunAt).y += up; sun.target.position.y = up;
+      sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);
+    }
     if (M.stack) M.stack.whole = whole;
     backdrop.style.opacity = open;
     $('explodeVal').textContent = `${Math.round(explode * 100)}%`;
     dirty = true;
     if (!M.stack) { table.visible = false; return; }
-    const layered = M.stack.mode === 'layers', n = M.stack.count, z = stackSizes(X), lift = z.S * 2e-4;
+    const lift = z.S * 2e-4;
     stack.scale.y = layered ? ex : 1;
-    table.visible = whole && open > 0; table.scale.setScalar(z.S * 6); table.material.opacity = 0.5 * open;
+    table.visible = whole && open > 0; table.scale.setScalar(z.S * 6); table.material.opacity = 0.16 * open;
     table.position.y = layered ? Math.min(0, M.m.base * ex) : -lift;
     const at = layered ? null : stackHeights(n, P, z.thick, z.gap), uni = M.stack.uni;
     if (uni) { uni.uApart.value = open; uni.uEx.value = ex; }
     for (const sheet of stack.children) {
       const k = sheet.userData.k;
       if (layered) {
-        const u = n > 1 ? k / (n - 1) : 0;                                  // gaps open from the top down
-        sheet.position.y = (sheet.userData.y = k * z.gap * (smooth((P - 0.3 * (1 - u)) / 0.7) + Math.max(0, P - 1))) / ex;
-        sheet.visible = P > 0.02 || k === n - 1;                            // together, only the top sheet shows
+        sheet.position.y = (sheet.userData.y = riseOf(k)) / ex;
+        sheet.visible = riseOf(k + 1) - sheet.userData.y > z.S * 0.004;      // hidden until it is clear of the sheet above
       } else {
-        const top = at.top[k] + k * lift, th = Math.max(lift * 0.5, at.th[k]);
+        // Together, the sheets are steps at their true heights over the block; apart, an even stack of card.
+        const t = smooth(P / 0.45), up = k ? (sheet.userData.level - M.g.zmin) * ex : 0, deep = k ? M.stack.interval * ex : Math.max(lift, -M.m.base * ex);
+        const top = up + (at.top[k] + k * lift - up) * t, th = deep + (Math.max(lift * 0.5, at.th[k]) - deep) * t;
         sheet.scale.y = th; sheet.position.y = top - th; sheet.userData.y = uni.uTops.value[Math.min(MAX_SHEETS - 1, Math.round((sheet.userData.level - M.stack.first) / M.stack.interval))] = top;
       }
       for (const o of sheet.children) {
         if (o.isMesh) {                                                 // while fading: painted lowest first, no shadows
+          if (layered) continue;
           o.visible = c > 0 || warm; o.material.opacity = c;
           o.material.depthTest = o.material.depthWrite = whole; o.renderOrder = whole ? -1 - k : k;   // apart: top sheet first, so hidden ground is skipped, not shaded
           o.castShadow = o.receiveShadow = whole;
         } else if (o.isLineSegments) {
-          o.visible = lines > 0; o.material.depthTest = whole && P > 0.12;   // nearly flat, neighbouring sheets are too close to tell apart and would blotch the lines
+          o.visible = lines > 0; o.material.depthTest = whole && (view !== 'plan' || P > 0.12);   // nearly flat, neighbouring sheets are too close to tell apart and would blotch the lines
            o.renderOrder = whole ? 0 : 1000; o.position.y = whole ? 0.02 : 0;
-        } else if (o.isCSS2DObject) o.element.style.opacity = c * smooth(P * 2);
+        } else if (o.isCSS2DObject) o.element.style.opacity = smooth(P * 2);
       }
     }
     if (M.stack.lineMats) M.stack.lineMats.forEach((m, i) => { m.opacity = lines * (i ? 1 : 0.6) * (1 - open); m.visible = m.opacity > 0.003; });   // printed lines give way to the cut edges
@@ -1701,7 +1745,7 @@ export function createViewer() {
   function fitPose(x) {
     const z = stackSizes(x), w = M.m.width / 2, d = M.m.depth / 2, pts = [], n = M.stack.count;
     const box = (x0, z0, x1, z1, y) => pts.push([x0, y, z0], [x1, y, z0], [x0, y, z1], [x1, y, z1]);
-    if (M.stack.mode === 'layers') { box(-w, -d, w, d, 0); box(-w, -d, w, d, (n - 1) * z.gap + z.relief); }
+    if (M.stack.mode === 'layers') { box(-w, -d, w, d, 0); box(-w, -d, w, d, n * z.gap + z.relief); }
     else { const { top } = stackHeights(n, 1, z.thick, z.gap); box(-w, -d, w, d, 0); for (const s of stack.children) box(...s.userData.box, top[s.userData.k]); }
     const H = Math.max(1, el.clientHeight), hi = 1 - 2 * Math.min(0.2, 92 / H), lo = -1 + 2 * Math.min(0.25, 104 / H);
     const at = new THREE.Vector3(0, pts.at(-1)[1] * 0.4, 0); let half = Math.max(w, d) * 1.2;
@@ -1717,12 +1761,15 @@ export function createViewer() {
     return { a: END_A, e: END_E, half, at };
   }
   function standAt(c, t, a, e, d) { c.position.set(t.x + Math.sin(a) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(a) * Math.cos(e) * d); c.lookAt(t); }
+  // Where the camera was before the model came apart, and where it goes back to.
+  const homePose = () => ({ ...home.pose, at: home.pose.at.clone() });
   function toExplodedCamera() {
-    const target = ctlO.target.clone(), half = halfH / ortho.zoom;
+    const target = ctl.target.clone(), off = cam.position.clone().sub(target), d = off.length();
+    const pose = { a: view === 'plan' ? 0 : Math.atan2(off.x, off.z), e: view === 'plan' ? OVER : Math.asin(Math.max(-1, Math.min(1, off.y / d))), half: cam === persp ? halfOf(d, FOV1) : halfH / ortho.zoom, at: target, fov: cam === persp ? FOV1 : FOV0 };
+    home = { pose, pos: cam.position.clone(), d };
     cam = persp; ctl = ctlP; ctlO.enabled = false; ctlP.enabled = false; ctlP.enableRotate = true;
     persp.up.set(0, 1, 0); ctlP.target.copy(target);
-    planAt.copy(target); planHaze = ortho.position.distanceTo(target); planHalf = half;
-    tilt = { from: { a: 0, e: OVER, half, at: planAt.clone() }, to: fitPose(explode), auto: true, last: new THREE.Vector3() };
+    tilt = { from: homePose(), to: fitPose(explode), auto: true, last: new THREE.Vector3() };
     stackCam = true; placeSun(); tiltCamera();
   }
   function tiltCamera() {
@@ -1732,14 +1779,14 @@ export function createViewer() {
     const f = smooth(P / (tilt.span || 0.68)), { from, to } = tilt;
     let da = to.a - from.a; da = Math.atan2(Math.sin(da), Math.cos(da));
     const a = from.a + da * f, e = from.e + (to.e - from.e) * f, half = from.half + (to.half - from.half) * f;
-    const fov = FOV0 + (APART - FOV0) * f, d = half / Math.tan(fov * Math.PI / 360), t = ctl.target.lerpVectors(from.at, to.at, f);
+    const fov = from.fov + (APART - from.fov) * f, d = half / Math.tan(fov * Math.PI / 360), t = ctl.target.lerpVectors(from.at, to.at, f);
     // Depth range hugs the model while the lens is far away, so close sheets do not flicker.
     const reach = 4 * Math.max(M.m.width, M.m.depth);
     persp.fov = fov; persp.near = Math.max(1, d - reach); persp.far = Math.max(400000, d + reach); persp.updateProjectionMatrix();
     // Realistic haze: matches the plan at first, clears as the model comes apart.
     if (scene.fog?.isFogExp2) {
       if (fogHeld.fog !== scene.fog) { restoreFog(); fogHeld.fog = scene.fog; fogHeld.base = scene.fog.density; }
-      scene.fog.density = fogHeld.base * planHaze / d * (1 - f);
+      scene.fog.density = fogHeld.base * home.d / d * (1 - f);
     }
     standAt(cam, t, a, e, d); cameraDirty = dirty = true;
     tilt.last.copy(cam.position);
@@ -1751,30 +1798,27 @@ export function createViewer() {
   const fogHeld = { fog: null, base: 0 };
   function restoreFog() { if (fogHeld.fog) fogHeld.fog.density = fogHeld.base; fogHeld.fog = null; }
   function freeLens() { persp.fov = FOV1; persp.near = 1; persp.far = 400000; persp.updateProjectionMatrix(); restoreFog(); }
-  function toPlanCamera() {
+  function toHomeCamera() {
     tilt = null; stackCam = false;
     freeLens();
-    cam = ortho; ctl = ctlO; ctlP.enabled = true; ctlO.enabled = true;
+    ctlP.enabled = true;
+    if (view === 'persp') { persp.position.copy(home.pos); ctlP.target.copy(home.pose.at); ctlP.update(); }
+    else { cam = ortho; ctl = ctlO; ctlO.enabled = true; }
     placeSun(); resize(); dirty = cameraDirty = true;
   }
-  // While the model is apart, the mouse wheel drives Explode. Scrolling down narrows the gaps and then carries on back to
-  // the plan with its contours, from any camera angle. With Contours on, scrolling up on the plan, or on the
-  // way back to it, opens the model again. Without Contours the wheel zooms as usual. Ctrl or Cmd + wheel, and trackpad
-  // pinch, always zoom.
-  let wheelHeld = 0, thenContours = false;
+  // While the model is apart, the mouse wheel pulls it: scrolling down narrows the gaps and then puts it back together,
+  // from any camera angle. Together, the wheel zooms as usual. Ctrl or Cmd + wheel, and trackpad pinch, always zoom.
+  let wheelHeld = 0;
   el.addEventListener('wheel', e => {
     if (!M || e.ctrlKey || e.metaKey) return;
-    const now = performance.now(), going = stackCam && !opened, ready = !opened && stackMode === 'contours' && !!M.stack;
-    if (!opened && !going && !ready && now - wheelHeld > 250) return;            // on the plan the wheel zooms, once the scroll that closed the model has run out
+    const now = performance.now(), going = stackCam && !opened;
+    if (!opened && !going && now - wheelHeld > 250) return;            // on the plan the wheel zooms, once the scroll that closed the model has run out
     e.preventDefault(); e.stopPropagation(); wheelHeld = now;
     if (!e.deltaY) return;
-    if (!opened) { if (e.deltaY < 0 && ready) setStack('contours', true); return; }
+    if (!opened) return;
     if (e.deltaY < 0 && P < 0.9) return;                               // the rest of the scroll that opened it does not also widen the gaps
     letGo(); explode = clamp01(explode - e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012));
-    if (e.deltaY > 0 && explode < 0.06) {
-      explode = 0; thenContours = stackMode === 'layers';
-      setStack(thenContours ? null : stackMode, false);
-    }
+    if (e.deltaY > 0 && explode < 0.06) { explode = 0; setStack(null, false); }
     $('explode').value = Math.round(explode * 100); animateStack();
   }, { capture: true, passive: false });
 
@@ -1837,7 +1881,9 @@ export function createViewer() {
   el.addEventListener('pointerleave', () => { hoverAt = null; setHover(null); });
 
   function finishStack() {
-    if (stackCam) toPlanCamera();
+    if (stackCam) toHomeCamera();
+    group.position.y = things.position.y = 0;
+    if (M) { M.walls.visible = M.bottom.visible = true; M.grid.visible = $('gridBtn').classList.contains('on'); }
     cancelAnimationFrame(animFrame); animFrame = 0;
     opened = stackSlow = false; lineA = cover = P = vP = vX = 0; X = explode; backdrop.style.opacity = 0; table.visible = false;
     disposeStack();
@@ -1845,21 +1891,23 @@ export function createViewer() {
     sun.shadow.intensity = 1; forceShadow = true;                        // redraw shadows now, without the sheets
     dirty = true;
   }
-  // mode: 'contours', 'layers' or null (none). open: apart or together. Plan view only.
+  const finishStackNow = () => { stackMode = null; finishStack(); stackButtons(); };
+  // mode: 'contours', 'layers' or null (none). open: apart or together. Works from any view.
   function setStack(mode, open) {
-    if (!M || (mode && view !== 'plan')) mode = null;
-    const was = stackMode; if (mode) thenContours = false;
+    if (!M || M.preview) mode = null;
+    if (mode) { pullKind = mode; if (compareOn) setCompare(false); lineA = layers.lines && mode === 'contours' ? 1 : 0; }
+    const was = stackMode;
     stackMode = mode; opened = !!mode && open;
     if (mode && (mode !== was || !M.stack)) {
       buildStack();
-      if (stackCam) { P = Math.min(P, 0.3); vP = 0; if (tilt) tilt.done = false; else tilt = { from: { a: 0, e: OVER, half: planHalf, at: planAt.clone() }, to: null, auto: true, last: new THREE.Vector3() }; }   // new sheets part from together
+      if (stackCam && M.stack) { placeSun(); P = Math.min(P, 0.3); vP = 0; if (tilt) tilt.done = false; else tilt = { from: homePose(), to: null, auto: true, last: new THREE.Vector3() }; }   // new sheets part from together
     }
     if (mode && !M.stack) { stackMode = null; opened = false; status('This site is too flat for contours', 2600); }
     if (opened && explode < 0.02) { explode = 0.5; $('explode').value = 50; }
     if (opened && !stackCam) { X = explode; toExplodedCamera(); }
     if (!opened && stackCam) {
       // Once the person has moved the camera, go back from where it is; otherwise the same path runs backwards.
-      if (!tilt || (tilt.done && tilt.last.distanceToSquared(persp.position) > 1e-6)) tilt = { from: { a: 0, e: OVER, half: planHalf, at: planAt.clone() }, to: { ...sphereOf(persp, ctlP.target), at: ctlP.target.clone() }, last: new THREE.Vector3() };
+      if (!tilt || (tilt.done && tilt.last.distanceToSquared(persp.position) > 1e-6)) tilt = { from: homePose(), to: { ...sphereOf(persp, ctlP.target), at: ctlP.target.clone(), fov: persp.fov }, last: new THREE.Vector3() };
       if (P > 0.98) tilt.span = 1;                                     // on the way back the camera turns through the whole motion, not its last part
       tilt.done = false;
       ctlP.enabled = false;
@@ -1868,16 +1916,17 @@ export function createViewer() {
     if (M) animateStack();
   }
   function stackButtons() {
-    const plan = view === 'plan', tip = (id, off) => { $(id).classList.toggle('dim', !!off); $(id).title = off || $(id).dataset.tip; };
-    tip('stackBtn', !plan && 'Switch to Plan view for contours');
-    tip('layerStackBtn', !plan && 'Switch to Plan view for the layer stack');
-    tip('explodeBtn', !plan ? 'Switch to Plan view and turn on Contours first' : !stackMode && 'Turn on Contours first');
-    for (const [id, on] of [['stackBtn', stackMode === 'contours'], ['layerStackBtn', stackMode === 'layers'], ['explodeBtn', opened]]) {
-      $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on);
-    }
     $('stackRow').classList.toggle('hidden', !stackMode);
-    $('stackIvRow').classList.toggle('hidden', stackMode !== 'contours');
     $('slopeKey').classList.toggle('hidden', stackMode !== 'layers');
+  }
+  // Pull apart: with a value from 0 (together) to 1, sets how far; without one, says how far it is now.
+  let pullKind = 'contours';
+  function pull(v) {
+    if (v === undefined) return opened ? explode : 0;
+    if (!M || M.preview) return;
+    if (v < 0.05) { if (opened) setStack(null, false); return; }
+    letGo(); explode = v; $('explode').value = Math.round(v * 100);
+    if (opened) animateStack(); else setStack(pullKind, true);
   }
 
   // Get Realistic ready while nothing is moving, so the first switch to it does not freeze: ground cover, roof
@@ -1885,7 +1934,6 @@ export function createViewer() {
   function warmRealistic(model) {
     const revision = model.revision, B = model.ctx?.buildings;
     const jobs = [
-      () => warmSheets(model),
       () => paintSurface(),
       () => { if (B?.base && layers.buildings && model.fittings === undefined) { model.fittings = fittings(B, model.hideB, inside); if (model.fittings) { model.fittings.visible = false; things.add(model.fittings); } } },
       () => { for (const st of model.treeSets || []) st.rich ??= st.trunk ? branchGeometry() : crownGeometry(st.conifer); },
@@ -1925,6 +1973,7 @@ export function createViewer() {
     applyClipping(); dirty = true;
   }
   function setLook(l) {
+    if (l === 'imagery') l = 'realistic';                             // links from before Imagery was taken out
     const switching = isReal() !== (l === 'realistic');
     if (switching) {
       if (isReal()) realScale=ex; else lastScale=ex;
@@ -1933,6 +1982,7 @@ export function createViewer() {
       group.scale.y=ex;
     }
     look = l;
+    if (!switching) placeSun();                                      // Hillshade has a light of its own
     $('realNote').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
@@ -1941,7 +1991,6 @@ export function createViewer() {
     }
     document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === l));
     if (!M) return;
-    if (l === 'imagery' && !mats.imagery.map) loadImagery();
     applyLook();
   }
 
@@ -1986,11 +2035,18 @@ export function createViewer() {
     if(compareOn) applyLook(); else applyClipping();
   }
 
-  function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return w / Math.max(1, h); }   // el is 0 × 0 while hidden
+  function aspect() { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; return Math.max(80, w - inset) / Math.max(1, h); }   // el is 0 × 0 while hidden
+  // The card covers the left of the view, so the model is centred in what is left. Folding the card slides it across.
+  let inset = 0, insetTo = 0;
+  function frameLens() { const w = el.clientWidth, h = el.clientHeight; if (w && h) for (const c of [persp, ortho]) inset ? c.setViewOffset(w, h, -inset / 2, 0, w, h) : c.clearViewOffset(); cameraDirty = true; }
+  function setInset(px) {
+    const start = insetTo === inset; insetTo = px; if (!M || el.classList.contains('hidden')) { inset = px; frameLens(); return; }
+    if (start && inset !== px) requestAnimationFrame(function step() { inset += (insetTo - inset) * 0.22; if (Math.abs(insetTo - inset) < 0.5) inset = insetTo; frameLens(); if (inset !== insetTo) requestAnimationFrame(step); });
+  }
   function setView(v) {
-    if (stackCam || v !== 'plan') { stackMode = v === 'plan' && stackMode === 'contours' ? 'contours' : null; finishStack(); }   // contour lines stay on the plan
+    if (stackCam || stackMode) { stackMode = null; finishStack(); }
     view = v; things.visible = v !== 'plan';                // Plan view is a map: no buildings, trees or pipes standing up in it
-    stackButtons(); if (stackMode && M && !M.stack) { buildStack(); animateStack(); }
+    stackButtons();
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
     if (!M) return;
     const S = Math.max(M.m.width, M.m.depth), target = new THREE.Vector3(0, M.m.relief * 0.3 * ex, 0);
@@ -2028,10 +2084,10 @@ export function createViewer() {
     };
     ctl.enabled = false;
     if (v === 'persp') {
-      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, wheel?.key==='eye'?-77:wheel?-52:-28, wheel?24:34, S * 1.95 * Math.max(1, 1.2 / aspect()));
+      cam = persp; ctl = ctlP; persp.up.set(0, 1, 0); place(persp, wheel?.key==='eye'?-77:wheel?-52:-28, wheel?24:34, S * 2.3 * Math.max(1, 1.3 / aspect()));
       ctlP.enableRotate = true;
     } else {
-      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.62 : 0.72) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
+      cam = ortho; ctl = ctlO; halfH = S * (v === 'plan' ? 0.66 : 0.88) * Math.max(1, 1.1 / aspect()); ortho.zoom = 1;
       if (v === 'plan') { ortho.up.set(0, 0, -1); place(ortho, 0, 89.999, S * 3); ctlO.enableRotate = false; }
       else { ortho.up.set(0, 1, 0); place(ortho, -45, 35.264, S * 3); ctlO.enableRotate = true; }
     }
@@ -2048,7 +2104,7 @@ export function createViewer() {
     labelR.setSize(w, h);
     persp.aspect = w / h; persp.updateProjectionMatrix(); pipeMat.resolution.set(w, h); selMat.resolution.set(w, h);
     if(M?.rides) for(const obj of [M.rides.edge,M.rides.ink]) obj.material.resolution.set(w,h);
-    ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix();
+    ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix(); frameLens();
     dirty = true;
   }
   new ResizeObserver(resize).observe(el);
@@ -2094,6 +2150,7 @@ export function createViewer() {
     if (M) updateDetail();
     cameraDirty = false;
     facadeMat.userData.pixelScale.value=ratio/pixels.still;
+    lineUniforms.uPx.value=ratio;
     landmarkUniforms.pixelScale.value=ratio/pixels.still;
     // Preserve scene invalidations during drags. Orbit alone doesn't change sunlight.
     shadowPending ||= dirty;
@@ -2129,12 +2186,23 @@ export function createViewer() {
       if(buildings) M.bld.geometry=buildings;
     }
     labelR.render(scene,cam);
-    section.track();
+    section.track(); handles.follow(); snap(moving);
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
     compass.style.transform = `rotate(${az}rad)`;
     dirty = false;
   }
   requestAnimationFrame(loop);
+
+  // The small pictures in the card: each look's own picture is taken from the screen the first time it is shown, so
+  // they cost nothing. Until then the card shows a sample.
+  function snap(moving) {
+    if (!M || moving || M.preview || !M.shotsReady || stackCam || compareOn || interacting || view !== 'persp' || (M.shots ??= {})[look] || (isReal() && !mats.imagery.map)) return;
+    M.shots[look] = true;
+    const from = renderer.domElement, k = from.width / Math.max(1, el.clientWidth), h = from.height, w = Math.min(from.width - inset * k, h * 1.45), cv = Object.assign(document.createElement('canvas'), { width: 152, height: 96 }), c = cv.getContext('2d');
+    c.fillStyle = isReal() ? '#cfdce3' : '#e6e6e2'; c.fillRect(0, 0, 152, 96);
+    const hh = w / 152 * 96; c.drawImage(from, inset * k + (from.width - inset * k - w) / 2, (h - hh) / 2, w, hh, 0, 0, 152, 96);
+    const img = document.querySelector(`[data-look="${look}"] img`); if (img) img.src = cv.toDataURL('image/webp', .8);
+  }
 
   function status(msg, ms) {
     const n = $('imgNote'); clearTimeout(status.h);
@@ -2360,7 +2428,7 @@ export function createViewer() {
   $('cityHere').onclick=()=>{
     if(!M || M.preview) return;
     if(!regional(M.g.frame) || !Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) { status('Move back over the terrain to load detail',2400); return; }
-    if(!layers.buildings && !layers.trees) { $('layersBtn').click(); return; }
+    if(!layers.buildings && !layers.trees) { hooks.openTab?.('layers'); return; }
     M.loadHere=neighbourhood(M.g,ctl.target.x,ctl.target.z);
     if(M.cityFailed) M.cityWanted=null;
     dirty=true;
@@ -2379,7 +2447,7 @@ export function createViewer() {
     if(!M || !regional(M.g.frame)) return;
     if(M.cityFailed) { M.cityFailed=false; M.loadHere=M.cityWanted; M.cityWanted=null; dirty=true; return; }
     if(M.cityWanted) { stopCity(); setView(view); return; }
-    if(!layers.buildings && !layers.trees) { $('layersBtn').click(); return; }
+    if(!layers.buildings && !layers.trees) { hooks.openTab?.('layers'); return; }
     const back=cam.position.clone().sub(ctl.target).normalize();
     if(!Number.isFinite(groundAt(ctl.target.x,ctl.target.z))) ctl.target.set(0,0,0);
     ctl.target.y=groundAt(ctl.target.x,ctl.target.z)*ex+30;
@@ -2527,16 +2595,17 @@ export function createViewer() {
       }
     }
   }
-  for (const id of ['azimuth','shadows','reflections','allLookLight']) $(id).onchange=placeSun;
-  $('roadStyle').onchange=()=>{ layers.roadStyle=$('roadStyle').value; composeTextures(); dirty=true; };
-  $('daylight').onchange=()=>{
-    $('azimuth').value = $('daylight').value==='low' ? '135' : '225';
-    placeSun();
+  for (const id of ['shadows','reflections','allLookLight','hsMany']) $(id).onchange=placeSun;
+  for (const b of document.querySelectorAll('[data-day]')) b.onclick=()=>{
+    const day=b.dataset.day;
+    setLight({ day, az:day==='low'?135:day==='high'?180:225, alt:daylight(day,1,1).angle });
   };
-  // Controls in the 3D bar.
+  $('hsReset').onclick=()=>{ $('hsMany').checked=false; setLight({ az:315, alt:45 }); };
+  $('roadStyle').onchange=()=>{ layers.roadStyle=$('roadStyle').value; composeTextures(); dirty=true; };
+  // Controls in the card.
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => setLook(b.dataset.look));
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
-    if (b.dataset.view === 'plan' && opened) return setStack(stackMode === 'contours' ? 'contours' : null, false);   // back to the plan smoothly
+    if (b.dataset.view === view && opened) return setStack(null, false);   // back together smoothly
     setView(b.dataset.view);
   });
   let exTimer = 0;
@@ -2544,27 +2613,20 @@ export function createViewer() {
     ex = +$('vx').value; $('vxVal').textContent = ex.toFixed(2).replace(/0$/, '').replace(/\.$/, ''); group.scale.y = ex; placeStack();
     clearTimeout(exTimer); exTimer = setTimeout(placeThings, 60); dirty = true;
   };
-  const needs = id => { if (!$(id).classList.contains('dim')) return false; status($(id).title, 2600); return true; };
-  let wheelHint = matchMedia('(hover: hover)').matches;                // once a visit: the wheel changes its job while Contours is on
-  $('stackBtn').onclick = () => {
-    if (needs('stackBtn')) return;
-    if (stackMode === 'contours') return setStack(null, false);
-    setStack('contours', opened);
-    if (wheelHint && stackMode === 'contours' && !opened) { wheelHint = false; status('Scroll up to explode · Ctrl + scroll to zoom', 3600); }
-  };
-  $('explodeBtn').onclick = () => { if (!needs('explodeBtn')) setStack(opened && stackMode === 'layers' ? null : stackMode, !opened); };
   $('slopeKey').innerHTML = 'Slope, degrees ' + SLOPE_CLASSES.map(([top, c], i) => `<span><i style="background:rgb(${c})"></i>${i ? SLOPE_CLASSES[i - 1][0] : 0}${top > 90 ? '+' : '–' + top}</span>`).join('')
     + '<br>Curvature <span><i style="background:rgb(40,92,168)"></i>hollow</span><span><i style="background:rgb(196,52,40)"></i>crest</span>';
-  $('layerStackBtn').onclick = () => { if (!needs('layerStackBtn')) stackMode === 'layers' ? setStack(null, false) : setStack('layers', true); };
   $('explode').oninput = () => { letGo(); explode = +$('explode').value / 100; animateStack(); };
-  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackMode === 'contours') buildStack(); };
+  $('stackIv').onchange = () => { stackIv = +$('stackIv').value; if (stackMode === 'contours') buildStack(); showLines(); if (M && !M.preview) warmSheets(M); };
+  const handles = bindHandles(el, {
+    state: () => ({ M, cam, ex, view, split, compareOn, inset, target: ctl.target, stacked: stackCam, kind: stackMode || pullKind, sectionOn: document.body.classList.contains('secOpen') }),
+    light, setLight, pull, setKind: k => { if (stackCam && stackMode !== k) setStack(k, true); },
+    setScale: v => { if (v === ex) return; $('vx').value = v; $('vx').oninput(); },
+    setSplit: v => { split = v; $('cmpRange').value = v; applyClipping(); },
+  });
   $('gridBtn').onclick = () => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; };
-  $('resetBtn').onclick = () => setView(view);
-  $('cmpBtn').onclick = () => setCompare(!compareOn);
+  $('cmpBtn').onclick = () => { if (!compareOn && stackCam) finishStackNow(); setCompare(!compareOn); };
   $('xrayBtn').onclick = () => setXray(!xray);
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
-  $('layersBtn').onclick = e => { e.stopPropagation(); card.hidden=true; $('layersPnl').classList.toggle('hidden'); $('layersBtn').setAttribute('aria-expanded',String(!$('layersPnl').classList.contains('hidden'))); $('layersBtn').classList.toggle('on', !$('layersPnl').classList.contains('hidden')); };
-  addEventListener('pointerdown', e => { if (!e.target.closest('#layersPnl, #layersBtn')) { $('layersPnl').classList.add('hidden'); $('layersBtn').classList.remove('on'); $('layersBtn').setAttribute('aria-expanded','false'); } });
   const setAllLayers = on => {
     document.querySelectorAll('#layersPnl input[data-layer], #layersPnl input[name="visible"]').forEach(cb => {
       if (cb.closest('.lg')?.hidden) return;
@@ -2576,6 +2638,7 @@ export function createViewer() {
   document.querySelectorAll('#layersPnl input[data-layer]').forEach(cb => cb.onchange = () => {
     layers[cb.dataset.layer] = cb.checked;
     if (!M) return;
+    if (cb.dataset.layer === 'lines') return showLines();
     if (['buildings', 'trees'].includes(cb.dataset.layer) && cb.checked && M.ctx && !regional(M.g.frame) && !M.surfaceAsked && TC.hasSurface(M.g)) { reloadContext(); return; }   // surface was skipped
     if (cb.dataset.layer==='rides') syncRides();
     if (cb.dataset.layer==='buildings' && layers.buildings && M.cityActive && !M.bld) makeBuildings();
@@ -2640,6 +2703,7 @@ export function createViewer() {
       look, view, ex,
       day: $('daylight').value,
       az: $('azimuth').value,
+      alt: +$('sunAlt').value, sunMoved,
       px: cam.position.x, py: cam.position.y, pz: cam.position.z,
       tx: ctl.target.x, ty: ctl.target.y, tz: ctl.target.z,
       zoom: cam.zoom,
@@ -2650,7 +2714,7 @@ export function createViewer() {
   function applyViewState(s) {
     if (!s || !M) return;
     $('daylight').value = s.day;
-    $('azimuth').value = s.az;
+    $('azimuth').value = s.az; $('sunAlt').value = s.alt ?? daylight(s.day,1,1).angle; sunMoved = !!s.sunMoved;
     $('allLookLight').checked = !!s.allLookLight;
     layers.roadStyle = s.roadStyle || 'auto';
     $('roadStyle').value = layers.roadStyle;
@@ -2674,8 +2738,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.15.0'),
-        import('./share-view.js?v=5.15.0'),
+        import('./export-model.js?v=5.16.0'),
+        import('./share-view.js?v=5.16.0'),
       ]);
       const blob = ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
@@ -2698,6 +2762,6 @@ export function createViewer() {
     if (mats.model.map === blankMap) mats.model.map = null;
   }, 60);
 
-  return { diagnostics, requestedSurface, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, getViewState, applyViewState, exportModel, get compareKey() { return M?.cmpKey; }, wake: () => { resize(); dirty = true; }, get model() { return M; } };
+  return { diagnostics, requestedSurface, stopCity, focusPoint, setModel, setExtras, status, reloadContext, addCompareModel, compareWith, getViewState, applyViewState, exportModel, get compareKey() { return M?.cmpKey; }, setInset, wake: () => { resize(); dirty = true; }, get model() { return M; } };
   })();
 }
