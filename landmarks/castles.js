@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clockDialMat } from './helpers.js?v=5.15.0';
 
 const STONE = { r: 0.62, m: 0.03 };
 const SLATE = { r: 0.42, m: 0.24 };
@@ -16,7 +17,7 @@ function oriented(add, rad) {
   };
 }
 
-export function buildCastles(key, add) {
+export function buildCastles(key, add, extraSigns) {
   if (key === 'neuschwanstein') {
     // Neuschwanstein Castle (Germany): white limestone Romanesque Palas, red-brick gatehouse & tall blue-slate turrets (~65 m).
     add = oriented(add, 0.12);
@@ -508,9 +509,26 @@ export function buildCastles(key, add) {
         add(new THREE.ConeGeometry(1.0, 8.0, 4), -24 + px, 56.0, oz + pz, darkStone, STONE);
       }
     }
-    // Great South Tower with gilded Renaissance clock, Baroque copper onion dome & gilded finial (96.5 m).
+    // Great South Tower with iconic stacked double black-and-gold Renaissance clocks, Baroque copper onion dome & finial (96.5 m).
     add(new THREE.BoxGeometry(13.5, 62.0, 13.5), 14, 31.0, 16, cream, STONE);
-    add(new THREE.CylinderGeometry(3.2, 3.2, 0.6, 16).rotateX(Math.PI / 2), 14, 48.0, 23.0, gold, GOLD);
+    if (extraSigns) {
+      const yaw = 0.18, c = Math.cos(yaw), s = Math.sin(yaw);
+      const hrDial = clockDialMat({
+        bg: '#15181c', rim: '#dfb84a', ring: '#d4ab40', num: '#f4d36a', hand: '#f8dd7e',
+        singleHand: true, handAngle: -2.25, starCenter: true, lit: 0.25, emissiveColor: 0xffe49a,
+      });
+      const mnDial = clockDialMat({
+        bg: '#15181c', rim: '#dfb84a', ring: '#d4ab40', num: '#f4d36a', hand: '#f8dd7e',
+        singleHand: true, handAngle: -0.65, starCenter: true, lit: 0.25, emissiveColor: 0xffe49a,
+      });
+      for (const [ly, rad, mat] of [[53.0, 2.95, hrDial], [44.2, 2.55, mnDial]]) {
+        const lx = 14, lz = 22.92;
+        const dial = new THREE.Mesh(new THREE.CircleGeometry(rad, 28), mat);
+        dial.position.set(lx * c + lz * s, ly, -lx * s + lz * c);
+        dial.rotation.y = yaw;
+        extraSigns.push(dial);
+      }
+    }
     add(new THREE.SphereGeometry(7.0, 18, 12), 14, 67.0, 16, patina, SLATE);
     add(new THREE.CylinderGeometry(2.8, 3.6, 8.0, 10), 14, 76.0, 16, cream, STONE);
     add(new THREE.ConeGeometry(3.2, 16.5, 8), 14, 88.25, 16, patina, SLATE);

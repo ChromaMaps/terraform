@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { signMesh, clockDialMat } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 }, LEAD = { r: .54, m: .22 }, METAL = { r: .26, m: .72 }, BRONZE = { r: .38, m: .48 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'st_peters_basilica') {
     const trav = 0xdfd3be, trim = 0xc9bba3, lead = 0x737a80, gold = 0xd9b34a;
     // Monumental Latin-cross nave (E-W along X, facade facing +X East) + transept + western apse.
@@ -14,11 +15,44 @@ export function build(key, add) {
     for (let z = -44; z <= 44; z += 11) {
       add(new THREE.CylinderGeometry(1.3, 1.4, 32, 8), 94.5, 16, z, trim, STONE);
     }
-    // Central triangular pediment on eastern facade.
-    const ped = new THREE.ConeGeometry(26, 11, 4);
-    ped.scale(0.18, 1, 1);
-    ped.rotateY(Math.PI / 4);
-    add(ped, 94, 41.5, 0, trim, STONE);
+    // Classical triangular pediment crowning the central east Corinthian portico (y = 36.2..45.2, cleanly above the frieze).
+    const pedSh = new THREE.Shape();
+    pedSh.moveTo(-22, 0); pedSh.lineTo(22, 0); pedSh.lineTo(0, 9.0); pedSh.closePath();
+    const ped = new THREE.ExtrudeGeometry(pedSh, { depth: 3.0, bevelEnabled: false });
+    ped.rotateY(Math.PI / 2);
+    add(ped, 92.6, 36.2, 0, trim, STONE);
+    // Projecting entablature frieze band carrying Carlo Maderno's monumental 1612 Latin inscription.
+    add(new THREE.BoxGeometry(1.6, 4.0, 114.6), 94.0, 34.0, 0, trim, STONE);
+    // Twin Giuseppe Valadier travertine clock pavilions crowning north & south extremities of the east facade attic.
+    for (const sz of [-46, 46]) {
+      add(new THREE.BoxGeometry(4.6, 8.0, 9.6), 92.4, 48.0, sz, trav, STONE);
+      add(new THREE.BoxGeometry(5.2, 1.4, 10.6), 92.4, 52.3, sz, trim, STONE);
+      add(new THREE.SphereGeometry(0.95, 10, 8), 92.4, 53.7, sz, gold, METAL);
+    }
+    if (extraSigns) {
+      const frieze = signMesh(
+        'IN HONOREM PRINCIPIS APOST \u00B7 PAVLVS V BVRGHESIVS ROMANVS PONT \u00B7 MAX \u00B7 AN \u00B7 MDCXII \u00B7 PONT \u00B7 VII',
+        104.0, 3.2, {
+          color: '#2c231a',
+          font: '700 84px Georgia,"Times New Roman",serif',
+          lit: 0.06,
+        }
+      );
+      if (frieze) {
+        frieze.position.set(94.92, 34.0, 0);
+        frieze.rotation.y = Math.PI / 2;
+        extraSigns.push(frieze);
+      }
+      // North clock (Orologio Italiano, single hand) & South clock (Oltremontano, two hands).
+      const itDial = clockDialMat({ bg: '#ece4d0', rim: '#c49635', ring: '#223654', num: '#161f2c', hand: '#9e721a', singleHand: true, handAngle: -0.95, starCenter: true });
+      const frDial = clockDialMat({ bg: '#ece4d0', rim: '#c49635', ring: '#223654', num: '#161f2c', hand: '#19202a', starCenter: true });
+      for (const [sz, mat] of [[-46, itDial], [46, frDial]]) {
+        const dial = new THREE.Mesh(new THREE.CircleGeometry(2.75, 28), mat);
+        dial.position.set(94.86, 47.9, sz);
+        dial.rotation.y = Math.PI / 2;
+        extraSigns.push(dial);
+      }
+    }
     // Flanking minor cupolas on east crossing corners.
     for (const sz of [-34, 34]) {
       add(new THREE.CylinderGeometry(8.5, 9.0, 14, 16), 34, 45, sz, trav, STONE);
@@ -98,6 +132,22 @@ export function build(key, add) {
       add(new THREE.BoxGeometry(11, 5, 12), sx, 60.5, 16, trim, STONE);
       // Bronze quadriga + winged Victory crown reaching exact 70.0 m.
       add(new THREE.BoxGeometry(10, 7.0, 12), sx, 66.5, 16, gold, BRONZE);
+    }
+    // Twin Risorgimento Latin inscriptions carved across the north-facing (-Z) propylaea entablatures:
+    // PATRIAE VNITATI on the viewer's left (+X) and CIVIVM LIBERTATI on the viewer's right (-X) from Piazza Venezia.
+    if (extraSigns) {
+      for (const [sx, txt] of [[48, 'PATRIAE VNITATI'], [-48, 'CIVIVM LIBERTATI']]) {
+        const insc = signMesh(txt, 21.5, 2.7, {
+          color: '#463f35',
+          font: '700 72px Georgia,"Times New Roman",serif',
+          letterSpacing: 4,
+          lit: 0.06,
+        });
+        if (!insc) continue;
+        insc.position.set(sx, 56.0, 2.86);
+        insc.rotation.y = Math.PI;
+        extraSigns.push(insc);
+      }
     }
     return true;
   }

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .14, m: .34 }, METAL = { r: .28, m: .60 }, GOLD = { r: .24, m: .85 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'sagrada_familia') {
     const sand = 0xd6c1a2, warm = 0xc2a57e, star = 0xf2d97c;
     // Main cruciform basilica nave & transepts (rotated ~45° to Eixample grid).
@@ -69,6 +70,20 @@ export function build(key, add) {
     add(geo, 0, 0, 0, silver, GLASS);
     // Low beachfront podium terrace.
     add(new THREE.BoxGeometry(72, 9, 34), 0, 4.5, 0, trim, METAL);
+    // Signature luminous white "W" hotel mark near the apex of both broad silver-glass sail faces.
+    if (extraSigns) {
+      for (const [z, ry] of [[8.14, 0], [-8.14, Math.PI]]) {
+        const wLogo = signMesh('W', 13.5, 10.5, {
+          color: '#ffffff',
+          font: '700 480px "Inter Tight","Segoe UI",sans-serif',
+          lit: 0.72,
+        });
+        if (!wLogo) continue;
+        wLogo.position.set(-0.6, 87.2, z);
+        wLogo.rotation.y = ry;
+        extraSigns.push(wLogo);
+      }
+    }
     return true;
   }
 

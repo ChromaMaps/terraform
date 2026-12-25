@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { clockDialMat } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .66, m: .03 }, TILE = { r: .76, m: .02 }, METAL = { r: .26, m: .72 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'florence_duomo') {
     const marble = 0xeee9dd, green = 0x4b6355, terra = 0xc25b38, gold = 0xdcb84e;
     // Polychrome white/green marble Gothic nave (West -X facade to East +X crossing).
@@ -65,6 +66,17 @@ export function build(key, add) {
     add(new THREE.BoxGeometry(46.0, 2.2, 60.0), 0, 38.7, 0, stone, STONE);
     // Iconic slender off-center Torre di Arnolfo rising from front western cornice (-19, y = 34..94.0 m).
     add(new THREE.BoxGeometry(9.2, 44, 9.2), -19, 56, -8, stone, STONE);
+    // Historic single-hand Torre di Arnolfo clock dial mounted on the western front facing Piazza della Signoria (-X).
+    if (extraSigns) {
+      const pvDial = clockDialMat({
+        bg: '#e8e0ce', rim: '#8f7548', ring: '#3d3326', num: '#1d1812', hand: '#9e721b',
+        singleHand: true, handAngle: -0.78, starCenter: true, lit: 0.08,
+      });
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(2.45, 28), pvDial);
+      dial.position.set(-23.76, 61.5, -8);
+      dial.rotation.y = -Math.PI / 2;
+      extraSigns.push(dial);
+    }
     // Corbeled Ghibelline watch gallery (y = 78..85 m).
     add(new THREE.BoxGeometry(12.2, 4.5, 12.2), -19, 80.25, -8, dark, STONE);
     add(new THREE.BoxGeometry(12.6, 2.5, 12.6), -19, 83.75, -8, stone, STONE);

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { clockDialMat } from '../helpers.js?v=5.15.0';
 
 const GLASS = { r: .14, m: .34 }, METAL = { r: .30, m: .56 }, STONE = { r: .64, m: .03 }, GOLD = { r: .24, m: .85 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'the_shard') {
     const glass = 0x8bb6cc, bright = 0xb9d8e6, rib = 0xdbe4ea;
     // Steep tapering irregular octagonal glass crystal pyramid (base R=29 m -> open fractured apex 309.6 m).
@@ -63,6 +64,19 @@ export function build(key, add) {
       add(new THREE.BoxGeometry(12, 46, 12), -72, 23, sz, stone, STONE);
       add(new THREE.CylinderGeometry(4.4, 5.0, 14, 12), -72, 53, sz, trim, STONE);
       add(new THREE.ConeGeometry(4.6, 8, 12), -72, 64, sz, lead, METAL);
+    }
+    // Iconic black-and-gold Smith of Derby gilded clock faces on the South-West bell tower (W, S, and E faces).
+    if (extraSigns) {
+      const spDial = clockDialMat({
+        bg: '#15181c', rim: '#dfb84a', ring: '#d4ab40', num: '#f2d06b', hand: '#f6da7c',
+        four: 'IIII', lit: 0.24, emissiveColor: 0xffe498,
+      });
+      for (const [ox, oz, ry] of [[-78.16, 19, -Math.PI / 2], [-72, 25.16, 0], [-65.84, 19, Math.PI / 2]]) {
+        const dial = new THREE.Mesh(new THREE.CircleGeometry(2.9, 28), spDial);
+        dial.position.set(ox, 37.5, oz);
+        dial.rotation.y = ry;
+        extraSigns.push(dial);
+      }
     }
     // Colossal Wren peristyle colonnaded drum + triple-shell lead dome + golden ball & cross (111.3 m).
     add(new THREE.CylinderGeometry(17.5, 18.5, 22, 28), 4, 43, 0, stone, STONE);

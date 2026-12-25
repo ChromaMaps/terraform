@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { signMesh } from '../helpers.js?v=5.15.0';
 
 const STONE = { r: .64, m: .03 };
 const GLASS = { r: .18, m: .26 };
 const SLATE = { r: .46, m: .22 };
 
-export function build(key, add) {
+export function build(key, add, extraSigns) {
   if (key === 'halifax_citadel') {
     const stone = 0x9b9588, grass = 0x5c7545, roof = 0x3c444c;
     // Star-shaped outer granite curtain ramparts + 4 projecting diamond bastions.
@@ -47,6 +48,20 @@ export function build(key, add) {
     };
     tower(-18, -4, 88.0);
     tower(18, 6, 74.0);
+    // Authentic dark channel-letter "McInnes Cooper" signage atop Tower II (McInnes Cooper Tower – Purdy's Wharf).
+    if (extraSigns) {
+      for (const [ox, ry] of [[8.14, Math.PI / 2], [-8.14, -Math.PI / 2]]) {
+        const mc = signMesh('McInnes Cooper', 14.8, 2.4, {
+          color: '#181e24',
+          font: '700 88px "Inter Tight","Segoe UI",sans-serif',
+          lit: 0.08,
+        });
+        if (!mc) continue;
+        mc.position.set(-18 + ox, 83.8, -4);
+        mc.rotation.y = ry;
+        extraSigns.push(mc);
+      }
+    }
     return true;
   }
 
