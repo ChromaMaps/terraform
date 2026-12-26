@@ -47,3 +47,25 @@ test('credits required by the licences are shown, and OpenStreetMap lines carry 
   for(const re of [/Government of Saskatchewan Standard Unrestricted Use Data Licence \(Version 2\.0\)/,/Open Government Licence – Ontario/,/Gouvernement du Québec, GRHQ \(CC BY 4\.0\)/,/Canadian Hydrospatial Network \(OGL – Canada\)/]) assert.match(app,re);
   assert.match(v,/Not for locating a pipe/);
 });
+test('Quebec GRHQ-HR lakes are kept even without streams, and skPipelines signals total failure when requested',async()=>{
+  const real=globalThis.fetch;
+  globalThis.fetch=async(url)=>{
+    if(String(url).includes('GRHQ_HR_REST/MapServer/0')) return new Response(JSON.stringify({features:[]}),{status:200});
+    if(String(url).includes('GRHQ_HR_REST/MapServer/1')) return new Response(JSON.stringify({features:[{geometry:{type:'Polygon',coordinates:[[[-73.6,45.5],[-73.5,45.5],[-73.5,45.6],[-73.6,45.5]]]},properties:{TOPONYME:'Lac Test'}}]}),{status:200});
+    if(String(url).includes('GRHQ_WMS')) throw new Error('should not fall back when GRHQ_HR has water');
+    throw new Error('down');
+  };
+  try {
+    const qc=await canadaWater([-73.6,45.5,-73.5,45.6]);
+    assert.equal(qc.length,1);
+    assert.equal(qc[0].src,'Quebec GRHQ-HR (lidar)');
+    assert.equal(await skPipelines([-103,49.1,-102.9,49.2],{nullOnFail:true}),null);
+  } finally { globalThis.fetch=real; }
+});
+test('context-core guards provincial water polygons, keeps baseTile in tileCache, and evicts failed regional queries',()=>{
+  const cc=readFileSync(new URL('../context-core.js',import.meta.url),'utf8');
+  assert.match(cc,/const hasProvWater = hydro\.some/);
+  assert.match(cc,/if \(wa && !hasProvWater\)/);
+  assert.match(cc,/const baseTile = \(z, x, y\) => \{\r?\n  const key = `base\/\$\{z\}\/\$\{x\}\/\$\{y\}`;\r?\n  if \(!tileCache\.has\(key\)\)/);
+  assert.match(cc,/return got\.some\(Boolean\) \? got\.flatMap\(l => l \|\| \[\]\) : null;/);
+});

@@ -35,10 +35,11 @@ export function normalizeSkPipe(p) {
   return { lic: p.LICENCENUMBER || '', line: p.SEGMENTNUMBER != null ? String(p.SEGMENTNUMBER) : '', co: p.OWNERNAME || '', st: p.SEGMENTSTATUS || '', sub,
     qual: p.SUBSTANCEQUALIFIER || undefined, name: p.PIPELINENAME || undefined, kind: p.LICENCETYPE || undefined, built: (p.SEGMENTCONSTRUCTIONDATE || '').slice(0, 10) || undefined, src: 'SK' };
 }
-export async function skPipelines(box) {
+export async function skPipelines(box, { nullOnFail = false } = {}) {
   if (!touches(box, AREAS.sk)) return [];
   const f = 'LICENCENUMBER,LICENCETYPE,OWNERNAME,PIPELINENAME,SEGMENTNUMBER,SEGMENTSTATUS,SEGMENTCONSTRUCTIONDATE,SUBSTANCE,SUBSTANCEQUALIFIER';
   const got = await Promise.all([0, 1].map(id => layer(`${SK}/${id}`, box, f, { size: 2000 })));
+  if (nullOnFail && !got.some(Boolean)) return null;
   return got.flatMap(l => l || []).map(x => ({ ...x, properties: normalizeSkPipe(x.properties) }));
 }
 
@@ -84,7 +85,7 @@ async function ontario(box) {
 }
 async function quebec(box) {
   let [s, w] = await Promise.all([layer(`${GRHQ_HR}/0`, box, 'TYPECE,PERENNITE,FONCTION,TOPONYME'), layer(`${GRHQ_HR}/1`, box, 'TYPECE,TOPONYME')]), src = 'Quebec GRHQ-HR (lidar)';
-  if (!s?.length) { [s, w] = await Promise.all([layer(`${GRHQ}/15`, box, '*'), layer(`${GRHQ}/23`, box, '*')]); src = 'Quebec GRHQ'; }   // high resolution not published here yet
+  if (!s?.length && !w?.length) { [s, w] = await Promise.all([layer(`${GRHQ}/15`, box, '*'), layer(`${GRHQ}/23`, box, '*')]); src = 'Quebec GRHQ'; }   // high resolution not published here yet
   return [...tag(s, qcStream, 'TOPONYME', src), ...tag(w, 'water', 'TOPONYME', src)];
 }
 async function atlantic(box) {

@@ -161,10 +161,14 @@ function partEntry(ring, base, minH, topH, shape, roofH) {
 // the lidar surface (highest point within 4 m), else a typical height for the kind.
 export const OVERTURE_BASE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/base.pmtiles';
 let basePm = null;
-const baseTile = (z, x, y) => once(`base/${z}/${x}/${y}`, async () => {
-  basePm ??= new PMTiles(new RangeSource(OVERTURE_BASE));
-  const t = await basePm.getZxy(z, x, y); return t ? new VectorTile(new Pbf(new Uint8Array(t.data))) : null;
-});
+const baseTile = (z, x, y) => {
+  const key = `base/${z}/${x}/${y}`;
+  if (!tileCache.has(key)) tileCache.set(key, (async () => {
+    basePm ??= new PMTiles(new RangeSource(OVERTURE_BASE));
+    const t = await basePm.getZxy(z, x, y); return t ? new VectorTile(new Pbf(new Uint8Array(t.data))) : null;
+  })().catch(() => null));
+  return tileCache.get(key);
+};
 const OVERPASS = ['https://overpass-api.de/api/interpreter'];
 function classify(t) {
   if (t.man_made === 'tower' && /^(Calgary Tower|CN Tower|Tour CN)$/i.test(t.name || t['name:en'])) return 'tower';
@@ -749,9 +753,10 @@ function abCutlines(g) {
   const out = []; let offset = 0;
   for (let page = 0; page < 10; page++) {                          // the service returns pages of up to 2000
     const j = await fetch(`${AB_CUTLINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE_DESC&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&f=geojson`,{signal:AbortSignal.timeout(12000)})
-      .then(r => r.json()).catch(() => ({}));
-    const f = j.features || []; out.push(...f); offset += f.length;
-    if (!j.exceededTransferLimit && !(j.properties && j.properties.exceededTransferLimit)) break;
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!j?.features) return page ? out : null;
+    const f = j.features; out.push(...f); offset += f.length;
+    if (!f.length || (!j.exceededTransferLimit && !(j.properties && j.properties.exceededTransferLimit))) break;
   }
   return out;
   });
@@ -782,8 +787,8 @@ function abHydro(g) {
   if (Math.max(...lons) < -120.1 || Math.min(...lons) > -109.9 || Math.max(...lats) < 48.9 || Math.min(...lats) > 60.1) return Promise.resolve([]);   // Alberta only
   const env = `${Math.min(...lons)},${Math.min(...lats)},${Math.max(...lons)},${Math.max(...lats)}`;
   const q = id => fetch(`${AB_HYDRO}/${id}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=FEATURE_TYPE,NAME&returnGeometry=true&geometryPrecision=6&f=geojson`,{signal:AbortSignal.timeout(12000)})
-    .then(r => r.json()).then(j => (j.features || []).map(f => ({ ...f, layer: id }))).catch(() => []);
-  return once(`hydro/${env}`, async () => (await Promise.all([72, 77, 107, 108].map(q))).flat());
+    .then(r => r.ok ? r.json() : null).then(j => j?.features ? j.features.map(f => ({ ...f, layer: id })) : null).catch(() => null);
+  return once(`hydro/${env}`, async () => { const got = await Promise.all([72, 77, 107, 108].map(q)); return got.some(Boolean) ? got.flatMap(l => l || []) : null; });
 }
 
 function inBC(corners) {
@@ -815,7 +820,8 @@ function bcPipelines(g) {
     for (let offset = 0; offset < 4000; offset += 1000) {
       const url = `${BC_PIPELINES}/query?where=1%3D1&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&outFields=PROJECT_NUMBER,SEGMENT_NUMBER,LINE_TYPE,LINE_TYPE_DESC,PHYSICAL_PIPE_LENGTH,STATUS,PROPONENT&returnGeometry=true&geometryPrecision=6&resultOffset=${offset}&resultRecordCount=1000&f=geojson`;
       const j = await fetch(url, { signal: AbortSignal.timeout(12000) }).then(r => r.ok ? r.json() : null).catch(() => null);
-      const feats = j?.features || [];
+      if (!j?.features) return offset ? out : null;
+      const feats = j.features;
       for (const f of feats) out.push({ ...f, properties: normalizeBcerPipe(f.properties) });
       if (feats.length < 1000 || (!j?.exceededTransferLimit && !j?.properties?.exceededTransferLimit)) break;
     }
@@ -836,13 +842,13 @@ function bcHydro(g) {
   ];
   const q = ([col, tag, props]) => fetch(`${BC_FWA}/${col}/items?bbox=${env}&limit=2000&properties=${props}&f=json`, { signal: AbortSignal.timeout(12000) })
     .then(r => r.ok ? r.json() : null)
-    .then(j => (j?.features || []).map(f => ({ ...f, layer: tag })))
-    .catch(() => []);
-  return once(`bchydro/${env}`, async () => (await Promise.all(layers.map(q))).flat());
+    .then(j => j?.features ? j.features.map(f => ({ ...f, layer: tag })) : null)
+    .catch(() => null);
+  return once(`bchydro/${env}`, async () => { const got = await Promise.all(layers.map(q)); return got.some(Boolean) ? got.flatMap(l => l || []) : null; });
 }
 
 const frameBox = g => { const c = gridCorners(area(g)), lons = c.map(p => p[0]), lats = c.map(p => p[1]); return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]; };
-const skPipes = g => { const b = frameBox(g); return once(`skpipe/${b}`, () => skPipelines(b)); };
+const skPipes = g => { const b = frameBox(g); return once(`skpipe/${b}`, () => skPipelines(b, { nullOnFail: true })); };
 const caWater = g => { const b = frameBox(g); return once(`cawater/${b}`, () => canadaWater(b)); };
 // Oil and gas mainlines from OpenStreetMap, in the Overture tiles also read for towers and power lines.
 async function osmPipelines(g) {
@@ -893,9 +899,9 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
     if (onEarly && !maskOnly) tilesP.then(tiles => { try { onEarly(assemble(tiles, [], [], [], [], [])); } catch (err) { console.warn('Early roads failed', err); } });
     sources=await Promise.all([
       tilesP,
-      maskOnly?[]:timed('abHydro',abHydro(g)), maskOnly?[]:timed('bcHydro',bcHydro(g)), maskOnly?[]:timed('cutlines',abCutlines(g).catch(() => [])),
-      maskOnly?[]:timed('pipelines',pipelineLines(g).catch(() => [])), maskOnly?[]:timed('bcPipelines',bcPipelines(g).catch(() => [])),
-      maskOnly?[]:timed('caWater',caWater(g).catch(() => [])), maskOnly?[]:timed('skPipelines',skPipes(g).catch(() => [])), maskOnly?[]:timed('osmPipelines',osmPipelines(g).catch(() => [])),
+      maskOnly?[]:timed('abHydro',abHydro(g).then(r => r || []).catch(() => [])), maskOnly?[]:timed('bcHydro',bcHydro(g).then(r => r || []).catch(() => [])), maskOnly?[]:timed('cutlines',abCutlines(g).then(r => r || []).catch(() => [])),
+      maskOnly?[]:timed('pipelines',pipelineLines(g).catch(() => [])), maskOnly?[]:timed('bcPipelines',bcPipelines(g).then(r => r || []).catch(() => [])),
+      maskOnly?[]:timed('caWater',caWater(g).then(r => r || []).catch(() => [])), maskOnly?[]:timed('skPipelines',skPipes(g).then(r => r || []).catch(() => [])), maskOnly?[]:timed('osmPipelines',osmPipelines(g).catch(() => [])),
     ]);
   }
   return assemble(...sources);
@@ -948,7 +954,8 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
       }
     }
     const wa = vt.layers.water;
-    if (wa && !hydro.length) for (let k = 0; k < wa.length; k++) {
+    const hasProvWater = hydro.some(f => f.layer === 72 || f.layer === 77) || bch.some(f => f.layer === 'bc_water' || f.layer === 'bc_wetland') || water.some(f => f.kind === 'water' || f.kind === 'wetland');
+    if (wa && !hasProvWater) for (let k = 0; k < wa.length; k++) {
       const f = wa.feature(k); geomEach(f.toGeoJSON(x, y, z).geometry, () => {}, r => { addPoly(r, KIND.water, f.properties.name); osmWater++; });
     }
     const ww = vt.layers.waterway;
