@@ -81,7 +81,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
       const size = Math.hypot(M.m.width, M.m.depth), far = Math.min(size * 2.5 + o.distanceTo(v.set(0, o.y, 0)), d.y < -1e-6 ? (top + size * .02) / -d.y : 1e9), p = rayToGround(o, d, (x, z) => groundAt(x, z) * ex, far); if (p) move(i, p);
     });
     for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { id = null; });
-    b.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = Math.max(state().M.g.cell, state().M.m.width / 200); move(i, [P[i][0] + d[0] * n, P[i][1] + d[1] * n]); });
+    b.addEventListener('keydown', e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || !P || !state().M) return; e.preventDefault(); e.stopPropagation(); const n = Math.max(state().M.g.cell, state().M.m.width / 200); move(i, [P[i][0] + d[0] * n, P[i][1] + d[1] * n]); });
   });
   let held = null, first = 0;
   const at = e => Math.round(Math.min(1, Math.max(0, (e.clientX - svg.getBoundingClientRect().left - k.l) / (k.r - k.l))) * s.n);
@@ -94,9 +94,9 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   svg.addEventListener('pointerup', () => { held = null; });
   $('secClear').onclick = () => { span = null; $('secClear').hidden = true; hover = readSection(svg, s, k, null); say(); redraw(); };
   for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, s, k, null, span); say(); redraw(); });
-  $('secFlip').onclick = () => { P.reverse(); measure(); };
+  $('secFlip').onclick = () => { if (!P) return; P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
-    const { M } = state(), { triggerDownload } = await import('./export-model.js?v=5.21.0');
+    const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.21.0');
     triggerDownload(new Blob(['\ufeff' + sectionCsv(s, names, (x, z) => utm(M.g, x, z))], { type: 'text/csv' }), exportFilename(M.g.frame, 'csv').replace('terraform-', 'terraform-section-')); status(`Coordinates: ${M.g.zone > 0 && M.g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(M.g.zone)}`, 3500);
   };
   function open(yes) {

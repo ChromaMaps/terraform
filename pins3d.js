@@ -15,7 +15,7 @@ export function pinGeometry() {
 export function makePins(scene) {
   const geo = pinGeometry(), body = new THREE.MeshStandardMaterial({ roughness: .38, metalness: 0, toneMapped: false, transparent: true });   // in the same pass as the faint copy, after it
   const ghost = new THREE.MeshBasicMaterial({ transparent: true, opacity: .28, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false });
-  const m = new THREE.Matrix4(), c = new THREE.Color(), v = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
+  const m = new THREE.Matrix4(), c = new THREE.Color(), v = new THREE.Vector3(), tmp = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   let front = null, back = null, list = [], born = 0, known = new Set();
   function drop() { for (const o of [front, back]) if (o) { scene.remove(o); o.dispose(); } front = back = null; }
   // pins: { x, z, y (ground, metres), color, key }. Pins that were there before stay put; new ones fall in.
@@ -37,7 +37,7 @@ export function makePins(scene) {
     const per = flat ? (cam.top - cam.bottom) / cam.zoom / height : 2 * Math.tan(cam.fov * Math.PI / 360) / height;   // metres a pixel, at one metre away
     list.forEach((p, i) => {
       v.set(p.x, p.y * ex + lift, p.z);
-      const away = flat ? 1 : Math.max(1, v.clone().sub(eye).dot(look)), s = Math.min(TALL * per * away, span * .14), t = (now - p.wait) / 1000;
+      const away = flat ? 1 : Math.max(1, tmp.subVectors(v, eye).dot(look)), s = Math.min(TALL * per * away, span * .14), t = (now - p.wait) / 1000;
       // A fall, then one small bounce that dies out.
       let up = 0; if (t < 0) up = 1e3; else if (t < .8) { const q = t / .36; up = q < 1 ? 5 * (1 - q * q) : Math.max(0, .5 * Math.sin((t - .36) / .24 * Math.PI)) * (t < .6 ? 1 : 0); }
       if (t < .8) busy = true;

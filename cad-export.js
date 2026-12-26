@@ -72,7 +72,7 @@ export function siteDXF(M, { interval, show = {}, names = [], files = [], ground
   const face = (a, b, c) => { put(0, '3DFACE', 8, on('SURFACE')); [a, b, c, c].forEach((p, i) => put(10 + i, p[0], 20 + i, p[1], 30 + i, p[2])); };
   for (let j = 0; j < s.sy - 1; j++) for (let i = 0; i < s.sx - 1; i++) { if ([at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)].some(v => v !== v)) continue; face(P(i, j), P(i, j + 1), P(i + 1, j)); face(P(i + 1, j), P(i, j + 1), P(i + 1, j + 1)); }
   const f = smoothField(g, 600, 1.3);
-  for (const l of contourLines(f, interval)) { const heavy = Math.abs(Math.round(l.level / interval) % 5) === 0, pts = thin(l.closed ? [...l.pts, l.pts[0]] : l.pts, g.cell * .12); if (pts.length > 1 && !(l.closed && pts.length < 4)) poly(heavy ? 'CONTOUR-INDEX' : 'CONTOUR', l.closed ? pts.slice(0, -1) : pts, { closed: l.closed, flat: l.level }); }
+  if (interval > 0) for (const l of contourLines(f, interval)) { const heavy = Math.abs(Math.round(l.level / interval) % 5) === 0, pts = thin(l.closed ? [...l.pts, l.pts[0]] : l.pts, g.cell * .12); if (pts.length > 1 && !(l.closed && pts.length < 4)) poly(heavy ? 'CONTOUR-INDEX' : 'CONTOUR', l.closed ? pts.slice(0, -1) : pts, { closed: l.closed, flat: l.level }); }
 
   const B = M.ctx?.buildings;
   if (show.buildings && B?.starts) for (let b = 0; b < B.base.length; b++) {
@@ -88,7 +88,7 @@ export function siteDXF(M, { interval, show = {}, names = [], files = [], ground
   if (show.labels) for (const n of names) label('NAMES', n.x, n.z, n.name, size);
   for (const file of files) {
     const l = layerName(file.name); extra.set(l, aci(file.color));
-    for (const it of file.items) { const [x, z] = it.pts[0][0]; if (it.kind === 'point') { const y = Y(x, z); if (y === y) { put(0, 'POINT', 8, on(l), 10, E(x), 20, N(z), 30, y.toFixed(3)); label(l, x + size / 2, z - size / 2, it.name, size); } } else { for (const r of it.pts) drape(l, r); label(l, x, z, it.name, size); } }
+    for (const it of file.items) { if (!it.pts?.[0]?.length) continue; const [x, z] = it.pts[0][0]; if (it.kind === 'point') { const y = Y(x, z); if (y === y) { put(0, 'POINT', 8, on(l), 10, E(x), 20, N(z), 30, y.toFixed(3)); label(l, x + size / 2, z - size / 2, it.name, size); } } else { for (const r of it.pts) drape(l, r, it.kind === 'area'); label(l, x, z, it.name, size); } }
   }
   put(0, 'ENDSEC', 0, 'EOF'); parts.push(out.join('\r\n') + '\r\n');
   const names2 = [...used.keys()], head = [999, `Terraform. ${g.zone > 0 && g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(g.zone)}, metres. Elevations are true.`, 0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, 6, 9, '$PDMODE', 70, 34, 9, '$PDSIZE', 40, size,

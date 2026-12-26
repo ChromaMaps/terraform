@@ -37,13 +37,13 @@ export function rayToGround(o, d, height, far, steps = 700) {
   return null;
 }
 
-const nice = (span, most) => { const p = 10 ** Math.floor(Math.log10(span / most)); for (const m of [1, 2, 5, 10]) if (span / (m * p) <= most) return m * p; return 10 * p; };
+const nice = (span, most) => { if (!(span > 0)) return 1; const p = 10 ** Math.floor(Math.log10(span / most)); for (const m of [1, 2, 5, 10]) if (span / (m * p) <= most) return m * p; return 10 * p; };
 // Draws into an <svg> that its page sizes. Colours come from the page: .sec-fill .sec-gap .sec-a .sec-b .sec-grid .sec-axis .sec-end .sec-tag
 // Returns the scales, for the reading line.
 export function drawSection(svg, s, { ends = ['A', 'A′'], gapLabel = true } = {}) {
   const w = svg.clientWidth || 600, h = svg.clientHeight || 220, l = 46, r = w - 16, t = 34, m = h - 26, all = s.rows.map(relief), lo0 = Math.min(...all.map(q => q.lo)), hi0 = Math.max(...all.map(q => q.hi));
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  if (!(hi0 >= lo0)) { svg.innerHTML = `<text class="sec-tag" x="${w / 2}" y="${h / 2}" text-anchor="middle">No ground under this line</text>`; return null; }
+  if (!(hi0 >= lo0) || !(s.len > 0)) { svg.innerHTML = `<text class="sec-tag" x="${w / 2}" y="${h / 2}" text-anchor="middle">No ground under this line</text>`; return null; }
   const pad = Math.max(1, (hi0 - lo0) * .08), dy = nice(hi0 - lo0 + 2 * pad, Math.max(2, (m - t) / 30)), lo = Math.floor((lo0 - pad) / dy) * dy, hi = Math.ceil((hi0 + pad * .4) / dy) * dy;
   const X = i => l + (r - l) * i / s.n, Y = v => m - (m - t) * (v - lo) / (hi - lo), f = v => v.toFixed(1), dp = dy < 1 ? 1 : 0;
   // runs of good heights: gaps in the data stay gaps in the line

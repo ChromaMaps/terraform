@@ -44,7 +44,7 @@ export function anchorsOf(pts, every = 90) {
 export function bindLabels(el, { state, groundAt }) {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), v = new THREE.Vector3(); cv.className = 'names'; el.append(cv);
   let names = [], pins = [], shown = new Map(), hits = [], w = 0, h = 0, last = 0, ticking = false, empty = true;
-  const widths = new Map(), wide = (t, f) => { const k = f + t; let n = widths.get(k); if (!n) { c.font = FONT[f]; widths.set(k, n = c.measureText(t).width); } return n; };
+  const widths = new Map(), wide = (t, f) => { const k = f + t; let n = widths.get(k); if (!n) { if (widths.size > 2000) widths.clear(); c.font = FONT[f]; widths.set(k, n = c.measureText(t).width); } return n; };
   document.fonts?.ready.then(() => { widths.clear(); draw(); });
 
   const RANK = { place: 0, water: 2, road: 3 };

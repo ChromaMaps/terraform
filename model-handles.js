@@ -144,7 +144,7 @@ export function bindDial(svg, { light, setLight }) {
   };
   let id = null;
   const turn = e => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2, r = Math.min(1, Math.hypot(x, y) / (R / 132 * b.width)); setLight({ az: Math.round((Math.atan2(x, -y) / rad + 360) % 360), alt: Math.round(5 + 85 * (1 - r)) }); };
-  svg.addEventListener('pointerdown', e => { id = e.pointerId; svg.setPointerCapture(id); turn(e); });
+  svg.addEventListener('pointerdown', e => { if (e.button) return; id = e.pointerId; svg.setPointerCapture(id); turn(e); });
   svg.addEventListener('pointermove', e => { if (e.pointerId === id) turn(e); });
   for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => { id = null; });
   svg.addEventListener('keydown', e => { const x = { ArrowLeft: -10, ArrowRight: 10 }[e.key] || 0, y = { ArrowUp: 5, ArrowDown: -5 }[e.key] || 0; if (!x && !y) return; e.preventDefault(); const L = light(); setLight({ az: (L.az + x + 360) % 360, alt: clamp(L.alt + y, 5, 85) }); });

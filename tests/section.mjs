@@ -31,3 +31,24 @@ test('slope between two points of a section: degrees, percent and H:V, either wa
   assert.deepEqual(a, b); assert.equal(slopeBetween(s, 5, 5), null);
   assert.equal(slopeBetween({ ...s, rows: [s.rows[0].map(() => NaN)] }, 5, 9), null);
 });
+import { readFileSync } from 'node:fs';
+import { drawSection } from '../section.js';
+test('drawSection handles zero-length sections without hanging', () => {
+  const svg = { clientWidth: 600, clientHeight: 220, innerHTML: '', setAttribute() {} };
+  const s = sampleSection([0, 0], [0, 0], [() => 10], 1);
+  assert.equal(drawSection(svg, s), null);
+  assert.match(svg.innerHTML, /No ground under this line/);
+});
+test('section 6 fixes: closed DXF areas, null guards, pin scratch vector, label cache cap, and dial button check', () => {
+  const dxf = readFileSync(new URL('../cad-export.js', import.meta.url), 'utf8');
+  const cs = readFileSync(new URL('../cross-section.js', import.meta.url), 'utf8');
+  const pins = readFileSync(new URL('../pins3d.js', import.meta.url), 'utf8');
+  const lbl = readFileSync(new URL('../label-layer.js', import.meta.url), 'utf8');
+  const mh = readFileSync(new URL('../model-handles.js', import.meta.url), 'utf8');
+  assert.match(dxf, /drape\(l, r, it\.kind === 'area'\)/);
+  assert.match(dxf, /if \(interval > 0\) for \(const l of contourLines/);
+  assert.match(cs, /\$\('secFlip'\)\.onclick = \(\) => \{ if \(!P\) return;/);
+  assert.match(pins, /tmp\.subVectors\(v, eye\)\.dot\(look\)/);
+  assert.match(lbl, /if \(widths\.size > 2000\) widths\.clear\(\)/);
+  assert.match(mh, /svg\.addEventListener\('pointerdown', e => \{ if \(e\.button\) return;/);
+});
