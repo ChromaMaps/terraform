@@ -8,7 +8,7 @@ import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './
 import { buildShareUrl, decodeViewState } from './share-view.js?v=5.22.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
-const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 2000, height: 2000, shape: 'rect' };
+const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
 function readHash() {
   const p = location.hash.slice(1).split(',');
   if (p.length < 5) return { ...DEFAULT };
@@ -100,7 +100,7 @@ const centre = new maplibregl.Marker({ element: Object.assign(document.createEle
 // straight on the screen: while the map is still turning to the grid of a new place, the frame does not turn with it.
 const frameBox = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); frameBox.setAttribute('class', 'frameBox'); frameBox.innerHTML = '<path class="halo"/><path class="rim"/>';
 map.getCanvas().after(frameBox);
-let ring = [], leaned = 0, ground = false;
+let ring = [], leaned = 0, ground = true;
 const onFrame = (e, n) => { const x = e - frame.e, y = n - frame.n, c = Math.cos(leaned), k = Math.sin(leaned); return TC.fromUTM(frame.zone, frame.e + x * c + y * k, frame.n - x * k + y * c); };
 function shapeFrame() {
   leaned = (map.getBearing() - gridNorth(frame)) * Math.PI / 180; if (Math.abs(leaned) < 1e-5) leaned = 0;
@@ -122,8 +122,11 @@ function drawFrame() {
   peekTag.setLngLat(on(round ? frame.e + frame.width * .354 : frame.xmax, round ? frame.n + frame.width * .354 : frame.ymax));
   centre.setLngLat([frame.lon, frame.lat]);
 }
+const toSize = t => Math.round((500 + 19500 * (t / 100) ** 2.2) / 50) * 50;
+const fromSize = v => Math.max(0, Math.min(100, ((Math.max(500, Math.min(20000, v)) - 500) / 19500) ** (1 / 2.2) * 100));
+const syncFill = el => { const min = +el.min || 0, max = +el.max || 100; el.style.setProperty('--fill', `${Math.max(0, Math.min(100, (+el.value - min) / (max - min || 1) * 100))}%`); };
 function updatePanel() {
-  for (const [r, n, v] of [['wRange', 'wNum', frame.width], ['hRange', 'hNum', frame.height]]) { $(r).value = v; $(n).value = v; }
+  for (const [r, n, v] of [['wRange', 'wNum', frame.width], ['hRange', 'hNum', frame.height]]) { $(r).value = fromSize(v).toFixed(1); syncFill($(r)); $(n).value = v; }
   $('regionalHint').hidden=!regional(frame);
   $('fastSrc').closest('label').classList.toggle('hidden',regional(frame));
   $('hBox').classList.toggle('hidden', frame.shape === 'circle');
@@ -248,11 +251,13 @@ map.on('dblclick', e => setFrame({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
 
 // Panel controls.
 const bindSize = (range, num, key) => {
-  $(range).oninput = () => setFrame({ [key]: +$(range).value }, { quiet: true });
+  $(range).oninput = () => { syncFill($(range)); setFrame({ [key]: toSize(+$(range).value) }, { quiet: true }); };
   $(range).onchange = () => { scheduleCoverage(); fitFrame(); };
   $(num).onchange = () => { setFrame({ [key]: +$(num).value }); fitFrame(); };
 };
 bindSize('wRange', 'wNum', 'width'); bindSize('hRange', 'hNum', 'height');
+addEventListener('input', e => { if (e.target?.type === 'range') syncFill(e.target); });
+for (const r of document.querySelectorAll('input[type=range]')) syncFill(r);
 $('mapLabels').onchange = () => onStyle(() => map.setLayoutProperty('labels', 'visibility', $('mapLabels').checked ? 'visible' : 'none'));
 document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
 
@@ -319,6 +324,7 @@ function showGround() {
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
 }
 for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };
+showGround();
 
 // ---------- people's own files ----------
 const own = []; let ownId = 0;
