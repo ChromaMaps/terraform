@@ -253,6 +253,7 @@ const bindSize = (range, num, key) => {
   $(num).onchange = () => { setFrame({ [key]: +$(num).value }); fitFrame(); };
 };
 bindSize('wRange', 'wNum', 'width'); bindSize('hRange', 'hNum', 'height');
+$('mapLabels').onchange = () => onStyle(() => map.setLayoutProperty('labels', 'visibility', $('mapLabels').checked ? 'visible' : 'none'));
 document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
 
 // ---------- coverage badge ----------
