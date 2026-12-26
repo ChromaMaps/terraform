@@ -240,10 +240,12 @@ const moveDrag = e => {
   }
   to(ce, cn, w, h);
 };
+const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); straighten(); };
 map.on('mousedown', startDrag); map.on('touchstart', startDrag);
 map.on('mousemove', moveDrag); map.on('touchmove', moveDrag);
 map.on('mouseup', endDrag); map.on('touchend', endDrag);
+addEventListener('mouseup', endDrag); addEventListener('touchend', endDrag); addEventListener('touchcancel', endDrag);
 map.on('dblclick', e => setFrame({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
 
 // Panel controls.
@@ -308,7 +310,9 @@ map.on('idle', () => {
   const [x0, x1, y0, y1] = [X(b.getWest()), X(b.getEast()), Y(b.getNorth()), Y(b.getSouth())].map(Math.floor); if ((x1 - x0 + 3) * (y1 - y0 + 3) > 60) return;
   for (let x = x0 - 1; x <= x1 + 1; x++) for (let y = y0 - 1; y <= y1 + 1; y++) {
     if (y < 0 || y >= n || x >= x0 && x <= x1 && y >= y0 && y <= y1) continue;
-    const u = `${TC.MAPTERHORN}/${z}/${(x + n) % n}/${y}.webp`; if (fetched.has(u)) continue; fetched.add(u); fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => fetched.delete(u));
+    const u = `${TC.MAPTERHORN}/${z}/${((x % n) + n) % n}/${y}.webp`; if (fetched.has(u)) continue;
+    if (fetched.size >= 500) fetched.delete(fetched.values().next().value);
+    fetched.add(u); fetch(u, { priority: 'low' }).then(r => { if (!r.ok) throw 0; return r.blob(); }).catch(() => fetched.delete(u));
   }
 });
 function showGround() {
@@ -331,7 +335,7 @@ function listOwn() {
       row.querySelector('input').onchange = e => { f.on = e.target.checked; showOwn(); };
       row.querySelector('.x').onclick = () => { own.splice(own.indexOf(f), 1); showOwn(); };
       const go = document.createElement('button'); go.type = 'button'; go.className = 'link'; go.textContent = 'Go to'; if (!box3d || !n) { row.insertBefore(go, row.lastChild); go.onclick = () => { if (inModel()) setMode('map'); frameFile(f); }; }
-      if (f.utm) { const z = document.createElement('select'); z.setAttribute('aria-label', 'UTM zone of this file'); for (let k = 7; k <= 22; k++) z.add(new Option(`Zone ${k}N`, k)); if (!(f.zone >= 7 && f.zone <= 22)) z.add(new Option(`Zone ${TC.zoneLabel(f.zone)}`, f.zone)); z.value = f.zone; z.onchange = () => { f.zone = +z.value; f.items = placeTable(f.rows, f.zone).items; showOwn(); if (!inModel()) frameFile(f); }; row.insertBefore(z, row.querySelector('.link') || row.lastChild); }
+      if (f.utm) { const z = document.createElement('select'); z.setAttribute('aria-label', 'UTM zone of this file'); for (let k = 7; k <= 22; k++) z.add(new Option(`Zone ${k}N`, k)); if (!(f.zone >= 7 && f.zone <= 22)) z.add(new Option(`Zone ${TC.zoneLabel(f.zone)}`, f.zone)); z.value = f.zone; z.onchange = () => { const prev = f.zone; try { const next = +z.value; f.items = placeTable(f.rows, next).items; f.zone = next; showOwn(); if (!inModel()) frameFile(f); } catch (err) { z.value = prev; toast(`Could not place ${f.name}: ${err.message}`); } }; row.insertBefore(z, row.querySelector('.link') || row.lastChild); }
       return row;
     }));
   }
@@ -370,7 +374,7 @@ let asking = [];
 function askZone(files) {
   asking.push(...files); const box = $('askZone'), one = asking.length === 1, z0 = Math.max(8, Math.min(21, frame.zone));
   $('askZoneText').textContent = `Which UTM zone ${one ? `is “${asking[0].name}”` : `are these ${asking.length} files`} in?`;
-  const choose = z => { const fs = asking; asking = []; box.hidden = true; for (const f of fs) { f.zone = z; f.items = placeTable(f.rows, z).items; own.push(f); } showOwn(); settle(fs, true, V.fileCounts?.at(-1)); };
+  const choose = z => { const fs = asking; asking = []; box.hidden = true; const added = []; for (const f of fs) { try { f.zone = z; f.items = placeTable(f.rows, z).items; own.push(f); added.push(f); } catch (err) { toast(`Could not open ${f.name}: ${err.message}`); } } if (!added.length) return; showOwn(); settle(added, added.length === fs.length, V.fileCounts?.at(-1)); };
   $('askZoneList').replaceChildren(...[z0 - 1, z0, z0 + 1].map(z => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<b>Zone ${z}</b><span>${LAND[z]}</span>`; b.onclick = () => choose(z); return b; }));
   const more = $('askZoneMore'); more.replaceChildren(new Option('Another zone', ''), ...Object.keys(LAND).map(z => new Option(`Zone ${z}, ${LAND[z]}`, z))); more.onchange = () => { if (more.value) choose(+more.value); };
   $('askZoneNo').onclick = () => { asking = []; box.hidden = true; };
@@ -660,7 +664,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
   if (building) return;
   const f = target || frame;
   V.diagnostics.record('build');
-  building = f; f.hi = keepView; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
+  building = { frame: f, hi: keepView }; $('buildBtn').disabled = true; $('hiBtn').disabled = true;
 
   $('buildPnl').classList.remove('hidden'); $('result').classList.add('hidden'); foldBuild(false); $('buildTitle').textContent = 'Building model';
   $('buildSub').textContent = `${f.shape === 'circle' ? `${fmt(f.width)} m across` : `${fmt(f.width)} × ${fmt(f.height)} m`} at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`;
@@ -672,7 +676,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     let previewShown = false;
     if (keepView) V.status('Building at High detail…');
     const { grid: g, hs, mesh, ponds, savedImagery } = await work('build', f, { coverage, maxCells, surface:V.requestedSurface(), preview: !keepView, source: $('fastSrc').checked ? 'fast' : 'nrcan' }, (id, s, d) => { current = id; stepUI(id, s, d); }, pv => {
-      if (building !== f) return;
+      if (building?.frame !== f) return;
       V.diagnostics.record('preview');
       V.setModel(pv.grid, pv.mesh, hillshadeCanvas(pv.grid, pv.hs, pv.grid.z), null, null, null, { preview: true });
       $('info3d').innerHTML = `<b>Preview</b> · ${pv.grid.cell} m cells<br>Loading final terrain…`;
@@ -697,7 +701,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     V.diagnostics.record('terrain');
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     setupCompare(g, f); setupHigh(g, maxCells);
-    $('info3d').innerHTML = `<b>${$('rSrc').textContent}</b> · ${survey}${g.via ? ` · via ${g.via}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in ${g.lidarShare > 0 ? 'lidar' : 'the surface'}` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => p.year).join(', ')}` : ''}<br>${$('rGrid').textContent}<br>${$('rElev').textContent}`;
+    $('info3d').innerHTML = `<b>${esc($('rSrc').textContent)}</b> · ${esc(survey)}${g.via ? ` · via ${esc(g.via)}` : ''}${ponds?.count ? `<br>${ponds.count} ponds found in ${g.lidarShare > 0 ? 'lidar' : 'the surface'}` : ''}${pj.length > 1 ? `<br>Older surveys: ${pj.slice(1, 4).map(p => esc(p.year)).join(', ')}` : ''}<br>${esc($('rGrid').textContent)}<br>${esc($('rElev').textContent)}`;
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode('3d');
     if (pendingView) { V.applyViewState(pendingView); pendingView = null; }
@@ -732,7 +736,7 @@ $('hiBtn').onclick = () => {
 // ---------- compare with: the 30 m model or an older lidar survey of the same site ----------
 function setupCompare(g, f) {
   const sel = $('cmpWith'), older = (g.projects || []).slice(1).filter(p => p.hrefs?.length);
-  sel.innerHTML = '<option value="30m">30 m model</option>' + older.map(p => `<option value="${p.id}">Lidar ${p.year || ''} · ${p.name}</option>`).join('');
+  sel.replaceChildren(new Option('30 m model', '30m'), ...older.map(p => new Option(`Lidar ${p.year || ''} · ${p.name}`, p.id)));
   sel.disabled=false;
   sel.value = '30m';
   sel.onchange = async () => {

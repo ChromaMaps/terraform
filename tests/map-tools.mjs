@@ -44,3 +44,20 @@ test('the pipeline filter lists match the archive they were copied from',()=>{
   const {attributes}=meta.tilestats.layers[0],{filters}=JSON.parse(readFileSync(at('pipelines.json')));
   for(const k of ['st','sub']) assert.deepEqual(filters[k],attributes.find(a=>a.attribute===k).values);
 });
+
+test('app.js escapes STAC metadata, releases drags on window, bounds prefetch cache, and avoids mutating frame',()=>{
+  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  assert.match(app,/sel\.replaceChildren\(new Option\('30 m model',\s*'30m'\)/);
+  assert.match(app,/\$\('info3d'\)\.innerHTML\s*=\s*`<b>\$\{esc\(\$\('rSrc'\)\.textContent\)\}<\/b> · \$\{esc\(survey\)\}/);
+  assert.match(app,/addEventListener\('mouseup',\s*endDrag\)/);
+  assert.match(app,/addEventListener\('touchcancel',\s*endDrag\)/);
+  assert.match(app,/fetched\.size >= 500/);
+  assert.match(app,/building = \{ frame: f, hi: keepView \}/);
+});
+
+test('user-files validates zip methods/bounds and handles global UTM zone codes',()=>{
+  const uf=readFileSync(new URL('../user-files.js',import.meta.url),'utf8');
+  assert.match(uf,/method !== 0 && method !== 8/);
+  assert.match(uf,/from \+ size > buf\.byteLength/);
+  assert.match(uf,/const sign = zone < 0 \? -1 : 1, base = zone > 100 \? 100 : 0, num = Math\.abs\(zone\) % 100;/);
+});

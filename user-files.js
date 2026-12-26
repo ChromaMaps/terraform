@@ -17,7 +17,11 @@ export const Unzip = {
     for (let i = v.getUint16(e + 10, true); i > 0 && v.getUint32(p, true) === 0x02014b50; i--) {
       const n = v.getUint16(p + 28, true), name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + n)), method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), at = v.getUint32(p + 42, true);
       files[name] = { name, async: async as => {
-        const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = u8.subarray(from, from + size);
+        if (at + 30 > buf.byteLength) throw new Error('Corrupt zip file.');
+        const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+        if (from + size > buf.byteLength) throw new Error('Truncated zip entry.');
+        if (method !== 0 && method !== 8) throw new Error(`Unsupported zip compression (${method}).`);
+        const raw = u8.subarray(from, from + size);
         const out = method ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))) : new Response(raw);
         return as === 'string' ? out.text() : out.arrayBuffer();
       } };
@@ -89,9 +93,11 @@ export function zoneNamed(rows, name = '') {
 const BESIDE = 60;                                                   // kilometres
 export function zoneFor(rows, name, zone, [lon, lat]) {
   const named = zoneNamed(rows, name); if (named) return { zone: named, how: 'named' };
+  const sign = zone < 0 ? -1 : 1, base = zone > 100 ? 100 : 0, num = Math.abs(zone) % 100;
   let best = null;
-  for (const z of [zone, zone - 1, zone + 1]) {
-    if (z < 1 || z > 60) continue;
+  for (const n of [num, num - 1, num + 1]) {
+    if (n < 1 || n > 60) continue;
+    const z = sign * (base + n);
     const at = placeTable(rows, z).items.map(it => it.rings[0][0]), mid = k => at.map(p => p[k]).sort((a, b) => a - b)[at.length >> 1];
     const km = 111.2 * Math.hypot((mid(0) - lon) * Math.cos(lat * Math.PI / 180), mid(1) - lat); if (km <= BESIDE && (!best || km < best.km)) best = { zone: z, how: 'near', km };
   }
