@@ -42,7 +42,7 @@ function meshPack(g, withOcclusion = false) {
   }
   return { hs, m, buffers };
 }
-const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'lidarShare', 'satShare', 'source', 'via'];
+const GRID_FIELDS = ['nx', 'ny', 'cell', 'zone', 'x0', 'y0', 'zmin', 'zmax', 'projects', 'tiles', 'usTiles', 'bcTiles', 'lidarShare', 'satShare', 'source', 'via'];
 const pickGrid = g => Object.fromEntries(GRID_FIELDS.map(k => [k, g[k]]));
 
 // Lidar surface model on the current grid at `cell` metres, read once per cell size (and saved with the site).
@@ -105,7 +105,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         const span = Math.max(frame.width, frame.height);
         let pending=true;
         if(opts.preview!==false) (span>=1500 ? TC.overviewGrid(frame,{preview:true}) :
-          TC.buildGrid(frame, { coverage: opts.coverage, cell: Math.max(6, Math.round(span / 220)) }))
+          TC.buildGrid(frame, { coverage: opts.coverage, source: opts.source, preview: true, cell: Math.max(6, Math.round(span / 220)) }))
           .then(g => { if(!pending) return; delete g.xy; const p = meshPack(g); send({ id, partial: { grid: g, hs: p.hs, mesh: p.m } }, p.buffers); })
           .catch(() => {});
         try { g=await full; } finally { pending=false; }  // a slow preview cannot delay or replace the result
@@ -136,6 +136,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       const base = last;
       z30P = regional(frame) ? Promise.resolve(null) : rec?.z30 ? Promise.resolve(rec.z30)
         : TC.buildZ30(base).then(z30 => { if (z30) SS.patch(key, { z30: z30.slice() }); return z30; });
+      z30P.catch(() => {});
 
     } else if (cmd === 'extras') {                                  // the 30 m comparison model
       if (!z30P) throw new Error('Build a model first');

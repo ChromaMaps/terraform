@@ -5,13 +5,13 @@ const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9
 export function paintLayers(t, show, L) {
   const sx = t.getTransform().a;
   const ring = (o, n) => { t.moveTo(L.pp[2 * o], L.pp[2 * o + 1]); for (let i = 1; i < n; i++) t.lineTo(L.pp[2 * (o + i)], L.pp[2 * (o + i) + 1]); t.closePath(); };
-  const lines = (kinds, color, extra = 0, dash = null) => {
+  const lines = (kinds, color, extra = 0, dash = null, marking = false) => {
     t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
     for (let i = 0; i < L.lk.length; i++) {
-      if (show.marking && L.lw[i] < 7) continue;
+      if (marking && L.lw[i] < 7) continue;
       if (L.lk[i] === 6 && !show.allPipes && !matchesPipe(L.lprops?.[i])) continue;
       if (!kinds.includes(L.lk[i]) || L.lb?.[i]) continue;         // bridges are 3D decks, not paint
-      t.lineWidth = show.marking ? Math.max(.19,1/sx) : L.lw[i] + extra; t.beginPath();
+      t.lineWidth = marking ? Math.max(.19,1/sx) : L.lw[i] + extra; t.beginPath();
       for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);
       t.stroke();
     }
@@ -49,9 +49,7 @@ export function paintLayers(t, show, L) {
     lines([1], '#c2bcb0', 2.4);
     lines([1], '#3b4046', 0.5);
     lines([1], '#4a4f54');
-    show.marking=true;
-    lines([1], '#e6d59c', 0, [4,6]);
-    show.marking=false;
+    lines([1], '#e6d59c', 0, [4, 6], true);
   } else if (show.roads) { lines([1], OV.roadCase, 2.5); lines([1], OV.road); }
   if (show.rails || show.allPipes) {
     lines([4], '#837970', .5);

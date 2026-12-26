@@ -130,7 +130,7 @@ test('rough blocks and holes retain their original triangles',()=>{
 
 test('northern Canada uses the 2 m satellite surface only without lidar, and never calls it lidar',async()=>{
   const {readFileSync}=await import('node:fs');
-  const core=readFileSync(new URL('../terrain-core.js',import.meta.url),'utf8'), app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const core=readFileSync(new URL('../terrain-core.js',import.meta.url),'utf8').replace(/\r\n/g,'\n'), app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
   const pick=(name,end)=>core.slice(core.indexOf(name),core.indexOf(end,core.indexOf(name))+end.length).replace('export ','');
   const inNorth=new Function(pick('export const inNorth','-58;')+'return inNorth')();
   assert.ok(inNorth({lat:67.6,lon:-135.9}) && inNorth({lat:66.2,lon:-65.7}));
@@ -143,4 +143,28 @@ test('northern Canada uses the 2 m satellite surface only without lidar, and nev
   assert.match(core,/lidarCells < z\.length \* SAT_BELOW/);
   assert.match(app,/'Satellite 2 m'/);
   assert.match(app,/Polar Geospatial Center/);
+});
+
+import {lzw} from '../cog-lite.js';
+test('cog-lite lzw rejects corrupt out-of-range codes cleanly',()=>{
+  // 9-bit code 256 (100000000) then 9-bit code 300 (100101100) -> 0x80, 0x4b, 0x00
+  const badFirst=new Uint8Array([0x80,0x4b,0x00]);
+  assert.throws(()=>lzw(badFirst,4),/Invalid LZW code/);
+  // 9-bit 256 (100000000), 65 (001000001), 300 (100101100) -> 0x80, 0x10, 0x65, 0x80
+  const badGap=new Uint8Array([0x80,0x10,0x65,0x80]);
+  assert.throws(()=>lzw(badGap,4),/Invalid LZW code/);
+});
+
+test('cog-lite evicts failed block promises and build-worker preserves bcTiles and preview isolation',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const cog=readFileSync(new URL('../cog-lite.js',import.meta.url),'utf8');
+  const bw=readFileSync(new URL('../build-worker.js',import.meta.url),'utf8');
+  const tc=readFileSync(new URL('../terrain-core.js',import.meta.url),'utf8');
+  assert.match(cog,/bp\.catch\(\(\)\s*=>\s*\{\s*if\s*\(this\.blocks\.get\(idx\)\s*===\s*bp\)\s*this\.blocks\.delete\(idx\);/);
+  assert.match(cog,/Unsupported GeoTIFF transform/);
+  assert.match(bw,/'bcTiles'/);
+  assert.match(bw,/preview:\s*true/);
+  assert.match(bw,/z30P\.catch\(\(\)\s*=>\s*\{\}\)/);
+  assert.match(tc,/if\s*\(!preview\)\s*warmed\?\.groundStop\?\.abort\(\)/);
+  assert.match(tc,/Math\.floor\(n\s*\/\s*nx\)\s*!==\s*row/);
 });

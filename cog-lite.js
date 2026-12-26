@@ -126,7 +126,12 @@ export class Cog {
         parts.forEach((b, k) => { if (b.length === BLOCK) cachePut(this.url, `b${s + k}`, b.slice()); });
         return parts;
       })();
-      for (let k = 0; k < n; k++) this.blocks.set(s + k, p.then(a => a[k]));
+      for (let k = 0; k < n; k++) {
+        const idx = s + k;
+        const bp = p.then(a => a[k]);
+        this.blocks.set(idx, bp);
+        bp.catch(() => { if (this.blocks.get(idx) === bp) this.blocks.delete(idx); });
+      }
       i = j + 1;
     }
     const parts = await Promise.all(Array.from({ length: b1 - b0 + 1 }, (_, k) => this.blocks.get(b0 + k)));
@@ -157,6 +162,8 @@ export class Cog {
     if (!c.images.length) throw new Error('No images in file');
     const base = c.images[0];
     const scale = await c.values(base[T.ModelPixelScale]), tie = await c.values(base[T.ModelTiepoint]);
+    if (scale.length < 2 || tie.length < 6 || !(scale[0] > 0) || !(scale[1] > 0) || Math.abs(scale[0] - scale[1]) / scale[0] > 0.01)
+      throw new Error('Unsupported GeoTIFF transform');
     c.res = scale[0]; c.ox = tie[3] - tie[0] * scale[0]; c.oy = tie[4] + tie[1] * scale[1];
     c.width = base[T.ImageWidth].value;
     const nd = base[T.GdalNoData] ? new TextDecoder().decode(new Uint8Array((await c.raw(base[T.GdalNoData])).buffer)).replace(/\0/g, '').trim() : '';
@@ -405,7 +412,8 @@ export function lzw(input, outSize) {
     bit += width;
     if (code === 257) break;
     if (code === 256) { width = 9; next = 258; old = -1; continue; }
-    if (old === -1) { emit(code); old = code; continue; }
+    if (old === -1) { if (code >= 256) throw new Error('Invalid LZW code'); emit(code); old = code; continue; }
+    if (code > next) throw new Error('Invalid LZW code');
     if (code < next) {
       emit(code);
       if (next < 4096) { prefix[next] = old; suffix[next] = first[code]; first[next] = first[old]; len[next] = len[old] + 1; next++; }

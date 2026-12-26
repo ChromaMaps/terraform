@@ -192,12 +192,17 @@ export function createViewer() {
   let M = null;
   const layers = { lines:true, labels:false, rides:true, buildings: true, trees: true, rails:true, tunnels:true, crossings:true, corridors:true, roads: true, roadStyle: 'auto', water: true, rows: true, landuse: true, power: true };
 
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   function dispose() {
     if (!M) return;
     stopCity();
     clearTimeout(M.finishTimer);
+    clearTimeout(exTimer); exTimer = 0;
+    clearInterval(loadTick); clearTimeout(loadHide);
     wheelPending=false;
     wheelUntil=0;
+    if (xray) setXray(false, { place: false });
+    if (stackCam || animFrame || M.stack) finishStack(); else disposeStack();
     M.motionGeo?.dispose();
     M.wideGeo?.dispose();
     M.overviewGeo?.dispose();
@@ -210,7 +215,7 @@ export function createViewer() {
     for (const l of M.cmpLabels || []) l.element.remove();
     disposeBuildings(); disposeTrees();
     disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
-    disposeDetails(); disposeStack();
+    disposeDetails();
     surface.cover.value?.dispose(); surface.cover.value = null;
     surface.aerial.value = null; surface.usePhoto.value = false;
     for (const b of M.bridges || []) b.geometry.dispose();
@@ -364,7 +369,7 @@ export function createViewer() {
       const st = loadState[k], secs = st.state === 'run' ? Math.floor((performance.now() - st.t0) / 1000) : 0;
       const took = st.state === 'done' && st.ms >= 1000 ? `${st.detail ? ' · ' : ''}${(st.ms / 1000).toFixed(1)} s` : '';
       const note = st.state === 'run' ? (st.detail || '') + (secs >= 2 ? `${st.detail ? ' · ' : ''}${secs} s` : '') : st.detail + took;
-      return `<li class="${st.state}"><i></i><span>${label}</span><small>${note}</small></li>`;
+      return `<li class="${st.state}"><i></i><span>${label}</span><small>${esc(note)}</small></li>`;
     }).join('');
     $('lsFill').style.width = `${Math.round(done / steps.length * 100)}%`;
     $('lsTitle').textContent = all ? 'Model ready' : 'Building model';
@@ -892,7 +897,7 @@ export function createViewer() {
     const list = M.ctx?.structs?.list; if (!list?.length) return;
     M.structs = list.map(st => { const o = structModel(st); o.userData = st; o.visible = rise.up('buildings'); o.scale.y = Math.max(.001, rise.level('buildings')); things.add(o); return o; });
     const counts = {}; for (const st of list) counts[st.kind] = (counts[st.kind] || 0) + 1;
-    $('info3d').innerHTML += `<br>Structures: ${Object.entries(counts).map(([k, v]) => `${v} ${KIND_NAME[k]}${v > 1 ? 's' : ''}`).join(', ')}${list.some(s2 => s2.name) ? ` (${list.filter(s2 => s2.name).slice(0, 3).map(s2 => s2.name).join(', ')})` : ''}`;
+    $('info3d').innerHTML += `<br>Structures: ${Object.entries(counts).map(([k, v]) => `${v} ${KIND_NAME[k]}${v > 1 ? 's' : ''}`).join(', ')}${list.some(s2 => s2.name) ? ` (${list.filter(s2 => s2.name).slice(0, 3).map(s2 => esc(s2.name)).join(', ')})` : ''}`;
     placeThings();
   }
   function disposeStructures() { for (const o of M?.structs || []) { things.remove(o); o.traverse(m => m.geometry?.dispose()); } if (M) M.structs = null; }
@@ -1163,12 +1168,12 @@ export function createViewer() {
     placeThings();
   }
   // Pipelines at depth of cover with the ground made see-through, or draped on the ground.
-  function setXray(on) {
+  function setXray(on, { place = true } = {}) {
     xray = on; $('xrayBtn').classList.toggle('on', on);
     for (const m of [...Object.values(mats), ...Object.values(mats30), wallMat]) { m.transparent = on; m.opacity = on ? 0.38 : 1; m.depthWrite = !on; m.needsUpdate = true; }
     tunnelMat.depthTest=tunnelRailMat.depthTest=isReal() && !on;
     if (on) status('Assumed depths · '+(M.pipes?COVER+' m pipe cover · ':'')+'schematic underground view',3500);
-    placeThings();
+    if (place) placeThings();
   }
   const pipeY = (gnd) => (gnd === gnd ? gnd : 0) * ex + (xray ? -COVER : 0.4);
 
@@ -1193,7 +1198,6 @@ export function createViewer() {
     placeThings();
     showPipeInfo(gr.props, poly, crossingsOf(poly, L, key), s);
   }
-  const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   function showPipeInfo(p, poly, cross, len) {
     const box = $('pipeInfo'), g = M.g;
     // ground profile every 2 m along the line (true heights), pipe at depth of cover, crossings marked
@@ -1585,6 +1589,10 @@ export function createViewer() {
   // Both pull apart vertically with the Explode slider.
   let stackMode = null, explode = 0.5, stackIv = 0, stackTimer = 0;   // explode: slider value; the view eases to it
   function disposeStack() {
+    clearTimeout(stackTimer); stackTimer = 0;
+    clearTimeout(warmTimer); warmTimer = 0; warm = false;
+    cancelAnimationFrame(hoverFrame); hoverFrame = 0;
+    cancelAnimationFrame(glowFrame); glowFrame = 0;
     hovered = null; hoverTip.hidden = true;
     stack.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.ownMap) o.material.map?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     stack.clear();
@@ -2920,9 +2928,10 @@ export function createViewer() {
     if (M) return;
     const geo = new THREE.BoxGeometry(), n = geo.attributes.position.count, group0 = new THREE.Group(), blankMap = canvasTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }));
     for (const [name, size] of [['rcol', 3], ['details', 3], ['finishTone', 1], ['aerialUV', 2], ['occlusion', 1], ['foot', 1]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size));
-    const add = (mat, inst, colour) => { const o = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); if (colour) o.setColorAt(0, new THREE.Color()); o.castShadow = o.receiveShadow = true; group0.add(o); };
+    const insts = [];
+    const add = (mat, inst, colour) => { const o = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat); if (inst) insts.push(o); if (colour) o.setColorAt(0, new THREE.Color()); o.castShadow = o.receiveShadow = true; group0.add(o); };
     mats.model.map = blankMap; add(mats.model); add(wallMat); add(bldMat); add(treeMat, true, true); add(trunkMat, true);
-    renderer.compileAsync(group0, persp, scene).catch(() => {}).then(() => { geo.dispose(); blankMap.dispose(); });
+    renderer.compileAsync(group0, persp, scene).catch(() => {}).then(() => { insts.forEach(o => o.dispose()); geo.dispose(); blankMap.dispose(); });
     if (mats.model.map === blankMap) mats.model.map = null;
   }, 60);
 

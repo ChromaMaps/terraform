@@ -15,14 +15,16 @@ function floatGeometry(src) {
       g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
     }
   }
-  if (src.attributes.uv) {
-    const u = src.attributes.uv;
-    if (u.array instanceof Float32Array) {
-      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u.array), 2));
-    } else {
-      const out = new Float32Array(u.count * 2);
-      for (let i = 0; i < u.count; i++) { out[2 * i] = u.getX(i); out[2 * i + 1] = u.getY(i); }
-      g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+  for (const attr of ['uv', 'uv1']) {
+    if (src.attributes[attr]) {
+      const u = src.attributes[attr];
+      if (u.array instanceof Float32Array) {
+        g.setAttribute(attr, new THREE.BufferAttribute(new Float32Array(u.array), 2));
+      } else {
+        const out = new Float32Array(u.count * 2);
+        for (let i = 0; i < u.count; i++) { out[2 * i] = u.getX(i); out[2 * i + 1] = u.getY(i); }
+        g.setAttribute(attr, new THREE.BufferAttribute(out, 2));
+      }
     }
   }
   if (src.attributes.color) {
@@ -53,7 +55,11 @@ function collectExportGroup(M, ex, { withTextures = false, includeTrees = false 
   const tGeo = trackGeo(floatGeometry(M.mesh.geometry));
   let tMat;
   if (withTextures) {
-    const map = M.mesh.material?.map || M.mesh.material?.userData?.surface?.cover?.value || null;
+    const surface = M.mesh.material?.userData?.surface;
+    const map = M.mesh.material?.map
+      || (surface?.usePhoto?.value ? surface.aerial?.value : null)
+      || surface?.cover?.value
+      || null;
     tMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughness: 0.9, metalness: 0 }));
   } else {
     tMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.9 }));
@@ -100,6 +106,7 @@ function collectExportGroup(M, ex, { withTextures = false, includeTrees = false 
   const bldGroup = new THREE.Group();
   bldGroup.name = 'Buildings';
   if (M.bld?.visible) addMeshClone(M.bld, bldGroup);
+  if (M.tanks?.visible) addMeshClone(M.tanks, bldGroup);
   for (const s of M.structs || []) addMeshClone(s, bldGroup);
   for (const d of M.details || []) addMeshClone(d, bldGroup);
   if (bldGroup.children.length) root.add(bldGroup);

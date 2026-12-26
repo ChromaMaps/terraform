@@ -675,7 +675,7 @@ export async function overviewGrid(f,{maxCells=1024,preview=false,onStep=()=>{}}
   throw Error('Regional terrain is unavailable. Try again or choose a smaller frame.');
 }
 
-export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast', onLayout } = {}) {
+export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal, coverage, cell: forceCell, source = 'fast', onLayout, preview = false } = {}) {
   if(regional(f)) return overviewGrid(f,{maxCells,onStep});
   const t0 = performance.now();
   const step = (id, state, detail) => onStep(id, state, detail);
@@ -713,7 +713,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   const { lcc } = frameBounds(f, cell * 2);
   step('read', 'run');
   const prog = progress(d => step('read', 'run', d));
-  const projectsP = ca ? findProjects(ll).catch(() => []) : Promise.resolve([]);
+  const projectsP = ca && !preview ? findProjects(ll).catch(() => []) : Promise.resolve([]);
   const z = new Float32Array(nx * ny).fill(NaN);
   let lidarCells = 0, via = tiles.length ? 'NRCan COG' : '', mt = null;
   // NRCan's COGs by default (1 m, our own tile cache). Mapterhorn (the same HRDEM, resampled to 2 m-class web tiles;
@@ -737,7 +737,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const win = await Promise.any([mtP, nrP]).catch(() => null);
     clearTimeout(timer);
     if (win) { z.set(win.z); lidarCells = win.filled; via = win.via; }
-    if (win?.z === zm) { nrStop.abort(); warmed?.groundStop?.abort(); }   // leave the line to the surface model
+    if (win?.z === zm) { nrStop.abort(); if (!preview) warmed?.groundStop?.abort(); }   // leave the line to the surface model
     // In BC, NRCan can win with gaps that LidarBC would fill: one small file at a time through the proxy, which took over
     // three minutes at Kelowna. Mapterhorn is already on its way and usually whole, so give it a moment to fill them first.
     if (win?.z === zn && bcTiles.length && z.some(v => v !== v)) {
@@ -1020,16 +1020,23 @@ export function findPonds(g, { minArea = 120, flatTol = 0.01, rim = 0.15, span =
     let level = 0; for (const k of cells) level += z[k]; level /= cells.length;
     let higher = 0, edge = 0;
     // step outward from the patch until the ground leaves the water level, then compare
-    for (const k of cells) for (const d of [1, -1, nx, -nx]) {
-      const n1 = k + d; if (n1 < 0 || n1 >= N || seen[n1] && flat[n1]) continue;
-      let n = n1, v = z[n], steps = 0;
-      while (v === v && Math.abs(v - level) <= flatTol && steps < 4) { n += d; if (n < 0 || n >= N) break; v = z[n]; steps++; }
-      if (v !== v) continue; edge++; if (v > level + rim * 0.3) higher++;
+    for (const k of cells) {
+      const row = Math.floor(k / nx);
+      for (const d of [1, -1, nx, -nx]) {
+        const horiz = d === 1 || d === -1;
+        const n1 = k + d; if (n1 < 0 || n1 >= N || (horiz && Math.floor(n1 / nx) !== row) || (seen[n1] && flat[n1])) continue;
+        let n = n1, v = z[n], steps = 0;
+        while (v === v && Math.abs(v - level) <= flatTol && steps < 4) { n += d; if (n < 0 || n >= N || (horiz && Math.floor(n / nx) !== row)) { v = NaN; break; } v = z[n]; steps++; }
+        if (v !== v) continue; edge++; if (v > level + rim * 0.3) higher++;
+      }
     }
     if (!edge || higher / edge < 0.75) continue;
     for (const k of cells) mask[k] = 1;
     // include the shoreline ring
-    for (const k of cells) for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && !mask[n] && z[n] - level < rim) mask[n] = 1; }
+    for (const k of cells) {
+      const row = Math.floor(k / nx);
+      for (const d of [1, -1, nx, -nx]) { const n = k + d; if (n >= 0 && n < N && (!(d === 1 || d === -1) || Math.floor(n / nx) === row) && !mask[n] && z[n] - level < rim) mask[n] = 1; }
+    }
     count++;
   }
   return { mask, count };

@@ -51,7 +51,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     const own=pickOwn(e.clientX-r.left,e.clientY-r.top,ray);
     if(own) return describe(...own,'\n');
     if(M.power?.marks?.visible) {
-      const mark=ray.intersectObject(M.power.marks)[0];
+      const mark=ray.intersectObject(M.power.marks).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
       if(mark) {
         const c=M.power.cross[mark.instanceId];
         return describe(mark.point,c.name || 'Watercourse',[c.line.name || 'Power line',c.line.v && c.line.v/1000+' kV','Overhead crossing'].filter(Boolean).join(' · '));
@@ -59,9 +59,11 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     }
     if(M.rides?.models) {
       const models=M.rides.models.children.filter(o=>o.visible);
-      const hit=ray.intersectObjects(models,true)[0];
+      const hit=ray.intersectObjects(models,true).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
       if(hit) {
-        const st=hit.object.parent.userData;
+        let root=hit.object;
+        while(root.parent && !models.includes(root)) root=root.parent;
+        const st=root.userData;
         return describe(hit.point,st.name,'Illustrative 3D track · Height and banking estimated · OSM way '+st.id);
       }
     }
@@ -77,7 +79,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     }
     const building=pickBuilding(current);
     if(building) return describe(...building);
-    const pipe=M.pipes?.line.visible && ray.intersectObject(M.pipes.line)[0];
+    const pipe=M.pipes?.line.visible && ray.intersectObject(M.pipes.line).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
     if(pipe && pipe.faceIndex!=null) return selectPipe(M.pipes.segKey[pipe.faceIndex]);
     if(M.sel) disposeSel();
     const hit=ray.intersectObjects(M.patchMesh?[M.patchMesh,M.mesh]:[M.mesh])[0];

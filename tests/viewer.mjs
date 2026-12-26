@@ -67,3 +67,39 @@ test('prolonged stalls trim moving pixels without oscillating or reducing still 
   assert.equal(motionScale(p,true,3,low,0),low);
   assert.equal(motionScale(p,false,0,low,0),2);
 });
+
+import {readFileSync} from 'node:fs';
+import {paintLayers} from '../terrain-paint.js';
+test('paintLayers does not mutate caller show flags when drawing road markings',()=>{
+  const ctx={
+    getTransform:()=>({a:1}), setLineDash(){}, beginPath(){}, moveTo(){}, lineTo(){},
+    closePath(){}, stroke(){}, fill(){}
+  };
+  const L={lk:[1],lw:[10],lb:[0],ls:[0,2],lp:[0,0,10,0],lprops:[null],rpoly:[],pk:[],rs:[],pp:[]};
+  const show=Object.freeze({roads:true,natural:true,roadStyle:'realistic'});
+  assert.doesNotThrow(()=>paintLayers(ctx,show,L));
+});
+
+test('viewer3d dispose resets xray and stack state and escapes external structure names',()=>{
+  const src=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const disposeBody=src.slice(src.indexOf('function dispose()'),src.indexOf('function niceStep('));
+  assert.match(disposeBody,/if\s*\(xray\)\s*setXray\(false,\s*\{\s*place:\s*false\s*\}\)/);
+  assert.match(disposeBody,/finishStack\(\)/);
+  assert.match(disposeBody,/clearTimeout\(exTimer\)/);
+  assert.match(src,/map\(s2\s*=>\s*esc\(s2\.name\)\)/);
+  assert.match(src,/<small>\$\{esc\(note\)\}<\/small>/);
+});
+
+test('viewer-identify clips power crossings and pipelines in compare mode',()=>{
+  const src=readFileSync(new URL('../viewer-identify.js',import.meta.url),'utf8');
+  assert.match(src,/intersectObject\(M\.power\.marks\)\.find\(h=>!compareOn \|\| planeL\.distanceToPoint\(h\.point\)>=0\)/);
+  assert.match(src,/intersectObject\(M\.pipes\.line\)\.find\(h=>!compareOn \|\| planeL\.distanceToPoint\(h\.point\)>=0\)/);
+  assert.match(src,/while\(root\.parent && !models\.includes\(root\)\) root=root\.parent;/);
+});
+
+test('export-model preserves uv1 and uses realistic aerial imagery when enabled',()=>{
+  const src=readFileSync(new URL('../export-model.js',import.meta.url),'utf8');
+  assert.match(src,/for\s*\(const attr of \['uv',\s*'uv1'\]\)/);
+  assert.match(src,/surface\?\.usePhoto\?\.value\s*\?\s*surface\.aerial\?\.value/);
+  assert.match(src,/M\.tanks\?\.visible/);
+});
