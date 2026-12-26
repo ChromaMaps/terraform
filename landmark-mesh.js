@@ -7,7 +7,7 @@ const structMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0
 const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.4, metalness: 0.2 });
 function bar(a, b, r, mat) {                                       // a thin cylinder from point a to point b
   const d = new THREE.Vector3().subVectors(b, a), L = d.length(), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), mat);
-  m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; return m;
+  m.position.copy(a).addScaledVector(d, 0.5); if (L > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; return m;
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const towerGlass = new THREE.MeshStandardMaterial({ color: 0x394d59, roughness: 0.26 });
@@ -68,10 +68,11 @@ function eiffel(h) {
   slab(0,281,0,13,10,13);
   beam(V3(0,285,0),V3(0,307,0),2.4);
   beam(V3(0,307,0),V3(0,330,0),.84);
-  const mesh=new THREE.Mesh(mergeGeometries(pieces),iron);
+  const geo=mergeGeometries(pieces);
   pieces.forEach(p=>p.dispose());
+  geo.scale(1,h/330,1);
+  const mesh=new THREE.Mesh(geo,iron);
   mesh.rotation.y=Math.PI*.25;
-  mesh.scale.y=h/330;
   mesh.castShadow=true;
   return mesh;
 }
@@ -110,11 +111,11 @@ export function structModel(st) {
     add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.65, r, h, 20), structMat)).position.y = h / 2;
     add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.7, h * 0.03, 20), steelMat)).position.y = h * 0.985;
   } else if (st.kind === 'watertower') {                           // tank on legs
-    const r = Math.max(4, h * 0.2), leg = h * 0.7;
+    const r = Math.max(4, h * 0.2), leg = h * 0.7, capH = Math.max(0.5, h - leg - r * 0.6);
     for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; g.add(bar(V3(Math.cos(a) * r * 0.9, 0, Math.sin(a) * r * 0.9), V3(Math.cos(a) * r * 0.55, leg, Math.sin(a) * r * 0.55), 0.35, steelMat)); }
     g.add(bar(V3(0, 0, 0), V3(0, leg, 0), 0.8, steelMat));
-    const tank = add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), structMat)); tank.position.y = leg + r * 0.62; tank.scale.y = -1;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.15, r * 0.8, h - leg - r * 0.6, 24), structMat)).position.y = leg + r * 0.62 + (h - leg - r * 0.6) / 2;
+    const tank = add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), structMat)); tank.position.y = leg + r * 0.62; tank.rotation.x = Math.PI;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.15, r * 0.8, capH, 24), structMat)).position.y = leg + r * 0.62 + capH / 2;
   } else if (st.kind === 'wind') {                                  // tower, nacelle, hub, three blades
     const hub = st.hub || h * 0.62, R = (st.d || h * 0.7) / 2, yaw = ((st.x * 7 + st.z * 13) % 360) * Math.PI / 180;
     add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, hub, 16), structMat)).position.y = hub / 2;

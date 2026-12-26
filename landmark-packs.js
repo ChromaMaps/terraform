@@ -10,7 +10,7 @@ const packs = new Map(), builders = new Map();
 let index;
 
 const listing = () => index ??= fetch(new URL('index.json', base), { cache: 'no-cache' })
-  .then(r => r.ok ? r.json() : []).catch(() => { index = undefined; return []; });
+  .then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).catch(() => { index = undefined; return []; });
 
 export { landmarks };
 export function frameBox(f) {
@@ -21,16 +21,21 @@ const meet = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b
 
 // Registers the sites of each pack that overlaps the frame. A pack that fails to load is left out; the site still builds.
 export async function loadPacks(frame, { models = false } = {}) {
-  if (!frame || !Number.isFinite(frame.lat)) return [];
-  const box = frameBox(frame), near = (await listing()).filter(p => meet(p.box, box));
+  if (!frame || !Number.isFinite(frame.lat) || !Number.isFinite(frame.lon) || !(frame.width > 0) || !(frame.height > 0)) return [];
+  const box = frameBox(frame), near = (await listing()).filter(p => meet(p.box, box)), loaded = [];
   await Promise.all(near.map(async p => {
     try {
       const pack = await (packs.get(p.id) || packs.set(p.id, fetch(new URL(`${p.id}.json?v=${p.v}`, base)).then(r => { if (!r.ok) throw Error(r.status); return r.json(); })).get(p.id));
       register(pack);
-      if (models && !builders.has(p.id)) builders.set(p.id, (await import(new URL(`${p.id}.js?v=${p.v}`, base).href)).build);
+      if (models && !builders.has(p.id)) {
+        const { build } = await import(new URL(`${p.id}.js?v=${p.v}`, base).href);
+        if (typeof build !== 'function') throw Error('missing build export');
+        builders.set(p.id, build);
+      }
+      loaded.push(p.id);
     } catch (err) { packs.delete(p.id); console.warn('City pack unavailable', p.id, err); }
   }));
-  return near.map(p => p.id);
+  return loaded;
 }
 
 export function register(pack) {

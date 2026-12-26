@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { landmarks, frameBox, register } from '../landmark-packs.js';
+import { landmarks, frameBox, register, loadPacks } from '../landmark-packs.js';
 
 const dir = new URL('../landmarks/packs/', import.meta.url), json = n => JSON.parse(readFileSync(new URL(n, dir)));
 const index = json('index.json'), builtIn = new Set(landmarks.map(l => l[0]));
@@ -63,4 +63,35 @@ test('the queue is valid and every id is used once', () => {
   const { items } = JSON.parse(readFileSync(new URL('../automation/queue.json', import.meta.url))), ids = items.map(i => i.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const i of items) assert.ok(['city', 'lidar', 'canada'].includes(i.kind) && (!i.status || ['done', 'parked'].includes(i.status)), i.id);
+});
+
+test('structModel preserves Eiffel height in geometry and avoids inverted watertower scale', { skip: !THREE }, async () => {
+  const { structModel } = await import('../landmark-mesh.js');
+  const eiffel = structModel({ profile: 'eiffel', h: 165 });
+  assert.equal(eiffel.scale.y, 1);
+  const eb = new THREE.Box3().setFromObject(eiffel);
+  assert.ok(Math.abs(eb.max.y - 165) < 1, `eiffel height ${eb.max.y}`);
+  for (const h of [30, 6]) {
+    const wt = structModel({ kind: 'watertower', h });
+    wt.traverse(m => { if (m.isMesh) assert.ok(m.scale.x * m.scale.y * m.scale.z > 0, 'positive winding scale'); });
+    const wb = new THREE.Box3().setFromObject(wt);
+    assert.ok(Number.isFinite(wb.max.y) && wb.max.y > 0);
+  }
+});
+
+test('loadPacks retries index after HTTP failure and rejects invalid frames', async () => {
+  assert.deepEqual(await loadPacks({ lat: 45, lon: NaN, width: 1000, height: 1000 }), []);
+  assert.deepEqual(await loadPacks({ lat: 45, lon: -75, width: 0, height: 1000 }), []);
+  const origFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) return { ok: false, status: 503, json: async () => [] };
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  try {
+    assert.deepEqual(await loadPacks({ lat: 45, lon: -75, width: 1000, height: 1000 }), []);
+    assert.deepEqual(await loadPacks({ lat: 45, lon: -75, width: 1000, height: 1000 }), []);
+    assert.equal(calls, 2);
+  } finally { globalThis.fetch = origFetch; }
 });

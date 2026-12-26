@@ -94,7 +94,7 @@ export const signMesh = (text, w, h, {
   curveRadius = 0, backing = null, depth = 0.28, lit = 0.16,
   letterSpacing = 0,
 } = {}) => {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || !(w > 0 && h > 0)) return null;
   const aspect = w / h;
   const logicalW = aspect > 8 ? Math.min(4096, Math.round(128 * aspect)) : 1024;
   const logicalH = aspect > 8 ? 128 : Math.max(128, Math.round(1024 / aspect));
@@ -104,6 +104,7 @@ export const signMesh = (text, w, h, {
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
   const c = cv.getContext('2d');
+  if (!c) return null;
   c.scale(scale, scale);
   if (bg) {
     c.fillStyle = bg; c.fillRect(0, 0, logicalW, logicalH);
@@ -184,7 +185,7 @@ export const signMesh = (text, w, h, {
   // Optional slim extruded metallic fascia cabinet so parapet signs have real physical depth and shadows.
   const grp = new THREE.Group();
   const backGeo = curveRadius > 0
-    ? curvedSignGeo(w + 0.6, h + 0.45, curveRadius - 0.08)
+    ? curvedSignGeo(w + 0.6, h + 0.45, Math.max(0.1, curveRadius - 0.08))
     : new THREE.BoxGeometry(w + 0.6, h + 0.45, depth);
   const backMat = new THREE.MeshStandardMaterial({ color: backing, roughness: 0.42, metalness: 0.38 });
   const back = new THREE.Mesh(backGeo, backMat);
@@ -216,6 +217,7 @@ export const clockDialMat = ({
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: bg || 0xf5eedb, roughness: 0.45 });
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
   const c = cv.getContext('2d');
+  if (!c) return new THREE.MeshStandardMaterial({ color: bg || 0xf5eedb, roughness: 0.45 });
   c.scale(2, 2);
   if (bg) {
     c.fillStyle = bg; c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2); c.fill();
@@ -274,6 +276,7 @@ export const veniceReliefMesh = (w, h, kind = 'lion') => {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384;
   const c = cv.getContext('2d');
+  if (!c) return null;
   // Recessed weathered Venetian brick field framed by carved white Istrian marble molding.
   c.fillStyle = '#a85540'; c.fillRect(0, 0, 512, 384);
   c.strokeStyle = '#efeae0'; c.lineWidth = 20; c.strokeRect(10, 10, 492, 364);
@@ -375,6 +378,7 @@ export const flatironMuralMesh = (w, h) => {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768;
   const c = cv.getContext('2d');
+  if (!c) return null;
   // Underlying warm red brick perimeter showing around pinned edges.
   c.fillStyle = '#9c4532'; c.fillRect(0, 0, 1024, 768);
   // Cast drop shadow behind the billowing trompe-l'oeil painted canvas sheet.
