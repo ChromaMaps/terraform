@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.23.0';
-import * as TC from './terrain-core.js?v=5.23.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.23.0';
-import { offerPipes } from './map-tools.js?v=5.23.0';
-import { createViewer } from './viewer3d.js?v=5.23.0';
-import { groundInFrame } from './ground-frame.js?v=5.23.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.23.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.23.0';
+import {regional,regionPlan} from './regional.js?v=5.23.1';
+import * as TC from './terrain-core.js?v=5.23.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.23.1';
+import { offerPipes } from './map-tools.js?v=5.23.1';
+import { createViewer } from './viewer3d.js?v=5.23.1';
+import { groundInFrame } from './ground-frame.js?v=5.23.1';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.23.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.23.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
@@ -41,7 +41,7 @@ const style = {
     relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },
   },
   layers: [
-    { id: 'plain', type: 'background', paint: { 'background-color': '#c3cbd0' } },
+    { id: 'plain', type: 'background', paint: { 'background-color': '#0f1418' } },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
     { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
@@ -175,7 +175,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.23.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.23.1', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -304,7 +304,20 @@ async function runCoverage() {
 // around it are fetched as well, so the switch is only a fade and panning in Ground is as quick as in Photo.
 const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') === 'none') map.setLayoutProperty('ground', 'visibility', 'visible'); };
 if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
-const groundBusy = () => { const wait = ground && (!styled || !map.isSourceLoaded('relief')); $('peek').classList.toggle('busy', wait); $('peekWait').hidden = !wait || document.body.classList.contains('mode3d'); };
+let groundShown = false;
+const revealGround = on => {
+  if (groundShown === on) return;
+  groundShown = on;
+  for (const [k, v] of Object.entries(inks(on))) if (!k.endsWith('transition')) map.setPaintProperty('ground', k, v);
+  cutGround.show(on);
+};
+const groundBusy = () => {
+  const ready = styled && map.isSourceLoaded('relief');
+  const wait = ground && !ready;
+  $('peek').classList.toggle('busy', wait);
+  $('peekWait').hidden = !wait || document.body.classList.contains('mode3d');
+  if (ground && ready) revealGround(true);
+};
 for (const n of ['sourcedata', 'movestart', 'moveend', 'idle']) map.on(n, groundBusy);
 // The ring of tiles just outside the view, so a pan finds them in the browser's cache.
 const fetched = new Set();
@@ -320,7 +333,7 @@ map.on('idle', () => {
   }
 });
 function showGround() {
-  onStyle(() => { warmGround(); for (const [k, v] of Object.entries(inks(ground))) if (!k.endsWith('transition')) map.setPaintProperty('ground', k, v); cutGround.show(ground); groundBusy(); });
+  onStyle(() => { warmGround(); if (!ground) revealGround(false); else if (map.isSourceLoaded('relief')) revealGround(true); groundBusy(); });
   for (const b of document.querySelectorAll('[data-peek]')) { const on = (b.dataset.peek === 'ground') === ground; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
 }
 for (const b of document.querySelectorAll('[data-peek]')) b.onclick = () => { ground = b.dataset.peek === 'ground'; showGround(); };

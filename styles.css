@@ -83,7 +83,7 @@ select option { background:#141c22; color:#eef4f7; }
 #framePnl, #buildPnl { padding:12px 18px 18px; } #framePnl .cardTop, #buildPnl .cardTop { margin-right:-6px; }
 #framePnl > .line { min-height:40px; } #framePnl > .seg { margin:4px 0 6px; }
 body.mode3d :is(#framePnl, #buildPnl), body:has(#buildPnl:not(.hidden)) #framePnl { display:none; }
-.badge { display:flex; gap:10px; margin:12px 0 14px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09); }
+.badge { display:flex; gap:10px; min-height:76px; margin:12px 0 14px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09); }
 .badge i { width:9px; height:9px; border-radius:50%; margin-top:5px; flex:none; background:#7d8c95; }
 .badge b { display:block; font-weight:600; font-size:13.5px; } .badge span { display:block; color:var(--soft); font-size:12.5px; }
 .badge.l1 { background:rgba(79,209,197,.08); border-color:rgba(79,209,197,.24); } .badge.l1 i { background:var(--teal); }
