@@ -63,9 +63,17 @@ if (!window.maplibregl) {
     document.head.append(script);
   });
 }
+const frameBounds = () => {
+  const r = TC.frameRing(frame, 2), lons = r.map(p => p[0]), lats = r.map(p => p[1]);
+  return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+};
+const framePad = () => innerWidth > 760
+  ? { top: 110, bottom: 60, left: 400, right: 80 }
+  : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 };
 const map = new maplibregl.Map({
   container: 'map',
-  center: [frame.lon, frame.lat], zoom: 13.2, maxPitch: 0, dragRotate: false, doubleClickZoom: false,
+  bounds: frameBounds(), fitBoundsOptions: { padding: framePad(), bearing: gridNorth(frame) },
+  maxPitch: 0, dragRotate: false, doubleClickZoom: false,
   attributionControl: false, style, bearing: gridNorth(frame),
 });
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
@@ -145,8 +153,6 @@ onStyle(() => {
   for (const t of [wTag.mark, hTag.mark, peekTag]) t.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
-
-  fitFrame(false);
   scheduleCoverage(0);
 });
 
@@ -178,11 +184,8 @@ async function addPipelines() {
 }
 
 function fitFrame(animate = true) {
-  const ring = TC.frameRing(frame, 2);
-  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
-  const wide = innerWidth > 760;
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true, bearing: gridNorth(frame) });
+  map.fitBounds(frameBounds(),
+    { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true, bearing: gridNorth(frame) });
 }
 centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
 centre.on('dragend', () => { scheduleCoverage(); });
