@@ -57,7 +57,7 @@ let indexP = null, readerP = null;
 const cache = new Map();                                               // blocks already read, so neighbouring tiles do not ask again
 const keep = (key, make) => {
   if (!cache.has(key)) {
-    const p = make(); p.catch(() => cache.delete(key)); cache.set(key, p);
+    const p = make(); p.catch(() => { if (cache.get(key) === p) cache.delete(key); }); cache.set(key, p);
     if (cache.size > 60) cache.delete(cache.keys().next().value);
   }
   return cache.get(key);

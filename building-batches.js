@@ -57,5 +57,5 @@ export function buildingBatches(full, who) {
     moving.userData={cells:cells.size, simplified:0, culled, triangles:count/3, full:index.length/3};
     return moving;
   }
-  return {select,dispose:()=>moving.dispose()};
+  return {select,dispose:()=>{moving.attributes={};moving.dispose();}};
 }

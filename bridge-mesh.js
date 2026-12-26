@@ -44,6 +44,7 @@ export function makeBridges(M,group,groundAt,report) {
       const A = segs[a].pts, B = segs[b].pts;
       if (close(A[A.length - 1], B[0])) { segs[a].pts = A.concat(B.slice(1)); segs.splice(b, 1); merged = true; }
       else if (close(A[A.length - 1], B[B.length - 1])) { segs[a].pts = A.concat(B.slice(0, -1).reverse()); segs.splice(b, 1); merged = true; }
+      else if (close(A[0], B[0])) { segs[a].pts = B.slice(1).reverse().concat(A); segs.splice(b, 1); merged = true; }
     }
   }
   const dsmAt = (x, z) => { if (!g.dsm) return NaN; const i = Math.round(x / g.cell + (g.nx - 1) / 2), j = Math.round(z / g.cell + (g.ny - 1) / 2); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? NaN : g.dsm[j * g.nx + i] - g.zmin; };

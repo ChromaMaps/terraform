@@ -24,6 +24,8 @@ function kit() {
       const material=new THREE.MeshStandardMaterial({color,roughness:.52,metalness:.18});
       const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
       matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.computeBoundingSphere();
       mesh.castShadow=mesh.receiveShadow=true;
       group.add(mesh);
     }

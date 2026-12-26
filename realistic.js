@@ -88,7 +88,9 @@ export {buildingMaterial} from './facade-material.js?v=5.21.0';
 export function crownGeometry(conifer) {
   const pieces = [];
   for (let i=0;i<5;i++) {
-    const g = conifer ? new THREE.ConeGeometry(1-i*.15,.4,7,1,true).toNonIndexed() : new THREE.IcosahedronGeometry(i===4?.69:.56,0);
+    const raw = conifer ? new THREE.ConeGeometry(1-i*.15,.4,7,1,true) : new THREE.IcosahedronGeometry(i===4?.69:.56,0);
+    const g = conifer ? raw.toNonIndexed() : raw;
+    if (conifer) raw.dispose();
     if (!conifer) {
       const p=g.attributes.position, n=g.attributes.normal;
       for (let j=0;j<p.count;j++) {
@@ -102,7 +104,9 @@ export function crownGeometry(conifer) {
     else g.translate(.42*Math.cos(a),.56+i*.13,.42*Math.sin(a));
     pieces.push(g);
   }
-  return mergeGeometries(pieces);
+  const merged = mergeGeometries(pieces);
+  pieces.forEach(g => g.dispose());
+  return merged;
 }
 
 // Shared lighting/sky uniforms updated from viewer3d.js so all 156+ custom landmarks reflect live sky, sun and haze.
@@ -278,7 +282,9 @@ export function landmarkDetail(site) {
   const add = (geo, x, y, z, color, matOpts) => {
     const key = matOpts ? `${color}:${matOpts.r}:${matOpts.m}:${matOpts.wire?1:0}:${matOpts.kind||''}` : String(color);
     if (!batches.has(key)) batches.set(key, { color, matOpts, geos: [] });
-    batches.get(key).geos.push((geo.index ? geo.toNonIndexed() : geo).translate(x,y,z));
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (g !== geo) geo.dispose();
+    batches.get(key).geos.push(g.translate(x,y,z));
   };
   const extraSigns = [];
   if (!buildLandmark(site.key, add, extraSigns)) return null;
@@ -369,7 +375,7 @@ export function tankFarmDetail(B, hide, isCheecham = false, extraTanks = []) {
     built = true;
     const sh = [], tr = [], dk = [], dm = [], vn = [];
     const up = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4();
-    const pushE = (arr, g, bb) => arr.push({ g: g.index ? g.toNonIndexed() : g, bb });
+    const pushE = (arr, g, bb) => { const ni = g.index ? g.toNonIndexed() : g; if (ni !== g) g.dispose(); arr.push({ g: ni, bb }); };
     for (const tk of tanks) {
       const { cx, cz, r, h, bb } = tk;
       const hasDome = tk.dome !== undefined ? tk.dome : isCheecham
@@ -458,10 +464,13 @@ export function fittings(B, hide, inside) {
 
 // Instance transform scales X/Z by trunk radius and Y by branching height.
 export function branchGeometry() {
-  const trunk = new THREE.CylinderGeometry(.72,1,1,5,1,true).translate(0,.5,0);
-  const pieces = [trunk.toNonIndexed()];
+  const trunkRaw = new THREE.CylinderGeometry(.72,1,1,5,1,true).translate(0,.5,0);
+  const pieces = [trunkRaw.toNonIndexed()];
+  trunkRaw.dispose();
   for (let i=0;i<4;i++) {
-    const limb = new THREE.CylinderGeometry(.16,.42,1,4,1,true).toNonIndexed();
+    const limbRaw = new THREE.CylinderGeometry(.16,.42,1,4,1,true);
+    const limb = limbRaw.toNonIndexed();
+    limbRaw.dispose();
     const pos=limb.getAttribute('position'), angle=i*2.4;
     for (let j=0;j<pos.count;j++) {
       const t=pos.getY(j)+.5;
@@ -470,5 +479,7 @@ export function branchGeometry() {
     limb.computeVertexNormals();
     pieces.push(limb);
   }
-  return mergeGeometries(pieces);
+  const merged = mergeGeometries(pieces);
+  pieces.forEach(g => g.dispose());
+  return merged;
 }

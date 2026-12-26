@@ -103,3 +103,17 @@ test('export-model preserves uv1 and uses realistic aerial imagery when enabled'
   assert.match(src,/surface\?\.usePhoto\?\.value\s*\?\s*surface\.aerial\?\.value/);
   assert.match(src,/M\.tanks\?\.visible/);
 });
+
+test('section 4 fixes: instanced bounds, batch attribute isolation, realistic disposal, bridge join, and cache guard',()=>{
+  const st=readFileSync(new URL('../structures.js',import.meta.url),'utf8');
+  const bb=readFileSync(new URL('../building-batches.js',import.meta.url),'utf8');
+  const re=readFileSync(new URL('../realistic.js',import.meta.url),'utf8');
+  const br=readFileSync(new URL('../bridge-mesh.js',import.meta.url),'utf8');
+  const cb=readFileSync(new URL('../canada-buildings.js',import.meta.url),'utf8');
+  assert.match(st,/mesh\.computeBoundingSphere\(\)/);
+  assert.match(bb,/moving\.attributes=\{\};moving\.dispose\(\)/);
+  assert.match(re,/pieces\.forEach\(g => g\.dispose\(\)\)/);
+  assert.match(re,/if \(g !== geo\) geo\.dispose\(\)/);
+  assert.match(br,/close\(A\[0\], B\[0\]\)/);
+  assert.match(cb,/if \(cache\.get\(key\) === p\) cache\.delete\(key\)/);
+});
