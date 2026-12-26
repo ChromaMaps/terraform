@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {landmarks} from '../building-data.js';
+import {landmarks, LANDMARK_HEIGHTS} from '../building-data.js';
 import {paintLayers} from '../terrain-paint.js';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -18,7 +18,7 @@ test('all 74 landmarks stay registered across landmarks/*, viewer3d, building-me
     if (special.has(key)) continue;
     assert.ok(rl.includes(`'${key}'`), `missing in landmarks/*: ${key}`);
     if (key !== 'leg' && key !== 'globe') {
-      assert.ok(v3.includes(`site.key==='${key}'`), `missing height in viewer3d.js: ${key}`);
+      assert.ok(LANDMARK_HEIGHTS[key] > 0, `missing height in building-data.js: ${key}`);
       if (!bridges.has(key)) {
         assert.ok(cc.includes(`'${key}'`), `missing suppression in context-core.js: ${key}`);
         assert.ok(bm.includes(`'${key}'`), `missing hide entry in building-mesh.js: ${key}`);

@@ -17,7 +17,10 @@ export function makeDissolve(el, renderer, picture) {
     if (busy || calm() || document.hidden || !picture()) return change();
     busy = true;
     try {
-      const from = renderer.domElement, next = document.createElement('canvas'), c = next.getContext('2d'), sky = getComputedStyle(el);
+      const from = renderer.domElement;
+      if (!from.width || !from.height) return change();
+      const next = document.createElement('canvas'), c = next.getContext('2d'), sky = getComputedStyle(el);
+      if (!c) return change();
       next.className = 'veil'; next.width = from.width; next.height = from.height;
       next.style.backgroundColor = sky.backgroundColor; next.style.backgroundImage = sky.backgroundImage;
       c.drawImage(from, 0, 0);
@@ -30,6 +33,7 @@ export function makeDissolve(el, renderer, picture) {
     } finally { busy = false; }
   }
   dissolve.hurry = () => { if (!veil) return; start = null; veil.style.transition = 'opacity 90ms linear'; veil.style.opacity = 0; clearTimeout(timer); timer = setTimeout(end, 110); };
+  dissolve.end = end;
   return dissolve;
 }
 

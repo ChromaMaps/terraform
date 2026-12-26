@@ -170,6 +170,19 @@ export const landmarks = [
   ['palmanova', 'Palmanova Star Fort', 13.3100, 45.9056, null],
   ['prague_castle', 'Prague Castle', 14.4016, 50.0911, null]
 ];
+export const LANDMARK_HEIGHTS = {
+  glass: 17.6, commonwealth: 44.5, saddledome: 43.0, peace: 6.2, rogers_to: 86.0, bc_place: 64.0, canada_place: 38.0,
+  olympic_mtl: 165.0, biosphere: 62.0, oslo_opera: 38.0, atomium: 102.0, sky_tower_ak: 328.0, cologne_dom: 157.4,
+  lions_gate: 111.0, louvre_pyramid: 21.6, arc_triomphe: 50.0, notre_dame: 96.0, grossmunster: 62.0, hanover_rathaus: 97.7,
+  parliament_ott: 92.2, frontenac: 80.0, space_needle: 184.0, transamerica: 260.0, sydney_opera: 65.0, sydney_harbour: 134.0,
+  tokyo_tower: 333.0, tokyo_skytree: 634.0, big_ben: 96.0, tower_bridge: 65.0, statue_liberty: 93.0, giza: 138.8,
+  chichen_itza: 30.0, colosseum: 48.5, pantheon: 43.3, parthenon: 13.7, taj_mahal: 73.0, pont_du_gard: 48.8,
+  angkor_wat: 65.0, teotihuacan: 65.5, tikal: 47.0, borobudur: 35.0, prambanan: 47.0, ziggurat_ur: 30.0,
+  machu_picchu: 25.0, roman_forum: 26.0, epidaurus: 24.0, pompeii: 16.0, segovia_aqueduct: 28.5, pula_arena: 32.4,
+  ephesus: 19.5, neuschwanstein: 65.0, himeji_castle: 46.4, osaka_castle: 54.8, mont_saint_michel: 92.0,
+  tower_of_london: 27.4, castel_sant_angelo: 48.0, naarden: 43.0, edinburgh_castle: 38.0, alhambra: 30.0,
+  chambord: 56.0, windsor_castle: 36.0, carcassonne: 32.0, palmanova: 34.0, prague_castle: 96.5,
+};
 export function siteLandmarks(loc, w, d) {
   return landmarks.flatMap(([key,name,lon,lat,id,pack]) => {
     const [x,z] = loc(lon,lat);

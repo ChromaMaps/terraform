@@ -1,15 +1,8 @@
 import * as THREE from 'three';
+import { oriented } from '../helpers.js?v=5.21.0';
 
 const STONE = { r: .62, m: .03 }, METAL = { r: .34, m: .48 }, GLASS = { r: .16, m: .28 };
 const TURN = -29 * Math.PI / 180;
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 export function build(key, add) {
   if (key === 'empire_state') {

@@ -18,7 +18,7 @@ import { bindSection } from './cross-section.js?v=5.21.0';
 import { projectRoutes } from './rides.js?v=5.21.0';
 import {makeBridges} from './bridge-mesh.js?v=5.21.0';
 import {collectTrees} from './tree-placement.js?v=5.21.0';
-import { observationWheels, inside, siteLandmarks } from './building-data.js?v=5.21.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.21.0';
 import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.21.0';
 import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.21.0';
 import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.21.0';
@@ -216,6 +216,8 @@ export function createViewer() {
     disposeBuildings(); disposeTrees();
     disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     disposeDetails();
+    if (M.ownLines) { group.remove(M.ownLines); M.ownLines.geometry.dispose(); M.ownLines.material.dispose(); M.ownLines = null; }
+    dissolve.end();
     surface.cover.value?.dispose(); surface.cover.value = null;
     surface.aerial.value = null; surface.usePhoto.value = false;
     for (const b of M.bridges || []) b.geometry.dispose();
@@ -2629,7 +2631,7 @@ export function createViewer() {
         if (!Number.isFinite(y)) continue;
         const o=landmarkDetail(site);
         if (!o) continue;
-        const h=site.key==='glass' ? 17.6 : site.key==='commonwealth' ? 44.5 : site.key==='saddledome' ? 43.0 : site.key==='peace' ? 6.2 : site.key==='rogers_to' ? 86.0 : site.key==='bc_place' ? 64.0 : site.key==='canada_place' ? 38.0 : site.key==='olympic_mtl' ? 165.0 : site.key==='biosphere' ? 62.0 : site.key==='oslo_opera' ? 38.0 : site.key==='atomium' ? 102.0 : site.key==='sky_tower_ak' ? 328.0 : site.key==='cologne_dom' ? 157.4 : site.key==='lions_gate' ? 111.0 : site.key==='louvre_pyramid' ? 21.6 : site.key==='arc_triomphe' ? 50.0 : site.key==='notre_dame' ? 96.0 : site.key==='grossmunster' ? 62.0 : site.key==='hanover_rathaus' ? 97.7 : site.key==='parliament_ott' ? 92.2 : site.key==='frontenac' ? 80.0 : site.key==='space_needle' ? 184.0 : site.key==='transamerica' ? 260.0 : site.key==='sydney_opera' ? 65.0 : site.key==='sydney_harbour' ? 134.0 : site.key==='tokyo_tower' ? 333.0 : site.key==='tokyo_skytree' ? 634.0 : site.key==='big_ben' ? 96.0 : site.key==='tower_bridge' ? 65.0 : site.key==='statue_liberty' ? 93.0 : site.key==='giza' ? 138.8 : site.key==='chichen_itza' ? 30.0 : site.key==='colosseum' ? 48.5 : site.key==='pantheon' ? 43.3 : site.key==='parthenon' ? 13.7 : site.key==='taj_mahal' ? 73.0 : site.key==='pont_du_gard' ? 48.8 : site.key==='angkor_wat' ? 65.0 : site.key==='teotihuacan' ? 65.5 : site.key==='tikal' ? 47.0 : site.key==='borobudur' ? 35.0 : site.key==='prambanan' ? 47.0 : site.key==='ziggurat_ur' ? 30.0 : site.key==='machu_picchu' ? 25.0 : site.key==='roman_forum' ? 26.0 : site.key==='epidaurus' ? 24.0 : site.key==='pompeii' ? 16.0 : site.key==='segovia_aqueduct' ? 28.5 : site.key==='pula_arena' ? 32.4 : site.key==='ephesus' ? 19.5 : site.key==='neuschwanstein' ? 65.0 : site.key==='himeji_castle' ? 46.4 : site.key==='osaka_castle' ? 54.8 : site.key==='mont_saint_michel' ? 92.0 : site.key==='tower_of_london' ? 27.4 : site.key==='castel_sant_angelo' ? 48.0 : site.key==='naarden' ? 43.0 : site.key==='edinburgh_castle' ? 38.0 : site.key==='alhambra' ? 30.0 : site.key==='chambord' ? 56.0 : site.key==='windsor_castle' ? 36.0 : site.key==='carcassonne' ? 32.0 : site.key==='palmanova' ? 34.0 : site.key==='prague_castle' ? 96.5 : site.height;
+        const h=LANDMARK_HEIGHTS[site.key] ?? site.height;
         o.userData={...site,y,...(h?{h,from:'nominal'}:{})}; M.details.push(o); things.add(o);
       }
       dirty=true;
@@ -2833,7 +2835,7 @@ export function createViewer() {
       const items = f.items.map(it => ({ ...it, pts: it.rings.map(r => r.map(([lon, lat]) => { const [e, n] = TC.toUTM(g.zone, lon, lat); return [e - e0, n0 - n]; })) }));
       for (const it of items) {
         let on = false;
-        if (it.kind === 'point') { const [x, z] = it.pts[0][0]; on = Math.abs(x) <= W && Math.abs(z) <= D && groundAt(x, z) === groundAt(x, z); if (on && f.on) pins.push({ x, z, name: it.name, color: it.color || f.color, it, file: f.name }); }
+        if (it.kind === 'point') { if (!it.pts?.[0]?.[0]) continue; const [x, z] = it.pts[0][0]; on = Math.abs(x) <= W && Math.abs(z) <= D && groundAt(x, z) === groundAt(x, z); if (on && f.on) pins.push({ x, z, name: it.name, color: it.color || f.color, it, file: f.name }); }
         else {
           c.set(it.color || f.color);
           for (const r of it.pts) for (let i = 0; i < r.length - 1; i++) {
@@ -2861,7 +2863,9 @@ export function createViewer() {
   function pickOwn(x, y, ray) {
     const pin = names.pick(x, y); let it = pin?.it, file = pin?.file, point = pin && new THREE.Vector3(pin.x, 0, pin.z);
     if (!it && M.ownLines) { const hit = ray.intersectObject(M.ownLines)[0], own = hit && M.ownOwner[hit.faceIndex]; if (own) { [it, file] = own; point = hit.pointOnLine || hit.point; } }
-    return it && [point, it.name || file, [`Elevation ${fmt(groundAt(point.x, point.z) + M.g.zmin, 1)} m`, ...Object.entries(it.data || {}).filter(([, v]) => v).slice(0, 40).map(([k, v]) => k === 'Notes' ? v : `${k}: ${v}`)].join('\n')];
+    if (!it) return null;
+    const elev = groundAt(point.x, point.z);
+    return [point, it.name || file, [...(Number.isFinite(elev) ? [`Elevation ${fmt(elev + M.g.zmin, 1)} m`] : []), ...Object.entries(it.data || {}).filter(([, v]) => v).slice(0, 40).map(([k, v]) => k === 'Notes' ? v : `${k}: ${v}`)].join('\n')];
   }
 
   function getViewState() {

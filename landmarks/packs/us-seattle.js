@@ -1,15 +1,8 @@
 import * as THREE from 'three';
+import { oriented } from '../helpers.js?v=5.21.0';
 
 const GLASS = { r: .16, m: .30 }, METAL = { r: .34, m: .52 }, STONE = { r: .64, m: .03 };
 const SEA_GRID = 32 * Math.PI / 180;
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 export function build(key, add) {
   if (key === 'columbia_center') {

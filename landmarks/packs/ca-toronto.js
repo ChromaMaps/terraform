@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { signMesh, clockDialMat, flatironMuralMesh } from '../helpers.js?v=5.21.0';
+import { oriented, signMesh, clockDialMat, flatironMuralMesh } from '../helpers.js?v=5.21.0';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };
@@ -10,14 +10,6 @@ const BRICK = { r: .78, m: .02 };
 
 // Downtown Toronto street grid runs ~16.5° west of true north.
 const GRID = 16.5 * Math.PI / 180;
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 // Extruded curved crescent wall (used for Toronto City Hall's twin towers).
 function arcWall(rIn, rOut, a0, a1, h, segs = 24) {

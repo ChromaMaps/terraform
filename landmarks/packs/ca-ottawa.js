@@ -1,17 +1,10 @@
 import * as THREE from 'three';
+import { oriented } from '../helpers.js?v=5.21.0';
 
 const STONE = { r: .64, m: .03 };
 const GLASS = { r: .18, m: .26 };
 const METAL = { r: .30, m: .56 };
 const COPPER = { r: .42, m: .34 };
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 function gable(len, span, rise) {
   const sh = new THREE.Shape();

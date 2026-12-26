@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core';
 const root = fileURLToPath(new URL('../../', import.meta.url)), npm = join(root, 'node_modules');
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer(async (q, a) => {
-  try { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)), body = await readFile(join(root, p === '/build-worker.js' ? 'tests/browser/worker.js' : p === '/' ? 'index.html' : p)); a.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream' }); a.end(body); }
+  try { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replaceAll('\\', '/'), body = await readFile(join(root, p === '/build-worker.js' ? 'tests/browser/worker.js' : p === '/' ? 'index.html' : p)); a.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream' }); a.end(body); }
   catch { a.writeHead(404); a.end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));

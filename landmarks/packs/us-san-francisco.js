@@ -1,15 +1,7 @@
 import * as THREE from 'three';
-import { signMesh, clockDialMat } from '../helpers.js?v=5.21.0';
+import { oriented, signMesh, clockDialMat } from '../helpers.js?v=5.21.0';
 
 const STONE = { r: .64, m: .03 }, GLASS = { r: .16, m: .28 }, METAL = { r: .32, m: .54 };
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 export function build(key, add, extraSigns) {
   if (key === 'salesforce_tower') {

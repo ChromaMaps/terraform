@@ -4,6 +4,14 @@ export const GLASS = { r: 0.18, m: 0.18 };
 export const STEEL = { r: 0.34, m: 0.42 };
 export const TURF = { r: 0.92, m: 0 };
 
+export function oriented(add, rad) {
+  const c = Math.cos(rad), s = Math.sin(rad);
+  return (geo, x, y, z, color, mat) => {
+    geo.rotateY(rad);
+    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
+  };
+}
+
 // Build a curved cylindrical strip centered at local (0, 0, 0) whose front face points +Z
 // and curves smoothly backward along a drum of radius R so stadium/tower signs sit flush.
 function curvedSignGeo(w, h, R, segs = 20) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { oriented } from '../helpers.js?v=5.21.0';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };
@@ -6,14 +7,6 @@ const GLASS = { r: .18, m: .24 };
 const METAL = { r: .34, m: .48 };
 const COPPER = { r: .42, m: .32 };
 const MTL_GRID = -34 * Math.PI / 180;
-
-function oriented(add, rad) {
-  const c = Math.cos(rad), s = Math.sin(rad);
-  return (geo, x, y, z, color, mat) => {
-    geo.rotateY(rad);
-    add(geo, x * c + z * s, y, -x * s + z * c, color, mat);
-  };
-}
 
 export function build(key, add) {
   if (key === 'habitat_67') {
