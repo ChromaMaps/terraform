@@ -12,17 +12,15 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rad = Math.PI / 180;
 export function bindHandles(el, { state, light, setLight, setScale, pull, setKind, setSplit }) {
   const make = (tag, cls, html = '') => { const o = document.createElement(tag); o.className = cls; o.innerHTML = html; o.hidden = true; if (tag === 'button') o.type = 'button'; el.append(o); return o; };
   const over = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); over.setAttribute('class', 'over'); el.append(over);
-  const sun = make('button', 'sunpuck', SUN), high = make('button', 'bar high', '<b></b>'), apart = make('button', 'bar pull', '<b></b>'), cut = make('button', 'cut', '<i></i>');
+  const sun = make('button', 'sunpuck', SUN), cut = make('button', 'cut', '<i></i>');
   const kind = make('div', 'seg kind', '<button type="button" data-kind="contours">Contours</button><button type="button" data-kind="layers">Map layers</button>');
   const pop = make('div', 'card sunpop', '<b></b><input type="range" min="5" max="85" step="1" aria-label="Height of the light, in degrees">');
   const chip = $('secBtn'); el.append(chip);
   sun.setAttribute('aria-label', 'Light. Drag it round the model, or use the arrow keys.');
-  high.setAttribute('aria-label', 'Vertical exaggeration. Drag up or down, or use the arrow keys.');
-  apart.setAttribute('aria-label', 'Pull the model apart. Drag up, or use the arrow keys.');
   cut.setAttribute('aria-label', 'Move the cut. Drag it, or use the arrow keys.');
   kind.setAttribute('role', 'group'); kind.setAttribute('aria-label', 'Pull apart into');
   const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '', seen = 1;
-  const all = [over, sun, high, apart, cut, kind, chip];
+  const all = [over, sun, cut, kind, chip];
   // The handles belong to the whole model. Zoomed in to look at the ground, they fade out of the way and cannot be
   // pressed by mistake. The card has the same settings, and zooming out brings them back.
   function fade(S) {
@@ -63,21 +61,16 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     w = el.clientWidth; h = el.clientHeight; if (!w || !h) return false;
     const t0 = performance.now(); dt = Math.min(50, t0 - last); last = t0; glides = false;
     const plan = view === 'plan', L = light(), free = ready && !compareOn && !stacked;
-    show(sun, free && !plan && !(phone && sectionOn)); show(high, free && !plan && !(phone && sectionOn)); show(chip, ready && !compareOn && !stacked); show(cut, ready && compareOn);
-    show(apart, ready && !compareOn && !sectionOn); show(kind, ready && stacked); show(pop, popped && !sun.hidden);
+    show(sun, free && !plan && !(phone && sectionOn)); show(chip, ready && !compareOn && !stacked); show(cut, ready && compareOn);
+    show(kind, ready && stacked); show(pop, popped && !sun.hidden);
     let s = '';
     if (ready) {
       fade(S);
       const yaw = Math.atan2(cam.position.x - S.target.x, cam.position.z - S.target.z), base = M.m.base * ex, left = S.inset, keep = x => clamp(x, left + 44, w - 48);
       const spots = corners(M, plan ? 0 : yaw).map(([x, z]) => ({ x, z, p: P(cam, x, base, z) })), low = spots.reduce((a, b) => b.p[1] > a.p[1] + .5 ? b : a), held = spots[frontAt], front = held && held.p[1] > low.p[1] - 10 ? held : low; frontAt = spots.indexOf(front);
-      const rest = plan ? spots : spots.filter(o => o !== front), right = rest.reduce((a, b) => b.p[0] > a.p[0] + (plan ? 9 : .5) || plan && Math.abs(b.p[0] - a.p[0]) <= 9 && b.p[1] > a.p[1] ? b : a);
-      if (!high.hidden) { glide(high, keep(front.p[0]), clamp(front.p[1] - 26, 130, h - 70), frontAt); text(high.firstChild, `${(+ex).toFixed(2).replace(/\.?0+$/, '')}×`); }
-      if (!apart.hidden) {
-        // While the model is apart its handle stays put, so a drag is not chasing the sheets it moves.
-        const x = keep(right.p[0] + (plan ? 34 : 0)), y = clamp(right.p[1] - (plan ? 40 : 26), 150, h - 150);
-        if (!stacked || !apart.at) apart.at = [x, y]; else apart.at = [clamp(apart.at[0], left + 44, w - 48), clamp(apart.at[1], 150, h - 110)];
-        glide(apart, ...apart.at, stacked ? 'apart' : spots.indexOf(right)); text(apart.firstChild, stacked ? 'Pull' : 'Pull apart');
-        if (stacked) { put(kind, clamp(apart.at[0] - 190, left + 8, w - 228), clamp(apart.at[1] + 72, 0, h - 60)); for (const b of kind.children) { const on = b.dataset.kind === S.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+      if (stacked) {
+        put(kind, clamp((left + w) / 2 - 110, left + 8, w - 228), phone ? 62 : 20);
+        for (const b of kind.children) { const on = b.dataset.kind === S.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
       }
       if (!chip.hidden) {
         // On the edge of the block to the left of the front corner; the vertical scale has the corner itself.
@@ -99,7 +92,7 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
         const c = plan ? a : P(cam, x, top, z), d = plan ? b : P(cam, x, top, -z);
         s = `<path class="cutline" d="M${a[0]} ${a[1]}L${c[0]} ${c[1]}L${d[0]} ${d[1]}L${b[0]} ${b[1]}"/>`; put(cut, a[0], a[1]);
       }
-    } else apart.at = null;
+    }
     if (s !== drawn) { drawn = s; over.innerHTML = s; }
     return glides;
   }
@@ -112,11 +105,8 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     o.addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = null; if (!moved) press?.(); });
     o.addEventListener('pointercancel', () => { id = null; });
   }
-  let was = 0;
   const nearest = (n, at, x, y) => { let best = 1e9, k = 0; for (let i = 0; i < n; i++) { const p = at(i), d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; k = i; } } return k; };
   grip(sun, { start: () => { popped = true; follow(); }, move: (x, y) => { const { M, cam, ex } = state(), L = light(), up = M.m.base * ex + rise(M, L.alt); setLight({ az: nearest(180, i => { const [a, b] = track(M, i * 2); return P(cam, a, up, b); }, x, y) * 2 }); } });
-  grip(high, { start: () => { was = +state().ex; }, move: (x, y, dx, dy) => setScale(clamp(Math.round((was - dy / 45) * 4) / 4, 1, 5)) });
-  grip(apart, { start: () => { was = pull(); }, move: (x, y, dx, dy) => pull(clamp(was - dy / (h * .42), 0, 1)), press: () => pull(was > 0 ? 0 : .5) });
   grip(cut, { move: (x, y) => { const { M, cam, ex } = state(), z = (cam.position.z >= state().target.z ? 1 : -1) * M.m.depth / 2; setSplit(clamp(nearest(201, i => [P(cam, (i / 200 - .5) * M.m.width, M.m.base * ex, z)[0], y], x, y) / 200, .02, .98)); } });
   kind.onclick = e => { const k = e.target.closest('[data-kind]')?.dataset.kind; if (k) setKind(k); };
   pop.lastChild.oninput = () => setLight({ alt: +pop.lastChild.value });
@@ -124,8 +114,6 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   el.addEventListener('keydown', e => {
     const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, y = { ArrowUp: 1, ArrowDown: -1 }[e.key] || 0; if (!x && !y) return;
     if (e.target === sun) { const L = light(); popped = true; setLight({ az: (L.az + x * 10 + 360) % 360, alt: clamp(L.alt + y * 5, 5, 85) }); }
-    else if (e.target === high) setScale(clamp(+state().ex + (x + y) * .25, 1, 5));
-    else if (e.target === apart) pull(clamp(pull() + (x + y) * .1, 0, 1));
     else if (e.target === cut) setSplit(clamp(state().split + (x + y) * .02, .02, .98));
     else return;
     e.preventDefault();

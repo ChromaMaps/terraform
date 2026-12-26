@@ -70,8 +70,8 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   await page.waitForSelector('#panel .ownRow:has-text("1 of 2 places")'); await page.click('[data-tab=view]');
   at('turning north'); await page.click('#compass'); await page.waitForFunction(() => /rotate\((-?0(\.0\d*)?(e-\d+)?|-?\d(\.\d+)?e-\d+)rad\)/.test(document.querySelector('#compass svg').style.transform));
   at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
-  for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); await page.locator('.pull').press('ArrowUp'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
-  at('putting it back together'); await page.click('.pull'); await page.waitForSelector('.sunpuck:visible');
+  for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); if (!(await page.locator('.kind').isVisible())) await page.click('#pullTog'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
+  at('putting it back together'); await page.click('#pullTog'); await page.waitForSelector('.sunpuck:visible');
   at('sinking the buildings and raising them again'); await page.waitForTimeout(2500); await page.click('[data-tab=layers]');
   const flip = on => page.evaluate(on => { const c = document.querySelector('[data-layer=buildings]'); c.checked = on; c.onchange(); }, on);
   await flip(false); await page.waitForFunction(() => !window.terraform.viewer.model.bld.visible); await flip(true); await page.waitForFunction(() => window.terraform.viewer.model.bld.visible);

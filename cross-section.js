@@ -15,7 +15,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   const geo = [new LineSegmentsGeometry(), null], root = new THREE.Group(), lines = [new LineSegments2(geo[0], ghost), new LineSegments2(geo[0], over)]; lines.forEach((o, i) => { o.renderOrder = 6 + i; o.frustumCulled = false; root.add(o); }); root.visible = false; scene.add(root);
   const dot = document.createElement('i'); dot.className = 'secDot'; dot.hidden = true; el.append(dot);
   const ends = ['A', 'A′'].map((name, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secEnd'; b.textContent = name; b.hidden = true; b.setAttribute('aria-label', `End ${k ? 'A prime' : 'A'} of the section. Drag it, or use the arrow keys.`); el.append(b); return b; });
-  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0, span = null, showCmp = true;
+  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0, span = null, showCmp = false;
   const v = new THREE.Vector3(), ray = new THREE.Raycaster(), ok = p => { const h = groundAt(...p); return h === h; };
   const utm = (g, x, z) => [g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z];
 
