@@ -36,13 +36,13 @@ export function hillshadeMaterial() {
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, shadeUniforms);
-    shader.vertexShader = 'varying vec3 vGround; varying float vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = vec3(normal.x * 1.5, normal.y, normal.z * 1.5); vUp = position.y;');
+    shader.vertexShader = 'varying vec3 vGround; varying float vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = vec3(normal.x * 2.2, normal.y, normal.z * 2.2); vUp = position.y;');
     shader.fragmentShader = 'varying vec3 vGround; varying float vUp; uniform vec3 uSun[4]; uniform int uSuns; uniform float uRelief;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
 vec3 gn = normalize(vGround); float lit = 0.0;
 for (int i = 0; i < 4; i++) if (i < uSuns) lit += max(0.0, dot(gn, uSun[i]));
 lit /= float(uSuns);
 float up = clamp(vUp / uRelief, 0.0, 1.0);
-vec3 shade = (40.0 + 215.0 * lit) / 255.0 * vec3(0.86 + 0.14 * up, 0.92 + 0.06 * up, 1.0 - 0.12 * up);
+vec3 shade = (18.0 + 224.0 * pow(lit, 1.45)) / 255.0 * vec3(0.86 + 0.14 * up, 0.92 + 0.06 * up, 1.0 - 0.12 * up);
 #ifdef USE_MAP
   vec4 over = texture2D(map, vMapUv); shade = shade * (1.0 - over.a) + over.rgb;
 #endif
