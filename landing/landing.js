@@ -298,6 +298,8 @@ function start({ H, z, z30, tex, w, h, lidar: lidarGeo, coarse: coarseGeo, bld, 
   function askPhoto() {
     if (photoAsked) return; photoAsked = true;
     const w = crew('photo-worker.js');
+    if (w.broken) { photoArrived(); return; }
+    w.onerror = () => { w.terminate(); photoArrived(); };
     w.onmessage = async ({ data }) => {
       w.terminate(); if (data.error) { photoArrived(); return console.warn('No aerial photo:', data.error); }
       await calm(() => realWanted); if (!paintRoofs) await readyRealistic.made;

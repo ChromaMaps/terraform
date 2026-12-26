@@ -31,6 +31,13 @@ function corsHeaders(origin) {
   return h;
 }
 
+function allowedUpstream(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password || !ALLOWED_HOSTS.has(u.hostname)) return null;
+  return u;
+}
+
 export default {
   async fetch(request) {
     const origin = allowedOrigin(request.headers.get('Origin'));
@@ -47,14 +54,14 @@ export default {
       return new Response('Missing ?url= parameter', { status: 400, headers: corsHeaders(origin) });
     }
 
-    let upstreamUrl;
-    try {
-      upstreamUrl = new URL(target);
-    } catch {
+    let parsed = false;
+    try { new URL(target); parsed = true; } catch {}
+    if (!parsed) {
       return new Response('Invalid target URL', { status: 400, headers: corsHeaders(origin) });
     }
 
-    if (upstreamUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(upstreamUrl.hostname)) {
+    let upstreamUrl = allowedUpstream(target);
+    if (!upstreamUrl) {
       return new Response('Host not allowed', { status: 403, headers: corsHeaders(origin) });
     }
 
@@ -64,11 +71,25 @@ export default {
       if (val) forwardHeaders.set(key, val);
     }
 
-    const upstream = await fetch(upstreamUrl.toString(), {
-      method: request.method,
-      headers: forwardHeaders,
-      redirect: 'follow',
-    });
+    let upstream;
+    for (let hop = 0; hop <= 3; hop++) {
+      upstream = await fetch(upstreamUrl.toString(), {
+        method: request.method,
+        headers: forwardHeaders,
+        redirect: 'manual',
+      });
+      if (upstream.status < 300 || upstream.status >= 400) break;
+      const loc = upstream.headers.get('Location');
+      if (!loc) break;
+      if (hop === 3) {
+        return new Response('Too many redirects', { status: 502, headers: corsHeaders(origin) });
+      }
+      const nextUrl = allowedUpstream(new URL(loc, upstreamUrl).toString());
+      if (!nextUrl) {
+        return new Response('Redirect host not allowed', { status: 403, headers: corsHeaders(origin) });
+      }
+      upstreamUrl = nextUrl;
+    }
 
     const headers = corsHeaders(origin);
     for (const key of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified', 'Cache-Control']) {

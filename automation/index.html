@@ -15,12 +15,12 @@ ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid var(
 </main><script>
 const $=i=>document.getElementById(i),name=i=>i.kind==='city'?i.city+(i.round?' (second visit)':''):i.kind==='lidar'?i.country+' lidar':i.task;
 const row=(i,t)=>{const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=name(i);s.textContent=t;l.append(b,s);return l;};
-fetch('queue.json',{cache:'no-cache'}).then(r=>r.json()).then(({items})=>{
+fetch('queue.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(({items=[]})=>{
   const done=items.filter(i=>i.status==='done'),park=items.filter(i=>i.status==='parked'),open=items.filter(i=>!i.status);
-  $('sum').textContent=`${done.length} of ${items.length} jobs done`;$('fill').style.width=(done.length/items.length*100)+'%';
+  $('sum').textContent=`${done.length} of ${items.length} jobs done`;$('fill').style.width=(items.length?done.length/items.length*100:0)+'%';
   $('end').textContent=open.length?`At one a day the list ends about ${new Date(Date.now()+open.length*864e5).toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'})}.`:'The list is finished.';
   $('next').append(...open.slice(0,5).map(i=>row(i,i.kind==='canada'?'':i.country)));
-  const l=[...done].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,12);$('last').append(...(l.length?l.map(i=>row(i,`${i.day} · ${i.note||''}`)):[row({kind:'canada',task:'Nothing yet'},'The first run has not finished')]));
+  const l=[...done].sort((a,b)=>(b.day||'').localeCompare(a.day||'')).slice(0,12);$('last').append(...(l.length?l.map(i=>row(i,`${i.day||''} · ${i.note||''}`)):[row({kind:'canada',task:'Nothing yet'},'The first run has not finished')]));
   if(park.length){const h=document.createElement('h2');h.textContent='Set aside after two tries';const u=document.createElement('ul');u.className='park';u.append(...park.map(i=>row(i,i.note||'')));$('pk').append(h,u);}
   const by=new Map();for(const i of items){const c=by.get(i.country)||by.set(i.country,[0,0]).get(i.country);c[1]++;if(i.status==='done')c[0]++;}
   for(const [k,[d,n]] of by){const e=document.createElement('div');if(d===n)e.className='all';const s=document.createElement('span'),m=document.createElement('em');s.textContent=k;m.textContent=`${d} / ${n}`;e.append(s,m);$('c').append(e);}

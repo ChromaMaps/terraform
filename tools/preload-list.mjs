@@ -6,8 +6,10 @@ import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), A = '<!-- modules:start -->', Z = '<!-- modules:end -->';
 let html = readFileSync(join(root, 'dev.html'), 'utf8');
+const eol = html.includes('\r\n') ? '\r\n' : '\n';
 const seen = new Map(), bare = new Set();
 const walk = (file, query) => {
+  file = file.replaceAll('\\', '/');
   if (seen.has(file)) return; seen.set(file, query);
   const text = readFileSync(join(root, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   for (const [, u] of text.matchAll(/^\s*(?:(?:import|export)\b[^'"();=]*?\bfrom|import)\s*['"]([^'"]+)['"]/gm)) {
@@ -18,7 +20,7 @@ const [, entry, q] = html.match(/type="module" src="\.\/(app\.js)\?([^"]+)"/); w
 const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
 const url = u => /^https:/.test(u) ? u : map[u] ?? (u.startsWith('three/addons/') ? map['three/addons/'] + u.slice(13) : null);
 const list = [...[...bare].map(url).filter(Boolean), ...[...seen].map(([f, v]) => `./${f}${v ? `?${v}` : ''}`)];
-const block = `${A}\n${list.map(u => `<link rel="modulepreload" href="${u}">`).join('\n')}\n${Z}`;
-const next = html.includes(A) ? html.replace(new RegExp(`${A}[\\s\\S]*?${Z}`), () => block) : html.replace('<link rel="stylesheet" href="./styles.css', () => `${block}\n<link rel="stylesheet" href="./styles.css`);
+const block = `${A}${eol}${list.map(u => `<link rel="modulepreload" href="${u}">`).join(eol)}${eol}${Z}`;
+const next = html.includes(A) ? html.replace(new RegExp(`${A}[\\s\\S]*?${Z}`), () => block) : html.replace('<link rel="stylesheet" href="./styles.css', () => `${block}${eol}<link rel="stylesheet" href="./styles.css`);
 if (process.argv.includes('--check')) { if (next !== html) { console.error('dev.html module list is out of date: run node tools/preload-list.mjs'); process.exit(1); } }
 else { writeFileSync(join(root, 'dev.html'), next); console.log(list.length, 'modules'); }

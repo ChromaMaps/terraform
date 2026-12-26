@@ -145,7 +145,8 @@ test('cog-lite reads stripped GeoTIFFs (LidarBC 2024 layout: one-row strips, no 
 
 test('dev.html preloads exactly the modules the tool needs at start', async () => {
   const { execFileSync } = await import('node:child_process');
-  execFileSync(process.execPath, [new URL('../tools/preload-list.mjs', import.meta.url).pathname, '--check']);
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/preload-list.mjs', import.meta.url)), '--check']);
 });
 
 test('the landing page asks for every file at the tool\'s version', async () => {
@@ -155,4 +156,26 @@ test('the landing page asks for every file at the tool\'s version', async () => 
   const own = [...html.matchAll(/(?:href|src)="((?:landing\/)?[\w-]+\.(?:js|css|webp|bin))(\?v=[\d.]+)?"/g)];
   assert.ok(own.length > 8);
   for (const [, file, v] of own) assert.equal(v, `?v=${version}`, `${file} in index.html`);
+});
+
+test('bc-cors-proxy rejects ports, credentials, and redirects off allowlisted hosts', async () => {
+  const { default: worker } = await import('../tools/bc-cors-proxy/worker.js');
+  const origFetch = globalThis.fetch;
+  try {
+    const portRes = await worker.fetch(new Request('https://proxy.example/?url=' + encodeURIComponent('https://nrs.objectstore.gov.bc.ca:8443/a.tif')));
+    assert.equal(portRes.status, 403);
+    const credRes = await worker.fetch(new Request('https://proxy.example/?url=' + encodeURIComponent('https://user:pass@nrs.objectstore.gov.bc.ca/a.tif')));
+    assert.equal(credRes.status, 403);
+    globalThis.fetch = async (url, opts) => {
+      assert.equal(opts.redirect, 'manual');
+      if (url.includes('/evil-redirect')) return new Response(null, { status: 302, headers: { Location: 'https://evil.example/secret' } });
+      if (url.includes('/ok-redirect')) return new Response(null, { status: 302, headers: { Location: 'https://openmaps.gov.bc.ca/final.tif' } });
+      return new Response('ok', { status: 200 });
+    };
+    const blocked = await worker.fetch(new Request('https://proxy.example/?url=' + encodeURIComponent('https://nrs.objectstore.gov.bc.ca/evil-redirect')));
+    assert.equal(blocked.status, 403);
+    const allowed = await worker.fetch(new Request('https://proxy.example/?url=' + encodeURIComponent('https://nrs.objectstore.gov.bc.ca/ok-redirect')));
+    assert.equal(allowed.status, 200);
+    assert.equal(await allowed.text(), 'ok');
+  } finally { globalThis.fetch = origFetch; }
 });
