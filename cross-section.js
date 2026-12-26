@@ -15,7 +15,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   const geo = [new LineSegmentsGeometry(), null], root = new THREE.Group(), lines = [new LineSegments2(geo[0], ghost), new LineSegments2(geo[0], over)]; lines.forEach((o, i) => { o.renderOrder = 6 + i; o.frustumCulled = false; root.add(o); }); root.visible = false; scene.add(root);
   const dot = document.createElement('i'); dot.className = 'secDot'; dot.hidden = true; el.append(dot);
   const ends = ['A', 'A′'].map((name, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secEnd'; b.textContent = name; b.hidden = true; b.setAttribute('aria-label', `End ${k ? 'A prime' : 'A'} of the section. Drag it, or use the arrow keys.`); el.append(b); return b; });
-  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0, span = null;
+  let on = false, P = null, kept = null, s = null, k = null, hover = -1, names = [], queued = 0, span = null, showCmp = true;
   const v = new THREE.Vector3(), ray = new THREE.Raycaster(), ok = p => { const h = groundAt(...p); return h === h; };
   const utm = (g, x, z) => [g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z];
 
@@ -32,28 +32,40 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     const g = M.g, z = M.cmpZ; if (!z) return null;
     return (x, y) => { const fx = x / g.cell + (g.nx - 1) / 2, fz = y / g.cell + (g.ny - 1) / 2; if (fx < 0 || fz < 0 || fx > g.nx - 1 || fz > g.ny - 1) return NaN; const i = Math.min(g.nx - 2, fx | 0), j = Math.min(g.ny - 2, fz | 0), a = fx - i, b = fz - j, n = j * g.nx + i; return (z[n] * (1 - a) + z[n + 1] * a) * (1 - b) + (z[n + g.nx] * (1 - a) + z[n + g.nx + 1] * a) * b; };
   }
+  const shown = () => s && (!showCmp && s.rows.length > 1 ? { ...s, rows: [s.rows[0]] } : s);
+  function drawKey() {
+    const el = $('secKey'); el.replaceChildren();
+    if (names.length < 2) return;
+    const s0 = document.createElement('span'); s0.innerHTML = '<i class="k0"></i>'; s0.append(names[0]);
+    const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'secCmp'; b1.setAttribute('aria-pressed', showCmp);
+    b1.title = showCmp ? 'Hide comparison surface' : 'Show comparison surface';
+    b1.innerHTML = '<i class="k1"></i>'; b1.append(names[1]);
+    b1.onclick = () => { showCmp = !showCmp; drawKey(); k = drawSection(svg, shown()); hover = readSection(svg, shown(), k, null, span); say(); };
+    el.append(s0, b1);
+  }
   function measure() {
     queued = 0; const { M } = state(); if (!on || !M || !P) return;
     const c = compared(M), zmin = M.g.zmin, len = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
     s = sampleSection(...P, [(x, y) => groundAt(x, y) + zmin, ...c ? [c] : []], Math.max(M.g.cell, len / 1500)); names = ['This model', ...c ? [M.cmpLabel] : []];
     if (c && !s.rows[1].some(q => q === q)) { s.rows.pop(); names.pop(); }
-    k = drawSection(svg, s); hover = -1; span = null; $('secClear').hidden = true; dot.hidden = true;
-    $('secKey').innerHTML = names.map((n, i) => `<span><i class="k${i}"></i></span>`).join(''); [...$('secKey').children].forEach((o, i) => o.append(names[i]));
+    k = drawSection(svg, shown()); hover = -1; span = null; $('secClear').hidden = true; dot.hidden = true;
+    drawKey();
     kept = P.map(p => utm(M.g, ...p)); kept.zone = M.g.zone; say(); place();
   }
   const soon = () => { queued ||= requestAnimationFrame(measure); };
   function say() {
-    const { M } = state(), far = v => v >= 2000 ? `${fmt(v / 1000, 2)} km` : `${fmt(v)} m`;
-    const m = span && slopeBetween(s, ...span);
+    const { M } = state(), far = v => v >= 2000 ? `${fmt(v / 1000, 2)} km` : `${fmt(v)} m`, cur = shown();
+    const m = span && slopeBetween(cur, ...span);
     if (m) {
-      note.innerHTML = s.rows.map((_, i) => slopeBetween(s, ...span, i)).map((q, i) => q && `${i ? 'Dashed line' : 'Slope'} <b>${q.deg.toFixed(1)} degrees</b>, ${Math.abs(q.pct).toFixed(0)}%${q.hv < 50 ? `, ${q.hv.toFixed(1)}H:1V` : ''}${i ? '' : `. Run <b>${q.run.toFixed(1)} m</b>, ${q.rise < 0 ? 'drop' : 'rise'} <b>${Math.abs(q.rise).toFixed(1)} m</b>`}`).filter(Boolean).join('. '); return;
+      const m1 = cur.rows[1] && slopeBetween(cur, ...span, 1);
+      note.innerHTML = `<b>${m.deg.toFixed(1)}°</b> (${Math.abs(m.pct).toFixed(0)}%${m.hv < 50 ? `, ${m.hv.toFixed(1)}H:1V` : ''}) · ${m.run.toFixed(1)} m run, ${Math.abs(m.rise).toFixed(1)} m ${m.rise < 0 ? 'drop' : 'rise'}${m1 ? ` · 30 m: <b>${m1.deg.toFixed(1)}°</b>` : ''}`; return;
     }
     if (hover >= 0) {
-      const [a, b] = s.rows.map(r => r[hover]), at = `At ${far(hover * s.step)}: ${a === a ? `<b>${a.toFixed(1)} m</b>` : 'no data'}`;
-      note.innerHTML = b === b && b !== undefined ? `${at}, dashed line <b>${b.toFixed(1)} m</b>${a === a ? `, difference <b>${a - b >= 0 ? '+' : '−'}${Math.abs(a - b).toFixed(1)} m</b>` : ''}` : at; return;
+      const [a, b] = cur.rows.map(r => r[hover]), at = `${far(hover * cur.step)} · ${a === a ? `<b>${a.toFixed(1)} m</b>` : 'no data'}`;
+      note.innerHTML = b === b && b !== undefined ? `${at} · 30 m: ${b.toFixed(1)} m${a === a ? ` (${a - b >= 0 ? '+' : '−'}${Math.abs(a - b).toFixed(1)} m)` : ''}` : at; return;
     }
-    const q = relief(s.rows[0]), w = Math.max(20, Math.round(M.g.cell * 3)), deg = s.rows.map(r => steepest(r, s.step, w));
-    note.innerHTML = `Length <b>${far(s.len)}</b>, relief <b>${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m</b>, steepest ${w} m <b>${deg[0] === deg[0] ? Math.round(deg[0]) + ' degrees' : 'no data'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (dashed line ${Math.round(deg[1])} degrees)` : ''}${k ? `. Heights drawn ${k.times < 10 ? k.times.toFixed(1) : Math.round(k.times)}×` : ''}${innerWidth > 760 ? '. Drag along the ground to measure its slope' : ''}`;
+    const q = relief(cur.rows[0]), w = Math.max(20, Math.round(M.g.cell * 3)), deg = cur.rows.map(r => steepest(r, cur.step, w));
+    note.innerHTML = `Steepest <b>${deg[0] === deg[0] ? Math.round(deg[0]) + '°' : '–'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (30 m: ${Math.round(deg[1])}°)` : ''} · ${far(cur.len)} · ${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m relief`;
   }
   // The line on the model, lying on the ground at the current vertical scale.
   function place() {
@@ -89,11 +101,11 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   svg.addEventListener('pointermove', e => {
     if (!k) return;
     if (held === e.pointerId) { const i = at(e); if (span || Math.abs(i - first) * (k.r - k.l) / s.n > 4) { span = [first, i]; $('secClear').hidden = false; } }
-    hover = readSection(svg, s, k, e.clientX - svg.getBoundingClientRect().left, span); say(); redraw();
+    hover = readSection(svg, shown(), k, e.clientX - svg.getBoundingClientRect().left, span); say(); redraw();
   });
   svg.addEventListener('pointerup', () => { held = null; });
-  $('secClear').onclick = () => { span = null; $('secClear').hidden = true; hover = readSection(svg, s, k, null); say(); redraw(); };
-  for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, s, k, null, span); say(); redraw(); });
+  $('secClear').onclick = () => { span = null; $('secClear').hidden = true; hover = readSection(svg, shown(), k, null); say(); redraw(); };
+  for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, shown(), k, null, span); say(); redraw(); });
   $('secFlip').onclick = () => { if (!P) return; P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
     const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.21.0');
@@ -108,7 +120,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     if (on) { P ||= firstLine(); measure(); } else { hover = -1; redraw(); track(); }
   }
   btn.onclick = () => open(!on); $('secClose').onclick = () => { open(false); btn.focus(); };
-  new ResizeObserver(() => { if (on && s) { k = drawSection(svg, s); hover = readSection(svg, s, k, null, span); say(); } }).observe(svg);
+  new ResizeObserver(() => { if (on && s) { k = drawSection(svg, shown()); hover = readSection(svg, shown(), k, null, span); say(); } }).observe(svg);
   // The 3D view gives up the space the panel takes, so the model stays in sight.
   new ResizeObserver(() => { document.body.style.setProperty('--secH', box.offsetHeight + 'px'); }).observe(box);
   return {

@@ -184,13 +184,8 @@ function fitFrame(animate = true) {
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
     { padding: wide ? { top: 110, bottom: 60, left: 400, right: 80 } : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 }, animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true, bearing: gridNorth(frame) });
 }
-const straighten = () => { const b = gridNorth(frame); if (Math.abs(b - map.getBearing()) > .01) map.easeTo({ bearing: b, around: [frame.lon, frame.lat], duration: 350, essential: true }); };
-
-// Move and resize, straight on the map: press inside the frame to move it; press on an edge or corner of the
-// rectangle, or anywhere on the circle's rim, to resize. The opposite side stays put (Shift: resize about the centre).
-// Hit tests are in screen pixels, so edges are as easy to catch at any zoom. Sizes snap to 10 m.
 centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
-centre.on('dragend', () => { scheduleCoverage(); straighten(); });
+centre.on('dragend', () => { scheduleCoverage(); });
 let drag = null;
 const snap10 = v => Math.round(v / 10) * 10;
 const px = (e, n) => map.project(TC.fromUTM(frame.zone, e, n));
@@ -241,7 +236,7 @@ const moveDrag = e => {
   to(ce, cn, w, h);
 };
 const esc = v => String(v ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); straighten(); };
+const endDrag = () => { if (!drag) return; drag = null; map.getCanvas().style.cursor = ''; scheduleCoverage(); };
 map.on('mousedown', startDrag); map.on('touchstart', startDrag);
 map.on('mousemove', moveDrag); map.on('touchmove', moveDrag);
 map.on('mouseup', endDrag); map.on('touchend', endDrag);

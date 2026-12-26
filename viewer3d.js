@@ -1719,9 +1719,8 @@ export function createViewer() {
   // P runs on one lightly bouncing spring and everything follows from it: camera, thickness, gaps, shade, backdrop.
   // A change of mind half way turns round without a jump.
   // Explode moves even where the system asks for less motion: it is the point of the button. "Animate" under More turns it off.
-  let still = false; try { still = localStorage.getItem('terraform.explodeStill') === '1'; } catch {}
-  const setStill = () => { motion.still = still; document.body.classList.toggle('still', still); $('explodeMove').checked = !still; }; setStill();
-  $('explodeMove').onchange = () => { still = !$('explodeMove').checked; try { localStorage.setItem('terraform.explodeStill', still ? '1' : '0'); } catch {} setStill(); };
+  const still = false;
+  motion.still = false; document.body.classList.remove('still');
   const SPEED = 6.5, DAMP = 0.72;
   let home = null, opened = false, stackCam = false, cover = 0, P = 0, vP = 0, X = 0.5, vX = 0;
   let animFrame = 0, lastTick = 0, tilt = null, warm = false, warmTimer = 0, stackSlow = false;
@@ -2088,7 +2087,6 @@ export function createViewer() {
     }
     look = l;
     if (!switching) placeSun();                                      // Hillshade has a light of its own
-    $('realNote').classList.toggle('hidden',!isReal());
     if (M && switching) {
       placeSun();
       if (ownRealMesh(M.ctx?.buildings)) swapBuildings();
