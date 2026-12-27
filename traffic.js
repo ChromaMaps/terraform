@@ -1,11 +1,51 @@
-// Ambient animated road traffic on paved city streets and highways (1 InstancedMesh draw call).
+// Ambient animated road traffic on paved city streets and highways (2 InstancedMesh draw calls:
+// painted vehicle bodies + shared dark glass/tires/headlights/taillights).
 // Strictly excludes trails/cutlines (lk=5), pipeline RoW (lk=6), service/tracks (lw < 6.5 m), and bridges (lb=1).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const COLOURS = [
-  0xd8dde2, 0xb6bec6, 0x7e8891, 0x3f474e, 0x262d33,
-  0x325274, 0x8a3a35, 0x4b6355, 0xc2b69e, 0xe8ecf0,
+  0xe4e8ec, 0xc4cbd2, 0x869099, 0x454d55, 0x2a3138,
+  0x2e5278, 0x923632, 0x436352, 0xc7ba9f, 0x5c6873,
 ];
+
+function boxPart(w, h, l, x, y, z, rgb = null) {
+  const g = new THREE.BoxGeometry(w, h, l).toNonIndexed();
+  g.translate(x, y, z);
+  if (rgb) {
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[3 * i] = rgb[0]; col[3 * i + 1] = rgb[1]; col[3 * i + 2] = rgb[2]; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  return g;
+}
+
+// Sculpted sedan/SUV geometry in unit-normalized coordinates (width ~1, height ~1, length ~1, +Z forward, Y>=0).
+function buildCarGeometries() {
+  // Painted body: lower chassis + roof cap + hood/trunk profile
+  const body = mergeGeometries([
+    boxPart(0.96, 0.36, 0.96, 0, 0.34, 0),            // lower body
+    boxPart(0.92, 0.08, 0.30, 0, 0.54, 0.31),         // sloped hood
+    boxPart(0.92, 0.08, 0.22, 0, 0.54, -0.35),        // rear deck
+    boxPart(0.84, 0.10, 0.44, 0, 0.91, -0.04),        // roof panel
+  ], false);
+
+  // Trim: dark tinted greenhouse, 4 black wheels, warm headlights, red taillights
+  const glass = [0.11, 0.15, 0.19], tire = [0.09, 0.09, 0.10], head = [1.0, 0.96, 0.84], tail = [0.88, 0.15, 0.12];
+  const trim = mergeGeometries([
+    boxPart(0.82, 0.34, 0.50, 0, 0.69, -0.04, glass), // cabin glass
+    boxPart(0.18, 0.28, 0.18, -0.45, 0.14,  0.29, tire),
+    boxPart(0.18, 0.28, 0.18,  0.45, 0.14,  0.29, tire),
+    boxPart(0.18, 0.28, 0.18, -0.45, 0.14, -0.29, tire),
+    boxPart(0.18, 0.28, 0.18,  0.45, 0.14, -0.29, tire),
+    boxPart(0.20, 0.10, 0.04, -0.32, 0.38,  0.48, head),
+    boxPart(0.20, 0.10, 0.04,  0.32, 0.38,  0.48, head),
+    boxPart(0.22, 0.10, 0.04, -0.32, 0.38, -0.48, tail),
+    boxPart(0.22, 0.10, 0.04,  0.32, 0.38, -0.48, tail),
+  ], false);
+
+  return { body, trim };
+}
 
 export function extractTrafficRoads(L, { urban = true, minLen = 50 } = {}) {
   if (!L?.lk?.length) return [];
@@ -66,32 +106,38 @@ export function createTraffic(L, groundAt, { urban = true, maxCars = 260 } = {})
     let pick = rand() * totalW, road = roads[roads.length - 1];
     for (const r of roads) { pick -= r.weight; if (pick <= 0) { road = r; break; } }
     const dir = rand() < 0.5 ? 1 : -1;
-    const truck = rand() < 0.14;
+    const roll = rand();
+    const kind = roll < 0.14 ? 'truck' : roll < 0.45 ? 'suv' : 'sedan';
     cars.push({
       road, dir,
       s: rand() * road.len,
       speed: road.speed * (0.82 + rand() * 0.34),
       lane: Math.max(1.5, road.w * 0.23),
-      sx: truck ? 2.4 : 1.9,
-      sy: truck ? 2.5 : 1.5,
-      sz: truck ? 6.8 : 4.5,
+      sx: kind === 'truck' ? 2.35 : kind === 'suv' ? 2.05 : 1.85,
+      sy: kind === 'truck' ? 2.65 : kind === 'suv' ? 1.85 : 1.48,
+      sz: kind === 'truck' ? 6.6  : kind === 'suv' ? 4.9  : 4.5,
       color: COLOURS[Math.floor(rand() * COLOURS.length)],
     });
   }
 
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  geo.translate(0, 0.5, 0);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.2 });
-  const mesh = new THREE.InstancedMesh(geo, mat, cars.length);
-  mesh.castShadow = true;
-  mesh.receiveShadow = false;
-  mesh.frustumCulled = false;
+  const { body, trim } = buildCarGeometries();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.28 });
+  const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const bodyMesh = new THREE.InstancedMesh(body, bodyMat, cars.length);
+  const trimMesh = new THREE.InstancedMesh(trim, trimMat, cars.length);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = trimMesh.receiveShadow = false;
+  bodyMesh.frustumCulled = trimMesh.frustumCulled = false;
+
   const col = new THREE.Color();
-  cars.forEach((c, i) => mesh.setColorAt(i, col.setHex(c.color)));
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  cars.forEach((c, i) => bodyMesh.setColorAt(i, col.setHex(c.color)));
+  if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+
+  const group = new THREE.Group();
+  group.add(bodyMesh, trimMesh);
 
   const dummy = new THREE.Object3D();
-  const up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4();
+  const up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), right = new THREE.Vector3(), locUp = new THREE.Vector3(), m4 = new THREE.Matrix4();
 
   function update(dt, ex) {
     for (let i = 0; i < cars.length; i++) {
@@ -99,28 +145,32 @@ export function createTraffic(L, groundAt, { urban = true, maxCars = 260 } = {})
       if (dt > 0) c.s = ((c.s + c.dir * c.speed * dt) % c.road.len + c.road.len) % c.road.len;
       const p = sampleRoad(c.road, c.s);
       const vx = p.tx * c.dir, vz = p.tz * c.dir;
-      // Right-hand lane offset: perpendicular to travel direction (right of +v in XZ is (-vz, vx))
       const rx = -vz, rz = vx;
       const x = p.x + rx * c.lane, z = p.z + rz * c.lane;
       const y0 = groundAt(x, z);
       if (!Number.isFinite(y0)) {
-        dummy.scale.set(0, 0, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); continue;
+        dummy.scale.set(0, 0, 0); dummy.updateMatrix();
+        bodyMesh.setMatrixAt(i, dummy.matrix);
+        trimMesh.setMatrixAt(i, dummy.matrix);
+        continue;
       }
       const y1 = groundAt(x + vx * 3.5, z + vz * 3.5);
       const dy = Number.isFinite(y1) ? (y1 - y0) * ex : 0;
       fwd.set(vx * 3.5, dy, vz * 3.5).normalize();
       right.crossVectors(up, fwd).normalize();
-      const locUp = new THREE.Vector3().crossVectors(fwd, right).normalize();
+      locUp.crossVectors(fwd, right).normalize();
       m4.makeBasis(right.multiplyScalar(c.sx), locUp.multiplyScalar(c.sy), fwd.multiplyScalar(c.sz));
-      m4.setPosition(x, y0 * ex + 0.15, z);
-      mesh.setMatrixAt(i, m4);
+      m4.setPosition(x, y0 * ex + 0.08, z);
+      bodyMesh.setMatrixAt(i, m4);
+      trimMesh.setMatrixAt(i, m4);
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    trimMesh.instanceMatrix.needsUpdate = true;
   }
 
   update(0, 1);
   return {
-    mesh, count: cars.length, update,
-    dispose() { geo.dispose(); mat.dispose(); },
+    mesh: group, count: cars.length, update,
+    dispose() { body.dispose(); trim.dispose(); bodyMat.dispose(); trimMat.dispose(); },
   };
 }
