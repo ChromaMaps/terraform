@@ -1,10 +1,14 @@
 // Canadian Wetland Inventory v3A (10 m national COG in EPSG:3979).
 // Classes: 1 = Bog, 2 = Fen, 3 = Marsh, 4 = Swamp, 5 = Shallow water (nodata = 15).
-import { Cog } from './cog-lite.js?v=5.26.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.26.1';
+import { Cog } from './cog-lite.js?v=5.26.2';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.26.2';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';
+const PAWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/arctic-sdi/pan_arctic_wetlands.tif';
+
+// Register EPSG:3573 (WGS 84 / North Pole LAEA Canada) for Pan-Arctic Wetland Inventory fallback.
+proj4.defs('EPSG:3573', '+proj=laea +lat_0=90 +lon_0=-100 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs');
 
 export const WETLAND_CLASSES = {
   1: { name: 'Bog',           rgb: [186, 138, 72] },
@@ -16,10 +20,14 @@ export const WETLAND_CLASSES = {
 
 export const inWetlands = f => !!f && nearCanada(f);
 
-let cogP = null;
-function openCwiCog() {
-  if (!cogP) cogP = Cog.open(CWI_URL).catch(err => { cogP = null; throw err; });
-  return cogP;
+const cogs = new Map();
+function openWetCog(url) {
+  let p = cogs.get(url);
+  if (!p) {
+    p = Cog.open(url).catch(err => { cogs.delete(url); throw err; });
+    cogs.set(url, p);
+  }
+  return p;
 }
 
 // Nearest-neighbour categorical lookup in EPSG:3979 (returns 1..5 or 0 for non-wetland/nodata).
@@ -30,13 +38,12 @@ function sampleClass(data, w, h, wx, wy, res, x, y) {
   return WETLAND_CLASSES[v] ? v : 0;
 }
 
-export async function fetchWetlands(frame, { signal } = {}) {
-  if (!inWetlands(frame)) return { empty: true, reason: 'Outside Canada wetland inventory coverage' };
-  const cog = await openCwiCog();
+async function readWetlandSource(frame, url, crs, label, signal) {
+  const cog = await openWetCog(url);
   const cell = Math.max(10, Math.ceil(Math.max(frame.width, frame.height) / 512 / 10) * 10);
   const l = cog.pick(cell);
-  const ring = frameRing(frame, 8).map(p => proj4('EPSG:4326', 'EPSG:3979', p));
-  if (!ring.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return { empty: true, reason: 'Outside projection bounds' };
+  const ring = frameRing(frame, 8).map(p => proj4('EPSG:4326', crs, p));
+  if (!ring.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return { source: label, crs, empty: true, reason: 'Outside projection bounds' };
   const pad = l.res * 2;
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const bx0 = Math.min(...xs) - pad, bx1 = Math.max(...xs) + pad;
@@ -45,7 +52,7 @@ export async function fetchWetlands(frame, { signal } = {}) {
   const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
   const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
   const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
-  if (x1 <= x0 || y1 <= y0) return { empty: true, reason: 'Outside wetland inventory mosaic' };
+  if (x1 <= x0 || y1 <= y0) return { source: label, crs, empty: true, reason: 'Outside wetland inventory mosaic' };
   const r = await cog.read(l, x0, y0, x1, y1, { signal });
   const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
   const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -55,20 +62,35 @@ export async function fetchWetlands(frame, { signal } = {}) {
     if (counts[v] !== undefined) { counts[v]++; wetCount++; }
   }
   const sampleLonLat = (lon, lat) => {
-    const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+    const [x, y] = proj4('EPSG:4326', crs, [lon, lat]);
     return Number.isFinite(x) && Number.isFinite(y) ? sampleClass(r.data, r.w, r.h, wx, wy, l.res, x, y) : 0;
   };
   return {
-    data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
+    source: label, crs, data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
     counts, wetCount, total: r.data.length,
     share: r.data.length ? wetCount / r.data.length : 0,
     empty: wetCount === 0,
-    reason: wetCount === 0 ? 'No mapped wetlands in this frame (CWI v3A)' : '',
+    reason: wetCount === 0 ? `No mapped wetlands in this frame (${label})` : '',
     sampleLonLat,
   };
 }
 
+export async function fetchWetlands(frame, { signal } = {}) {
+  if (!inWetlands(frame)) return { empty: true, reason: 'Outside Canada wetland inventory coverage' };
+  const cwi = await readWetlandSource(frame, CWI_URL, 'EPSG:3979', 'CWI v3A', signal);
+  if (!cwi.empty || frame.lat < 58) return cwi;
+  try {
+    const pawi = await readWetlandSource(frame, PAWI_URL, 'EPSG:3573', 'Pan-Arctic Wetland Inventory', signal);
+    if (!pawi.empty) return pawi;
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    console.warn('PAWI fallback skipped:', err);
+  }
+  return cwi;
+}
+
 export function sampleGridWetlands(g, wet, maxDim = 512) {
+  const crs = wet.crs || 'EPSG:3979';
   const scale = Math.min(1, maxDim / Math.max(g.nx, g.ny));
   const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
   const S = 16, gx = new Float64Array((S + 1) * (S + 1)), gy = new Float64Array((S + 1) * (S + 1));
@@ -76,7 +98,7 @@ export function sampleGridWetlands(g, wet, maxDim = 512) {
   for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
     const e = g.x0 + (i / S) * W, n = g.y0 - (j / S) * H;
     const [lon, lat] = fromUTM(g.zone, e, n);
-    const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+    const [x, y] = proj4('EPSG:4326', crs, [lon, lat]);
     gx[j * (S + 1) + i] = x; gy[j * (S + 1) + i] = y;
   }
   const cls = new Uint8Array(cw * ch);
@@ -93,15 +115,16 @@ export function sampleGridWetlands(g, wet, maxDim = 512) {
   return { cw, ch, cls };
 }
 
-export function paintWetlands(hsCanvas, sampled, { opacity = 0.65 } = {}) {
+export function paintWetlands(hsCanvas, sampled, { opacity = 0.65, enabled = null } = {}) {
   const { cw, ch, cls } = sampled;
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
   const ctx = cv.getContext('2d');
   ctx.drawImage(hsCanvas, 0, 0, cw, ch);
   const im = ctx.getImageData(0, 0, cw, ch), d = im.data;
   for (let k = 0; k < cls.length; k++) {
-    const spec = WETLAND_CLASSES[cls[k]];
-    if (!spec) continue;
+    const c = cls[k];
+    const spec = WETLAND_CLASSES[c];
+    if (!spec || (enabled && !enabled.has(c))) continue;
     const o = 4 * k, [r, g, b] = spec.rgb;
     d[o]     = d[o] * (1 - opacity) + r * opacity;
     d[o + 1] = d[o + 1] * (1 - opacity) + g * opacity;
