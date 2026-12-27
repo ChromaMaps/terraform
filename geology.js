@@ -1,0 +1,173 @@
+// Surficial and Bedrock Geology overlay for Canada:
+// - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
+//   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
+// - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
+import { frameRing, nearCanada } from './terrain-core.js?v=5.26.0';
+
+const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
+const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
+const GSC_SURF = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_surficial_geology_en/MapServer';
+const GSC_BED  = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_bedrock_geology_en/MapServer';
+
+export const inGeology = f => !!f && nearCanada(f);
+export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
+
+// Parse AGS "R-G-B" string (e.g. "215-190-145") into [r, g, b], with deterministic fallback hue.
+export function parseAgsRgb(raw, seed = '') {
+  const m = String(raw || '').match(/(\d+)\D+(\d+)\D+(\d+)/);
+  if (m) return [+m[1], +m[2], +m[3]];
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return [130 + (h % 95), 125 + ((h >> 7) % 95), 115 + ((h >> 14) % 95)];
+}
+
+function utmEpsg(zone) {
+  const z = Math.abs(zone) % 100;
+  return zone > 0 && zone <= 60 ? 26900 + z : 32600 + z;
+}
+
+function pointInRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi || 1e-12) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+export function geologyAt(geo, e, n) {
+  if (!geo || geo.source !== 'AGS' || !geo.features?.length) return null;
+  for (const f of geo.features) {
+    if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
+    let hits = 0;
+    for (const r of f.rings) if (pointInRing(e, n, r)) hits++;
+    if (hits % 2 === 1) return f;
+  }
+  return null;
+}
+
+async function fetchAgs(g, kind, signal) {
+  const isBed = kind === 'bedrock';
+  const url = isBed ? AGS_BED : AGS_SURF;
+  const epsg = utmEpsg(g.zone);
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const fields = isBed ? 'Unit_Name,Lithology,Age,Environ,RGB' : 'MAP_LABEL,GENETIC_GR,UNIT_DESC,TEXTURE,AGE,RGB';
+  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&resultRecordCount=400&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`AGS ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'AGS query error');
+  const features = [];
+  const legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const rings = feat.geometry?.rings;
+    if (!rings?.length) continue;
+    const a = feat.attributes || {};
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const name = isBed ? (a.Unit_Name || 'Bedrock unit') : (a.GENETIC_GR || a.MAP_LABEL || 'Surficial unit');
+    const code = isBed ? '' : (a.MAP_LABEL || '');
+    const rgb = parseAgsRgb(a.RGB, name);
+    const detail = isBed
+      ? [a.Lithology, a.Age, a.Environ].filter(Boolean).join(' · ')
+      : [code && `Map ${code}`, a.TEXTURE, a.AGE].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, name, code, detail, rgb });
+    const key = code ? `${code}: ${name}` : name;
+    if (!legendMap.has(key)) legendMap.set(key, { label: key, rgb });
+  }
+  return {
+    source: 'AGS',
+    sourceLabel: isBed ? 'AGS Map 600 (Alberta bedrock)' : 'AGS Map 601 (Alberta surficial)',
+    kind,
+    features,
+    legend: [...legendMap.values()],
+    empty: features.length === 0,
+  };
+}
+
+async function fetchGsc(g, kind, signal) {
+  const isBed = kind === 'bedrock';
+  const base = isBed ? GSC_BED : GSC_SURF;
+  const epsg = utmEpsg(g.zone);
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const scale = Math.min(1, 512 / Math.max(g.nx, g.ny));
+  const iw = Math.max(64, Math.round(g.nx * scale)), ih = Math.max(64, Math.round(g.ny * scale));
+  const bbox = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const layers = isBed ? 'show:1' : 'show:1,3';
+  const u = `${base}/export?bbox=${bbox}&bboxSR=${epsg}&imageSR=${epsg}&size=${iw},${ih}&layers=${layers}&format=png32&transparent=true&f=image`;
+  const r = await fetch(u, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok || !/image\/png/i.test(r.headers.get('content-type') || '')) throw new Error(`GSC ${r.status}`);
+  const blob = await r.blob();
+  const image = blob.size > 300 && typeof createImageBitmap === 'function' ? await createImageBitmap(blob) : null;
+  return {
+    source: 'GSC',
+    sourceLabel: isBed ? 'NRCan GSC Bedrock Geology' : 'NRCan GSC Surficial Geology',
+    kind,
+    image,
+    legend: [],
+    empty: !image,
+    reason: !image ? 'No GSC geology coverage in this frame' : '',
+  };
+}
+
+export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
+  if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside Canada geology coverage' };
+  if (inAlberta(g.frame)) {
+    try {
+      const ags = await fetchAgs(g, kind, signal);
+      if (!ags.empty) return ags;
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('AGS geology fallback to GSC:', err);
+    }
+  }
+  return fetchGsc(g, kind, signal);
+}
+
+export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
+  const scale = Math.min(1, 512 / Math.max(g.nx, g.ny));
+  const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(hsCanvas, 0, 0, cw, ch);
+  if (!geo || geo.empty) return cv;
+
+  const ov = document.createElement('canvas'); ov.width = cw; ov.height = ch;
+  const oc = ov.getContext('2d');
+  if (geo.source === 'AGS') {
+    const W = g.nx * g.cell, H = g.ny * g.cell;
+    const sx = cw / W, sy = ch / H;
+    oc.lineJoin = 'round';
+    for (const f of geo.features) {
+      oc.beginPath();
+      for (const ring of f.rings) {
+        for (let i = 0; i < ring.length; i++) {
+          const px = (ring[i][0] - g.x0) * sx, py = (g.y0 - ring[i][1]) * sy;
+          if (i === 0) oc.moveTo(px, py); else oc.lineTo(px, py);
+        }
+        oc.closePath();
+      }
+      oc.fillStyle = `rgb(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]})`;
+      oc.fill('evenodd');
+      oc.strokeStyle = 'rgba(20,26,30,0.45)';
+      oc.lineWidth = 1;
+      oc.stroke();
+    }
+  } else if (geo.image) {
+    oc.drawImage(geo.image, 0, 0, cw, ch);
+  }
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(ov, 0, 0);
+  // Lightly blend normal pass on top so pale units stay readable on shadowed slopes.
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = opacity * 0.45;
+  ctx.drawImage(ov, 0, 0);
+  ctx.restore();
+  return cv;
+}
