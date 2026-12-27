@@ -32,6 +32,21 @@ test('quakeColor scales from cyan to red with magnitude and dedupeDams merges cl
   assert.ok(Math.abs(ax.thick - 14) < 1e-6);
 });
 
+test('dedupeDams prevents overlaps on long dams while preserving distinct adjacent structures', { skip: !GH }, () => {
+  // 600 m long federal dam footprint + OSM crest overlapping it + point record 250 m off centroid on the crest
+  // + genuinely separate spillway 120 m off to the side.
+  const out = GH.dedupeDams([
+    { x: 0, z: 0, name: 'Main Dam', poly: [[-300, -10], [300, -10], [300, 10], [-300, 10]], detail: 'geo.ca' },
+    { x: 180, z: 0, name: 'Main Dam', line: [[-100, 0], [280, 0]], height: 22, detail: 'OpenStreetMap' },
+    { x: -240, z: 12, name: 'Main Dam Point', detail: 'Ontario' },
+    { x: 0, z: 140, name: 'Side Spillway', poly: [[-40, 130], [40, 130], [40, 150], [-40, 150]], detail: 'geo.ca' },
+  ], 80);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].name, 'Main Dam');
+  assert.equal(out[0].height, 22);
+  assert.equal(out[1].name, 'Side Spillway');
+});
+
 test('buildDamGroup creates 3D spillway structures for polygon, polyline, and point dams', { skip: !GH }, () => {
   const flat = (x, z) => 100 - z * 0.05;
   const grp = GH.buildDamGroup([

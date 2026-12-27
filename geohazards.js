@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.0';
-import { inAlberta } from './geology.js?v=5.32.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.1';
+import { inAlberta } from './geology.js?v=5.32.1';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -240,16 +240,65 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
 // ---------- Dams (geo.ca Federal Dams footprints + Ontario Dam Inventory + OSM crest geometry) ----------
 const damGeomRank = d => d.poly?.length >= 3 ? 2 : (d.line?.length >= 2 ? 1 : 0);
 
-export function dedupeDams(list, dist = 100) {
-  // Prefer records with real polygon/crest geometry first so point-only records enrich rather than replace them.
+function ptToSegDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  if (l2 < 1e-9) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+function ptInPoly(px, pz, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+    if (((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi || 1e-12) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function ptNearDamGeom(px, pz, o, tol) {
+  if (o.poly?.length >= 3) {
+    if (ptInPoly(px, pz, o.poly)) return true;
+    for (let i = 0, j = o.poly.length - 1; i < o.poly.length; j = i++) {
+      if (ptToSegDist(px, pz, o.poly[j][0], o.poly[j][1], o.poly[i][0], o.poly[i][1]) <= tol) return true;
+    }
+    return false;
+  }
+  if (o.line?.length >= 2) {
+    for (let i = 0; i < o.line.length - 1; i++) {
+      if (ptToSegDist(px, pz, o.line[i][0], o.line[i][1], o.line[i + 1][0], o.line[i + 1][1]) <= tol) return true;
+    }
+    return false;
+  }
+  return Math.hypot(px - o.x, pz - o.z) <= tol;
+}
+
+function damsOverlap(kept, cand, dist) {
+  if (Math.hypot(kept.x - cand.x, kept.z - cand.z) < dist) return true;
+  const cPts = cand.poly?.length >= 3 ? cand.poly : (cand.line?.length >= 2 ? cand.line : null);
+  if (!cPts) {
+    // Point-only candidate (e.g. Ontario Dam Inventory / OSM node) anywhere along an existing dam footprint or crest
+    return ptNearDamGeom(cand.x, cand.z, kept, Math.min(dist, 60));
+  }
+  // Polygon or polyline candidate: conflict only if >= 40% of its vertices fall on/inside the kept dam geometry
+  // (merges duplicate geo.ca + OSM records of the same dam without eating genuinely separate adjacent spillways).
+  const tol = 35;
+  let hits = 0;
+  for (const [px, pz] of cPts) if (ptNearDamGeom(px, pz, kept, tol)) hits++;
+  return hits / cPts.length >= 0.4;
+}
+
+export function dedupeDams(list, dist = 80) {
+  // Prefer records with real polygon/crest geometry first so point-only records enrich rather than overlap them.
   const sorted = [...list].sort((a, b) => damGeomRank(b) - damGeomRank(a));
   const out = [];
   for (const d of sorted) {
-    const hit = out.find(o => Math.hypot(o.x - d.x, o.z - d.z) < dist);
+    const hit = out.find(o => damsOverlap(o, d, dist));
     if (!hit) { out.push(d); continue; }
     if ((hit.name === 'Dam' || !hit.name) && d.name && d.name !== 'Dam') hit.name = d.name;
     if (!hit.height && d.height) hit.height = d.height;
     if (!hit.damType && d.damType) hit.damType = d.damType;
+    if (d.detail && !hit.detail?.includes(d.detail)) hit.detail = [hit.detail, d.detail].filter(Boolean).join(' · ');
   }
   return out;
 }
