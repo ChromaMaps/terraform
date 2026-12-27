@@ -1,5 +1,5 @@
 // Terraform shared helpers for the page modules: DOM shortcuts, number format, toast, and the build-worker client.
-export const VERSION = '5.30.1';
+export const VERSION = '5.30.2';
 export const $ = id => document.getElementById(id);
 export const fmt = (v, d = 0) => v.toLocaleString('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d });
 export const toast = (msg, ms = 3200) => { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms); };

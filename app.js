@@ -1,11 +1,11 @@
-import {regional,regionPlan} from './regional.js?v=5.30.1';
-import * as TC from './terrain-core.js?v=5.30.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.30.1';
-import { offerPipes } from './map-tools.js?v=5.30.1';
-import { createViewer } from './viewer3d.js?v=5.30.1';
-import { groundInFrame } from './ground-frame.js?v=5.30.1';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.30.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.30.1';
+import {regional,regionPlan} from './regional.js?v=5.30.2';
+import * as TC from './terrain-core.js?v=5.30.2';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.30.2';
+import { offerPipes } from './map-tools.js?v=5.30.2';
+import { createViewer } from './viewer3d.js?v=5.30.2';
+import { groundInFrame } from './ground-frame.js?v=5.30.2';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.30.2';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.30.2';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
@@ -22,12 +22,7 @@ const writeHash = () => { clearTimeout(hashTimer); hashTimer = setTimeout(saveHa
 const saveHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
 
 // ---------- map ----------
-// The frame follows the UTM grid, which leans up to about three degrees from true north. The map turns by that much, so
-// the frame stands straight on the screen.
-function gridNorth(f) {
-  const [a, b] = TC.fromUTM(f.zone, f.e, f.n - 500), [c, d] = TC.fromUTM(f.zone, f.e, f.n + 500), y = v => Math.asinh(Math.tan(v * Math.PI / 180));
-  return Math.atan2((c - a) * Math.PI / 180, y(d) - y(b)) * 180 / Math.PI;
-}
+// True North stays locked at 0° (Web Mercator, like QGIS over XYZ basemaps), so the map never tilts or wobbles.
 // Base map: Esri World Imagery with place labels.
 const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
 // The ground's shading, and the same colours clear, to fade between.
@@ -72,9 +67,9 @@ const framePad = () => innerWidth > 760
   : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 };
 const map = new maplibregl.Map({
   container: 'map',
-  bounds: frameBounds(), fitBoundsOptions: { padding: framePad(), bearing: gridNorth(frame) },
+  bounds: frameBounds(), fitBoundsOptions: { padding: framePad() },
   maxPitch: 0, dragRotate: false, doubleClickZoom: false,
-  attributionControl: false, style, bearing: gridNorth(frame),
+  attributionControl: false, style, bearing: 0,
 });
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
@@ -100,18 +95,16 @@ const centre = new maplibregl.Marker({ element: Object.assign(document.createEle
 // straight on the screen: while the map is still turning to the grid of a new place, the frame does not turn with it.
 const frameBox = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); frameBox.setAttribute('class', 'frameBox'); frameBox.innerHTML = '<path class="halo"/><path class="rim"/>';
 map.getCanvas().after(frameBox);
-let ring = [], leaned = 0, ground = true;
-const onFrame = (e, n) => { const x = e - frame.e, y = n - frame.n, c = Math.cos(leaned), k = Math.sin(leaned); return TC.fromUTM(frame.zone, frame.e + x * c + y * k, frame.n - x * k + y * c); };
+let ring = [], ground = true;
+const onFrame = (e, n) => TC.fromUTM(frame.zone, e, n);
 function shapeFrame() {
-  leaned = (map.getBearing() - gridNorth(frame)) * Math.PI / 180; if (Math.abs(leaned) < 1e-5) leaned = 0;
   const f = frame, p = [];
   if (f.shape === 'circle') for (let i = 0; i < 96; i++) { const a = i / 48 * Math.PI; p.push([f.e + f.width / 2 * Math.cos(a), f.n + f.width / 2 * Math.sin(a)]); }
   else for (const [a, b, c, d] of [[f.xmin, f.ymax, f.xmax, f.ymax], [f.xmax, f.ymax, f.xmax, f.ymin], [f.xmax, f.ymin, f.xmin, f.ymin], [f.xmin, f.ymin, f.xmin, f.ymax]]) for (let i = 0; i < 4; i++) p.push([a + (c - a) * i / 4, b + (d - b) * i / 4]);
   ring = p.map(q => onFrame(...q));
 }
 function paintFrame() { const d = ring.map(q => { const p = map.project(q); return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join('L'); for (const o of frameBox.children) o.setAttribute('d', `M${d}Z`); }
-let bore = null;
-map.on('move', () => { const b = map.getBearing(); if (b !== bore) { bore = b; drawFrame(); } else paintFrame(); });
+map.on('move', () => paintFrame());
 map.on('resize', () => paintFrame());
 function drawFrame() {
   shapeFrame(); paintFrame(); if (ground) map.triggerRepaint();
@@ -175,7 +168,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.30.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.30.2', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -188,7 +181,7 @@ async function addPipelines() {
 
 function fitFrame(animate = true) {
   map.fitBounds(frameBounds(),
-    { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true, bearing: gridNorth(frame) });
+    { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true });
 }
 centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
 centre.on('dragend', () => { scheduleCoverage(); });
@@ -383,7 +376,7 @@ function frameFile(f) {
   if (f.name) named = [f.name, lat, lon];
   if (Math.max(wide, high) * 1.25 <= 5000) { const W = size(wide), H = size(high); setFrame(frame.shape === 'circle' ? { lat, lon, width: Math.min(5000, Math.max(W, H)) } : { lat, lon, width: W, height: H }); fitFrame(); return; }
   const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
-  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, essential: true, bearing: gridNorth(frame) });
+  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, essential: true });
 }
 // Eastings and northings alone do not say which zone they are in. When the file does not either, and no zone puts them
 // beside the box, the person says. Nothing is placed until then, so nothing lands in the wrong spot unseen.
