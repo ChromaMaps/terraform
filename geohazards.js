@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.2';
-import { inAlberta } from './geology.js?v=5.32.2';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.3';
+import { inAlberta } from './geology.js?v=5.32.3';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -203,13 +203,21 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
   const grp = new THREE.Group();
   const pickTargets = [];
   const scale = Math.max(8, Math.min(36, span * 0.012));
+  const unitGeo = new THREE.OctahedronGeometry(1, 1);
+  const matCache = new Map();
+  const matFor = hex => {
+    let m = matCache.get(hex);
+    if (!m) { m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.4, metalness: 0.1 }); matCache.set(hex, m); }
+    return m;
+  };
+  let faultMat = null;
 
   for (const q of seismic.quakes || []) {
     const y0 = groundAt(q.x, q.z);
     if (!Number.isFinite(y0)) continue;
     const r = scale * (0.45 + Math.max(0, q.mag) * 0.24);
-    const mat = new THREE.MeshStandardMaterial({ color: quakeColor(q.mag), roughness: 0.4, metalness: 0.1 });
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(r, 1), mat);
+    const mesh = new THREE.Mesh(unitGeo, matFor(quakeColor(q.mag)));
+    mesh.scale.setScalar(r);
     mesh.position.set(q.x, y0 * ex + r * 1.15, q.z);
     mesh.userData = {
       kind: 'quake',
@@ -219,6 +227,7 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
     grp.add(mesh);
     pickTargets.push(mesh);
   }
+  if (!pickTargets.length) unitGeo.dispose();
 
   for (const flt of seismic.faults || []) {
     const verts = [];
@@ -229,7 +238,8 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
     if (verts.length < 6) continue;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xe84a3a }));
+    faultMat ??= new THREE.LineBasicMaterial({ color: 0xe84a3a });
+    const line = new THREE.Line(geo, faultMat);
     line.userData = { kind: 'fault', title: flt.type, detail: flt.src };
     grp.add(line);
   }
@@ -424,9 +434,11 @@ function downstreamSign(cx, cz, nx, nz, probeDist, groundAt) {
 }
 
 // Build trapezoidal wall geometry along a polyline [[x, z], ...] with steep upstream face, flat crest, battered downstream face.
-function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign) {
+// Reverses vertex order when dnSign < 0 so the right-hand tangent×normal frame always points +Y (outward normals).
+export function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign) {
+  const ordered = dnSign < 0 ? [...pts].reverse() : pts;
   const pos = [], idx = [];
-  const n = pts.length;
+  const n = ordered.length;
   const h = Math.max(2, yTop - yBase);
   const halfC = crestW * 0.5;
   const upBaseOff = halfC + h * upBatter;
@@ -434,12 +446,12 @@ function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign
 
   // Cross-section at each vertex: 4 profile points (upBase, upCrest, dnCrest, dnBase)
   for (let i = 0; i < n; i++) {
-    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+    const prev = ordered[Math.max(0, i - 1)], next = ordered[Math.min(n - 1, i + 1)];
     const tx = next[0] - prev[0], tz = next[1] - prev[1];
     const tl = Math.hypot(tx, tz) || 1;
-    // Perpendicular unit vector pointing downstream
-    const nx = (-tz / tl) * dnSign, nz = (tx / tl) * dnSign;
-    const [x, z] = pts[i];
+    // Perpendicular unit vector pointing downstream (always +1 after ordering so tangent × normal = +Y)
+    const nx = -tz / tl, nz = tx / tl;
+    const [x, z] = ordered[i];
     pos.push(
       x - nx * upBaseOff, yBase, z - nz * upBaseOff, // 0: upstream toe
       x - nx * halfC,     yTop,  z - nz * halfC,     // 1: upstream crest
@@ -447,17 +459,17 @@ function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign
       x + nx * dnBaseOff, yBase, z + nz * dnBaseOff  // 3: downstream toe
     );
   }
-  const quad = (a, b, c, d) => { idx.push(a, b, c, a, c, d); };
+  const quad = (a, b, c, d) => { idx.push(a, d, c, a, c, b); };
   for (let i = 0; i < n - 1; i++) {
     const o0 = i * 4, o1 = (i + 1) * 4;
-    quad(o0 + 0, o1 + 0, o1 + 1, o0 + 1); // upstream face
-    quad(o0 + 1, o1 + 1, o1 + 2, o0 + 2); // crest deck
-    quad(o0 + 2, o1 + 2, o1 + 3, o0 + 3); // downstream batter
+    quad(o0 + 0, o1 + 0, o1 + 1, o0 + 1); // upstream face (outward)
+    quad(o0 + 1, o1 + 1, o1 + 2, o0 + 2); // crest deck (+Y)
+    quad(o0 + 2, o1 + 2, o1 + 3, o0 + 3); // downstream batter (outward)
   }
-  // End caps
-  quad(0, 1, 2, 3);
+  // End caps (outward facing)
+  quad(0, 3, 2, 1);
   const e = (n - 1) * 4;
-  quad(e + 3, e + 2, e + 1, e + 0);
+  quad(e + 0, e + 1, e + 2, e + 3);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -469,7 +481,6 @@ function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign
 // Add spillway piers, dark steel radial gates, and tailwater apron along a dam's central spillway span.
 function addSpillwayDetails(parent, cx, cz, ux, uz, dnSign, yBase, yTop, spillLen, crestW, dnOffset, mats, meta, pickTargets) {
   const nx = -uz * dnSign, nz = ux * dnSign;
-  const ang = Math.atan2(ux, uz); // aligns local Z with crest axis (ux, uz) and local X with downstream (nx, nz)
   const bays = Math.max(2, Math.min(6, Math.round(spillLen / 11)));
   const bayW = spillLen / bays;
   const h = Math.max(3, yTop - yBase);
@@ -479,11 +490,11 @@ function addSpillwayDetails(parent, cx, cz, ux, uz, dnSign, yBase, yTop, spillLe
 
   const spillGrp = new THREE.Group();
   spillGrp.position.set(cx, 0, cz);
-  // Orient local +Z along crest (ux, uz), local +X along downstream (nx, nz)
+  // Right-handed basis (det = +1): X = downstream (nx, 0, nz), Y = +up, Z = X × Y = (-nz, 0, nx) along crest
   const m4 = new THREE.Matrix4().makeBasis(
     new THREE.Vector3(nx, 0, nz),
     new THREE.Vector3(0, 1, 0),
-    new THREE.Vector3(ux, 0, uz)
+    new THREE.Vector3(-nz, 0, nx)
   );
   spillGrp.quaternion.setFromRotationMatrix(m4);
 
@@ -523,7 +534,6 @@ function addSpillwayDetails(parent, cx, cz, ux, uz, dnSign, yBase, yTop, spillLe
   spillGrp.add(apron);
 
   parent.add(spillGrp);
-  return ang;
 }
 
 export function buildDamGroup(dams, groundAt, ex, span) {

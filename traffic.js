@@ -23,16 +23,18 @@ function boxPart(w, h, l, x, y, z, rgb = null) {
 // Sculpted sedan/SUV geometry in unit-normalized coordinates (width ~1, height ~1, length ~1, +Z forward, Y>=0).
 function buildCarGeometries() {
   // Painted body: lower chassis + roof cap + hood/trunk profile
-  const body = mergeGeometries([
+  const bodyParts = [
     boxPart(0.96, 0.36, 0.96, 0, 0.34, 0),            // lower body
     boxPart(0.92, 0.08, 0.30, 0, 0.54, 0.31),         // sloped hood
     boxPart(0.92, 0.08, 0.22, 0, 0.54, -0.35),        // rear deck
     boxPart(0.84, 0.10, 0.44, 0, 0.91, -0.04),        // roof panel
-  ], false);
+  ];
+  const body = mergeGeometries(bodyParts, false);
+  for (const p of bodyParts) p.dispose();
 
   // Trim: dark tinted greenhouse, 4 black wheels, warm headlights, red taillights
   const glass = [0.11, 0.15, 0.19], tire = [0.09, 0.09, 0.10], head = [1.0, 0.96, 0.84], tail = [0.88, 0.15, 0.12];
-  const trim = mergeGeometries([
+  const trimParts = [
     boxPart(0.82, 0.34, 0.50, 0, 0.69, -0.04, glass), // cabin glass
     boxPart(0.18, 0.28, 0.18, -0.45, 0.14,  0.29, tire),
     boxPart(0.18, 0.28, 0.18,  0.45, 0.14,  0.29, tire),
@@ -42,7 +44,9 @@ function buildCarGeometries() {
     boxPart(0.20, 0.10, 0.04,  0.32, 0.38,  0.48, head),
     boxPart(0.22, 0.10, 0.04, -0.32, 0.38, -0.48, tail),
     boxPart(0.22, 0.10, 0.04,  0.32, 0.38, -0.48, tail),
-  ], false);
+  ];
+  const trim = mergeGeometries(trimParts, false);
+  for (const p of trimParts) p.dispose();
 
   return { body, trim };
 }

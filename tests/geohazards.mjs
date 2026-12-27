@@ -57,4 +57,22 @@ test('buildDamGroup creates 3D spillway structures for polygon, polyline, and po
   assert.ok(grp.children.length >= 6);
   assert.ok(grp.userData.pickTargets.length >= 6);
   assert.ok(grp.userData.pickTargets.every(m => m.userData.kind === 'dam'));
+  // Crest normals must face +Y for both dnSign = +1 and dnSign = -1 (never inside-out).
+  for (const sgn of [1, -1]) {
+    const geo = GH.buildTrapezoidWall([[-50, 0], [50, 0]], 10, 25, 6, 0.15, 0.65, sgn);
+    const nrm = geo.attributes.normal;
+    // Vertices 1 and 2 (upstream/downstream crest) must have positive Y normal component
+    assert.ok(nrm.getY(1) > 0 && nrm.getY(2) > 0, `crest normals should face +Y for dnSign=${sgn}`);
+    geo.dispose();
+  }
+  // Seismic group shares one geometry and caches materials by magnitude colour
+  const sg = GH.buildSeismicGroup({
+    quakes: [
+      { x: 0, z: 0, mag: 2.4, date: '2024-01-01', src: 'AGS' },
+      { x: 50, z: 50, mag: 2.6, date: '2024-01-02', src: 'AGS' },
+    ],
+    faults: [],
+  }, flat, 1.5, 1500);
+  assert.equal(sg.children[0].geometry, sg.children[1].geometry);
+  assert.equal(sg.children[0].material, sg.children[1].material);
 });
