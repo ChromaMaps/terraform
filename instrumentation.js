@@ -4,8 +4,8 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.33.0';
-import { inAlberta } from './geology.js?v=5.33.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.33.1';
+import { inAlberta } from './geology.js?v=5.33.1';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
@@ -150,7 +150,26 @@ export async function fetchStations(g, { signal } = {}) {
   }
 
   const res = await Promise.all(jobs);
-  return res.flat();
+  return separateStations(res.flat());
+}
+
+// Gently separate co-located monitoring stations (e.g. a stream gauge and climate station at the same coordinate)
+// by minSep metres so their 3D models never clip into each other.
+export function separateStations(list, minSep = 7) {
+  const out = list.map(s => ({ ...s }));
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const dx = out[j].x - out[i].x, dz = out[j].z - out[i].z;
+      const d = Math.hypot(dx, dz);
+      if (d < minSep) {
+        const ang = d > 1e-4 ? Math.atan2(dz, dx) : (j * 2.39996); // golden angle if identical
+        const push = (minSep - d) * 0.5 + 0.2;
+        out[i].x -= Math.cos(ang) * push; out[i].z -= Math.sin(ang) * push;
+        out[j].x += Math.cos(ang) * push; out[j].z += Math.sin(ang) * push;
+      }
+    }
+  }
+  return out;
 }
 
 export function buildStationGroup(stations, groundAt, ex, span) {

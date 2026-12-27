@@ -35,3 +35,15 @@ test('dedupeWells prioritizes core-logged boreholes and buildWellGroup shares ge
   assert.equal(grp.children[0].geometry, grp.children[2].geometry);
   assert.equal(grp.userData.pickTargets.length, 4);
 });
+
+test('separateStations nudges co-located stations at least 6 m apart without moving distant ones', { skip: !INST }, () => {
+  const out = INST.separateStations([
+    { kind: 'hydro', x: 10, z: 20 },
+    { kind: 'climate', x: 10, z: 20 },
+    { kind: 'piezo', x: 200, z: 200 },
+  ], 7);
+  const d01 = Math.hypot(out[1].x - out[0].x, out[1].z - out[0].z);
+  assert.ok(d01 >= 6.5, `expected >= 6.5 m separation, got ${d01}`);
+  assert.equal(out[2].x, 200);
+  assert.equal(out[2].z, 200);
+});
