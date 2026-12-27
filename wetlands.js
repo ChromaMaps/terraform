@@ -1,7 +1,7 @@
 // Canadian Wetland Inventory v3A (10 m national COG in EPSG:3979).
 // Classes: 1 = Bog, 2 = Fen, 3 = Marsh, 4 = Swamp, 5 = Shallow water (nodata = 15).
-import { Cog } from './cog-lite.js?v=5.27.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.27.0';
+import { Cog } from './cog-lite.js?v=5.28.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.28.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';

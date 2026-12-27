@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.27.0';
-import { fromUTM } from './terrain-core.js?v=5.27.0';
-import { groundFeature } from './map-tools.js?v=5.27.0';
-import { trackTap } from './pointer-tap.js?v=5.27.0';
+import { $, fmt } from './app-shared.js?v=5.28.0';
+import { fromUTM } from './terrain-core.js?v=5.28.0';
+import { groundFeature } from './map-tools.js?v=5.28.0';
+import { trackTap } from './pointer-tap.js?v=5.28.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
-export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel,pickOwn,insarAt}) {
+export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel,pickOwn,insarAt,pickHazard}) {
   const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
   const card=$('featureCard');
   $('closeFeature').onclick=()=>card.hidden=true;
@@ -55,6 +55,8 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     card.hidden=true;
     const own=pickOwn(e.clientX-r.left,e.clientY-r.top,ray);
     if(own) return describe(...own,'\n');
+    const haz=pickHazard?.(ray);
+    if(haz) return describe(...haz);
     if(M.power?.marks?.visible) {
       const mark=ray.intersectObject(M.power.marks).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
       if(mark) {

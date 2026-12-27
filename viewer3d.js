@@ -1,34 +1,35 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.27.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.27.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.27.0';
-import {regional} from './regional.js?v=5.27.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.27.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.27.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.27.0';
-import {buildingBatches} from './building-batches.js?v=5.27.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.27.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.27.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.27.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.27.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.27.0';
-import {paintLayers} from './terrain-paint.js?v=5.27.0';
-import { coasters, removeKit } from './structures.js?v=5.27.0';
-import { profile } from './profiles.js?v=5.27.0';
-import { bindSection } from './cross-section.js?v=5.27.0';
-import { projectRoutes } from './rides.js?v=5.27.0';
-import {makeBridges} from './bridge-mesh.js?v=5.27.0';
-import {collectTrees} from './tree-placement.js?v=5.27.0';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.27.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.27.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.27.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.27.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.27.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.27.0';
-import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.27.0';
-import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.27.0';
-import { inGeology, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.27.0';
-import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.27.0';
-import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.27.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.28.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.28.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.28.0';
+import {regional} from './regional.js?v=5.28.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.28.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.28.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.28.0';
+import {buildingBatches} from './building-batches.js?v=5.28.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.28.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.28.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.28.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.28.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.28.0';
+import {paintLayers} from './terrain-paint.js?v=5.28.0';
+import { coasters, removeKit } from './structures.js?v=5.28.0';
+import { profile } from './profiles.js?v=5.28.0';
+import { bindSection } from './cross-section.js?v=5.28.0';
+import { projectRoutes } from './rides.js?v=5.28.0';
+import {makeBridges} from './bridge-mesh.js?v=5.28.0';
+import {collectTrees} from './tree-placement.js?v=5.28.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.28.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.28.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.28.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.28.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.28.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.28.0';
+import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.28.0';
+import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.28.0';
+import { inGeology, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.28.0';
+import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.28.0';
+import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.28.0';
+import { inPermafrost, fetchPermafrost, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup } from './geohazards.js?v=5.28.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -39,13 +40,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.27.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.27.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.27.0';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.27.0';
-import { makePins } from './pins3d.js?v=5.27.0';
-import { bindLabels } from './label-layer.js?v=5.27.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.27.0';
+import * as TC from './terrain-core.js?v=5.28.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.28.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.28.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.28.0';
+import { makePins } from './pins3d.js?v=5.28.0';
+import { bindLabels } from './label-layer.js?v=5.28.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.28.0';
 
 export function createViewer() {
   return (() => {
@@ -165,6 +166,7 @@ export function createViewer() {
     flood: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),    // NRCan flood susceptibility + archive extents, on hillshade
     geo: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),      // AGS / GSC surficial & bedrock geology, on hillshade
     wet: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),      // Canadian Wetland Inventory v3A (10 m), on hillshade
+    pf: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),       // NRCan Permafrost Atlas, on hillshade
   });
   // The painted ground is a plain texture, and its colours are converted here. A colour-corrected (sRGB) texture says the
   // same, but some graphics drivers take five times as long to build its smaller sizes, which showed as a pause at every layer switch.
@@ -222,8 +224,13 @@ export function createViewer() {
     $('floodTog').classList.add('hidden'); $('floodPnl').classList.add('hidden'); floodOn = false; $('floodTog').classList.remove('on');
     $('geoTog').classList.add('hidden'); $('geoPnl').classList.add('hidden'); geoOn = false; $('geoTog').classList.remove('on');
     $('wetTog').classList.add('hidden'); $('wetPnl').classList.add('hidden'); wetOn = false; $('wetTog').classList.remove('on');
+    $('pfTog').classList.add('hidden'); $('pfPnl').classList.add('hidden'); pfOn = false; $('pfTog').classList.remove('on');
+    eqOn = false; $('eqTog').classList.remove('on'); $('eqNote').classList.add('hidden');
+    damOn = false; $('damTog').classList.remove('on'); $('damNote').classList.add('hidden');
+    disposeHazardGroup('seismicGrp'); disposeHazardGroup('damGrp');
     M.floodHist?.extent?.close?.();
     for (const entry of Object.values(M.geo || {})) entry.data?.image?.close?.();
+    for (const entry of Object.values(M.pf || {})) entry.data?.image?.close?.();
     for (const c of Object.values(M.cmpModels || {})) c.mesh.geometry.dispose();
     disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
@@ -451,6 +458,7 @@ export function createViewer() {
     $('floodTog').classList.toggle('hidden', preview || !inFlood(g.frame));
     $('geoTog').classList.toggle('hidden', preview || !inGeology(g.frame));
     $('wetTog').classList.toggle('hidden', preview || !inWetlands(g.frame));
+    $('pfTog').classList.toggle('hidden', preview || !inPermafrost(g.frame));
     if (!preview && !wide) {
       const model = M;
       fetchWindTurbines(g, { signal: model.abort.signal }).then(list => {
@@ -1263,7 +1271,7 @@ export function createViewer() {
     $('pipeClose').onclick = disposeSel;
   }
   const card=bindIdentify(renderer.domElement, {
-    pickOwn, insarAt,
+    pickOwn, insarAt, pickHazard,
     state:()=>({M,cam,compareOn,planeL,xray,sheets:stackMode==='contours'}),layers,isReal,status,groundAt,selectPipe,disposeSel
   });
 
@@ -1439,6 +1447,8 @@ export function createViewer() {
       raise(M.bld, M.bldBase, M.bldTop, ex);
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
+    if (eqOn && M.seismicData) placeSeismic();
+    if (damOn && M.damData) placeDams();
     placePower(); section.place();
     if (M.pipes && (M.pipes.ex!==ex || M.pipes.xray!==xray)) {
       M.pipes.ex=ex; M.pipes.xray=xray;
@@ -1662,6 +1672,7 @@ export function createViewer() {
     if (except !== 'flood' && floodOn) { floodOn = false; $('floodTog').classList.remove('on'); $('floodPnl').classList.add('hidden'); }
     if (except !== 'geo'   && geoOn)   { geoOn = false;   $('geoTog').classList.remove('on');   $('geoPnl').classList.add('hidden'); }
     if (except !== 'wet'   && wetOn)   { wetOn = false;   $('wetTog').classList.remove('on');   $('wetPnl').classList.add('hidden'); }
+    if (except !== 'pf'    && pfOn)    { pfOn = false;    $('pfTog').classList.remove('on');    $('pfPnl').classList.add('hidden'); }
   }
   function setInSAR(on) {
     insarOn = !!on && !!M && inInSAR(M.g.frame);
@@ -1848,6 +1859,124 @@ export function createViewer() {
     if (cb.checked) wetClasses.add(c); else wetClasses.delete(c);
     if (wetOn && M?.wet) { updateWetNote(M.wet); applyLook(); }
   };
+
+  // ---------- Permafrost Atlas of Canada (NRCan) ----------
+  let pfOn = false, pfLayer = 0, pfOp = 0.55, pfToken = 0;
+  function updatePfNote(entry) {
+    $('pfOpV').textContent = `${Math.round(pfOp * 100)}%`;
+    if (!entry) { $('pfNote').textContent = 'Reading NRCan Permafrost Atlas…'; return; }
+    if (entry.error) { $('pfNote').textContent = `Could not load permafrost: ${entry.error}`; return; }
+    if (entry.data.empty) { $('pfNote').textContent = entry.data.reason; return; }
+    $('pfNote').textContent = `${entry.data.label} · Permafrost Atlas of Canada (NRCan).`;
+  }
+  async function loadPermafrost() {
+    if (!M || !pfOn) return;
+    const model = M, layer = pfLayer, tok = ++pfToken;
+    M.pf ??= {};
+    if (M.pf[layer]) { updatePfNote(M.pf[layer]); applyLook(); return; }
+    updatePfNote(null);
+    status('Reading NRCan Permafrost Atlas…');
+    try {
+      const data = await fetchPermafrost(model.g, layer, { signal: model.abort.signal });
+      if (M !== model || tok !== pfToken || !pfOn) return;
+      model.pf[layer] = { data };
+      updatePfNote(model.pf[layer]);
+      status(null);
+      applyLook();
+    } catch (err) {
+      if (M !== model || tok !== pfToken || err.name === 'AbortError') return;
+      console.warn(err);
+      updatePfNote({ error: err.message || 'request failed' });
+      status(null);
+    }
+  }
+  function setPermafrost(on) {
+    pfOn = !!on && !!M && inPermafrost(M.g.frame);
+    if (pfOn) clearOverlays('pf');
+    $('pfTog').classList.toggle('on', pfOn);
+    $('pfPnl').classList.toggle('hidden', !pfOn);
+    if (pfOn) { loadPermafrost(); $('pfPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else if (M) applyLook();
+  }
+  $('pfTog').onclick = () => setPermafrost(!pfOn);
+  $('pfLayer').onchange = () => { pfLayer = +$('pfLayer').value; if (pfOn) loadPermafrost(); };
+  $('pfOp').oninput = () => { pfOp = +$('pfOp').value / 100; if (pfOn && M?.pf?.[pfLayer]) { updatePfNote(M.pf[pfLayer]); applyLook(); } };
+
+  // ---------- Earthquakes & Faults (AGS AB + USGS) + Dams (NRCan + ON + OSM) ----------
+  let eqOn = false, eqToken = 0, damOn = false, damToken = 0;
+  function disposeHazardGroup(key) {
+    const grp = M?.[key]; if (!grp) return;
+    things.remove(grp);
+    grp.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+    M[key] = null;
+  }
+  function placeSeismic() {
+    disposeHazardGroup('seismicGrp');
+    if (!M?.seismicData) return;
+    M.seismicGrp = buildSeismicGroup(M.seismicData, groundAt, ex, Math.max(M.m.width, M.m.depth));
+    things.add(M.seismicGrp);
+    dirty = true;
+  }
+  function placeDams() {
+    disposeHazardGroup('damGrp');
+    if (!M?.damData) return;
+    M.damGrp = buildDamGroup(M.damData, groundAt, ex, Math.max(M.m.width, M.m.depth));
+    things.add(M.damGrp);
+    dirty = true;
+  }
+  function pickHazard(ray) {
+    const targets = [...(M?.seismicGrp?.userData.pickTargets || []), ...(M?.damGrp?.userData.pickTargets || [])];
+    if (!targets.length) return null;
+    const hit = ray.intersectObjects(targets, false)[0];
+    if (!hit) return null;
+    const u = hit.object.userData;
+    return [hit.point, u.title, u.detail];
+  }
+  async function setSeismic(on) {
+    eqOn = !!on && !!M;
+    $('eqTog').classList.toggle('on', eqOn);
+    $('eqNote').classList.toggle('hidden', !eqOn);
+    if (!eqOn) { disposeHazardGroup('seismicGrp'); dirty = true; return; }
+    const model = M, tok = ++eqToken;
+    if (model.seismicData) { placeSeismic(); return; }
+    $('eqNote').textContent = 'Checking earthquakes & bedrock faults…';
+    try {
+      const data = await fetchSeismic(model.g, { signal: model.abort.signal });
+      if (M !== model || tok !== eqToken || !eqOn) return;
+      model.seismicData = data;
+      placeSeismic();
+      const qn = data.quakes.length, fn = data.faults.length;
+      $('eqNote').textContent = (qn || fn)
+        ? `${qn} earthquake${qn === 1 ? '' : 's'}${fn ? ` · ${fn} fault trace${fn === 1 ? '' : 's'}` : ''}. Click markers for details.`
+        : 'No recorded earthquakes or major faults in this frame.';
+    } catch (err) {
+      if (M !== model || tok !== eqToken || err.name === 'AbortError') return;
+      $('eqNote').textContent = `Could not load seismic data: ${err.message || 'request failed'}`;
+    }
+  }
+  async function setDams(on) {
+    damOn = !!on && !!M;
+    $('damTog').classList.toggle('on', damOn);
+    $('damNote').classList.toggle('hidden', !damOn);
+    if (!damOn) { disposeHazardGroup('damGrp'); dirty = true; return; }
+    const model = M, tok = ++damToken;
+    if (model.damData) { placeDams(); return; }
+    $('damNote').textContent = 'Checking dams & hydro sites…';
+    try {
+      const data = await fetchDams(model.g, { signal: model.abort.signal });
+      if (M !== model || tok !== damToken || !damOn) return;
+      model.damData = data;
+      placeDams();
+      $('damNote').textContent = data.length
+        ? `${data.length} dam${data.length === 1 ? '' : 's'} mapped. Click markers for details.`
+        : 'No mapped dams in this frame.';
+    } catch (err) {
+      if (M !== model || tok !== damToken || err.name === 'AbortError') return;
+      $('damNote').textContent = `Could not load dams: ${err.message || 'request failed'}`;
+    }
+  }
+  $('eqTog').onclick = () => setSeismic(!eqOn);
+  $('damTog').onclick = () => setDams(!damOn);
 
   // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
   // 'contours': the ground as solid card sheets, one per contour. 'layers': the model lifts off the ground drawn once
@@ -2346,6 +2475,11 @@ export function createViewer() {
       const old = mats.wet.map;
       mats.wet.map = canvasTex(paintWetlands(M.hsCanvas(), M.wet.sampled, { opacity: wetOp, enabled: wetClasses }));
       mats.wet.needsUpdate = true; old?.dispose();
+    } else if (pfOn && M.pf?.[pfLayer]?.data && !M.pf[pfLayer].data.empty) {
+      key = 'pf';
+      const old = mats.pf.map;
+      mats.pf.map = canvasTex(paintPermafrost(M.g, M.hsCanvas(), M.pf[pfLayer].data, { opacity: pfOp }));
+      mats.pf.needsUpdate = true; old?.dispose();
     }
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
     if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
@@ -2355,7 +2489,7 @@ export function createViewer() {
     tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     bridgeDetailVisibility();
-    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' || key === 'flood' || key === 'geo' || key === 'wet' ? 'hillshade' : isReal() ? 'model' : key];
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' || key === 'flood' || key === 'geo' || key === 'wet' || key === 'pf' ? 'hillshade' : isReal() ? 'model' : key];
     if(M.patchMesh) M.patchMesh.material=M.mesh.material;
     M.mesh.castShadow = key !== 'hillshade';
     staleTop();
@@ -2393,7 +2527,7 @@ export function createViewer() {
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
     rideVisibility();
-    for (const k of ['model', 'imagery', 'hillshade', 'insar', 'flood', 'geo', 'wet']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
+    for (const k of ['model', 'imagery', 'hillshade', 'insar', 'flood', 'geo', 'wet', 'pf']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
     mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
@@ -3193,7 +3327,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.27.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.28.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -3204,8 +3338,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.27.0'),
-        import('./share-view.js?v=5.27.0'),
+        import('./export-model.js?v=5.28.0'),
+        import('./share-view.js?v=5.28.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
