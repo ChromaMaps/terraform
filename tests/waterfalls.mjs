@@ -30,4 +30,6 @@ test('buildWaterfallGroup creates sculpted cascade, foam, plunge pool, and mist 
   assert.equal(grp.children.length, 1);
   assert.equal(grp.userData.pickTargets.length, 2);
   assert.ok(grp.userData.pickTargets.every(m => m.userData.kind === 'waterfall'));
+  assert.equal(typeof grp.userData.update, 'function');
+  assert.doesNotThrow(() => grp.userData.update(0.016));
 });
