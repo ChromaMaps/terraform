@@ -1,19 +1,19 @@
 // Geohazards & Water Infrastructure:
-// - Permafrost Atlas of Canada (NRCan MapServer export in exact UTM)
+// - Permafrost (Government of Canada / AAFC National Ecological Framework FeatureServer)
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
-// - Dams (NRCan Low-Head Hydro + Ontario Dam Inventory + OSM waterway=dam for Alberta/global)
+// - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.31.0';
-import { inAlberta } from './geology.js?v=5.31.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.0';
+import { inAlberta } from './geology.js?v=5.32.0';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
 const AGS_FLT = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Major_bedrock_faults/FeatureServer/0/query';
 const USGS_EQ = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
-const NRCAN_DAM = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/Low_Head_Hydro_Database_en/MapServer/0/query';
-const ON_DAM    = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
-const OVERPASS  = 'https://overpass-api.de/api/interpreter';
-const WF_HIST   = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
+const FED_DAM = 'https://services2.arcgis.com/wCOMu5IS7YdSyPNx/arcgis/rest/services/vw_Dam_Comp_Barrage_V2_FGP/FeatureServer/0/query';
+const ON_DAM  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const WF_HIST = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
 
 export const PERMAFROST_LAYERS = {
   C: { label: 'Continuous (>90%)',             rgb: [52, 76, 168] },
@@ -237,14 +237,24 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
   return grp;
 }
 
-// ---------- Dams ----------
-export function dedupeDams(list, dist = 80) {
+// ---------- Dams (geo.ca Federal Dams footprints + Ontario Dam Inventory + OSM crest geometry) ----------
+const damGeomRank = d => d.poly?.length >= 3 ? 2 : (d.line?.length >= 2 ? 1 : 0);
+
+export function dedupeDams(list, dist = 100) {
+  // Prefer records with real polygon/crest geometry first so point-only records enrich rather than replace them.
+  const sorted = [...list].sort((a, b) => damGeomRank(b) - damGeomRank(a));
   const out = [];
-  for (const d of list) {
-    if (!out.some(o => Math.hypot(o.x - d.x, o.z - d.z) < dist)) out.push(d);
+  for (const d of sorted) {
+    const hit = out.find(o => Math.hypot(o.x - d.x, o.z - d.z) < dist);
+    if (!hit) { out.push(d); continue; }
+    if ((hit.name === 'Dam' || !hit.name) && d.name && d.name !== 'Dam') hit.name = d.name;
+    if (!hit.height && d.height) hit.height = d.height;
+    if (!hit.damType && d.damType) hit.damType = d.damType;
   }
   return out;
 }
+
+const cleanBilingual = s => String(s || '').split('//')[0].trim();
 
 export async function fetchDams(g, { signal } = {}) {
   const f = g.frame;
@@ -255,18 +265,24 @@ export async function fetchDams(g, { signal } = {}) {
 
   const jobs = [];
   if (nearCanada(f)) {
+    // Official geo.ca / Open Canada Federal Dams (Parks Canada & federal water control structures, polygon footprints)
     jobs.push(
-      fetch(`${NRCAN_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
+      fetch(`${FED_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Name_Nom,Dam_Type_Barrage&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
         .then(r => r.ok ? r.json() : null)
         .then(j => (j?.features || []).map(ft => {
-          const pt = ft.geometry, a = ft.attributes || {};
-          if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
-          const [x, z] = toLocal(g, pt.x, pt.y);
-          return insideModel(g, x, z) ? {
-            x, z,
-            name: a.Site_Name || a.Station_Name || a.Name || 'Hydro / Dam site',
-            detail: [a.River_Name || a.Watercourse, a.Head_m && `${a.Head_m} m head`, a.Power_MW && `${a.Power_MW} MW`, 'NRCan Low-Head Hydro'].filter(Boolean).join(' · '),
-          } : null;
+          const ring = ft.geometry?.rings?.[0], a = ft.attributes || {};
+          if (!ring || ring.length < 3) return null;
+          const pts = ring.map(([lon, lat]) => toLocal(g, lon, lat));
+          const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+          const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+          if (!insideModel(g, cx, cz)) return null;
+          const type = cleanBilingual(a.Dam_Type_Barrage);
+          return {
+            x: cx, z: cz, poly: pts,
+            damType: type,
+            name: cleanBilingual(a.Name_Nom) || 'Federal Dam',
+            detail: [type, 'geo.ca Federal Dams'].filter(Boolean).join(' · '),
+          };
         }).filter(Boolean))
         .catch(() => [])
     );
@@ -288,21 +304,41 @@ export async function fetchDams(g, { signal } = {}) {
         .catch(() => [])
     );
   }
-  // OSM waterway=dam covers Alberta (Oldman, Dickson, Brazeau, Ghost, Glenmore, etc.), BC, SK, and global sites.
-  const q = `[out:json][timeout:10];(node["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)});way["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)}););out center tags;`;
+  // OSM waterway=dam with full crest/footprint geometry (covers Glenmore, Oldman, Dickson, Ghost, Brazeau, BC, SK, global).
+  const q = `[out:json][timeout:10];(node["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)});way["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)}););out geom tags;`;
   jobs.push(
-    fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: sig })
+    fetch(OVERPASS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      body: 'data=' + encodeURIComponent(q),
+      signal: sig,
+    })
       .then(r => r.ok ? r.json() : null)
       .then(j => (j?.elements || []).map(el => {
+        const t = el.tags || {};
+        const h = parseFloat(t.height);
+        const height = Number.isFinite(h) && h > 1 && h < 350 ? h : 0;
+        const damType = t['dam:type'] || t.material || '';
+        const detail = [height && `${height} m high`, t.operator, damType, 'OpenStreetMap'].filter(Boolean).join(' · ');
+        if (el.type === 'way' && el.geometry?.length >= 2) {
+          const pts = el.geometry.map(p => toLocal(g, p.lon, p.lat));
+          const closed = pts.length >= 4 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1.5;
+          const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+          const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+          if (!insideModel(g, cx, cz)) return null;
+          return {
+            x: cx, z: cz,
+            poly: closed ? pts : null,
+            line: closed ? null : pts,
+            height, damType,
+            name: t.name || 'Dam',
+            detail,
+          };
+        }
         const lon = el.lon ?? el.center?.lon, lat = el.lat ?? el.center?.lat;
         if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
         const [x, z] = toLocal(g, lon, lat);
-        const t = el.tags || {};
-        return insideModel(g, x, z) ? {
-          x, z,
-          name: t.name || 'Dam',
-          detail: [t.height && `${t.height} m high`, t.operator, t['dam:type'], 'OpenStreetMap'].filter(Boolean).join(' · '),
-        } : null;
+        return insideModel(g, x, z) ? { x, z, height, damType, name: t.name || 'Dam', detail } : null;
       }).filter(Boolean))
       .catch(() => [])
   );
@@ -311,20 +347,236 @@ export async function fetchDams(g, { signal } = {}) {
   return dedupeDams(res.flat());
 }
 
+// Compute principal crest axis (unit vector [ux, uz]) and half-extents of a polygon or point list.
+export function damPrincipalAxis(pts) {
+  let mx = 0, mz = 0;
+  for (const [x, z] of pts) { mx += x; mz += z; }
+  mx /= pts.length; mz /= pts.length;
+  let sxx = 0, szz = 0, sxz = 0;
+  for (const [x, z] of pts) { const dx = x - mx, dz = z - mz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+  const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  const ux = Math.cos(ang), uz = Math.sin(ang);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of pts) {
+    const dx = x - mx, dz = z - mz;
+    const u = dx * ux + dz * uz, v = -dx * uz + dz * ux;
+    if (u < u0) u0 = u; if (u > u1) u1 = u;
+    if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  return { cx: mx, cz: mz, ux, uz, len: u1 - u0, thick: v1 - v0 };
+}
+
+// Detect which perpendicular side (-1 or +1) is downstream by sampling lidar elevation.
+function downstreamSign(cx, cz, nx, nz, probeDist, groundAt) {
+  const ya = groundAt(cx + nx * probeDist, cz + nz * probeDist);
+  const yb = groundAt(cx - nx * probeDist, cz - nz * probeDist);
+  if (Number.isFinite(ya) && Number.isFinite(yb)) return ya <= yb ? 1 : -1;
+  return 1;
+}
+
+// Build trapezoidal wall geometry along a polyline [[x, z], ...] with steep upstream face, flat crest, battered downstream face.
+function buildTrapezoidWall(pts, yBase, yTop, crestW, upBatter, dnBatter, dnSign) {
+  const pos = [], idx = [];
+  const n = pts.length;
+  const h = Math.max(2, yTop - yBase);
+  const halfC = crestW * 0.5;
+  const upBaseOff = halfC + h * upBatter;
+  const dnBaseOff = halfC + h * dnBatter;
+
+  // Cross-section at each vertex: 4 profile points (upBase, upCrest, dnCrest, dnBase)
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+    const tx = next[0] - prev[0], tz = next[1] - prev[1];
+    const tl = Math.hypot(tx, tz) || 1;
+    // Perpendicular unit vector pointing downstream
+    const nx = (-tz / tl) * dnSign, nz = (tx / tl) * dnSign;
+    const [x, z] = pts[i];
+    pos.push(
+      x - nx * upBaseOff, yBase, z - nz * upBaseOff, // 0: upstream toe
+      x - nx * halfC,     yTop,  z - nz * halfC,     // 1: upstream crest
+      x + nx * halfC,     yTop,  z + nz * halfC,     // 2: downstream crest
+      x + nx * dnBaseOff, yBase, z + nz * dnBaseOff  // 3: downstream toe
+    );
+  }
+  const quad = (a, b, c, d) => { idx.push(a, b, c, a, c, d); };
+  for (let i = 0; i < n - 1; i++) {
+    const o0 = i * 4, o1 = (i + 1) * 4;
+    quad(o0 + 0, o1 + 0, o1 + 1, o0 + 1); // upstream face
+    quad(o0 + 1, o1 + 1, o1 + 2, o0 + 2); // crest deck
+    quad(o0 + 2, o1 + 2, o1 + 3, o0 + 3); // downstream batter
+  }
+  // End caps
+  quad(0, 1, 2, 3);
+  const e = (n - 1) * 4;
+  quad(e + 3, e + 2, e + 1, e + 0);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Add spillway piers, dark steel radial gates, and tailwater apron along a dam's central spillway span.
+function addSpillwayDetails(parent, cx, cz, ux, uz, dnSign, yBase, yTop, spillLen, crestW, dnOffset, mats, meta, pickTargets) {
+  const nx = -uz * dnSign, nz = ux * dnSign;
+  const ang = Math.atan2(ux, uz); // aligns local Z with crest axis (ux, uz) and local X with downstream (nx, nz)
+  const bays = Math.max(2, Math.min(6, Math.round(spillLen / 11)));
+  const bayW = spillLen / bays;
+  const h = Math.max(3, yTop - yBase);
+  const pierW = Math.max(1.2, Math.min(2.6, bayW * 0.2));
+  const pierH = Math.max(2.2, Math.min(5.5, h * 0.35));
+  const pierDepth = crestW + Math.min(8, h * 0.45);
+
+  const spillGrp = new THREE.Group();
+  spillGrp.position.set(cx, 0, cz);
+  // Orient local +Z along crest (ux, uz), local +X along downstream (nx, nz)
+  const m4 = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(nx, 0, nz),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(ux, 0, uz)
+  );
+  spillGrp.quaternion.setFromRotationMatrix(m4);
+
+  // Concrete piers + steel spillway gates
+  const pierGeo = new THREE.BoxGeometry(pierDepth, h + pierH, pierW);
+  const gateGeo = new THREE.BoxGeometry(Math.max(1.0, crestW * 0.32), h * 0.52, bayW - pierW * 0.9);
+  for (let i = 0; i <= bays; i++) {
+    const zPos = -spillLen / 2 + i * bayW;
+    const pier = new THREE.Mesh(pierGeo, mats.parapet);
+    pier.position.set(dnOffset * 0.2, yBase + (h + pierH) / 2, zPos);
+    pier.castShadow = true;
+    pier.userData = meta;
+    spillGrp.add(pier);
+    pickTargets.push(pier);
+
+    if (i < bays) {
+      const gate = new THREE.Mesh(gateGeo, mats.gate);
+      gate.position.set(dnOffset * 0.42, yTop - h * 0.32, zPos + bayW / 2);
+      gate.userData = meta;
+      spillGrp.add(gate);
+    }
+  }
+
+  // Crest walkway bridge over spillway bays
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(Math.max(2.8, crestW * 0.7), 1.0, spillLen + pierW), mats.deck);
+  bridge.position.set(0, yTop + pierH * 0.72, 0);
+  bridge.castShadow = true;
+  bridge.userData = meta;
+  spillGrp.add(bridge);
+  pickTargets.push(bridge);
+
+  // Subtle whitewater / stilling basin apron at downstream toe
+  const apronDepth = Math.max(8, Math.min(26, h * 1.1));
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(apronDepth, 0.5, spillLen * 0.96), mats.water);
+  apron.position.set(dnOffset + apronDepth * 0.45, yBase + 0.35, 0);
+  apron.userData = meta;
+  spillGrp.add(apron);
+
+  parent.add(spillGrp);
+  return ang;
+}
+
 export function buildDamGroup(dams, groundAt, ex, span) {
   const grp = new THREE.Group();
   const pickTargets = [];
-  const sz = Math.max(10, Math.min(34, span * 0.013));
-  const mat = new THREE.MeshStandardMaterial({ color: 0x38b6d6, roughness: 0.35, metalness: 0.15 });
+  const mats = {
+    concrete: new THREE.MeshStandardMaterial({ color: 0xbcb9b0, roughness: 0.72, metalness: 0.08 }),
+    earth:    new THREE.MeshStandardMaterial({ color: 0x9b8c76, roughness: 0.92, metalness: 0.02 }),
+    parapet:  new THREE.MeshStandardMaterial({ color: 0xd4d1c7, roughness: 0.65, metalness: 0.08 }),
+    deck:     new THREE.MeshStandardMaterial({ color: 0x5c646b, roughness: 0.85, metalness: 0.05 }),
+    gate:     new THREE.MeshStandardMaterial({ color: 0x2c3e4d, roughness: 0.42, metalness: 0.55 }),
+    water:    new THREE.MeshStandardMaterial({ color: 0x9ad4e8, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.72 }),
+  };
+
   for (const d of dams || []) {
-    const y0 = groundAt(d.x, d.z);
-    if (!Number.isFinite(y0)) continue;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sz * 1.3, sz * 0.85, sz * 0.55), mat);
-    mesh.position.set(d.x, y0 * ex + sz * 0.55, d.z);
-    mesh.castShadow = true;
-    mesh.userData = { kind: 'dam', title: d.name, detail: d.detail };
-    grp.add(mesh);
-    pickTargets.push(mesh);
+    const meta = { kind: 'dam', title: d.name, detail: d.detail };
+    const isEarth = /earth|embankment|rockfill|fill|causeway/i.test(`${d.damType || ''} ${d.name || ''}`);
+    const bodyMat = isEarth ? mats.earth : mats.concrete;
+
+    if (d.poly?.length >= 3) {
+      // Real polygon footprint (geo.ca Federal Dams / OSM closed way like Glenmore Dam)
+      const ys = d.poly.map(([x, z]) => groundAt(x, z)).filter(Number.isFinite).sort((a, b) => a - b);
+      if (!ys.length) continue;
+      const yMin = ys[0] * ex;
+      const yCrest = ys[Math.min(ys.length - 1, Math.floor(ys.length * 0.85))] * ex;
+      const minH = Math.max(5, Math.min(24, (d.height || 8) * ex));
+      const yBase = yMin - 3.5;
+      const yTop = Math.max(yCrest + 1.4, yMin + minH);
+
+      // Shape in XZ plane (Shape uses X, -Z so rotating X by -PI/2 maps back to +X, +Z)
+      const shape = new THREE.Shape();
+      d.poly.forEach(([x, z], i) => { if (i === 0) shape.moveTo(x, -z); else shape.lineTo(x, -z); });
+      shape.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: yTop - yBase, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.5, bevelSegments: 1 });
+      bodyGeo.rotateX(-Math.PI / 2);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = yBase;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      body.userData = meta;
+      grp.add(body);
+      pickTargets.push(body);
+
+      const ax = damPrincipalAxis(d.poly);
+      const nx = -ax.uz, nz = ax.ux;
+      const dnSign = downstreamSign(ax.cx, ax.cz, nx, nz, Math.max(18, ax.thick * 0.8), groundAt);
+      const spillLen = Math.max(18, Math.min(ax.len * 0.45, 95));
+      addSpillwayDetails(grp, ax.cx, ax.cz, ax.ux, ax.uz, dnSign, yBase + 2.5, yTop, spillLen, Math.max(5, Math.min(14, ax.thick * 0.55)), ax.thick * 0.45, mats, meta, pickTargets);
+    } else if (d.line?.length >= 2) {
+      // Real crest polyline (OSM open way across valley)
+      const ys = d.line.map(([x, z]) => groundAt(x, z)).filter(Number.isFinite).sort((a, b) => a - b);
+      if (!ys.length) continue;
+      const yMin = ys[0] * ex;
+      const yCrest = ys[Math.min(ys.length - 1, Math.floor(ys.length * 0.85))] * ex;
+      const minH = Math.max(6, Math.min(28, (d.height || 10) * ex));
+      const yBase = yMin - 3.5;
+      const yTop = Math.max(yCrest + 1.5, yMin + minH);
+
+      const ax = damPrincipalAxis(d.line);
+      const nx = -ax.uz, nz = ax.ux;
+      const dnSign = downstreamSign(ax.cx, ax.cz, nx, nz, 25, groundAt);
+      const crestW = isEarth ? 9 : 6;
+      const wallGeo = buildTrapezoidWall(d.line, yBase, yTop, crestW, isEarth ? 1.1 : 0.15, isEarth ? 1.6 : 0.65, dnSign);
+      const wall = new THREE.Mesh(wallGeo, bodyMat);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      wall.userData = meta;
+      grp.add(wall);
+      pickTargets.push(wall);
+
+      // Place spillway centered on lowest terrain vertex along the crest (the river channel)
+      let lowPt = d.line[Math.floor(d.line.length / 2)], lowY = Infinity;
+      for (const p of d.line) { const py = groundAt(p[0], p[1]); if (Number.isFinite(py) && py < lowY) { lowY = py; lowPt = p; } }
+      const spillLen = Math.max(16, Math.min(ax.len * 0.35, 80));
+      addSpillwayDetails(grp, lowPt[0], lowPt[1], ax.ux, ax.uz, dnSign, yBase + 2.5, yTop, spillLen, crestW, crestW * 0.5 + (yTop - yBase) * (isEarth ? 0.9 : 0.45), mats, meta, pickTargets);
+    } else {
+      // Point-only dam record (Ontario Dam Inventory / OSM node): auto-orient perpendicular to local valley slope
+      const y0 = groundAt(d.x, d.z);
+      if (!Number.isFinite(y0)) continue;
+      let bestAng = 0, lowY = Infinity;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const py = groundAt(d.x + Math.cos(a) * 32, d.z + Math.sin(a) * 32);
+        if (Number.isFinite(py) && py < lowY) { lowY = py; bestAng = a; }
+      }
+      // Downstream unit vector = (cos(bestAng), sin(bestAng)); crest is perpendicular
+      const dnx = Math.cos(bestAng), dnz = Math.sin(bestAng);
+      const ux = dnz, uz = -dnx;
+      const len = Math.max(28, Math.min(68, span * 0.036));
+      const h = Math.max(6, Math.min(20, (d.height || 9) * ex));
+      const yBase = Math.min(y0, Number.isFinite(lowY) ? lowY : y0) * ex - 2.5;
+      const yTop = y0 * ex + h;
+      const pts = [[d.x - ux * len / 2, d.z - uz * len / 2], [d.x + ux * len / 2, d.z + uz * len / 2]];
+      const wallGeo = buildTrapezoidWall(pts, yBase, yTop, 5.5, 0.15, 0.65, 1);
+      const wall = new THREE.Mesh(wallGeo, bodyMat);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      wall.userData = meta;
+      grp.add(wall);
+      pickTargets.push(wall);
+      addSpillwayDetails(grp, d.x, d.z, ux, uz, 1, yBase + 2.0, yTop, len * 0.58, 5.5, 5.5 * 0.5 + (yTop - yBase) * 0.45, mats, meta, pickTargets);
+    }
   }
   grp.userData.pickTargets = pickTargets;
   return grp;

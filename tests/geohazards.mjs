@@ -20,10 +20,26 @@ test('quakeColor scales from cyan to red with magnitude and dedupeDams merges cl
   assert.equal(GH.quakeColor(3.5), 0xe07b2a);
   assert.equal(GH.quakeColor(5.0), 0xd93829);
   const deduped = GH.dedupeDams([
-    { x: 0, z: 0, name: 'A' },
-    { x: 30, z: 40, name: 'B' },   // 50 m away -> merged
+    { x: 0, z: 0, name: 'Dam' },
+    { x: 30, z: 40, name: 'Glenmore Dam', poly: [[0, 0], [80, 0], [80, 12], [0, 12]], height: 18 },
     { x: 200, z: 0, name: 'C' },
   ], 80);
   assert.equal(deduped.length, 2);
-  assert.deepEqual(deduped.map(d => d.name), ['A', 'C']);
+  assert.equal(deduped[0].name, 'Glenmore Dam');
+  assert.ok(deduped[0].poly);
+  const ax = GH.damPrincipalAxis([[0, 0], [100, 0], [100, 14], [0, 14]]);
+  assert.ok(Math.abs(ax.len - 100) < 1e-6);
+  assert.ok(Math.abs(ax.thick - 14) < 1e-6);
+});
+
+test('buildDamGroup creates 3D spillway structures for polygon, polyline, and point dams', { skip: !GH }, () => {
+  const flat = (x, z) => 100 - z * 0.05;
+  const grp = GH.buildDamGroup([
+    { x: 0, z: 0, name: 'Poly Dam', poly: [[-40, -6], [40, -6], [40, 6], [-40, 6]], height: 15, detail: 'geo.ca' },
+    { x: 0, z: 120, name: 'Crest Dam', line: [[-50, 120], [0, 122], [50, 120]], height: 12, detail: 'OSM' },
+    { x: 120, z: 0, name: 'Point Dam', detail: 'Ontario' },
+  ], flat, 1.5, 1500);
+  assert.ok(grp.children.length >= 6);
+  assert.ok(grp.userData.pickTargets.length >= 6);
+  assert.ok(grp.userData.pickTargets.every(m => m.userData.kind === 'dam'));
 });
