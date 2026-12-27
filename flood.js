@@ -1,0 +1,191 @@
+// NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
+// Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
+import { Cog } from './cog-lite.js?v=5.25.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.25.0';
+import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
+
+const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
+const EGS_EXPORT = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/EGS_Flood_Product_Archive-LCC_en/MapServer/export';
+const HFE_QUERY = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/historical_flood_event_en/MapServer/0/query';
+
+export const FLOOD_MODES = {
+  historic: { label: 'Historic (2023)', url: `${FS_BASE}fs-historic/fsm-2023-historic-mc.tif` },
+  '2050':   { label: 'Future 2050 (SSP2-4.5)', url: `${FS_BASE}fs-future/fsm-2050-245-future-mc.tif` },
+  '2070':   { label: 'Future 2070 (SSP2-4.5)', url: `${FS_BASE}fs-future/fsm-2070-245-future-mc.tif` },
+  '2100':   { label: 'Future 2100 (SSP5-8.5)', url: `${FS_BASE}fs-future/fsm-2100-585-future-mc.tif` },
+};
+
+export const inFlood = f => !!f && nearCanada(f);
+
+const cogs = new Map();
+function openFloodCog(url) {
+  let p = cogs.get(url);
+  if (!p) {
+    p = Cog.open(url).catch(err => { cogs.delete(url); throw err; });
+    cogs.set(url, p);
+  }
+  return p;
+}
+
+// Bilinear sample of a 0..100 flood susceptibility window (nodata -> NaN).
+function sampleWindow(data, w, h, wx, wy, res, x, y) {
+  const fx = (x - wx) / res - 0.5, fy = (wy - y) / res - 0.5;
+  const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+  if (i < -1 || j < -1 || i >= w || j >= h) return NaN;
+  const at = (a, b) => {
+    a = Math.min(w - 1, Math.max(0, a));
+    b = Math.min(h - 1, Math.max(0, b));
+    const v = data[b * w + a];
+    return Number.isFinite(v) && v >= 0 && v <= 100 ? v : NaN;
+  };
+  const v00 = at(i, j), v10 = at(i + 1, j), v01 = at(i, j + 1), v11 = at(i + 1, j + 1);
+  if (v00 === v00 && v10 === v10 && v01 === v01 && v11 === v11)
+    return (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+  return at(Math.round(fx), Math.round(fy));
+}
+
+export async function fetchFloodSusceptibility(frame, mode = 'historic', { signal } = {}) {
+  const spec = FLOOD_MODES[mode] || FLOOD_MODES.historic;
+  if (!inFlood(frame)) return { mode, spec, empty: true, reason: 'Outside Canada flood susceptibility coverage' };
+  const cog = await openFloodCog(spec.url);
+  const l = cog.pick(30);
+  const ring = frameRing(frame, 8).map(p => proj4('EPSG:4326', 'EPSG:3979', p));
+  if (!ring.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return { mode, spec, empty: true, reason: 'Outside projection bounds' };
+  const pad = l.res * 3;
+  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+  const bx0 = Math.min(...xs) - pad, bx1 = Math.max(...xs) + pad;
+  const by0 = Math.min(...ys) - pad, by1 = Math.max(...ys) + pad;
+  const x0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res));
+  const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
+  const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
+  const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
+  if (x1 <= x0 || y1 <= y0) return { mode, spec, empty: true, reason: 'Outside flood susceptibility mosaic' };
+  const r = await cog.read(l, x0, y0, x1, y1, { signal });
+  const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
+  let valid = 0, maxPct = 0, highCount = 0;
+  for (let k = 0; k < r.data.length; k++) {
+    const v = r.data[k];
+    if (Number.isFinite(v) && v >= 0 && v <= 100) {
+      valid++;
+      if (v > maxPct) maxPct = v;
+      if (v >= 50) highCount++;
+    }
+  }
+  const sampleLonLat = (lon, lat) => {
+    const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+    return Number.isFinite(x) && Number.isFinite(y) ? sampleWindow(r.data, r.w, r.h, wx, wy, l.res, x, y) : NaN;
+  };
+  return {
+    mode, spec, data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
+    valid, total: r.data.length, maxPct, highShare: valid ? highCount / valid : 0,
+    empty: valid === 0,
+    reason: valid === 0 ? 'No flood susceptibility data in this frame' : '',
+    sampleLonLat,
+  };
+}
+
+// Fetch satellite-mapped historical flood extent PNG (exact UTM alignment) + NRCan historical flood event points.
+export async function fetchHistoricalFloods(g, { signal } = {}) {
+  const f = g.frame;
+  if (!inFlood(f)) return { extent: null, events: [] };
+  const zone = Math.abs(g.zone) % 100;
+  const epsg = g.zone > 0 && g.zone <= 60 ? 26900 + zone : 32600 + zone;
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const scale = Math.min(1, 512 / Math.max(g.nx, g.ny));
+  const iw = Math.max(64, Math.round(g.nx * scale)), ih = Math.max(64, Math.round(g.ny * scale));
+  const bboxUtm = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const expUrl = `${EGS_EXPORT}?bbox=${bboxUtm}&bboxSR=${epsg}&imageSR=${epsg}&size=${iw},${ih}&layers=show:0&format=png32&transparent=true&f=image`;
+
+  const ring = frameRing(f, 4);
+  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+  const padDeg = 0.04; // ~4 km search buffer for point-referenced historical flood events
+  const env = `${(Math.min(...lons) - padDeg).toFixed(4)},${(Math.min(...lats) - padDeg).toFixed(4)},${(Math.max(...lons) + padDeg).toFixed(4)},${(Math.max(...lats) + padDeg).toFixed(4)}`;
+  const evtUrl = `${HFE_QUERY}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=year,event_name,flood_cause,event_summary&returnGeometry=false&resultRecordCount=30&f=json`;
+
+  const [extent, events] = await Promise.all([
+    fetch(expUrl, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) })
+      .then(r => r.ok && /image\/png/i.test(r.headers.get('content-type') || '') ? r.blob() : null)
+      .then(b => b && b.size > 400 && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
+      .catch(() => null),
+    fetch(evtUrl, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        const seen = new Set(), out = [];
+        for (const feat of (j?.features || [])) {
+          const a = feat.attributes || {};
+          if (!a.year) continue;
+          const key = `${a.year}:${a.flood_cause || ''}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ year: a.year, name: a.event_name || '', cause: (a.flood_cause || '').replace(/_/g, ' '), summary: a.event_summary || '' });
+        }
+        return out.sort((a, b) => b.year - a.year);
+      })
+      .catch(() => []),
+  ]);
+  return { extent, events };
+}
+
+// Sequential hydrological colour ramp: aqua -> sky -> royal blue -> deep indigo.
+export function floodColour(pct, thr = 20) {
+  if (!Number.isFinite(pct) || pct < thr) return null;
+  const t = Math.min(1, (pct - thr) / Math.max(1, 100 - thr));
+  const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  const rgb = t < 0.5
+    ? mix([76, 201, 218], [41, 128, 214], t * 2)
+    : mix([41, 128, 214], [48, 42, 148], (t - 0.5) * 2);
+  return [rgb[0], rgb[1], rgb[2], 0.34 + 0.48 * Math.pow(t, 0.75)];
+}
+
+export function sampleGridFlood(g, flood, maxDim = 512) {
+  const scale = Math.min(1, maxDim / Math.max(g.nx, g.ny));
+  const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
+  const S = 16, gx = new Float64Array((S + 1) * (S + 1)), gy = new Float64Array((S + 1) * (S + 1));
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
+    const e = g.x0 + (i / S) * W, n = g.y0 - (j / S) * H;
+    const [lon, lat] = fromUTM(g.zone, e, n);
+    const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+    gx[j * (S + 1) + i] = x; gy[j * (S + 1) + i] = y;
+  }
+  const pcts = new Float32Array(cw * ch);
+  for (let py = 0; py < ch; py++) {
+    const fy = ((py + 0.5) / ch) * S, j0 = Math.min(S - 1, Math.floor(fy)), ty = fy - j0;
+    for (let px = 0; px < cw; px++) {
+      const fx = ((px + 0.5) / cw) * S, i0 = Math.min(S - 1, Math.floor(fx)), tx = fx - i0;
+      const k00 = j0 * (S + 1) + i0, k10 = k00 + 1, k01 = k00 + S + 1, k11 = k01 + 1;
+      const x = (gx[k00] * (1 - tx) + gx[k10] * tx) * (1 - ty) + (gx[k01] * (1 - tx) + gx[k11] * tx) * ty;
+      const y = (gy[k00] * (1 - tx) + gy[k10] * tx) * (1 - ty) + (gy[k01] * (1 - tx) + gy[k11] * tx) * ty;
+      pcts[py * cw + px] = sampleWindow(flood.data, flood.w, flood.h, flood.wx, flood.wy, flood.res, x, y);
+    }
+  }
+  return { cw, ch, pcts };
+}
+
+export function paintFlood(hsCanvas, sampled, extentImg, { thresholdPct = 20, showExtent = true } = {}) {
+  const { cw, ch, pcts } = sampled;
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(hsCanvas, 0, 0, cw, ch);
+  const im = ctx.getImageData(0, 0, cw, ch), d = im.data;
+  for (let k = 0; k < pcts.length; k++) {
+    const col = floodColour(pcts[k], thresholdPct);
+    if (!col) continue;
+    const a = col[3], o = 4 * k;
+    d[o]     = d[o] * (1 - a) + col[0] * a;
+    d[o + 1] = d[o + 1] * (1 - a) + col[1] * a;
+    d[o + 2] = d[o + 2] * (1 - a) + col[2] * a;
+  }
+  ctx.putImageData(im, 0, 0);
+  if (showExtent && extentImg) {
+    // Tint satellite-mapped historical flood extents in crisp magenta-violet so they stand out over blue susceptibility.
+    const tmp = document.createElement('canvas'); tmp.width = cw; tmp.height = ch;
+    const tc = tmp.getContext('2d');
+    tc.drawImage(extentImg, 0, 0, cw, ch);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = 'rgba(214, 70, 178, 0.58)';
+    tc.fillRect(0, 0, cw, ch);
+    ctx.drawImage(tmp, 0, 0);
+  }
+  return cv;
+}

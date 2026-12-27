@@ -1,30 +1,31 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.24.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.24.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.24.0';
-import {regional} from './regional.js?v=5.24.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.24.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.24.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.24.0';
-import {buildingBatches} from './building-batches.js?v=5.24.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.24.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.24.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.24.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.24.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.24.0';
-import {paintLayers} from './terrain-paint.js?v=5.24.0';
-import { coasters, removeKit } from './structures.js?v=5.24.0';
-import { profile } from './profiles.js?v=5.24.0';
-import { bindSection } from './cross-section.js?v=5.24.0';
-import { projectRoutes } from './rides.js?v=5.24.0';
-import {makeBridges} from './bridge-mesh.js?v=5.24.0';
-import {collectTrees} from './tree-placement.js?v=5.24.0';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.24.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.24.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.24.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.24.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.24.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.24.0';
-import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.24.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.25.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.25.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.25.0';
+import {regional} from './regional.js?v=5.25.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.25.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.25.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.25.0';
+import {buildingBatches} from './building-batches.js?v=5.25.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.25.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.25.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.25.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.25.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.25.0';
+import {paintLayers} from './terrain-paint.js?v=5.25.0';
+import { coasters, removeKit } from './structures.js?v=5.25.0';
+import { profile } from './profiles.js?v=5.25.0';
+import { bindSection } from './cross-section.js?v=5.25.0';
+import { projectRoutes } from './rides.js?v=5.25.0';
+import {makeBridges} from './bridge-mesh.js?v=5.25.0';
+import {collectTrees} from './tree-placement.js?v=5.25.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.25.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.25.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.25.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.25.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.25.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.25.0';
+import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.25.0';
+import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.25.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -35,13 +36,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.24.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.24.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.24.0';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.24.0';
-import { makePins } from './pins3d.js?v=5.24.0';
-import { bindLabels } from './label-layer.js?v=5.24.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.24.0';
+import * as TC from './terrain-core.js?v=5.25.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.25.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.25.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.25.0';
+import { makePins } from './pins3d.js?v=5.25.0';
+import { bindLabels } from './label-layer.js?v=5.25.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.25.0';
 
 export function createViewer() {
   return (() => {
@@ -158,6 +159,7 @@ export function createViewer() {
     hillshade: hillshadeMaterial(),
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
     insar: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),    // Sentinel-1 ground movement, on hillshade
+    flood: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),    // NRCan flood susceptibility + archive extents, on hillshade
   });
   // The painted ground is a plain texture, and its colours are converted here. A colour-corrected (sRGB) texture says the
   // same, but some graphics drivers take five times as long to build its smaller sizes, which showed as a pause at every layer switch.
@@ -212,6 +214,8 @@ export function createViewer() {
     for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
     $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true;
     $('insarTog').classList.add('hidden'); $('insarPnl').classList.add('hidden'); insarOn = false; $('insarTog').classList.remove('on');
+    $('floodTog').classList.add('hidden'); $('floodPnl').classList.add('hidden'); floodOn = false; $('floodTog').classList.remove('on');
+    M.floodHist?.extent?.close?.();
     for (const c of Object.values(M.cmpModels || {})) c.mesh.geometry.dispose();
     disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
@@ -436,6 +440,7 @@ export function createViewer() {
     
     $('focusSite').classList.toggle('hidden',!wide || preview);
     $('insarTog').classList.toggle('hidden', preview || !inInSAR(g.frame));
+    $('floodTog').classList.toggle('hidden', preview || !inFlood(g.frame));
     if (stackMode) buildStack();
     section.newModel(); lineUniforms.uLines.value = 0; names.setNames([]); placeFiles();
     if (!preview) { $('fArea').textContent = `${fmt((g.frame.shape === 'circle' ? Math.PI / 4 : 1) * g.frame.width * g.frame.height / 1e6, 2)} km²`; $('fGrid').textContent = `${g.cell} m`; $('fRelief').textContent = `${fmt(g.zmax - g.zmin)} m`; warmSheets(M); }
@@ -1625,12 +1630,19 @@ export function createViewer() {
   }
   function setInSAR(on) {
     insarOn = !!on && !!M && inInSAR(M.g.frame);
+    if (insarOn && floodOn) { floodOn = false; $('floodTog').classList.remove('on'); $('floodPnl').classList.add('hidden'); }
     $('insarTog').classList.toggle('on', insarOn);
     $('insarPnl').classList.toggle('hidden', !insarOn);
     if (insarOn) { loadInSAR(); $('insarPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
   function insarAt(x, z) {
+    if (floodOn && M?.flood?.[floodMode]?.data && !M.flood[floodMode].data.empty) {
+      const g = M.g, [lon, lat] = fromUTM(g.zone, g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z);
+      const pct = M.flood[floodMode].data.sampleLonLat(lon, lat);
+      const spec = FLOOD_MODES[floodMode] || FLOOD_MODES.historic;
+      return Number.isFinite(pct) ? `Flood susceptibility (${spec.label}): ${Math.round(pct)}%` : '';
+    }
     if (!insarOn || !M?.insar?.[insarMode]?.data || M.insar[insarMode].data.empty) return '';
     const g = M.g, [lon, lat] = fromUTM(g.zone, g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z);
     const mm = M.insar[insarMode].data.sampleLonLat(lon, lat);
@@ -1642,6 +1654,59 @@ export function createViewer() {
   $('insarTog').onclick = () => setInSAR(!insarOn);
   $('insarMode').onchange = () => { insarMode = $('insarMode').value; if (insarOn) loadInSAR(); };
   $('insarThr').oninput = () => { insarThr = +$('insarThr').value; if (insarOn && M?.insar?.[insarMode]) { updateInSARNote(M.insar[insarMode]); applyLook(); } };
+
+  // ---------- NRCan Flood Susceptibility (30 m) + Historical Flood Archive ----------
+  let floodOn = false, floodMode = 'historic', floodThr = 20, floodExt = true, floodToken = 0;
+  function updateFloodNote(entry, hist) {
+    $('floodThrV').textContent = `${floodThr}%`;
+    if (!entry) { $('floodNote').textContent = 'Reading NRCan flood susceptibility and historical archive…'; return; }
+    if (entry.error) { $('floodNote').textContent = `Could not load flood data: ${entry.error}`; return; }
+    if (entry.data.empty) { $('floodNote').textContent = entry.data.reason; return; }
+    const evs = hist?.events || [];
+    const yrs = evs.length ? `Recorded floods nearby: ${evs.slice(0, 6).map(e => e.year).join(', ')}${evs.length > 6 ? ` (+${evs.length - 6})` : ''}.` : 'No recorded NRCan flood events near this frame.';
+    $('floodNote').innerHTML = `Peak ${Math.round(entry.data.maxPct)}% susceptibility (30 m).`
+      + ` <span class="leg"><i style="background:#2980d6"></i>susceptibility <i style="background:#d646b2"></i>mapped flood</span><br>${yrs}`;
+  }
+  async function loadFlood() {
+    if (!M || !floodOn) return;
+    const model = M, mode = floodMode, tok = ++floodToken;
+    M.flood ??= {};
+    if (M.flood[mode] && M.floodHist) { updateFloodNote(M.flood[mode], M.floodHist); applyLook(); return; }
+    updateFloodNote(null, null);
+    status('Reading NRCan flood susceptibility & historical archive…');
+    try {
+      const [data, hist] = await Promise.all([
+        M.flood[mode]?.data ? Promise.resolve(M.flood[mode].data) : fetchFloodSusceptibility(model.g.frame, mode, { signal: model.abort.signal }),
+        M.floodHist ? Promise.resolve(M.floodHist) : fetchHistoricalFloods(model.g, { signal: model.abort.signal }),
+      ]);
+      if (M !== model || tok !== floodToken || !floodOn) return;
+      model.floodHist = hist;
+      if (!model.flood[mode]) {
+        const sampled = data.empty ? null : sampleGridFlood(model.g, data);
+        model.flood[mode] = { data, sampled };
+      }
+      updateFloodNote(model.flood[mode], hist);
+      status(null);
+      applyLook();
+    } catch (err) {
+      if (M !== model || tok !== floodToken || err.name === 'AbortError') return;
+      console.warn(err);
+      updateFloodNote({ error: err.message || 'request failed' }, null);
+      status(null);
+    }
+  }
+  function setFlood(on) {
+    floodOn = !!on && !!M && inFlood(M.g.frame);
+    if (floodOn && insarOn) { insarOn = false; $('insarTog').classList.remove('on'); $('insarPnl').classList.add('hidden'); }
+    $('floodTog').classList.toggle('on', floodOn);
+    $('floodPnl').classList.toggle('hidden', !floodOn);
+    if (floodOn) { loadFlood(); $('floodPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else if (M) applyLook();
+  }
+  $('floodTog').onclick = () => setFlood(!floodOn);
+  $('floodMode').onchange = () => { floodMode = $('floodMode').value; if (floodOn) loadFlood(); };
+  $('floodThr').oninput = () => { floodThr = +$('floodThr').value; if (floodOn && M?.flood?.[floodMode]) { updateFloodNote(M.flood[floodMode], M.floodHist); applyLook(); } };
+  $('floodExt').onchange = () => { floodExt = $('floodExt').checked; if (floodOn && M?.flood?.[floodMode]) applyLook(); };
 
   // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
   // 'contours': the ground as solid card sheets, one per contour. 'layers': the model lifts off the ground drawn once
@@ -2125,6 +2190,11 @@ export function createViewer() {
       const old = mats.insar.map;
       mats.insar.map = canvasTex(paintInSAR(M.hsCanvas(), M.insar[insarMode].sampled, { thresholdMm: insarThr }));
       mats.insar.needsUpdate = true; old?.dispose();
+    } else if (floodOn && M.flood?.[floodMode]?.sampled) {
+      key = 'flood';
+      const old = mats.flood.map;
+      mats.flood.map = canvasTex(paintFlood(M.hsCanvas(), M.flood[floodMode].sampled, M.floodHist?.extent, { thresholdPct: floodThr, showExtent: floodExt }));
+      mats.flood.needsUpdate = true; old?.dispose();
     }
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
     if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
@@ -2134,7 +2204,7 @@ export function createViewer() {
     tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     bridgeDetailVisibility();
-    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' ? 'hillshade' : isReal() ? 'model' : key];
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' || key === 'flood' ? 'hillshade' : isReal() ? 'model' : key];
     if(M.patchMesh) M.patchMesh.material=M.mesh.material;
     M.mesh.castShadow = key !== 'hillshade';
     staleTop();
@@ -2143,6 +2213,7 @@ export function createViewer() {
   function setLook(l) {
     if (l === 'imagery') l = 'realistic';                             // links from before Imagery was taken out
     if (insarOn) { insarOn = false; $('insarTog').classList.remove('on'); $('insarPnl').classList.add('hidden'); }
+    if (floodOn) { floodOn = false; $('floodTog').classList.remove('on'); $('floodPnl').classList.add('hidden'); }
     const switching = isReal() !== (l === 'realistic');
     if (switching) {
       if (isReal()) realScale=ex; else lastScale=ex;
@@ -2172,7 +2243,7 @@ export function createViewer() {
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
     rideVisibility();
-    for (const k of ['model', 'imagery', 'hillshade', 'insar']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
+    for (const k of ['model', 'imagery', 'hillshade', 'insar', 'flood']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
     mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
@@ -2966,7 +3037,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.24.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.25.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2977,8 +3048,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.24.0'),
-        import('./share-view.js?v=5.24.0'),
+        import('./export-model.js?v=5.25.0'),
+        import('./share-view.js?v=5.25.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
