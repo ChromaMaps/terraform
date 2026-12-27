@@ -117,3 +117,16 @@ test('section 4 fixes: instanced bounds, batch attribute isolation, realistic di
   assert.match(br,/close\(A\[0\], B\[0\]\)/);
   assert.match(cb,/if \(cache\.get\(key\) === p\) cache\.delete\(key\)/);
 });
+
+test('viewer3d section 1 fixes: traffic disposal, compare clipping, hazard pick guard, ex cache, and roads sync',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const vi=readFileSync(new URL('../viewer-identify.js',import.meta.url),'utf8');
+  const reloadBody=v3.slice(v3.indexOf('function reloadContext()'),v3.indexOf('let ownFiles = []'));
+  assert.match(reloadBody,/disposeTraffic\(\)/);
+  assert.match(v3,/M\.damGrp,\s*M\.seismicGrp,\s*M\.traffic\?\.mesh/);
+  assert.match(v3,/if\s*\(!things\.visible\)\s*return null/);
+  assert.match(v3,/M\.seismicGrp\?\.userData\.ex\s*!==\s*ex/);
+  assert.match(v3,/M\.damGrp\?\.userData\.ex\s*!==\s*ex/);
+  assert.match(v3,/cb\.dataset\.layer\s*===\s*'roads'\s*&&\s*trafficOn\)\s*syncTraffic\(\)/);
+  assert.match(vi,/pickHazard\?\.\(ray,\s*\{compareOn,\s*planeL\}\)/);
+});
