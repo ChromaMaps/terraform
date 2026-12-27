@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.3';
-import { inAlberta } from './geology.js?v=5.32.3';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.4';
+import { inAlberta } from './geology.js?v=5.32.4';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -12,7 +12,10 @@ const AGS_FLT = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/servi
 const USGS_EQ = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const FED_DAM = 'https://services2.arcgis.com/wCOMu5IS7YdSyPNx/arcgis/rest/services/vw_Dam_Comp_Barrage_V2_FGP/FeatureServer/0/query';
 const ON_DAM  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_URLS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
 const WF_HIST = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
 
 export const PERMAFROST_LAYERS = {
@@ -365,42 +368,49 @@ export async function fetchDams(g, { signal } = {}) {
   }
   // OSM waterway=dam with full crest/footprint geometry (covers Glenmore, Oldman, Dickson, Ghost, Brazeau, BC, SK, global).
   const q = `[out:json][timeout:10];(node["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)});way["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)}););out geom tags;`;
-  jobs.push(
-    fetch(OVERPASS, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-      body: 'data=' + encodeURIComponent(q),
-      signal: sig,
-    })
-      .then(r => r.ok ? r.json() : null)
-      .then(j => (j?.elements || []).map(el => {
-        const t = el.tags || {};
-        const h = parseFloat(t.height);
-        const height = Number.isFinite(h) && h > 1 && h < 350 ? h : 0;
-        const damType = t['dam:type'] || t.material || '';
-        const detail = [height && `${height} m high`, t.operator, damType, 'OpenStreetMap'].filter(Boolean).join(' · ');
-        if (el.type === 'way' && el.geometry?.length >= 2) {
-          const pts = el.geometry.map(p => toLocal(g, p.lon, p.lat));
-          const closed = pts.length >= 4 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1.5;
-          const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
-          const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-          if (!insideModel(g, cx, cz)) return null;
-          return {
-            x: cx, z: cz,
-            poly: closed ? pts : null,
-            line: closed ? null : pts,
-            height, damType,
-            name: t.name || 'Dam',
-            detail,
-          };
-        }
-        const lon = el.lon ?? el.center?.lon, lat = el.lat ?? el.center?.lat;
-        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
-        const [x, z] = toLocal(g, lon, lat);
-        return insideModel(g, x, z) ? { x, z, height, damType, name: t.name || 'Dam', detail } : null;
-      }).filter(Boolean))
-      .catch(() => [])
-  );
+  jobs.push((async () => {
+    for (const ep of OVERPASS_URLS) {
+      try {
+        const r = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+          body: 'data=' + encodeURIComponent(q),
+          signal: sig,
+        });
+        if (!r.ok) continue;
+        const j = await r.json();
+        return (j?.elements || []).map(el => {
+          const t = el.tags || {};
+          const h = parseFloat(t.height);
+          const height = Number.isFinite(h) && h > 1 && h < 350 ? h : 0;
+          const damType = t['dam:type'] || t.material || '';
+          const detail = [height && `${height} m high`, t.operator, damType, 'OpenStreetMap'].filter(Boolean).join(' · ');
+          if (el.type === 'way' && el.geometry?.length >= 2) {
+            const pts = el.geometry.map(p => toLocal(g, p.lon, p.lat));
+            const closed = pts.length >= 4 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1.5;
+            const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+            const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+            if (!insideModel(g, cx, cz)) return null;
+            return {
+              x: cx, z: cz,
+              poly: closed ? pts : null,
+              line: closed ? null : pts,
+              height, damType,
+              name: t.name || 'Dam',
+              detail,
+            };
+          }
+          const lon = el.lon ?? el.center?.lon, lat = el.lat ?? el.center?.lat;
+          if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+          const [x, z] = toLocal(g, lon, lat);
+          return insideModel(g, x, z) ? { x, z, height, damType, name: t.name || 'Dam', detail } : null;
+        }).filter(Boolean);
+      } catch (err) {
+        if (err?.name === 'AbortError') return [];
+      }
+    }
+    return [];
+  })());
 
   const res = await Promise.all(jobs);
   return dedupeDams(res.flat());
@@ -672,6 +682,7 @@ export async function fetchWildfires(g, { signal } = {}) {
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`Wildfire ${r.status}`);
   const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'Wildfire query error');
   const features = [];
   for (const feat of (j.features || [])) {
     const rings = feat.geometry?.rings; if (!rings?.length) continue;

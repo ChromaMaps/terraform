@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.3';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.4';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -125,6 +125,7 @@ async function fetchAgsAggregate(g, signal) {
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Aggregate ${r.status}`);
   const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'AGS Aggregate query error');
   const features = [], legendMap = new Map();
   for (const feat of (j.features || [])) {
     const rings = feat.geometry?.rings; if (!rings?.length) continue;
@@ -156,6 +157,7 @@ async function fetchAgsGlacial(g, signal) {
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Glacial ${r.status}`);
   const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'AGS Glacial query error');
   const lines = [], legendMap = new Map();
   for (const feat of (j.features || [])) {
     const paths = feat.geometry?.paths; if (!paths?.length) continue;
@@ -190,7 +192,7 @@ async function fetchAgsBedrockTopo(g, signal) {
   const [bitmaps, sedResp] = await Promise.all([
     Promise.all(tiles.map(([tx, ty]) =>
       fetch(`${AGS_BTOP}/${z}/${ty}/${tx}`, { signal: sig })
-        .then(r => r.ok ? r.blob() : null)
+        .then(r => r.ok && /^image\//i.test(r.headers.get('content-type') || '') ? r.blob() : null)
         .then(b => b && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
         .catch(() => null)
     )),
