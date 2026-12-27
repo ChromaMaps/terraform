@@ -3,10 +3,10 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (NRCan Low-Head Hydro + Ontario Dam Inventory + OSM waterway=dam for Alberta/global)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.30.0';
-import { inAlberta } from './geology.js?v=5.30.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.30.1';
+import { inAlberta } from './geology.js?v=5.30.1';
 
-const PF_BASE = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/permafrost_atlas_of_canada_en/MapServer/export';
+const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
 const AGS_FLT = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Major_bedrock_faults/FeatureServer/0/query';
 const USGS_EQ = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
@@ -16,11 +16,11 @@ const OVERPASS  = 'https://overpass-api.de/api/interpreter';
 const WF_HIST   = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
 
 export const PERMAFROST_LAYERS = {
-  0: 'Permafrost thickness',
-  1: 'Permafrost temperature',
-  2: 'Large ground ice',
-  3: 'Ice wedges',
-  4: 'Pingo ice',
+  C: { label: 'Continuous (>90%)',             rgb: [52, 76, 168] },
+  E: { label: 'Extensive discontinuous (50–90%)', rgb: [62, 134, 212] },
+  S: { label: 'Sporadic discontinuous (10–50%)',  rgb: [88, 192, 214] },
+  I: { label: 'Isolated patches (<10%)',       rgb: [152, 214, 224] },
+  A: { label: 'Alpine permafrost',             rgb: [128, 114, 196] },
 };
 
 export const inPermafrost = f => !!f && nearCanada(f) && f.lat >= 50;
@@ -48,25 +48,51 @@ function insideModel(g, x, z) {
   return g.frame.shape !== 'circle' || x * x + z * z <= (g.frame.width / 2) ** 2;
 }
 
-// ---------- Permafrost ----------
-export async function fetchPermafrost(g, layerId = 0, { signal } = {}) {
-  if (!inPermafrost(g.frame)) return { layerId, empty: true, reason: 'Outside Canada permafrost coverage' };
-  const epsg = utmEpsg(g.zone);
-  const W = g.nx * g.cell, H = g.ny * g.cell;
-  const scale = Math.min(1, 512 / Math.max(g.nx, g.ny));
-  const iw = Math.max(64, Math.round(g.nx * scale)), ih = Math.max(64, Math.round(g.ny * scale));
-  const bbox = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const u = `${PF_BASE}?bbox=${bbox}&bboxSR=${epsg}&imageSR=${epsg}&size=${iw},${ih}&layers=show:${layerId}&format=png32&transparent=true&f=image`;
-  const r = await fetch(u, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
-  if (!r.ok || !/image\/png/i.test(r.headers.get('content-type') || '')) throw new Error(`Permafrost ${r.status}`);
-  const blob = await r.blob();
-  const image = blob.size > 350 && typeof createImageBitmap === 'function' ? await createImageBitmap(blob) : null;
+// ---------- Permafrost (Government of Canada / AAFC National Ecological Framework, CORS *) ----------
+export function permafrostAt(pf, e, n) {
+  if (!pf?.features?.length) return null;
+  for (const f of pf.features) {
+    if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
+    let hits = 0;
+    for (const r of f.rings) if (wfPointInRing(e, n, r)) hits++;
+    if (hits % 2 === 1) return f;
+  }
+  return null;
+}
+
+export async function fetchPermafrost(g, _layerId = 0, { signal } = {}) {
+  if (!inPermafrost(g.frame)) return { features: [], legend: [], empty: true, reason: 'Outside Canada permafrost coverage (>= 50°N)' };
+  const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&resultRecordCount=80&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`Permafrost ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'Permafrost query error');
+  const features = [], legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const rings = feat.geometry?.rings; if (!rings?.length) continue;
+    const a = feat.attributes || {};
+    const code = String(a.PERMAFROST_CODE || '').trim();
+    const first = code[0]?.toUpperCase() || '';
+    const spec = PERMAFROST_LAYERS[first];
+    if (!spec) continue; // skip 'N' / none
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const name = a.DESCRIPTION_EN || a.DESC_CARTO_EN || spec.label;
+    const pct = Number.isFinite(+a.PERMAFROST_PERCENT) && +a.PERMAFROST_PERCENT > 0 ? `${Math.round(+a.PERMAFROST_PERCENT)}% area` : '';
+    const detail = [code && `Code ${code}`, pct, 'Government of Canada Permafrost'].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, code, name, detail, rgb: spec.rgb });
+    if (!legendMap.has(spec.label)) legendMap.set(spec.label, { label: spec.label, rgb: spec.rgb });
+  }
   return {
-    layerId,
-    label: PERMAFROST_LAYERS[layerId] || 'Permafrost',
-    image,
-    empty: !image,
-    reason: !image ? 'No mapped permafrost layer in this frame' : '',
+    features,
+    legend: [...legendMap.values()],
+    empty: features.length === 0,
+    reason: features.length === 0 ? 'No mapped permafrost in this frame (try north of 55°N, e.g. Yellowknife or Tuktoyaktuk)' : '',
   };
 }
 
@@ -76,16 +102,33 @@ export function paintPermafrost(g, hsCanvas, pf, { opacity = 0.55 } = {}) {
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
   const ctx = cv.getContext('2d');
   ctx.drawImage(hsCanvas, 0, 0, cw, ch);
-  if (pf?.image) {
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(pf.image, 0, 0, cw, ch);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = opacity * 0.45;
-    ctx.drawImage(pf.image, 0, 0, cw, ch);
-    ctx.restore();
+  if (!pf || pf.empty) return cv;
+  const ov = document.createElement('canvas'); ov.width = cw; ov.height = ch;
+  const oc = ov.getContext('2d');
+  const W = g.nx * g.cell, H = g.ny * g.cell, sx = cw / W, sy = ch / H;
+  for (const f of pf.features) {
+    oc.beginPath();
+    for (const ring of f.rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const px = (ring[i][0] - g.x0) * sx, py = (g.y0 - ring[i][1]) * sy;
+        if (i === 0) oc.moveTo(px, py); else oc.lineTo(px, py);
+      }
+      oc.closePath();
+    }
+    oc.fillStyle = `rgb(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]})`;
+    oc.fill('evenodd');
+    oc.strokeStyle = 'rgba(18,32,52,0.5)';
+    oc.lineWidth = 1;
+    oc.stroke();
   }
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(ov, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = opacity * 0.45;
+  ctx.drawImage(ov, 0, 0);
+  ctx.restore();
   return cv;
 }
 
