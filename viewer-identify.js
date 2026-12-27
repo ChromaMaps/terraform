@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.26.2';
-import { fromUTM } from './terrain-core.js?v=5.26.2';
-import { groundFeature } from './map-tools.js?v=5.26.2';
-import { trackTap } from './pointer-tap.js?v=5.26.2';
+import { $, fmt } from './app-shared.js?v=5.27.0';
+import { fromUTM } from './terrain-core.js?v=5.27.0';
+import { groundFeature } from './map-tools.js?v=5.27.0';
+import { trackTap } from './pointer-tap.js?v=5.27.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -33,6 +33,11 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     let root=hit.object;
     while(root.parent && !targets.includes(root)) root=root.parent;
     const st=root.userData;
+    if (st.kind === 'wind' && st.src === 'NRCan Wind Turbine Database') {
+      const cap = st.kw ? (st.kw >= 1000 ? fmt(st.kw / 1000, 1) + ' MW' : fmt(st.kw) + ' kW') : '';
+      return [hit.point, [st.name, st.id].filter(Boolean).join(' · '),
+        [st.spec, cap, `${fmt(st.hub)} m hub, ${fmt(st.d)} m rotor`, st.year, st.src].filter(Boolean).join(' · ')];
+    }
     return [hit.point,st.name || KIND_NAME[st.kind] || 'Structure',
       [st.h && fmt(st.h,1)+' m ('+st.from+')',st.profile||st.key||st.wheelKey?'Illustrative landmark':st.src].filter(Boolean).join(' · ')];
   }

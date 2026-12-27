@@ -116,14 +116,31 @@ export function structModel(st) {
     g.add(bar(V3(0, 0, 0), V3(0, leg, 0), 0.8, steelMat));
     const tank = add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), structMat)); tank.position.y = leg + r * 0.62; tank.rotation.x = Math.PI;
     add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.15, r * 0.8, capH, 24), structMat)).position.y = leg + r * 0.62 + capH / 2;
-  } else if (st.kind === 'wind') {                                  // tower, nacelle, hub, three blades
-    const hub = st.hub || h * 0.62, R = (st.d || h * 0.7) / 2, yaw = ((st.x * 7 + st.z * 13) % 360) * Math.PI / 180;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, hub, 16), structMat)).position.y = hub / 2;
+  } else if (st.kind === 'wind') {                                  // tapered tower, nacelle, nose cone, 3 tapered airfoil blades
+    const hub = st.hub || h * 0.62, R = (st.d || h * 0.7) / 2;
+    const seed = Math.abs(Math.sin(st.x * 0.137 + st.z * 0.293));
+    const yaw = (225 + (seed - 0.5) * 14) * Math.PI / 180;          // prevailing SW wind with subtle per-turbine jitter
+    const rTop = Math.max(0.8, hub * 0.017), rBot = Math.max(1.5, hub * 0.032);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, hub, 16), structMat)).position.y = hub / 2;
     const head = new THREE.Group(); head.position.y = hub; head.rotation.y = yaw; g.add(head);
-    const nac = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 10), structMat); nac.position.z = -2; nac.castShadow = true; head.add(nac);
-    const rot = new THREE.Group(); rot.position.z = 3.5; head.add(rot);
-    rot.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), structMat));
-    for (let k = 0; k < 3; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(1.6, R, 0.4), structMat); bl.geometry.translate(0, R / 2, 0); bl.rotation.z = k / 3 * Math.PI * 2 + 0.3; bl.castShadow = true; rot.add(bl); }
+    const nacL = Math.max(6, R * 0.22), nacW = Math.max(2.2, rTop * 1.9);
+    const nac = new THREE.Mesh(new THREE.BoxGeometry(nacW, nacW * 1.05, nacL), structMat); nac.position.z = -nacL * 0.22; nac.castShadow = true; head.add(nac);
+    const rot = new THREE.Group(); rot.position.z = nacL * 0.32; rot.rotation.z = seed * Math.PI * 2; head.add(rot);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(nacW * 0.58, 12, 8), structMat); nose.scale.set(1, 1, 1.35); rot.add(nose);
+    // Tapered blade: wider at root, narrow at tip, realistic pitch angle
+    const bladeGeo = new THREE.CylinderGeometry(Math.max(0.18, R * 0.008), Math.max(0.65, R * 0.032), R, 6);
+    bladeGeo.scale(1, 1, 0.28); bladeGeo.translate(0, R / 2, 0);
+    for (let k = 0; k < 3; k++) {
+      const bl = new THREE.Mesh(bladeGeo, structMat);
+      bl.rotation.z = k / 3 * Math.PI * 2;
+      bl.rotation.y = 0.18;
+      bl.castShadow = true;
+      rot.add(bl);
+    }
+    // Larger rotors spin slightly slower (~11–18 RPM)
+    const speed = Math.max(0.9, Math.min(2.0, 68 / Math.max(25, R))) * (0.92 + seed * 0.16);
+    g.userData.rotor = rot;
+    g.userData.rotorSpeed = speed;
   } else if (st.kind === 'wheel') {                                 // observation wheel: rim, spokes, cabins, A-frame legs
     const R = Math.max(8, (st.d || h * 0.9) / 2), cy = Math.max(R + 3, h - R), w = new THREE.Group(); w.position.y = cy; g.add(w);
     if (st.axis) w.rotation.y = -Math.atan2(st.axis[1], st.axis[0]);
