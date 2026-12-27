@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Heights stay true when terrain is exaggerated. Named tower profiles are approximate.
 const structMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.7 }), steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a9, roughness: 0.5, metalness: 0.4 });
 const cabinMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.4, metalness: 0.2 });
+const beaconRedMat = new THREE.MeshStandardMaterial({ color: 0xe53935, emissive: 0xc62828, emissiveIntensity: 0.65, roughness: 0.3 });
 function bar(a, b, r, mat) {                                       // a thin cylinder from point a to point b
   const d = new THREE.Vector3().subVectors(b, a), L = d.length(), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), mat);
   m.position.copy(a).addScaledVector(d, 0.5); if (L > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; return m;
@@ -121,10 +122,16 @@ export function structModel(st) {
     const seed = Math.abs(Math.sin(st.x * 0.137 + st.z * 0.293));
     const yaw = (225 + (seed - 0.5) * 14) * Math.PI / 180;          // prevailing SW wind with subtle per-turbine jitter
     const rTop = Math.max(0.8, hub * 0.017), rBot = Math.max(1.5, hub * 0.032);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(rBot * 1.55, rBot * 1.85, 1.4, 8), steelMat)).position.y = 0.7;
     add(new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, hub, 16), structMat)).position.y = hub / 2;
     const head = new THREE.Group(); head.position.y = hub; head.rotation.y = yaw; g.add(head);
     const nacL = Math.max(6, R * 0.22), nacW = Math.max(2.2, rTop * 1.9);
     const nac = new THREE.Mesh(new THREE.BoxGeometry(nacW, nacW * 1.05, nacL), structMat); nac.position.z = -nacL * 0.22; nac.castShadow = true; head.add(nac);
+    if (hub >= 80) {
+      const bcn = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.45, nacW * 0.2), 8, 6), beaconRedMat);
+      bcn.position.set(0, nacW * 0.68, -nacL * 0.45);
+      head.add(bcn);
+    }
     const rot = new THREE.Group(); rot.position.z = nacL * 0.32; rot.rotation.z = seed * Math.PI * 2; head.add(rot);
     const nose = new THREE.Mesh(new THREE.SphereGeometry(nacW * 0.58, 12, 8), structMat); nose.scale.set(1, 1, 1.35); rot.add(nose);
     // Tapered blade: wider at root, narrow at tip, realistic pitch angle

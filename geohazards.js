@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.33.1';
-import { inAlberta } from './geology.js?v=5.33.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.34.0';
+import { inAlberta } from './geology.js?v=5.34.0';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -205,12 +205,21 @@ export async function fetchSeismic(g, { signal } = {}) {
 export function buildSeismicGroup(seismic, groundAt, ex, span) {
   const grp = new THREE.Group();
   const pickTargets = [];
-  const scale = Math.max(8, Math.min(36, span * 0.012));
-  const unitGeo = new THREE.OctahedronGeometry(1, 1);
+  const scale = Math.max(8, Math.min(34, span * 0.011));
+  const sphereGeo = new THREE.SphereGeometry(1, 14, 10);
+  const stemGeo   = new THREE.CylinderGeometry(0.14, 0.14, 1, 8);
+  const ringInGeo = new THREE.RingGeometry(1.45, 1.85, 28); ringInGeo.rotateX(-Math.PI / 2);
+  const ringOutGeo = new THREE.RingGeometry(2.35, 2.75, 28); ringOutGeo.rotateX(-Math.PI / 2);
   const matCache = new Map();
+  const ringCache = new Map();
   const matFor = hex => {
     let m = matCache.get(hex);
-    if (!m) { m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.4, metalness: 0.1 }); matCache.set(hex, m); }
+    if (!m) { m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35, metalness: 0.15 }); matCache.set(hex, m); }
+    return m;
+  };
+  const ringMatFor = hex => {
+    let m = ringCache.get(hex);
+    if (!m) { m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }); ringCache.set(hex, m); }
     return m;
   };
   let faultMat = null;
@@ -218,19 +227,41 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
   for (const q of seismic.quakes || []) {
     const y0 = groundAt(q.x, q.z);
     if (!Number.isFinite(y0)) continue;
-    const r = scale * (0.45 + Math.max(0, q.mag) * 0.24);
-    const mesh = new THREE.Mesh(unitGeo, matFor(quakeColor(q.mag)));
-    mesh.scale.setScalar(r);
-    mesh.position.set(q.x, y0 * ex + r * 1.15, q.z);
-    mesh.userData = {
+    const hex = quakeColor(q.mag);
+    const r = scale * (0.38 + Math.max(0, q.mag) * 0.2);
+    const stemH = r * 1.9;
+    const yG = y0 * ex;
+    const meta = {
       kind: 'quake',
       title: `M ${q.mag.toFixed(1)} earthquake`,
       detail: [q.date, q.depth != null && `${q.depth.toFixed(1)} km depth`, q.type, q.place, q.src].filter(Boolean).join(' · '),
     };
-    grp.add(mesh);
-    pickTargets.push(mesh);
+
+    const orb = new THREE.Mesh(sphereGeo, matFor(hex));
+    orb.scale.setScalar(r);
+    orb.position.set(q.x, yG + stemH + r * 0.8, q.z);
+    orb.castShadow = true;
+    orb.userData = meta;
+
+    const stem = new THREE.Mesh(stemGeo, matFor(hex));
+    stem.scale.set(r, stemH, r);
+    stem.position.set(q.x, yG + stemH * 0.5, q.z);
+    stem.userData = meta;
+
+    const r1 = new THREE.Mesh(ringInGeo, ringMatFor(hex));
+    r1.scale.setScalar(r);
+    r1.position.set(q.x, yG + 0.8, q.z);
+    r1.userData = meta;
+
+    const r2 = new THREE.Mesh(ringOutGeo, ringMatFor(hex));
+    r2.scale.setScalar(r);
+    r2.position.set(q.x, yG + 0.8, q.z);
+    r2.userData = meta;
+
+    grp.add(orb, stem, r1, r2);
+    pickTargets.push(orb);
   }
-  if (!pickTargets.length) unitGeo.dispose();
+  if (!pickTargets.length) { sphereGeo.dispose(); stemGeo.dispose(); ringInGeo.dispose(); ringOutGeo.dispose(); }
 
   for (const flt of seismic.faults || []) {
     const verts = [];
@@ -528,20 +559,52 @@ function addSpillwayDetails(parent, cx, cz, ux, uz, dnSign, yBase, yTop, spillLe
     }
   }
 
-  // Crest walkway bridge over spillway bays
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(Math.max(2.8, crestW * 0.7), 1.0, spillLen + pierW), mats.deck);
+  // Crest walkway bridge + twin safety parapet railings over spillway bays
+  const bridgeW = Math.max(2.8, crestW * 0.7);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(bridgeW, 1.0, spillLen + pierW), mats.deck);
   bridge.position.set(0, yTop + pierH * 0.72, 0);
   bridge.castShadow = true;
   bridge.userData = meta;
   spillGrp.add(bridge);
   pickTargets.push(bridge);
 
-  // Subtle whitewater / stilling basin apron at downstream toe
+  const railGeo = new THREE.BoxGeometry(0.35, 1.15, spillLen + pierW);
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(railGeo, mats.parapet);
+    rail.position.set(side * (bridgeW * 0.5 - 0.18), yTop + pierH * 0.72 + 0.95, 0);
+    rail.userData = meta;
+    spillGrp.add(rail);
+  }
+
+  // Sloped concrete spillway chute + whitewater stilling basin apron at downstream toe
+  const chuteLen = Math.hypot(Math.max(4, dnOffset), h * 0.88);
+  const chute = new THREE.Mesh(new THREE.BoxGeometry(chuteLen, 0.8, spillLen * 0.94), mats.parapet);
+  chute.position.set(dnOffset * 0.58, yBase + h * 0.44, 0);
+  chute.rotation.z = -Math.atan2(h * 0.88, Math.max(4, dnOffset));
+  chute.userData = meta;
+  spillGrp.add(chute);
+
   const apronDepth = Math.max(8, Math.min(26, h * 1.1));
   const apron = new THREE.Mesh(new THREE.BoxGeometry(apronDepth, 0.5, spillLen * 0.96), mats.water);
   apron.position.set(dnOffset + apronDepth * 0.45, yBase + 0.35, 0);
   apron.userData = meta;
   spillGrp.add(apron);
+
+  // Downstream intake / powerhouse block on large dams
+  if (spillLen >= 34) {
+    const phW = Math.max(9, Math.min(18, h * 0.9));
+    const phH = Math.max(6, Math.min(13, h * 0.55));
+    const phL = Math.max(12, Math.min(24, spillLen * 0.32));
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(phW, phH, phL), mats.concrete);
+    ph.position.set(dnOffset + phW * 0.4, yBase + phH * 0.5, spillLen * 0.5 + phL * 0.65);
+    ph.castShadow = true;
+    ph.userData = meta;
+    const phRoof = new THREE.Mesh(new THREE.BoxGeometry(phW + 0.8, 0.8, phL + 0.8), mats.deck);
+    phRoof.position.set(dnOffset + phW * 0.4, yBase + phH + 0.35, spillLen * 0.5 + phL * 0.65);
+    phRoof.userData = meta;
+    spillGrp.add(ph, phRoof);
+    pickTargets.push(ph);
+  }
 
   parent.add(spillGrp);
 }

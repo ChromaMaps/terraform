@@ -4,8 +4,8 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.33.1';
-import { inAlberta } from './geology.js?v=5.33.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.34.0';
+import { inAlberta } from './geology.js?v=5.34.0';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
@@ -180,32 +180,45 @@ export function buildStationGroup(stations, groundAt, ex, span) {
 
   // Shared materials & geometries
   const mats = {
-    steel:  new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.45, metalness: 0.35 }),
-    roof:   new THREE.MeshStandardMaterial({ color: 0x3b4854, roughness: 0.6, metalness: 0.2 }),
-    solar:  new THREE.MeshStandardMaterial({ color: 0x1d3b5c, roughness: 0.25, metalness: 0.55 }),
-    teal:   new THREE.MeshStandardMaterial({ color: 0x4fd1c5, roughness: 0.3, metalness: 0.15 }),
-    amber:  new THREE.MeshStandardMaterial({ color: 0xe6a83a, roughness: 0.35, metalness: 0.15 }),
-    blue:   new THREE.MeshStandardMaterial({ color: 0x3b92d6, roughness: 0.4, metalness: 0.2 }),
-    pad:    new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.85, metalness: 0.05 }),
+    steel:   new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.45, metalness: 0.35 }),
+    white:   new THREE.MeshStandardMaterial({ color: 0xedf2f5, roughness: 0.5, metalness: 0.05 }),
+    roof:    new THREE.MeshStandardMaterial({ color: 0x3b4854, roughness: 0.6, metalness: 0.2 }),
+    door:    new THREE.MeshStandardMaterial({ color: 0x52606d, roughness: 0.55, metalness: 0.3 }),
+    solar:   new THREE.MeshStandardMaterial({ color: 0x1d3b5c, roughness: 0.25, metalness: 0.55 }),
+    teal:    new THREE.MeshStandardMaterial({ color: 0x4fd1c5, roughness: 0.3, metalness: 0.15 }),
+    amber:   new THREE.MeshStandardMaterial({ color: 0xe6a83a, roughness: 0.35, metalness: 0.15 }),
+    yellow:  new THREE.MeshStandardMaterial({ color: 0xe5b82e, roughness: 0.42, metalness: 0.2 }),
+    blue:    new THREE.MeshStandardMaterial({ color: 0x3b92d6, roughness: 0.4, metalness: 0.2 }),
+    pad:     new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.85, metalness: 0.05 }),
   };
 
-  // Hydrometric gauge house geometries
-  const gHouse = new THREE.BoxGeometry(3.2 * s, 3.0 * s, 2.6 * s);
-  const gRoof  = new THREE.BoxGeometry(3.6 * s, 0.45 * s, 3.0 * s);
-  const gMast  = new THREE.CylinderGeometry(0.18 * s, 0.22 * s, 5.5 * s, 8);
-  const gSolar = new THREE.BoxGeometry(1.8 * s, 0.14 * s, 1.2 * s);
-  const gPipe  = new THREE.CylinderGeometry(0.32 * s, 0.32 * s, 4.5 * s, 10);
-  const gCap   = new THREE.SphereGeometry(0.55 * s, 10, 8);
+  // 1. Hydrometric gauge house: corrugated hut + pitched gable roof + door + intake pipe + Yagi mast + staff gauge
+  const gHouse  = new THREE.BoxGeometry(3.2 * s, 2.8 * s, 2.6 * s);
+  const gRoof   = new THREE.CylinderGeometry(1.9 * s, 1.9 * s, 3.6 * s, 3); // triangular prism gable roof
+  gRoof.rotateZ(Math.PI / 2);
+  gRoof.scale(1, 0.52, 0.96);
+  const gDoor   = new THREE.BoxGeometry(0.95 * s, 2.0 * s, 0.14 * s);
+  const gMast   = new THREE.CylinderGeometry(0.14 * s, 0.18 * s, 6.0 * s, 8);
+  const gYagi   = new THREE.BoxGeometry(1.6 * s, 0.1 * s, 0.1 * s);
+  const gSolar  = new THREE.BoxGeometry(1.9 * s, 0.12 * s, 1.25 * s);
+  const gPipe   = new THREE.CylinderGeometry(0.26 * s, 0.26 * s, 4.8 * s, 10);
+  const gStaff  = new THREE.BoxGeometry(0.22 * s, 2.4 * s, 0.08 * s);
+  const gCap    = new THREE.SphereGeometry(0.45 * s, 10, 8);
 
-  // Climate station geometries
-  const cTower = new THREE.CylinderGeometry(0.18 * s, 0.55 * s, 7.0 * s, 6);
-  const cArm   = new THREE.BoxGeometry(2.8 * s, 0.18 * s, 0.18 * s);
-  const cCup   = new THREE.CylinderGeometry(0.42 * s, 0.42 * s, 0.7 * s, 10);
+  // 2. Climate station: 3-leg angled tripod + central mast + radiation shield + cross-arm + rain gauge
+  const cLeg    = new THREE.CylinderGeometry(0.08 * s, 0.11 * s, 3.8 * s, 6);
+  const cMast   = new THREE.CylinderGeometry(0.11 * s, 0.14 * s, 7.2 * s, 8);
+  const cShield = new THREE.CylinderGeometry(0.44 * s, 0.44 * s, 0.95 * s, 12);
+  const cArm    = new THREE.BoxGeometry(3.0 * s, 0.14 * s, 0.14 * s);
+  const cCup    = new THREE.CylinderGeometry(0.32 * s, 0.32 * s, 0.55 * s, 10);
+  const cRainP  = new THREE.CylinderGeometry(0.08 * s, 0.08 * s, 1.5 * s, 6);
+  const cRain   = new THREE.CylinderGeometry(0.38 * s, 0.38 * s, 1.1 * s, 12);
 
-  // Piezometer geometries
-  const pPad   = new THREE.CylinderGeometry(1.6 * s, 1.8 * s, 0.5 * s, 10);
-  const pPipe  = new THREE.CylinderGeometry(0.36 * s, 0.4 * s, 3.8 * s, 10);
-  const pCap   = new THREE.CylinderGeometry(0.52 * s, 0.44 * s, 0.6 * s, 10);
+  // 3. Piezometer: concrete pad + 4 yellow protective bollards + lockable blue monument casing
+  const pPad    = new THREE.CylinderGeometry(2.0 * s, 2.2 * s, 0.45 * s, 8);
+  const pBoll   = new THREE.CylinderGeometry(0.13 * s, 0.14 * s, 1.7 * s, 8);
+  const pPipe   = new THREE.CylinderGeometry(0.34 * s, 0.38 * s, 3.6 * s, 10);
+  const pCap    = new THREE.BoxGeometry(0.92 * s, 0.42 * s, 0.92 * s);
 
   for (const st of stations) {
     const y0 = groundAt(st.x, st.z);
@@ -216,32 +229,54 @@ export function buildStationGroup(stations, groundAt, ex, span) {
     node.position.set(st.x, y, st.z);
 
     if (st.kind === 'hydro') {
-      const house = new THREE.Mesh(gHouse, mats.steel); house.position.y = 1.5 * s; house.castShadow = true; house.userData = meta;
-      const roof  = new THREE.Mesh(gRoof, mats.roof);   roof.position.y = 3.15 * s; roof.userData = meta;
-      const mast  = new THREE.Mesh(gMast, mats.steel);  mast.position.set(1.2 * s, 2.75 * s, 0); mast.userData = meta;
-      const solar = new THREE.Mesh(gSolar, mats.solar); solar.position.set(1.2 * s, 4.9 * s, 0.3 * s); solar.rotation.x = 0.55; solar.userData = meta;
-      const pipe  = new THREE.Mesh(gPipe, mats.roof);   pipe.position.set(-1.3 * s, 0.6 * s, 0); pipe.userData = meta;
-      const beacon = new THREE.Mesh(gCap, st.realtime ? mats.teal : mats.blue); beacon.position.set(1.2 * s, 5.7 * s, 0); beacon.userData = meta;
-      node.add(house, roof, mast, solar, pipe, beacon);
+      const house  = new THREE.Mesh(gHouse, mats.steel); house.position.y = 1.4 * s; house.castShadow = true; house.userData = meta;
+      const roof   = new THREE.Mesh(gRoof, mats.roof);   roof.position.y = 3.22 * s; roof.castShadow = true; roof.userData = meta;
+      const door   = new THREE.Mesh(gDoor, mats.door);   door.position.set(0, 1.05 * s, 1.32 * s); door.userData = meta;
+      const mast   = new THREE.Mesh(gMast, mats.steel);  mast.position.set(1.35 * s, 3.0 * s, -0.5 * s); mast.userData = meta;
+      const yagi   = new THREE.Mesh(gYagi, mats.steel);  yagi.position.set(1.35 * s, 5.45 * s, -0.5 * s); yagi.userData = meta;
+      const solar  = new THREE.Mesh(gSolar, mats.solar); solar.position.set(1.35 * s, 4.35 * s, 0.05 * s); solar.rotation.x = 0.58; solar.userData = meta;
+      const pipe   = new THREE.Mesh(gPipe, mats.roof);   pipe.position.set(-1.9 * s, 0.65 * s, 0); pipe.rotation.z = 0.42; pipe.userData = meta;
+      const staff  = new THREE.Mesh(gStaff, mats.white); staff.position.set(-2.6 * s, 1.2 * s, 0.7 * s); staff.userData = meta;
+      const beacon = new THREE.Mesh(gCap, st.realtime ? mats.teal : mats.blue); beacon.position.set(1.35 * s, 6.15 * s, -0.5 * s); beacon.userData = meta;
+      node.add(house, roof, door, mast, yagi, solar, pipe, staff, beacon);
       pickTargets.push(house, beacon);
     } else if (st.kind === 'climate') {
-      const tower = new THREE.Mesh(cTower, mats.steel); tower.position.y = 3.5 * s; tower.castShadow = true; tower.userData = meta;
-      const arm   = new THREE.Mesh(cArm, mats.steel);   arm.position.y = 6.3 * s; arm.userData = meta;
-      const solar = new THREE.Mesh(gSolar, mats.solar); solar.position.set(0, 4.2 * s, 0.6 * s); solar.rotation.x = 0.6; solar.userData = meta;
-      const cup   = new THREE.Mesh(cCup, mats.amber);   cup.position.set(1.25 * s, 6.7 * s, 0); cup.userData = meta;
-      node.add(tower, arm, solar, cup);
-      pickTargets.push(tower, cup);
+      // 3-leg splayed tripod meeting at y = 3.4 * s
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        const leg = new THREE.Mesh(cLeg, mats.steel);
+        leg.position.set(Math.cos(a) * 0.75 * s, 1.75 * s, Math.sin(a) * 0.75 * s);
+        leg.rotation.z = Math.cos(a) * 0.36;
+        leg.rotation.x = -Math.sin(a) * 0.36;
+        leg.castShadow = true; leg.userData = meta;
+        node.add(leg);
+      }
+      const mast   = new THREE.Mesh(cMast, mats.steel);   mast.position.y = 3.6 * s; mast.castShadow = true; mast.userData = meta;
+      const shield = new THREE.Mesh(cShield, mats.white); shield.position.set(-0.65 * s, 4.7 * s, 0); shield.userData = meta;
+      const arm    = new THREE.Mesh(cArm, mats.steel);    arm.position.y = 6.7 * s; arm.userData = meta;
+      const solar  = new THREE.Mesh(gSolar, mats.solar);  solar.position.set(0, 3.85 * s, 0.7 * s); solar.rotation.x = 0.62; solar.userData = meta;
+      const cup    = new THREE.Mesh(cCup, mats.amber);    cup.position.set(1.35 * s, 7.05 * s, 0); cup.userData = meta;
+      const rPost  = new THREE.Mesh(cRainP, mats.steel);  rPost.position.set(2.0 * s, 0.75 * s, 0.5 * s); rPost.userData = meta;
+      const rGauge = new THREE.Mesh(cRain, mats.white);   rGauge.position.set(2.0 * s, 1.9 * s, 0.5 * s); rGauge.userData = meta;
+      node.add(mast, shield, arm, solar, cup, rPost, rGauge);
+      pickTargets.push(mast, cup);
     } else {
-      const pad  = new THREE.Mesh(pPad, mats.pad);    pad.position.y = 0.25 * s; pad.userData = meta;
-      const pipe = new THREE.Mesh(pPipe, mats.blue);  pipe.position.y = 2.1 * s; pipe.castShadow = true; pipe.userData = meta;
-      const cap  = new THREE.Mesh(pCap, mats.steel);  cap.position.y = 4.15 * s; cap.userData = meta;
+      const pad  = new THREE.Mesh(pPad, mats.pad);    pad.position.y = 0.22 * s; pad.userData = meta;
+      const pipe = new THREE.Mesh(pPipe, mats.blue);  pipe.position.y = 2.0 * s; pipe.castShadow = true; pipe.userData = meta;
+      const cap  = new THREE.Mesh(pCap, mats.steel);  cap.position.y = 3.95 * s; cap.userData = meta;
       node.add(pad, pipe, cap);
+      for (const [bx, bz] of [[1.15, 1.15], [-1.15, 1.15], [1.15, -1.15], [-1.15, -1.15]]) {
+        const boll = new THREE.Mesh(pBoll, mats.yellow);
+        boll.position.set(bx * s, 0.95 * s, bz * s);
+        boll.castShadow = true; boll.userData = meta;
+        node.add(boll);
+      }
       pickTargets.push(pipe, cap);
     }
     grp.add(node);
   }
   if (!pickTargets.length) {
-    for (const geo of [gHouse, gRoof, gMast, gSolar, gPipe, gCap, cTower, cArm, cCup, pPad, pPipe, pCap]) geo.dispose();
+    for (const geo of [gHouse, gRoof, gDoor, gMast, gYagi, gSolar, gPipe, gStaff, gCap, cLeg, cMast, cShield, cArm, cCup, cRainP, cRain, pPad, pBoll, pPipe, pCap]) geo.dispose();
     for (const m of Object.values(mats)) m.dispose();
   }
   grp.userData.pickTargets = pickTargets;
@@ -331,32 +366,58 @@ export function buildWellGroup(wells, groundAt, ex, span) {
   if (!wells?.length) { grp.userData.pickTargets = pickTargets; return grp; }
   const s = Math.max(0.9, Math.min(2.2, span / 1500));
 
-  const collarGeo = new THREE.CylinderGeometry(0.55 * s, 0.72 * s, 3.2 * s, 8);
-  const headGeo   = new THREE.BoxGeometry(1.5 * s, 0.85 * s, 1.5 * s);
+  // Shared geometries: pad, Christmas-tree spool + wing valves, core borehole monument, abandoned low cap
+  const padGeo    = new THREE.CylinderGeometry(1.7 * s, 1.9 * s, 0.35 * s, 8);
+  const spoolGeo  = new THREE.CylinderGeometry(0.42 * s, 0.58 * s, 3.2 * s, 8);
+  const wingGeo   = new THREE.BoxGeometry(2.4 * s, 0.48 * s, 0.48 * s);
+  const flangeGeo = new THREE.CylinderGeometry(0.76 * s, 0.76 * s, 0.24 * s, 10);
+  const coreGeo   = new THREE.CylinderGeometry(0.32 * s, 0.38 * s, 3.8 * s, 8);
+  const beaconGeo = new THREE.SphereGeometry(0.55 * s, 10, 8);
+  const abanGeo   = new THREE.CylinderGeometry(0.62 * s, 0.72 * s, 1.15 * s, 8);
+
   const matCache = new Map();
   const matFor = hex => {
     let m = matCache.get(hex);
-    if (!m) { m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.25 }); matCache.set(hex, m); }
+    if (!m) { m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.42, metalness: 0.32 }); matCache.set(hex, m); }
     return m;
   };
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x2c353d, roughness: 0.5, metalness: 0.4 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x7c848a, roughness: 0.88, metalness: 0.05 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c353d, roughness: 0.48, metalness: 0.45 });
 
   for (const w of wells) {
     const y0 = groundAt(w.x, w.z);
     if (!Number.isFinite(y0)) continue;
     const y = y0 * ex;
     const meta = { kind: 'well', title: w.title, detail: w.detail };
-    const col = new THREE.Mesh(collarGeo, matFor(wellColor(w)));
-    col.position.set(w.x, y + 1.6 * s, w.z);
-    col.castShadow = true;
-    col.userData = meta;
-    const head = new THREE.Mesh(headGeo, capMat);
-    head.position.set(w.x, y + 3.45 * s, w.z);
-    head.userData = meta;
-    grp.add(col, head);
-    pickTargets.push(col, head);
+    const mat = matFor(wellColor(w));
+    const isAbandoned = !w.hasCore && /abandon|reclaim|junk/i.test(w.category || '');
+
+    if (w.hasCore) {
+      // AGS core-logged borehole: concrete collar + tall steel standpipe + amber-gold survey beacon
+      const pad = new THREE.Mesh(padGeo, padMat); pad.position.set(w.x, y + 0.18 * s, w.z); pad.userData = meta;
+      const pipe = new THREE.Mesh(coreGeo, darkMat); pipe.position.set(w.x, y + 2.0 * s, w.z); pipe.castShadow = true; pipe.userData = meta;
+      const top = new THREE.Mesh(beaconGeo, mat); top.position.set(w.x, y + 4.15 * s, w.z); top.userData = meta;
+      grp.add(pad, pipe, top);
+      pickTargets.push(pipe, top);
+    } else if (isAbandoned) {
+      // Abandoned / reclaimed well: low-profile welded steel cap
+      const cap = new THREE.Mesh(abanGeo, mat); cap.position.set(w.x, y + 0.58 * s, w.z); cap.castShadow = true; cap.userData = meta;
+      grp.add(cap);
+      pickTargets.push(cap);
+    } else {
+      // Active / suspended / injection well: flanged Christmas-tree wellhead with twin wing valves
+      const pad = new THREE.Mesh(padGeo, padMat); pad.position.set(w.x, y + 0.18 * s, w.z); pad.userData = meta;
+      const spool = new THREE.Mesh(spoolGeo, mat); spool.position.set(w.x, y + 1.75 * s, w.z); spool.castShadow = true; spool.userData = meta;
+      const wing = new THREE.Mesh(wingGeo, darkMat); wing.position.set(w.x, y + 2.55 * s, w.z); wing.userData = meta;
+      const flange = new THREE.Mesh(flangeGeo, darkMat); flange.position.set(w.x, y + 3.4 * s, w.z); flange.userData = meta;
+      grp.add(pad, spool, wing, flange);
+      pickTargets.push(spool, wing);
+    }
   }
-  if (!pickTargets.length) { collarGeo.dispose(); headGeo.dispose(); capMat.dispose(); }
+  if (!pickTargets.length) {
+    for (const g of [padGeo, spoolGeo, wingGeo, flangeGeo, coreGeo, beaconGeo, abanGeo]) g.dispose();
+    padMat.dispose(); darkMat.dispose();
+  }
   grp.userData.pickTargets = pickTargets;
   return grp;
 }

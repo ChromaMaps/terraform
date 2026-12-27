@@ -30,10 +30,13 @@ test('dedupeWells prioritizes core-logged boreholes and buildWellGroup shares ge
   assert.equal(INST.wellColor(deduped[0]), 0xe8a838);
   assert.equal(INST.wellColor(deduped[1]), 0x8e99a2);
 
-  const grp = INST.buildWellGroup(deduped, () => 40, 1.5, 1500);
-  assert.equal(grp.children.length, 4);
-  assert.equal(grp.children[0].geometry, grp.children[2].geometry);
-  assert.equal(grp.userData.pickTargets.length, 4);
+  const grp = INST.buildWellGroup([
+    ...deduped,
+    { x: -100, z: 0, hasCore: false, category: 'Active Oil', title: 'ST37-Active', detail: 'AER' },
+  ], () => 40, 1.5, 1500);
+  // Core borehole (3 parts) + Abandoned cap (1 part) + Active Christmas-tree wellhead (4 parts) = 8 meshes
+  assert.equal(grp.children.length, 8);
+  assert.equal(grp.userData.pickTargets.length, 5);
 });
 
 test('separateStations nudges co-located stations at least 6 m apart without moving distant ones', { skip: !INST }, () => {

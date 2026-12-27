@@ -65,7 +65,7 @@ test('buildDamGroup creates 3D spillway structures for polygon, polyline, and po
     assert.ok(nrm.getY(1) > 0 && nrm.getY(2) > 0, `crest normals should face +Y for dnSign=${sgn}`);
     geo.dispose();
   }
-  // Seismic group shares one geometry and caches materials by magnitude colour
+  // Seismic group shares epicentre sphere/ring geometry and caches materials by magnitude colour
   const sg = GH.buildSeismicGroup({
     quakes: [
       { x: 0, z: 0, mag: 2.4, date: '2024-01-01', src: 'AGS' },
@@ -73,6 +73,8 @@ test('buildDamGroup creates 3D spillway structures for polygon, polyline, and po
     ],
     faults: [],
   }, flat, 1.5, 1500);
-  assert.equal(sg.children[0].geometry, sg.children[1].geometry);
-  assert.equal(sg.children[0].material, sg.children[1].material);
+  assert.equal(sg.userData.pickTargets.length, 2);
+  assert.equal(sg.userData.pickTargets[0].geometry, sg.userData.pickTargets[1].geometry);
+  assert.equal(sg.userData.pickTargets[0].material, sg.userData.pickTargets[1].material);
+  assert.equal(sg.children.length, 8); // orb + stem + 2 concentric rings per quake
 });
