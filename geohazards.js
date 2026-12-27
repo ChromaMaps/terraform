@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (NRCan Low-Head Hydro + Ontario Dam Inventory + OSM waterway=dam for Alberta/global)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.29.1';
-import { inAlberta } from './geology.js?v=5.29.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.30.0';
+import { inAlberta } from './geology.js?v=5.30.0';
 
 const PF_BASE = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/permafrost_atlas_of_canada_en/MapServer/export';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -13,6 +13,7 @@ const USGS_EQ = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const NRCAN_DAM = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/Low_Head_Hydro_Database_en/MapServer/0/query';
 const ON_DAM    = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
 const OVERPASS  = 'https://overpass-api.de/api/interpreter';
+const WF_HIST   = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
 
 export const PERMAFROST_LAYERS = {
   0: 'Permafrost thickness',
@@ -284,4 +285,88 @@ export function buildDamGroup(dams, groundAt, ex, span) {
   }
   grp.userData.pickTargets = pickTargets;
   return grp;
+}
+
+// ---------- Wildfire Burn History (NRCan NBAC via Living Atlas FeatureServer, CORS *) ----------
+export const inWildfires = f => !!f && nearCanada(f);
+
+function wfPointInRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi || 1e-12) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+export function wildfireAt(wf, e, n) {
+  if (!wf?.features?.length) return null;
+  for (const f of wf.features) {
+    if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
+    let hits = 0;
+    for (const r of f.rings) if (wfPointInRing(e, n, r)) hits++;
+    if (hits % 2 === 1) return f;
+  }
+  return null;
+}
+
+export async function fetchWildfires(g, { signal } = {}) {
+  if (!inWildfires(g.frame)) return { features: [], years: [], empty: true, reason: 'Outside Canada wildfire history coverage' };
+  const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&resultRecordCount=150&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`Wildfire ${r.status}`);
+  const j = await r.json();
+  const features = [];
+  for (const feat of (j.features || [])) {
+    const rings = feat.geometry?.rings; if (!rings?.length) continue;
+    const a = feat.attributes || {};
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const year = +(a.YEAR || a.FIRE_YEAR || 0);
+    const ha = Math.round(+(a.ADJ_HA || a.POLY_HA || 0));
+    const rgb = year >= 2015 ? [224, 82, 44] : year >= 2000 ? [217, 146, 52] : [168, 132, 76];
+    const cause = a.FIRECAUS && a.FIRECAUS !== 'U' ? ({ L: 'Lightning', H: 'Human', P: 'Prescribed' }[a.FIRECAUS] || a.FIRECAUS) : '';
+    const detail = [ha > 0 && `${ha.toLocaleString()} ha`, cause, a.ADMIN_NAME, 'NRCan NBAC'].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, year, name: year ? `${year} Wildfire` : 'Historical wildfire', detail, rgb });
+  }
+  features.sort((a, b) => a.year - b.year); // paint older first so newest burn sits on top
+  const years = [...new Set(features.map(f => f.year).filter(Boolean))].sort((a, b) => b - a);
+  return { features, years, empty: features.length === 0, reason: features.length === 0 ? 'No recorded wildfire burn scars in this frame' : '' };
+}
+
+export function paintWildfires(g, hsCanvas, wf, { opacity = 0.58 } = {}) {
+  const scale = Math.min(1, 512 / Math.max(g.nx, g.ny));
+  const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(hsCanvas, 0, 0, cw, ch);
+  if (!wf || wf.empty) return cv;
+  const ov = document.createElement('canvas'); ov.width = cw; ov.height = ch;
+  const oc = ov.getContext('2d');
+  const W = g.nx * g.cell, H = g.ny * g.cell, sx = cw / W, sy = ch / H;
+  for (const f of wf.features) {
+    oc.beginPath();
+    for (const ring of f.rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const px = (ring[i][0] - g.x0) * sx, py = (g.y0 - ring[i][1]) * sy;
+        if (i === 0) oc.moveTo(px, py); else oc.lineTo(px, py);
+      }
+      oc.closePath();
+    }
+    oc.fillStyle = `rgb(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]})`;
+    oc.fill('evenodd');
+    oc.strokeStyle = 'rgba(40,14,10,0.6)';
+    oc.lineWidth = 1.2;
+    oc.stroke();
+  }
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.drawImage(ov, 0, 0);
+  ctx.restore();
+  return cv;
 }

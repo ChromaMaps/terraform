@@ -2,10 +2,14 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { frameRing, nearCanada } from './terrain-core.js?v=5.29.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.30.0';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
+const AGS_BTOP = 'https://tiles.arcgis.com/tiles/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Topography_of_Alberta_DIG_2020_0022/MapServer/tile';
+const AGS_SED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/NEW_Sediment_thickness_histogram_regions/FeatureServer/0/query';
+const AGS_AGG  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Sand_and_Gravel_Deposits_of_Alberta_DIG_2015_0027/FeatureServer/0/query';
+const AGS_GLAC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Glacial_Landforms/FeatureServer/0/query';
 const GSC_SURF = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_surficial_geology_en/MapServer';
 const GSC_BED  = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_bedrock_geology_en/MapServer';
 
@@ -36,7 +40,7 @@ function pointInRing(x, y, ring) {
 }
 
 export function geologyAt(geo, e, n) {
-  if (!geo || geo.source !== 'AGS' || !geo.features?.length) return null;
+  if (!geo || (geo.source !== 'AGS' && geo.source !== 'AGS_BTOP') || !geo.features?.length) return null;
   for (const f of geo.features) {
     if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
     let hits = 0;
@@ -114,8 +118,124 @@ async function fetchGsc(g, kind, signal) {
   };
 }
 
+async function fetchAgsAggregate(g, signal) {
+  const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${AGS_AGG}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=MATERIAL,PROPORTION,GENESIS,SRF_BURIED&returnGeometry=true&resultRecordCount=400&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`AGS Aggregate ${r.status}`);
+  const j = await r.json();
+  const features = [], legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const rings = feat.geometry?.rings; if (!rings?.length) continue;
+    const a = feat.attributes || {};
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const buried = /buried/i.test(a.SRF_BURIED || '');
+    const mat = a.MATERIAL || 'Sand & gravel';
+    const name = `${buried ? 'Buried ' : ''}${mat}`;
+    const rgb = buried ? [168, 126, 186] : /gravel/i.test(mat) ? [226, 162, 62] : [234, 206, 108];
+    const detail = [a.SRF_BURIED, a.PROPORTION, a.GENESIS].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, name, detail, rgb });
+    if (!legendMap.has(name)) legendMap.set(name, { label: name, rgb });
+  }
+  return {
+    source: 'AGS', sourceLabel: 'AGS Sand & Gravel Deposits (DIG 2015-0027)', kind: 'aggregate',
+    features, legend: [...legendMap.values()], empty: features.length === 0,
+    reason: features.length === 0 ? 'No mapped sand & gravel deposits in this frame' : '',
+  };
+}
+
+async function fetchAgsGlacial(g, signal) {
+  const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${AGS_GLAC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=DESCRIPTIO&returnGeometry=true&resultRecordCount=600&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`AGS Glacial ${r.status}`);
+  const j = await r.json();
+  const lines = [], legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const paths = feat.geometry?.paths; if (!paths?.length) continue;
+    const desc = feat.attributes?.DESCRIPTIO || 'Glacial landform';
+    const rgb = /esker/i.test(desc) ? [226, 114, 52] : /moraine|ridge/i.test(desc) ? [164, 92, 186] : /channel|meltwater/i.test(desc) ? [52, 158, 214] : [76, 182, 134];
+    lines.push({ paths, name: desc, rgb });
+    if (!legendMap.has(desc)) legendMap.set(desc, { label: desc, rgb });
+  }
+  return {
+    source: 'AGS_LINES', sourceLabel: 'AGS Glacial Landforms (DIG 2014-0022)', kind: 'glacial',
+    lines, legend: [...legendMap.values()], empty: lines.length === 0,
+    reason: lines.length === 0 ? 'No mapped glacial landforms in this frame' : '',
+  };
+}
+
+async function fetchAgsBedrockTopo(g, signal) {
+  // Stitch Web Mercator tiles from AGS Bedrock Topography (DIG 2020-0022) + fetch sediment thickness regions for identify.
+  const ring = frameRing(g.frame, 4);
+  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+  const wLon = Math.min(...lons), eLon = Math.max(...lons), sLat = Math.min(...lats), nLat = Math.max(...lats);
+  const spanM = Math.max(g.nx * g.cell, g.ny * g.cell);
+  const z = Math.max(8, Math.min(13, Math.round(Math.log2(156543 * Math.cos(g.frame.lat * Math.PI / 180) * 512 / spanM))));
+  const n = 2 ** z;
+  const lon2x = lon => (lon + 180) / 360 * n;
+  const lat2y = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const tx0 = Math.floor(lon2x(wLon)), tx1 = Math.floor(lon2x(eLon));
+  const ty0 = Math.floor(lat2y(nLat)), ty1 = Math.floor(lat2y(sLat));
+  const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
+
+  const tiles = [];
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) tiles.push([tx, ty]);
+  const [bitmaps, sedResp] = await Promise.all([
+    Promise.all(tiles.map(([tx, ty]) =>
+      fetch(`${AGS_BTOP}/${z}/${ty}/${tx}`, { signal: sig })
+        .then(r => r.ok ? r.blob() : null)
+        .then(b => b && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
+        .catch(() => null)
+    )),
+    (async () => {
+      const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+      const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+      const q = `${AGS_SED}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=RegionName,SubRegName,SedMean_m,SedStd_m,BedType,LandDesc&returnGeometry=true&resultRecordCount=40&f=json`;
+      return fetch(q, { signal: sig }).then(r => r.ok ? r.json() : null).catch(() => null);
+    })(),
+  ]);
+
+  const tileGrid = { z, tx0, ty0, tw: tx1 - tx0 + 1, th: ty1 - ty0 + 1, bitmaps };
+  const features = [];
+  for (const feat of (sedResp?.features || [])) {
+    const rings = feat.geometry?.rings; if (!rings?.length) continue;
+    const a = feat.attributes || {};
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const name = a.SubRegName || a.RegionName || 'Alberta Hydrogeological Region';
+    const detail = [
+      Number.isFinite(+a.SedMean_m) && `Mean overburden ${(+a.SedMean_m).toFixed(0)} m${Number.isFinite(+a.SedStd_m) ? ` (±${(+a.SedStd_m).toFixed(0)} m)` : ''}`,
+      a.BedType && `Bedrock: ${a.BedType}`,
+      a.LandDesc,
+    ].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, name, detail, rgb: [160, 175, 190] });
+  }
+  const hasAny = bitmaps.some(Boolean);
+  return {
+    source: 'AGS_BTOP', sourceLabel: 'AGS Bedrock Topography (DIG 2020-0022)', kind: 'bedrock_topo',
+    tileGrid, features, legend: [], empty: !hasAny,
+    reason: !hasAny ? 'Bedrock topography tiles unavailable for this frame' : '',
+  };
+}
+
 export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
   if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside Canada geology coverage' };
+  if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo') {
+    if (!inAlberta(g.frame)) return { source: 'none', kind, empty: true, reason: 'Alberta Geological Survey layer (Alberta sites only)' };
+    if (kind === 'aggregate') return fetchAgsAggregate(g, signal);
+    if (kind === 'glacial') return fetchAgsGlacial(g, signal);
+    return fetchAgsBedrockTopo(g, signal);
+  }
   if (inAlberta(g.frame)) {
     try {
       const ags = await fetchAgs(g, kind, signal);
@@ -157,6 +277,35 @@ export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
       oc.lineWidth = 1;
       oc.stroke();
     }
+  } else if (geo.source === 'AGS_LINES') {
+    const W = g.nx * g.cell, H = g.ny * g.cell, sx = cw / W, sy = ch / H;
+    oc.lineCap = 'round'; oc.lineJoin = 'round'; oc.lineWidth = 2.4;
+    for (const ln of geo.lines || []) {
+      oc.strokeStyle = `rgb(${ln.rgb[0]},${ln.rgb[1]},${ln.rgb[2]})`;
+      oc.beginPath();
+      for (const path of ln.paths) {
+        for (let i = 0; i < path.length; i++) {
+          const px = (path[i][0] - g.x0) * sx, py = (g.y0 - path[i][1]) * sy;
+          if (i === 0) oc.moveTo(px, py); else oc.lineTo(px, py);
+        }
+      }
+      oc.stroke();
+    }
+  } else if (geo.source === 'AGS_BTOP' && geo.tileGrid) {
+    const { z, tx0, ty0, tw, th, bitmaps } = geo.tileGrid;
+    const mos = document.createElement('canvas'); mos.width = tw * 256; mos.height = th * 256;
+    const mc = mos.getContext('2d');
+    for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
+      const bm = bitmaps[j * tw + i];
+      if (bm) mc.drawImage(bm, i * 256, j * 256);
+    }
+    const n = 2 ** z;
+    const [lonW, latN] = fromUTM(g.zone, g.x0, g.y0);
+    const [lonE, latS] = fromUTM(g.zone, g.x0 + g.nx * g.cell, g.y0 - g.ny * g.cell);
+    const x0 = ((lonW + 180) / 360 * n - tx0) * 256, x1 = ((lonE + 180) / 360 * n - tx0) * 256;
+    const y0 = ((1 - Math.asinh(Math.tan(latN * Math.PI / 180)) / Math.PI) / 2 * n - ty0) * 256;
+    const y1 = ((1 - Math.asinh(Math.tan(latS * Math.PI / 180)) / Math.PI) / 2 * n - ty0) * 256;
+    oc.drawImage(mos, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), 0, 0, cw, ch);
   } else if (geo.image) {
     oc.drawImage(geo.image, 0, 0, cw, ch);
   }

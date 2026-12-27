@@ -1,7 +1,7 @@
 // NRCan Canadian Wind Turbine Database (all 12 provinces/territories, ArcGIS MapServer with CORS).
 // Returns true-scale wind turbine records (hub height, rotor diameter, manufacturer, model, kW, project)
 // in local model (x, z) metres, deduplicated against any nearby OSM wind turbines.
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.29.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.30.0';
 
 const BASE = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/wind_turbine_database2_en/MapServer';
 
