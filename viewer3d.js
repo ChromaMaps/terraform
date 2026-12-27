@@ -1,29 +1,30 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.23.1';
-import {bridgeOffsets} from './infrastructure.js?v=5.23.1';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.23.1';
-import {regional} from './regional.js?v=5.23.1';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.23.1';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.23.1';
-import {roofColourOf,exg} from './roof-colour.js?v=5.23.1';
-import {buildingBatches} from './building-batches.js?v=5.23.1';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.23.1';
-import {renderBudget,motionScale} from './render-budget.js?v=5.23.1';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.23.1';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.23.1';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.23.1';
-import {paintLayers} from './terrain-paint.js?v=5.23.1';
-import { coasters, removeKit } from './structures.js?v=5.23.1';
-import { profile } from './profiles.js?v=5.23.1';
-import { bindSection } from './cross-section.js?v=5.23.1';
-import { projectRoutes } from './rides.js?v=5.23.1';
-import {makeBridges} from './bridge-mesh.js?v=5.23.1';
-import {collectTrees} from './tree-placement.js?v=5.23.1';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.23.1';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.23.1';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.23.1';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.23.1';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.23.1';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.23.1';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.24.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.24.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.24.0';
+import {regional} from './regional.js?v=5.24.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.24.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.24.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.24.0';
+import {buildingBatches} from './building-batches.js?v=5.24.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.24.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.24.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.24.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.24.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.24.0';
+import {paintLayers} from './terrain-paint.js?v=5.24.0';
+import { coasters, removeKit } from './structures.js?v=5.24.0';
+import { profile } from './profiles.js?v=5.24.0';
+import { bindSection } from './cross-section.js?v=5.24.0';
+import { projectRoutes } from './rides.js?v=5.24.0';
+import {makeBridges} from './bridge-mesh.js?v=5.24.0';
+import {collectTrees} from './tree-placement.js?v=5.24.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.24.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.24.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.24.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.24.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.24.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.24.0';
+import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.24.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,13 +35,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.23.1';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.23.1';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.23.1';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.23.1';
-import { makePins } from './pins3d.js?v=5.23.1';
-import { bindLabels } from './label-layer.js?v=5.23.1';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.23.1';
+import * as TC from './terrain-core.js?v=5.24.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.24.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.24.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.24.0';
+import { makePins } from './pins3d.js?v=5.24.0';
+import { bindLabels } from './label-layer.js?v=5.24.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.24.0';
 
 export function createViewer() {
   return (() => {
@@ -156,6 +157,7 @@ export function createViewer() {
     imagery: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }),
     hillshade: hillshadeMaterial(),
     change: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),   // newer minus older, on hillshade
+    insar: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),    // Sentinel-1 ground movement, on hillshade
   });
   // The painted ground is a plain texture, and its colours are converted here. A colour-corrected (sRGB) texture says the
   // same, but some graphics drivers take five times as long to build its smaller sizes, which showed as a pause at every layer switch.
@@ -209,6 +211,7 @@ export function createViewer() {
     M.abort.abort();
     for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
     $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true;
+    $('insarTog').classList.add('hidden'); $('insarPnl').classList.add('hidden'); insarOn = false; $('insarTog').classList.remove('on');
     for (const c of Object.values(M.cmpModels || {})) c.mesh.geometry.dispose();
     disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
@@ -432,6 +435,7 @@ export function createViewer() {
     $('cityState').textContent='';
     
     $('focusSite').classList.toggle('hidden',!wide || preview);
+    $('insarTog').classList.toggle('hidden', preview || !inInSAR(g.frame));
     if (stackMode) buildStack();
     section.newModel(); lineUniforms.uLines.value = 0; names.setNames([]); placeFiles();
     if (!preview) { $('fArea').textContent = `${fmt((g.frame.shape === 'circle' ? Math.PI / 4 : 1) * g.frame.width * g.frame.height / 1e6, 2)} km²`; $('fGrid').textContent = `${g.cell} m`; $('fRelief').textContent = `${fmt(g.zmax - g.zmin)} m`; warmSheets(M); }
@@ -1226,7 +1230,7 @@ export function createViewer() {
     $('pipeClose').onclick = disposeSel;
   }
   const card=bindIdentify(renderer.domElement, {
-    pickOwn,
+    pickOwn, insarAt,
     state:()=>({M,cam,compareOn,planeL,xray,sheets:stackMode==='contours'}),layers,isReal,status,groundAt,selectPipe,disposeSel
   });
 
@@ -1584,6 +1588,60 @@ export function createViewer() {
   $('chgThr').oninput = () => { chg.thr = +$('chgThr').value; try { localStorage.setItem('terraform.chgThr', chg.thr); } catch {} redrawChange(); };
   $('chgAuto').onclick = () => { chg.thr = null; try { localStorage.removeItem('terraform.chgThr'); } catch {} redrawChange(); };
   $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
+
+  // ---------- Sentinel-1 InSAR active ground deformation (NRCan pilot 2017–2024, 40 m) ----------
+  let insarOn = false, insarMode = 'vertical', insarThr = 3, insarToken = 0;
+  function updateInSARNote(entry) {
+    const spec = INSAR_MODES[insarMode] || INSAR_MODES.vertical;
+    $('insarThrV').textContent = `±${insarThr.toFixed(1)} mm/yr`;
+    if (!entry) { $('insarNote').textContent = 'Reading NRCan Sentinel-1 InSAR (2017–2024)…'; return; }
+    if (entry.error) { $('insarNote').textContent = `Could not load InSAR: ${entry.error}`; return; }
+    if (entry.data.empty) { $('insarNote').textContent = entry.data.reason; return; }
+    const { minMm, maxMm } = entry.data;
+    $('insarNote').innerHTML = `Range ${minMm >= 0 ? '+' : ''}${minMm.toFixed(1)} to ${maxMm >= 0 ? '+' : ''}${maxMm.toFixed(1)} mm/yr (2017–2024, 40 m).`
+      + ` <span class="leg"><i style="background:#c93b2b"></i>${spec.neg} <i style="background:#2f7ec7"></i>${spec.pos}</span><br>NRCan Sentinel-1 pilot · may contain processing artifacts.`;
+  }
+  async function loadInSAR() {
+    if (!M || !insarOn) return;
+    const model = M, mode = insarMode, tok = ++insarToken;
+    M.insar ??= {};
+    if (M.insar[mode]) { updateInSARNote(M.insar[mode]); applyLook(); return; }
+    updateInSARNote(null);
+    status('Reading NRCan InSAR ground movement…');
+    try {
+      const data = await fetchInSAR(model.g.frame, mode, { signal: model.abort.signal });
+      if (M !== model || tok !== insarToken || !insarOn) return;
+      const sampled = data.empty ? null : sampleGridInSAR(model.g, data);
+      model.insar[mode] = { data, sampled };
+      updateInSARNote(model.insar[mode]);
+      status(null);
+      applyLook();
+    } catch (err) {
+      if (M !== model || tok !== insarToken || err.name === 'AbortError') return;
+      console.warn(err);
+      updateInSARNote({ error: err.message || 'request failed' });
+      status(null);
+    }
+  }
+  function setInSAR(on) {
+    insarOn = !!on && !!M && inInSAR(M.g.frame);
+    $('insarTog').classList.toggle('on', insarOn);
+    $('insarPnl').classList.toggle('hidden', !insarOn);
+    if (insarOn) { loadInSAR(); $('insarPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else if (M) applyLook();
+  }
+  function insarAt(x, z) {
+    if (!insarOn || !M?.insar?.[insarMode]?.data || M.insar[insarMode].data.empty) return '';
+    const g = M.g, [lon, lat] = fromUTM(g.zone, g.x0 + g.nx * g.cell / 2 + x, g.y0 - g.ny * g.cell / 2 - z);
+    const mm = M.insar[insarMode].data.sampleLonLat(lon, lat);
+    if (!Number.isFinite(mm)) return 'InSAR: no signal';
+    const spec = INSAR_MODES[insarMode] || INSAR_MODES.vertical;
+    const dir = Math.abs(mm) < 0.5 ? 'stable' : mm < 0 ? spec.neg : spec.pos;
+    return `InSAR ${spec.label}: ${mm >= 0 ? '+' : ''}${mm.toFixed(1)} mm/yr (${dir})`;
+  }
+  $('insarTog').onclick = () => setInSAR(!insarOn);
+  $('insarMode').onchange = () => { insarMode = $('insarMode').value; if (insarOn) loadInSAR(); };
+  $('insarThr').oninput = () => { insarThr = +$('insarThr').value; if (insarOn && M?.insar?.[insarMode]) { updateInSARNote(M.insar[insarMode]); applyLook(); } };
 
   // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
   // 'contours': the ground as solid card sheets, one per contour. 'layers': the model lifts off the ground drawn once
@@ -2062,6 +2120,12 @@ export function createViewer() {
   function applyLook() {
     if (!M) return;
     let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
+    if (insarOn && M.insar?.[insarMode]?.sampled) {
+      key = 'insar';
+      const old = mats.insar.map;
+      mats.insar.map = canvasTex(paintInSAR(M.hsCanvas(), M.insar[insarMode].sampled, { thresholdMm: insarThr }));
+      mats.insar.needsUpdate = true; old?.dispose();
+    }
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
     if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
     $('chgPnl').classList.toggle('hidden', key !== 'change');
@@ -2070,7 +2134,7 @@ export function createViewer() {
     tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     bridgeDetailVisibility();
-    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' ? 'hillshade' : isReal() ? 'model' : key];
+    M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' ? 'hillshade' : isReal() ? 'model' : key];
     if(M.patchMesh) M.patchMesh.material=M.mesh.material;
     M.mesh.castShadow = key !== 'hillshade';
     staleTop();
@@ -2078,6 +2142,7 @@ export function createViewer() {
   }
   function setLook(l) {
     if (l === 'imagery') l = 'realistic';                             // links from before Imagery was taken out
+    if (insarOn) { insarOn = false; $('insarTog').classList.remove('on'); $('insarPnl').classList.add('hidden'); }
     const switching = isReal() !== (l === 'realistic');
     if (switching) {
       if (isReal()) realScale=ex; else lastScale=ex;
@@ -2107,7 +2172,7 @@ export function createViewer() {
     planeL.constant = -sx; plane30.constant = sx;
     const on = compareOn && !!M.mesh30;
     rideVisibility();
-    for (const k of ['model', 'imagery', 'hillshade']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
+    for (const k of ['model', 'imagery', 'hillshade', 'insar']) { mats[k].clippingPlanes = on ? [planeL] : null; mats30[k].clippingPlanes = on ? [plane30] : null; }
     mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
@@ -2901,7 +2966,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.23.1'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.24.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2912,8 +2977,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.23.1'),
-        import('./share-view.js?v=5.23.1'),
+        import('./export-model.js?v=5.24.0'),
+        import('./share-view.js?v=5.24.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

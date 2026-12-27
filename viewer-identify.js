@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.23.1';
-import { fromUTM } from './terrain-core.js?v=5.23.1';
-import { groundFeature } from './map-tools.js?v=5.23.1';
-import { trackTap } from './pointer-tap.js?v=5.23.1';
+import { $, fmt } from './app-shared.js?v=5.24.0';
+import { fromUTM } from './terrain-core.js?v=5.24.0';
+import { groundFeature } from './map-tools.js?v=5.24.0';
+import { trackTap } from './pointer-tap.js?v=5.24.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
-export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel,pickOwn}) {
+export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectPipe,disposeSel,pickOwn,insarAt}) {
   const ray = new THREE.Raycaster(); ray.params.Line2 = { threshold: 8 };
   const card=$('featureCard');
   $('closeFeature').onclick=()=>card.hidden=true;
@@ -86,7 +86,9 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
     const {x,z}=hit.point;
     const feature=groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers);
-    describe(hit.point,...(feature || ['Terrain',fmt(groundAt(x,z)+M.g.zmin,1)+' m elevation']));
+    const ins=insarAt?.(x,z);
+    const [title,detail]=feature || ['Terrain',fmt(groundAt(x,z)+M.g.zmin,1)+' m elevation'];
+    describe(hit.point,title,[detail,ins].filter(Boolean).join(' · '));
   });
   return card;
 }
