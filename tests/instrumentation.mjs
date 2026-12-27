@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+const EMPTY = 'data:text/javascript,export default {};';
+registerHooks({ resolve: (id, ctx, next) => /^https:/.test(id) ? /npm\/proj4@/.test(id) ? next('proj4', { ...ctx, parentURL: import.meta.url }) : { url: EMPTY, shortCircuit: true } : next(id, ctx) });
+let INST;
+try { await import('proj4'); INST = await import('../instrumentation.js'); } catch (e) { if (process.env.CI || e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+
+test('buildStationGroup builds distinct 3D models for hydro, climate, and piezometer stations', { skip: !INST }, () => {
+  const flat = () => 50;
+  const grp = INST.buildStationGroup([
+    { kind: 'hydro', x: 0, z: 0, realtime: true, title: 'Bow River (05BH004)', detail: 'Level 0.89 m' },
+    { kind: 'climate', x: 100, z: 0, title: 'Calgary Int', detail: '1084 m elev' },
+    { kind: 'piezo', x: 0, z: 100, title: 'Obs Well 071', detail: 'SWL 19.2 m' },
+  ], flat, 1.5, 1500);
+  assert.equal(grp.children.length, 3);
+  assert.equal(grp.userData.pickTargets.length, 6);
+  assert.ok(grp.userData.pickTargets.every(m => m.userData.kind === 'station'));
+});
+
+test('dedupeWells prioritizes core-logged boreholes and buildWellGroup shares geometry', { skip: !INST }, () => {
+  const deduped = INST.dedupeWells([
+    { x: 0, z: 0, hasCore: false, category: 'Active Oil', title: 'ST37', detail: 'AER' },
+    { x: 10, z: 5, hasCore: true, category: 'Core borehole', title: 'Core 1', detail: 'AGS' },
+    { x: 200, z: 0, hasCore: false, category: 'Abandoned', title: 'ST37-2', detail: 'AER' },
+  ], 25);
+  assert.equal(deduped.length, 2);
+  assert.equal(deduped[0].hasCore, true);
+  assert.equal(INST.wellColor(deduped[0]), 0xe8a838);
+  assert.equal(INST.wellColor(deduped[1]), 0x8e99a2);
+
+  const grp = INST.buildWellGroup(deduped, () => 40, 1.5, 1500);
+  assert.equal(grp.children.length, 4);
+  assert.equal(grp.children[0].geometry, grp.children[2].geometry);
+  assert.equal(grp.userData.pickTargets.length, 4);
+});

@@ -123,7 +123,7 @@ test('viewer3d section 1 fixes: traffic disposal, compare clipping, hazard pick 
   const vi=readFileSync(new URL('../viewer-identify.js',import.meta.url),'utf8');
   const reloadBody=v3.slice(v3.indexOf('function reloadContext()'),v3.indexOf('let ownFiles = []'));
   assert.match(reloadBody,/disposeTraffic\(\)/);
-  assert.match(v3,/M\.damGrp,\s*M\.seismicGrp,\s*M\.traffic\?\.mesh/);
+  assert.match(v3,/M\.damGrp,\s*M\.seismicGrp,\s*M\.stnGrp,\s*M\.wellGrp,\s*M\.traffic\?\.mesh/);
   assert.match(v3,/if\s*\(!things\.visible\)\s*return null/);
   assert.match(v3,/M\.seismicGrp\?\.userData\.ex\s*!==\s*ex/);
   assert.match(v3,/M\.damGrp\?\.userData\.ex\s*!==\s*ex/);

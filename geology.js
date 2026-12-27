@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.32.5';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.33.0';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -10,6 +10,7 @@ const AGS_BTOP = 'https://tiles.arcgis.com/tiles/jQV6VMr2Loovu7GU/arcgis/rest/se
 const AGS_SED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/NEW_Sediment_thickness_histogram_regions/FeatureServer/0/query';
 const AGS_AGG  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Sand_and_Gravel_Deposits_of_Alberta_DIG_2015_0027/FeatureServer/0/query';
 const AGS_GLAC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Glacial_Landforms/FeatureServer/0/query';
+const AGS_STRUC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_Structures_LINE_DIG_2013_0021/FeatureServer/0/query';
 const GSC_SURF = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_surficial_geology_en/MapServer';
 const GSC_BED  = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_bedrock_geology_en/MapServer';
 
@@ -173,6 +174,29 @@ async function fetchAgsGlacial(g, signal) {
   };
 }
 
+async function fetchAgsStructures(g, signal) {
+  const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${AGS_STRUC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=600&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`AGS Bedrock Structures ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'AGS Bedrock Structures query error');
+  const lines = [], legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const paths = feat.geometry?.paths; if (!paths?.length) continue;
+    const desc = feat.attributes?.Type || 'Bedrock structure';
+    const rgb = /thrust|fault/i.test(desc) ? [226, 68, 56] : /anticline/i.test(desc) ? [232, 168, 48] : /syncline/i.test(desc) ? [56, 152, 224] : [176, 114, 212];
+    lines.push({ paths, name: desc, rgb });
+    if (!legendMap.has(desc)) legendMap.set(desc, { label: desc, rgb });
+  }
+  return {
+    source: 'AGS_LINES', sourceLabel: 'AGS Bedrock Structures (DIG 2013-0021)', kind: 'structures',
+    lines, legend: [...legendMap.values()], empty: lines.length === 0,
+    reason: lines.length === 0 ? 'No mapped bedrock faults or folds in this frame' : '',
+  };
+}
+
 async function fetchAgsBedrockTopo(g, signal) {
   // Stitch Web Mercator tiles from AGS Bedrock Topography (DIG 2020-0022) + fetch sediment thickness regions for identify.
   const ring = frameRing(g.frame, 4);
@@ -232,10 +256,11 @@ async function fetchAgsBedrockTopo(g, signal) {
 
 export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
   if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside Canada geology coverage' };
-  if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo') {
+  if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo' || kind === 'structures') {
     if (!inAlberta(g.frame)) return { source: 'none', kind, empty: true, reason: 'Alberta Geological Survey layer (Alberta sites only)' };
     if (kind === 'aggregate') return fetchAgsAggregate(g, signal);
     if (kind === 'glacial') return fetchAgsGlacial(g, signal);
+    if (kind === 'structures') return fetchAgsStructures(g, signal);
     return fetchAgsBedrockTopo(g, signal);
   }
   if (inAlberta(g.frame)) {
