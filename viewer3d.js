@@ -1,37 +1,37 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.30.2';
-import {bridgeOffsets} from './infrastructure.js?v=5.30.2';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.30.2';
-import {regional} from './regional.js?v=5.30.2';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.30.2';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.30.2';
-import {roofColourOf,exg} from './roof-colour.js?v=5.30.2';
-import {buildingBatches} from './building-batches.js?v=5.30.2';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.30.2';
-import {renderBudget,motionScale} from './render-budget.js?v=5.30.2';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.30.2';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.30.2';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.30.2';
-import {paintLayers} from './terrain-paint.js?v=5.30.2';
-import { coasters, removeKit } from './structures.js?v=5.30.2';
-import { profile } from './profiles.js?v=5.30.2';
-import { bindSection } from './cross-section.js?v=5.30.2';
-import { projectRoutes } from './rides.js?v=5.30.2';
-import {makeBridges} from './bridge-mesh.js?v=5.30.2';
-import {collectTrees} from './tree-placement.js?v=5.30.2';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.30.2';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.30.2';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.30.2';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.30.2';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.30.2';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.30.2';
-import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.30.2';
-import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.30.2';
-import { inGeology, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.30.2';
-import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.30.2';
-import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.30.2';
-import { inPermafrost, fetchPermafrost, permafrostAt, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup, inWildfires, fetchWildfires, wildfireAt, paintWildfires } from './geohazards.js?v=5.30.2';
-import { computeTerrainAnalysis, paintTerrainAnalysis } from './terrain-analysis.js?v=5.30.2';
-import { createTraffic } from './traffic.js?v=5.30.2';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.31.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.31.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.31.0';
+import {regional} from './regional.js?v=5.31.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.31.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.31.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.31.0';
+import {buildingBatches} from './building-batches.js?v=5.31.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.31.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.31.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.31.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.31.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.31.0';
+import {paintLayers} from './terrain-paint.js?v=5.31.0';
+import { coasters, removeKit } from './structures.js?v=5.31.0';
+import { profile } from './profiles.js?v=5.31.0';
+import { bindSection } from './cross-section.js?v=5.31.0';
+import { projectRoutes } from './rides.js?v=5.31.0';
+import {makeBridges} from './bridge-mesh.js?v=5.31.0';
+import {collectTrees} from './tree-placement.js?v=5.31.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.31.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.31.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.31.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.31.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.31.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.31.0';
+import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.31.0';
+import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.31.0';
+import { inGeology, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.31.0';
+import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.31.0';
+import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.31.0';
+import { inPermafrost, fetchPermafrost, permafrostAt, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup, inWildfires, fetchWildfires, wildfireAt, paintWildfires } from './geohazards.js?v=5.31.0';
+import { computeTerrainAnalysis, paintTerrainAnalysis } from './terrain-analysis.js?v=5.31.0';
+import { createTraffic } from './traffic.js?v=5.31.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -42,13 +42,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.30.2';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.30.2';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.30.2';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.30.2';
-import { makePins } from './pins3d.js?v=5.30.2';
-import { bindLabels } from './label-layer.js?v=5.30.2';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.30.2';
+import * as TC from './terrain-core.js?v=5.31.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.31.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.31.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.31.0';
+import { makePins } from './pins3d.js?v=5.31.0';
+import { bindLabels } from './label-layer.js?v=5.31.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.31.0';
 
 export function createViewer() {
   return (() => {
@@ -233,6 +233,7 @@ export function createViewer() {
     $('wfTog').classList.add('hidden'); $('wfPnl').classList.add('hidden'); wfOn = false; $('wfTog').classList.remove('on');
     eqOn = false; $('eqTog').classList.remove('on'); $('eqNote').classList.add('hidden');
     damOn = false; $('damTog').classList.remove('on'); $('damNote').classList.add('hidden');
+    syncAnalysisUI();
     disposeHazardGroup('seismicGrp'); disposeHazardGroup('damGrp');
     disposeTraffic();
     M.floodHist?.extent?.close?.();
@@ -597,7 +598,6 @@ export function createViewer() {
       M.ctxSummary = `${bTxt}<br>${wTxt}`;
       $('info3d').innerHTML += `<br>${M.ctxSummary}`;
       status(null);
-      if (!$('clearFootprints').hidden) $('fileStatus').textContent=`${fmt(b.stats?.imported || 0)} footprints added in this frame. Files stay local to this tab.`;
       if(ctx.survey) $('info3d').innerHTML+='<br>Edmonton 2025 · 1 m relative surface · '+ctx.survey+' tiles';
       $('info3d').innerHTML+=sourceCredits(b);
       if(b.stats?.municipal) $('info3d').innerHTML+='<br>'+b.stats.municipal+' 3D city models · '+(M.g.zone===12?'Edmonton 2019':'Calgary · Jan 2023 edition');
@@ -1676,6 +1676,13 @@ export function createViewer() {
       status(null);
     }
   }
+  function syncAnalysisUI() {
+    const anySurf = anaOn || insarOn || floodOn || geoOn || wetOn || pfOn || wfOn;
+    const offBtn = $('ovOff');
+    if (offBtn) offBtn.classList.toggle('on', !anySurf);
+    const tabBtn = document.querySelector('#panel [data-tab="analysis"]');
+    if (tabBtn) tabBtn.classList.toggle('hasOn', anySurf || eqOn || damOn);
+  }
   function clearOverlays(except = '') {
     if (except !== 'ana'   && anaOn)   { anaOn = false;   $('anaTog').classList.remove('on');   $('anaPnl').classList.add('hidden'); }
     if (except !== 'insar' && insarOn) { insarOn = false; $('insarTog').classList.remove('on'); $('insarPnl').classList.add('hidden'); }
@@ -1684,12 +1691,15 @@ export function createViewer() {
     if (except !== 'wet'   && wetOn)   { wetOn = false;   $('wetTog').classList.remove('on');   $('wetPnl').classList.add('hidden'); }
     if (except !== 'pf'    && pfOn)    { pfOn = false;    $('pfTog').classList.remove('on');    $('pfPnl').classList.add('hidden'); }
     if (except !== 'wf'    && wfOn)    { wfOn = false;    $('wfTog').classList.remove('on');    $('wfPnl').classList.add('hidden'); }
+    syncAnalysisUI();
   }
+  if ($('ovOff')) $('ovOff').onclick = () => { clearOverlays(); if (M) applyLook(); };
   function setInSAR(on) {
     insarOn = !!on && !!M && inInSAR(M.g.frame);
     if (insarOn) clearOverlays('insar');
     $('insarTog').classList.toggle('on', insarOn);
     $('insarPnl').classList.toggle('hidden', !insarOn);
+    syncAnalysisUI();
     if (insarOn) { loadInSAR(); $('insarPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -1784,6 +1794,7 @@ export function createViewer() {
     if (floodOn) clearOverlays('flood');
     $('floodTog').classList.toggle('on', floodOn);
     $('floodPnl').classList.toggle('hidden', !floodOn);
+    syncAnalysisUI();
     if (floodOn) { loadFlood(); $('floodPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -1829,6 +1840,7 @@ export function createViewer() {
     if (geoOn) clearOverlays('geo');
     $('geoTog').classList.toggle('on', geoOn);
     $('geoPnl').classList.toggle('hidden', !geoOn);
+    syncAnalysisUI();
     if (geoOn) { loadGeology(); $('geoPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -1874,6 +1886,7 @@ export function createViewer() {
     if (wetOn) clearOverlays('wet');
     $('wetTog').classList.toggle('on', wetOn);
     $('wetPnl').classList.toggle('hidden', !wetOn);
+    syncAnalysisUI();
     if (wetOn) { loadWetlands(); $('wetPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -1922,6 +1935,7 @@ export function createViewer() {
     if (pfOn) clearOverlays('pf');
     $('pfTog').classList.toggle('on', pfOn);
     $('pfPnl').classList.toggle('hidden', !pfOn);
+    syncAnalysisUI();
     if (pfOn) { loadPermafrost(); $('pfPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -1944,6 +1958,7 @@ export function createViewer() {
     if (anaOn) clearOverlays('ana');
     $('anaTog').classList.toggle('on', anaOn);
     $('anaPnl').classList.toggle('hidden', !anaOn);
+    syncAnalysisUI();
     if (anaOn) {
       if (!M.ana) M.ana = computeTerrainAnalysis(M.g);
       syncAnaControls();
@@ -1989,6 +2004,7 @@ export function createViewer() {
     if (wfOn) clearOverlays('wf');
     $('wfTog').classList.toggle('on', wfOn);
     $('wfPnl').classList.toggle('hidden', !wfOn);
+    syncAnalysisUI();
     if (wfOn) { loadWildfires(); $('wfPnl').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (M) applyLook();
   }
@@ -2029,6 +2045,7 @@ export function createViewer() {
     eqOn = !!on && !!M;
     $('eqTog').classList.toggle('on', eqOn);
     $('eqNote').classList.toggle('hidden', !eqOn);
+    syncAnalysisUI();
     if (!eqOn) { disposeHazardGroup('seismicGrp'); dirty = true; return; }
     const model = M, tok = ++eqToken;
     if (model.seismicData) { placeSeismic(); return; }
@@ -2051,6 +2068,7 @@ export function createViewer() {
     damOn = !!on && !!M;
     $('damTog').classList.toggle('on', damOn);
     $('damNote').classList.toggle('hidden', !damOn);
+    syncAnalysisUI();
     if (!damOn) { disposeHazardGroup('damGrp'); dirty = true; return; }
     const model = M, tok = ++damToken;
     if (model.damData) { placeDams(); return; }
@@ -3348,25 +3366,8 @@ export function createViewer() {
     if (M && !M.preview && M.g.cell < 2) reloadContext();
   };
 
-  async function setFootprints(file) {
-    $('footprints').disabled=$('clearFootprints').disabled=true;
-    try {
-      const n=await work('footprints',null,{file});
-      $('clearFootprints').hidden=!n;
-      $('fileStatus').textContent=n ? `${fmt(n)} local polygons · filling gaps` : 'Local footprints removed.';
-      reloadContext();
-    } catch (error) {
-      $('fileStatus').textContent=error.message + ' Current data unchanged.';
-    } finally {
-      $('footprints').value='';
-      $('footprints').disabled=$('clearFootprints').disabled=false;
-    }
-  }
-  $('footprints').onchange=()=>{ if ($('footprints').files[0]) setFootprints($('footprints').files[0]); };
-  $('clearFootprints').onclick=()=>setFootprints(null);
-
   function reloadContext() {
-    // Building fit and imported local footprints apply to site models only.
+    // Building fit applies to site models only.
     if (!M || M.preview || regional(M.g.frame)) return;
     disposeDetails();
     disposeBuildings(); disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
@@ -3458,7 +3459,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.30.2'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.31.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -3469,8 +3470,8 @@ export function createViewer() {
     status(`Exporting ${ext.toUpperCase()}…`);
     try {
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.30.2'),
-        import('./share-view.js?v=5.30.2'),
+        import('./export-model.js?v=5.31.0'),
+        import('./share-view.js?v=5.31.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

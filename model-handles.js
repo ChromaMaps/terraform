@@ -2,7 +2,7 @@
 // corner, the cut between two surveys, and Section on the edge nearest the viewer. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.30.2';
+import { $ } from './app-shared.js?v=5.31.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -19,17 +19,27 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   sun.setAttribute('aria-label', 'Light. Drag it round the model, or use the arrow keys.');
   cut.setAttribute('aria-label', 'Move the cut. Drag it, or use the arrow keys.');
   kind.setAttribute('role', 'group'); kind.setAttribute('aria-label', 'Pull apart into');
-  const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '', seen = 1;
-  const all = [over, sun, cut, kind, chip];
-  // The handles belong to the whole model. Zoomed in to look at the ground, they fade out of the way and cannot be
-  // pressed by mistake. The card has the same settings, and zooming out brings them back.
+  const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '', seen = 1, seenSun = 1, seenCmp = false;
+  const others = [cut, kind, chip];
+  // The handles belong to the whole model. Zoomed in to look at the ground, the dotted sun track and puck fade out
+  // immediately past the full-block overview so they never cut across close-up views; zooming out brings them back.
   function fade(S) {
-    const { M, cam, view } = S, span = Math.max(M.m.width, M.m.depth), room = Math.max(80, w - S.inset) / h;
+    const { M, cam, view, compareOn } = S, span = Math.max(M.m.width, M.m.depth), room = Math.max(80, w - S.inset) / h;
     const half = cam.isOrthographicCamera ? cam.top / cam.zoom : cam.position.distanceTo(S.target) * Math.tan(cam.fov * rad / 2);
-    const home = view === 'persp' ? .69 / Math.max(1, 1.3 / room) : (view === 'plan' ? .76 : .57) / Math.max(1, 1.1 / room), t = clamp((span / (2 * half) / home - 1.25) / .55, 0, 1);
-    const o = S.stacked ? 1 : Math.round((1 - t * t * (3 - 2 * t)) * 50) / 50; if (o === seen) return;
-    seen = o; for (const n of all) { n.style.opacity = o; n.classList.toggle('far', o < .35); }
-    if (o < .35) popped = false;
+    const home = view === 'persp' ? .69 / Math.max(1, 1.3 / room) : (view === 'plan' ? .76 : .57) / Math.max(1, 1.1 / room);
+    const zoom = span / (2 * half) / home;
+    const ts = clamp((zoom - 0.96) / 0.22, 0, 1);
+    const os = S.stacked ? 1 : Math.round((1 - ts * ts * (3 - 2 * ts)) * 50) / 50;
+    const t = clamp((zoom - 1.15) / 0.45, 0, 1);
+    const o = S.stacked ? 1 : Math.round((1 - t * t * (3 - 2 * t)) * 50) / 50;
+    if (o === seen && os === seenSun && compareOn === seenCmp) return;
+    seen = o; seenSun = os; seenCmp = compareOn;
+    sun.style.opacity = os; sun.classList.toggle('far', os < .35);
+    over.style.opacity = compareOn ? 1 : os;
+    over.style.visibility = (!compareOn && os <= 0.02) ? 'hidden' : '';
+    over.classList.toggle('far', !compareOn && os < .35);
+    for (const n of others) { n.style.opacity = o; n.classList.toggle('far', o < .35); }
+    if (os < .35) popped = false;
   }
   const P = (cam, x, y, z) => { v.set(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; };
   const put = (o, x, y) => { o.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };

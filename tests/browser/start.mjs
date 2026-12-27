@@ -63,7 +63,7 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   await page.click('#pipeClose');
   for (const look of ['realistic', 'hillshade', 'model']) { at(`switching to the ${look} look`); await page.click(`[data-look=${look}]`); await page.waitForTimeout(1500); }
   at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500); await page.click('#secClose');
-  at('opening every tab of the card'); for (const t of ['layers', 'light', 'out', 'view']) { await page.click(`[data-tab=${t}]`); await page.waitForSelector(`[data-pane=${t}]:visible`); }
+  at('opening every tab of the card'); for (const t of ['analysis', 'layers', 'light', 'out', 'view']) { await page.click(`[data-tab=${t}]`); await page.waitForSelector(`[data-pane=${t}]:visible`); }
   at('comparing with 30 m'); await page.click('[data-view=persp]'); await page.click('#cmpBtn'); await page.waitForSelector('.cut:visible'); await page.click('#cmpBtn'); await page.waitForSelector('.sunpuck:visible');
   at('dropping a file on the model');
   await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Depth,Longitude,Site,Latitude\n12,-116.8066,BH-01,54.4012\n4,-116.70,BH-99,54.35\n') });
