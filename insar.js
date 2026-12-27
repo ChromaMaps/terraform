@@ -1,7 +1,7 @@
 // NRCan Sentinel-1 DInSAR (2017–2024) pilot active ground deformation overlay.
 // National 40 m Cloud Optimized GeoTIFFs in EPSG:3979 (m/yr), read on demand via cog-lite.
-import { Cog } from './cog-lite.js?v=5.26.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.26.0';
+import { Cog } from './cog-lite.js?v=5.26.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.26.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/land-deformation/land-deformation-mosaic/active_deformation_processes_sentinel1_2017-2024_';
@@ -84,12 +84,14 @@ export async function fetchInSAR(frame, mode = 'vertical', { signal } = {}) {
   };
 }
 
-// Diverging geotech colour ramp: negative = amber -> crimson -> maroon, positive = teal -> cobalt -> navy.
-export function insarColour(mm, thr = 3, maxMm = 20) {
+// Diverging geotech colour ramp. Default (flip=false): negative = red, positive = blue.
+// When flip=true: positive = red, negative = blue.
+export function insarColour(mm, thr = 3, maxMm = 20, flip = false) {
   if (!Number.isFinite(mm) || Math.abs(mm) < thr) return null;
   const t = Math.min(1, (Math.abs(mm) - thr) / Math.max(1, maxMm - thr));
   const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-  const rgb = mm < 0
+  const warm = flip ? mm > 0 : mm < 0;
+  const rgb = warm
     ? (t < 0.5 ? mix([232, 163, 58], [201, 59, 43], t * 2) : mix([201, 59, 43], [125, 20, 29], (t - 0.5) * 2))
     : (t < 0.5 ? mix([79, 209, 197], [47, 126, 199], t * 2) : mix([47, 126, 199], [28, 62, 128], (t - 0.5) * 2));
   return [rgb[0], rgb[1], rgb[2], 0.36 + 0.48 * Math.pow(t, 0.75)];
@@ -121,14 +123,14 @@ export function sampleGridInSAR(g, insar, maxDim = 512) {
   return { cw, ch, rates };
 }
 
-export function paintInSAR(hsCanvas, sampled, { thresholdMm = 3, maxMm = 20 } = {}) {
+export function paintInSAR(hsCanvas, sampled, { thresholdMm = 3, maxMm = 20, flip = false } = {}) {
   const { cw, ch, rates } = sampled;
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
   const ctx = cv.getContext('2d');
   ctx.drawImage(hsCanvas, 0, 0, cw, ch);
   const im = ctx.getImageData(0, 0, cw, ch), d = im.data;
   for (let k = 0; k < rates.length; k++) {
-    const col = insarColour(rates[k], thresholdMm, maxMm);
+    const col = insarColour(rates[k], thresholdMm, maxMm, flip);
     if (!col) continue;
     const a = col[3], o = 4 * k;
     d[o]     = d[o] * (1 - a) + col[0] * a;

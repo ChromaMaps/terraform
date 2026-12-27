@@ -21,8 +21,12 @@ test('insarColour masks sub-threshold and non-finite rates, diverges red vs blue
   assert.equal(INS.insarColour(-2.9, 3), null);
   const sub = INS.insarColour(-15, 3, 20);
   const up = INS.insarColour(15, 3, 20);
-  assert.ok(sub && sub[0] > sub[2], 'subsidence should be red-dominant');
-  assert.ok(up && up[2] > up[0], 'uplift should be blue-dominant');
+  assert.ok(sub && sub[0] > sub[2], 'default: subsidence should be red-dominant');
+  assert.ok(up && up[2] > up[0], 'default: uplift should be blue-dominant');
+  const subFlip = INS.insarColour(-15, 3, 20, true);
+  const upFlip = INS.insarColour(15, 3, 20, true);
+  assert.ok(upFlip && upFlip[0] > upFlip[2], 'flipped: positive should be red-dominant');
+  assert.ok(subFlip && subFlip[2] > subFlip[0], 'flipped: negative should be blue-dominant');
   assert.ok(sub[3] > 0.35 && sub[3] <= 0.85);
 });
 
