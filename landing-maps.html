@@ -31,22 +31,18 @@
       <p>Terraform builds the ground from public lidar, then lays slope, geology, movement and flood maps on it. It runs in your browser.</p>
       <form id="find" action="dev.html"><input id="q" type="search" placeholder="Place, or lat, long" aria-label="Place, or latitude and longitude" autocomplete="off"><button class="go">Go there</button></form>
     </div>
-    <div class="say" data-step="1"><h2>See what 30&nbsp;m data misses</h2><p>Left of the line is the national 30 m model. Right of it is lidar. Drag the line.</p></div>
-    <div class="say" data-step="2"><h2>Slope angle</h2><p><b>7% of this valley</b> is steeper than 15 degrees. The slope is worked out from the model itself.</p><p class="key"><span><i style="background:#7cb062"></i>5 to 15</span><span><i style="background:#ecc244"></i>15 to 25</span><span><i style="background:#e47c2e"></i>25 to 35</span><span><i style="background:#c63026"></i>35 to 45</span><span><i style="background:#74101f"></i>Over 45 deg</span></p></div>
-    <div class="say" data-step="3"><h2>Surface geology</h2><p><b>21% is colluvium</b>, soil that has moved downhill. Mapped by the Alberta Geological Survey.</p><p class="key"><span><i style="background:#c9764b"></i>Colluvial</span><span><i style="background:#e8c66a"></i>Fluvial</span><span><i style="background:#8fa7c9"></i>Glaciolacustrine</span></p></div>
-    <div class="say" data-step="4"><h2>Ground movement</h2><p>Satellite radar reads movement in millimetres a year. Here the ground is close to still: <b>under 1%</b> moves more than 3 mm a year.</p><p class="key"><span>6 mm down</span><i class="ramp" style="background:linear-gradient(90deg,#1c3e80,#4fd1c5,#f4f4f2,#e8a33a,#a5241d)"></i><span>6 mm up</span></p></div>
-    <div class="say" data-step="5"><h2>Flood</h2><p><b>27% of the ground</b> has a flood chance over 20%.</p><p class="key"><span>Less likely</span><i class="ramp" style="background:linear-gradient(90deg,#4cc9da,#2980d6,#302a94)"></i><span>More likely</span></p></div>
-    <div class="say" data-step="6"><h2>Where they meet</h2><p><b>3% of the ground</b> is both steeper than 15 degrees and over 20% flood chance. That is where the river can work at the foot of a slope.</p><p>Pick your own maps and limits in the tool. It is an overlay, not a hazard rating.</p><a class="go" href="dev.html?build#53.5385,-113.4940,2880,2040,rect">Open this valley</a></div>
-
-    <div class="cut" id="cut"><button type="button" role="slider" id="cutBtn" aria-label="Line between the 30 m model and lidar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></button><span class="l">30 m</span><span class="r">Lidar</span></div>
+    <div class="say" data-step="1"><h2>Slope angle</h2><p><b>7% of this valley</b> is steeper than 15 degrees. The slope is worked out from the model itself.</p><p class="key"><span><i style="background:#7cb062"></i>5 to 15</span><span><i style="background:#ecc244"></i>15 to 25</span><span><i style="background:#e47c2e"></i>25 to 35</span><span><i style="background:#c63026"></i>35 to 45</span><span><i style="background:#74101f"></i>Over 45 deg</span></p></div>
+    <div class="say" data-step="2"><h2>Surface geology</h2><p><b>21% is colluvium</b>, soil that has moved downhill. Mapped by the Alberta Geological Survey.</p><p class="key"><span><i style="background:#c9764b"></i>Colluvial</span><span><i style="background:#e8c66a"></i>Fluvial</span><span><i style="background:#8fa7c9"></i>Glaciolacustrine</span></p></div>
+    <div class="say" data-step="3"><h2>Ground movement</h2><p>Satellite radar reads movement in millimetres a year. Here the ground is close to still: <b>under 1%</b> moves more than 3 mm a year.</p><p class="key"><span>6 mm down</span><i class="ramp" style="background:linear-gradient(90deg,#1c3e80,#4fd1c5,#f4f4f2,#e8a33a,#a5241d)"></i><span>6 mm up</span></p></div>
+    <div class="say" data-step="4"><h2>Flood</h2><p><b>27% of the ground</b> has a flood chance over 20%.</p><p class="key"><span>Less likely</span><i class="ramp" style="background:linear-gradient(90deg,#4cc9da,#2980d6,#302a94)"></i><span>More likely</span></p></div>
+    <div class="say" data-step="5"><h2>Where they meet</h2><p><b>3% of the ground</b> is both steeper than 15 degrees and over 20% flood chance. That is where the river can work at the foot of a slope.</p><p>Pick your own maps and limits in the tool. It is an overlay, not a hazard rating.</p><a class="go" href="dev.html?build#53.5385,-113.4940,2880,2040,rect">Open this valley</a></div>
 
     <ol class="steps" id="steps">
-      <li><button type="button" data-go="1"><i style="background:linear-gradient(90deg,#b9bdc0 50%,#22272c 50%)"></i>30 m or lidar</button></li>
-      <li><button type="button" data-go="2"><i style="background:linear-gradient(90deg,#7cb062 25%,#ecc244 25% 50%,#e47c2e 50% 75%,#c63026 75%)"></i>Slope angle</button></li>
-      <li><button type="button" data-go="3"><i style="background:linear-gradient(90deg,#e8c66a 33%,#c9764b 33% 66%,#8fa7c9 66%)"></i>Surface geology</button></li>
-      <li><button type="button" data-go="4"><i style="background:linear-gradient(90deg,#1c3e80 20%,#4fd1c5 20% 40%,#eee 40% 60%,#e8a33a 60% 80%,#a5241d 80%)"></i>Ground movement</button></li>
-      <li><button type="button" data-go="5"><i style="background:linear-gradient(90deg,#4cc9da 33%,#2980d6 33% 66%,#302a94 66%)"></i>Flood</button></li>
-      <li><button type="button" data-go="6"><i style="background:#b3125a"></i>Where they meet</button></li>
+      <li><button type="button" data-go="1"><i style="background:linear-gradient(90deg,#7cb062 25%,#ecc244 25% 50%,#e47c2e 50% 75%,#c63026 75%)"></i>Slope angle</button></li>
+      <li><button type="button" data-go="2"><i style="background:linear-gradient(90deg,#e8c66a 33%,#c9764b 33% 66%,#8fa7c9 66%)"></i>Surface geology</button></li>
+      <li><button type="button" data-go="3"><i style="background:linear-gradient(90deg,#1c3e80 20%,#4fd1c5 20% 40%,#eee 40% 60%,#e8a33a 60% 80%,#a5241d 80%)"></i>Ground movement</button></li>
+      <li><button type="button" data-go="4"><i style="background:linear-gradient(90deg,#4cc9da 33%,#2980d6 33% 66%,#302a94 66%)"></i>Flood</button></li>
+      <li><button type="button" data-go="5"><i style="background:#b3125a"></i>Where they meet</button></li>
     </ol>
     <p class="site" id="site"><span id="siteSay">Loading the valley</span></p>
   </div>
@@ -73,7 +69,7 @@
 
 <footer>
   <a class="go" href="dev.html">Open the tool</a>
-  <p>Elevation and ground: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018, and MRDEM-30), Sentinel-1 ground movement and flood susceptibility, Open Government Licence – Canada. MRDEM-30 produced in part using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Surface geology: Alberta Geological Survey, Map 601. Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar.</p>
+  <p>Elevation and ground: Natural Resources Canada, CanElevation Series (HRDEM 1 m lidar, Edmonton 2018), Sentinel-1 ground movement and flood susceptibility, Open Government Licence – Canada. Surface geology: Alberta Geological Survey, Map 601. Downtown buildings: contains information licensed under the Open Government Licence – Edmonton. Other buildings and all trees are estimated from the lidar.</p>
   <p>Heights on this page are doubled. The page draws 4 m heights; the tool reads the full 1 m data. Percentages come from the tool, for this 2.9 by 2.0 km site.</p>
   <p><a href="https://chromamaps.github.io/tools/">More ChromaMaps tools</a></p>
 </footer>
