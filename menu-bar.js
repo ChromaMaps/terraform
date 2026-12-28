@@ -6,7 +6,7 @@ import { $, fmt, toast } from './app-shared.js?v=5.38.0';
 import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.38.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const phone = () => innerWidth <= 760, INK = '#12304f';
+const phone = () => innerWidth <= 760, INK = '#22272c';
 const chev = '<svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
 const andList = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
 

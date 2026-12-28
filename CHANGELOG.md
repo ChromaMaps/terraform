@@ -6,7 +6,7 @@
 - **Look, Light, Section, Pull apart, Compare and Export** stay along the top. What they open takes the place of the list. On a phone the list is two menus, Maps and Layers, that open from the bottom.
 - **Both** puts the maps in one strip under the model, with Where they meet first.
 - A map is fetched when it is pressed or shown on Both or All maps, not when a menu opens.
-- **New look.** White, with sky blue for what is on and canola yellow for what is chosen. The grey behind the model is gone and the model stands on a soft shadow. Letters are Geologica.
+- **New look.** White and charcoal, so the only colours on the screen are the maps. Orange marks what can be dragged. In the bar along the top, a filled button has its panel open and a line under it means it is in use. The grey behind the model is gone and the model stands on a soft shadow. Letters are Geologica.
 - **New logo**: one site pulled apart along its slope.
 - The Section button on the model is gone. Section is in the bar along the top.
 

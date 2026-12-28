@@ -1,6 +1,6 @@
-/* Terraform tool. White, with the blue of a big sky for what is on and canola yellow for what is chosen. Orange is only what can be held and moved. */
+/* Terraform tool. White and charcoal, so the only colours on the screen are the maps. Orange is only what can be held and moved, and the band in the logo. */
 :root { color-scheme:light;
-        --ink:#12304f; --soft:#4f6880; --rule:#d3e0ea; --edge:#94abbf; --fillbg:#eaf2f8; --bg:#fff; --on:#1c67a8; --pick:#ffe27a; --go:#ffcf2b; --goInk:var(--ink); --open:#ffcf2b; --band:#ffcf2b; --hold:#e07a00; --blue:var(--on); --off:color-mix(in srgb, var(--ink) 38%, #fff); --mid:color-mix(in srgb, var(--ink) 27%, #fff); --paper:rgba(255,255,255,.99);   /* not fully solid: some browsers clip the 3D picture behind a solid panel */
+        --ink:#22272c; --soft:#5c656d; --rule:#dfe2e5; --edge:#a6adb3; --fillbg:#f0f2f3; --bg:#fff; --on:#2f363d; --pick:#e3e7ea; --go:#22272c; --goInk:#fff; --open:#e3e7ea; --band:#e07a00; --hold:#e07a00; --blue:var(--on); --off:color-mix(in srgb, var(--ink) 38%, #fff); --mid:color-mix(in srgb, var(--ink) 27%, #fff); --paper:rgba(255,255,255,.99);   /* not fully solid: some browsers clip the 3D picture behind a solid panel */
         --sans:Geologica, system-ui, "Segoe UI", Roboto, sans-serif; --col:286px; --pl:0px; --top:56px; --bar:58px; --strip:0px;
         --shade:0 14px 30px -18px color-mix(in srgb, var(--ink) 45%, transparent);
         --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom); --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right); }
