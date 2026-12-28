@@ -1,5 +1,5 @@
 // Turns edmonton.bin and detail.webp into arrays the graphics card can take as they are. Runs in model-worker.js, so the
-// page stays free while it works. If workers are blocked, landing.js runs it on the page instead. The format is written by
+// page stays free while it works. If workers are blocked, maps.js runs it on the page instead. The format is written by
 // tools/landing-bake.py. No three.js here.
 export const BASE = -16;                                             // flat underside of the model
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
