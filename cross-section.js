@@ -114,7 +114,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   function open(yes) {
     const { M } = state(); on = yes && !!M && !M.preview; if (yes && !on) status('Wait for the final elevation, then try again', 2500);
     const was = el.clientHeight, before = document.body.classList.contains('secOpen');
-    btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); box.classList.toggle('hidden', !on); document.body.classList.toggle('secOpen', on);
+    btn.classList.toggle('live', on); btn.setAttribute('aria-pressed', on); box.classList.toggle('hidden', !on); document.body.classList.toggle('secOpen', on);
     if (on) document.body.style.setProperty('--secH', box.offsetHeight + 'px');
     if (on !== before && was && el.clientHeight) zoomBy(Math.sqrt(el.clientHeight / was));   // the view got shorter or taller: keep the model about as large
     if (on) { P ||= firstLine(); measure(); } else { hover = -1; redraw(); track(); }
