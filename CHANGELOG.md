@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.41.0: Softer changes
+
+- **Ground maps fade into each other** on the model, and so do Model and Both. They used to cut.
+- Opening Both or All maps no longer stops the model: the maps are drawn one a frame and fade in. A map that has not changed is not drawn again.
+- A ground map is painted once and kept. The first press of a map no longer waits for its shader or its paper.
+- Switches slide, settings under a map unfold, groups and panels fade in, and the sun and distances fade when the model hides them.
+- Smooth motion off still turns all of this off.
+
 ## v5.40.0: A landing page to match
 
 - **New landing page** in the tool's own look. The Edmonton river valley opens with four of the tool's maps above it. As the page scrolls, the maps wash over the ground one after another, buildings and trees rise, and it ends on Where they meet.

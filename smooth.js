@@ -4,17 +4,18 @@ import * as THREE from 'three';
 
 // Motion here shows what changed, so it runs also where the system asks for less of it. The Smooth motion switch on the
 // View tab turns it all off.
-export const motion = { still: false };
+export const motion = { still: false, always: false };   // always: fade even on a slow device (for the tests)
 const calm = () => motion.still;
 
 // ---------- dissolve ----------
 // The present picture is kept on a flat canvas over the 3D view, the change is made under it, and the canvas fades out.
 // It costs one picture, whatever changed. Turning the model hurries it along, so no old picture trails behind.
 export function makeDissolve(el, renderer, picture) {
-  let veil = null, busy = false, timer = 0, start = null;
+  let veil = null, busy = false, timer = 0, start = null, slow = 0;
   const end = () => { clearTimeout(timer); veil?.remove(); veil = start = null; };
   function dissolve(change, ms = 520) {
-    if (busy || calm() || document.hidden || !picture()) return change();
+    // Taking the picture costs one more drawing. A device that needs long for that changes at once from then on.
+    const t0 = performance.now(); if (busy || slow > 1 && !motion.always || calm() || document.hidden || !picture()) return change();
     busy = true;
     try {
       const from = renderer.domElement;
@@ -22,9 +23,11 @@ export function makeDissolve(el, renderer, picture) {
       const next = document.createElement('canvas'), c = next.getContext('2d'), sky = getComputedStyle(el);
       if (!c) return change();
       next.className = 'veil'; next.width = from.width; next.height = from.height;
+      next.style.width = `${from.clientWidth}px`; next.style.height = `${from.clientHeight}px`;   // its own size: the view may change size under it
       next.style.backgroundColor = sky.backgroundColor; next.style.backgroundImage = sky.backgroundImage;
       c.drawImage(from, 0, 0);
       if (veil) { c.globalAlpha = +getComputedStyle(veil).opacity; c.drawImage(veil, 0, 0, next.width, next.height); }   // a change in the middle of a change
+      slow = performance.now() - t0 > 120 ? slow + 1 : 0;
       end(); veil = next; from.after(next);
       change();
       // The old picture stays whole until the new one has been drawn, however long that takes. Only then does it fade.

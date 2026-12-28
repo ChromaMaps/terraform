@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.40.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.40.0';
+import { $, fmt, toast } from './app-shared.js?v=5.41.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.41.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -74,7 +74,9 @@ export function bindMenus(V) {
   function fit(cv, w) { const W = Math.round(w * Math.min(2, devicePixelRatio || 1)), H = Math.round(W * box.H / box.W); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const c = cv.getContext('2d'); c.clearRect(0, 0, W, H); return [c, W, H]; }
   function pale(c, w, h, strong = .45) { c.drawImage(Q.bare(), 0, 0, w, h); c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strong; c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.restore(); }
   function drawMap(cv, id, w) {
-    const [c, a, b] = fit(cv, w), pic = id === 'meet' ? meeting().cv : Q.picture(id);
+    const pic = id === 'meet' ? meeting().cv : Q.picture(id), roads = document.querySelector('[data-layer=roads]').checked, pipes = document.querySelector('.pipeOptions [name=visible]').checked, sig = [pic, w, box.W / box.H, devicePixelRatio, outlinePieces, Q.lines(), roads, pipes];
+    if (cv.drawn?.every((v, i) => v === sig[i])) return; cv.drawn = sig;   // nothing on it has changed
+    const [c, a, b] = fit(cv, w);
     c.imageSmoothingQuality = 'high'; if (pic) c.drawImage(pic, 0, 0, a, b); else pale(c, a, b, .6);
     trace(c, a, b, outlinePieces, Math.max(.9, a / 330)); lines(c, a, b);
   }
@@ -123,10 +125,11 @@ export function bindMenus(V) {
     pics = fillSet(want, here); ticks = two.filter(q => pics.includes(q)); for (const q of pics) if (ticks.length < 2 && !ticks.includes(q)) ticks.push(q); keep(); buildWall();
   }
   const usable = k => measurable(Q.shape(k)), used = () => ticks.filter(usable);
-  function setWall(w) {
+  function setWall(w) { if (model && wall !== 'all' && w !== 'all' && w !== wall) Q.soft(() => wallTo(w)); else wallTo(w); }
+  function wallTo(w) {
     wall = w; document.body.dataset.wall = w; $('maps').hidden = w === 'model';
     for (const b of $('wallSeg').children) { b.classList.toggle('on', b.dataset.wall === w); b.setAttribute('aria-pressed', String(b.dataset.wall === w)); }
-    openTab(); if (w !== 'both') Q.mark(null); if (w !== 'model') refresh(); else say();
+    openTab(); if (w !== 'both') Q.mark(null); if (w !== 'model') refresh(true); else say();
   }
   $('wallSeg').onclick = e => { const w = e.target.closest('[data-wall]')?.dataset.wall; if (w) setWall(w); };
   let small = phone(); addEventListener('resize', () => { if (phone() !== small) { small = phone(); openTab(); } later(); });
@@ -139,16 +142,21 @@ export function bindMenus(V) {
   }
   $('mapSet').onchange = () => useSet($('mapSet').value);
   let due = 0; const later = () => { clearTimeout(due); due = setTimeout(refresh, 40); };
-  function refresh() {
+  // fresh: the maps have just been opened. They are drawn one a frame, so opening them never stops the model.
+  let turn = 0;
+  function refresh(fresh = false) {
+    fresh = fresh === true; const mine = ++turn, jobs = [];
     if (!model || model !== Q.model) return; pictures(); const shown = Q.shown();
     if (wall !== 'model') {
       fetchMaps(pics);
       for (const b of wallBox.children) {
-        const k = b.dataset.k, im = b.querySelector('.im'), st = k === 'meet' ? 'ok' : Q.state(k); b.className = `big ${st} ${shown === k ? 'sel' : ''}`;
-        drawMap(b.querySelector('canvas'), k, Math.max(120, im.clientWidth)); b.querySelector('.kk').innerHTML = k === 'meet' ? meetKey() : st === 'ok' ? legend(k) : '';
+        const k = b.dataset.k, im = b.querySelector('.im'), st = k === 'meet' ? 'ok' : Q.state(k); b.className = `big ${st} ${shown === k ? 'sel' : ''} ${fresh ? 'new' : ''}`;
+        jobs.push(() => { drawMap(b.querySelector('canvas'), k, Math.max(120, im.clientWidth)); b.classList.remove('new'); }); b.querySelector('.kk').innerHTML = k === 'meet' ? meetKey() : st === 'ok' ? legend(k) : '';
         if (k === 'meet') continue; const t = b.querySelector('.tk'), can = st !== 'ok' || usable(k); t.disabled = !can; t.title = can ? 'Use in Where they meet' : 'This map is a picture here, so it cannot be measured'; t.setAttribute('aria-pressed', String(ticks.includes(k) && can));
         b.querySelector('.wd').textContent = st === 'ok' ? '' : word(k);
       }
+      if (fresh) { jobs.push(() => { cross(); say(); }); const next = () => { if (mine !== turn) return; jobs.shift()?.(); if (jobs.length) requestAnimationFrame(next); }; requestAnimationFrame(next); return; }
+      for (const j of jobs) j();
       cross();
     }
     say();

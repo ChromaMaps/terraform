@@ -56,6 +56,7 @@ await check('landing page', 'index.html', async (page, at) => {
 });
 await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {
   at('pressing Build model'); await page.click('#buildBtn');
+  await page.evaluate(async () => { const v = document.querySelector('link[href*="styles.css"]').href.split('=')[1]; (await import(`./smooth.js?v=${v}`)).motion.always = true; });   // no graphics card here, and the fades are tested too
   at('building the terrain'); await page.waitForFunction(() => window.terraform?.viewer.model?.mesh);
   at('adding buildings, roads and pipelines'); await page.waitForFunction(() => window.terraform.viewer.model.ctxDone && window.terraform.viewer.model.pipes);
   const m = await page.evaluate(() => { const v = window.terraform.viewer.model; return { buildings: v.ctx.buildings.base.length, drawn: !!v.bld, pipes: v.pipes.groups.size, crossings: v.pipes.cross.map(c => c.kind).sort().join() }; });
