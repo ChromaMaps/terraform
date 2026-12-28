@@ -1,5 +1,16 @@
 # Changelog
 
+## v5.36.0: Menus with pictures, and all the maps together
+
+- **New screen.** White and flat, with one bar of menus along the top and one bar along the bottom for the site, the colours and the reading. The map before the build has its settings in one bar too.
+- **Every ground map is a picture of your own site** in the menus: Ground, Geology, Water and Land. The six geology maps each have their own picture. A map is fetched when its menu opens, never during a build. If a map server does not answer, the picture says so and can be pressed again.
+- **Both** puts seven maps beside the model. **All maps** fills the screen with them. Point at one and every map is read at that spot.
+- **Where they meet** overlays the ticked maps and says how much of the ground, and how much pipeline, is in all of them. **Limits** sets what counts. It is an overlay, not a hazard rating.
+- **Sets**: Slope stability, River crossing, Geology, Soft and wet ground, After a wildfire. Press a map's name to put another in its place. The choice is kept as My set on that device.
+- **Outlines** draws the edges of one map over the others and over the model.
+- Layers a site does not have, such as railways, leave the menu. Opening the section or the maps on a phone no longer shrinks the model.
+- Ground maps lie on light grey instead of the tinted hillshade, so their colours read true.
+
 ## v5.21.0 — Motion for everyone, a frame that stays straight
 
 - Buildings rising, looks dissolving and the map gliding also work where the computer asks for less motion. **Smooth motion** on the View tab turns them off.

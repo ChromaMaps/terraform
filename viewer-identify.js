@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.35.2';
-import { fromUTM } from './terrain-core.js?v=5.35.2';
-import { groundFeature } from './map-tools.js?v=5.35.2';
-import { trackTap } from './pointer-tap.js?v=5.35.2';
+import { $, fmt } from './app-shared.js?v=5.36.0';
+import { fromUTM } from './terrain-core.js?v=5.36.0';
+import { groundFeature } from './map-tools.js?v=5.36.0';
+import { trackTap } from './pointer-tap.js?v=5.36.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -18,6 +18,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     card.querySelector('strong').textContent=title;
     card.querySelector('div').textContent=[detail,lat.toFixed(5)+', '+lon.toFixed(5)].filter(Boolean).join(sep);
     card.hidden=false;
+    dispatchEvent(new CustomEvent('spot',{detail:[point.x,point.z]}));   // the maps beside the model show the same place
   }
   function pickBuilding({M,compareOn,planeL}) {
     if(!layers.buildings) return;

@@ -43,6 +43,7 @@ async function check(name, path, steps, before) {
   await context.close(); if (errors.length) failed++;
   console.log(`${errors.length ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${[...new Set(errors)].slice(0, 6).map(e => `\n     ${e}`).join('')}`);
 }
+const menu = (page, name) => page.click(`#menus [data-tab=${name}]`), shut = page => page.keyboard.press('Escape');
 const expect = (ok, text) => { if (!ok) throw Error(text); };
 
 await check('landing page', 'index.html', async (page, at) => {
@@ -57,26 +58,35 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   const m = await page.evaluate(() => { const v = window.terraform.viewer.model; return { buildings: v.ctx.buildings.base.length, drawn: !!v.bld, pipes: v.pipes.groups.size, crossings: v.pipes.cross.map(c => c.kind).sort().join() }; });
   expect(m.buildings === 6 && m.drawn, `expected 6 drawn buildings, got ${JSON.stringify(m)}`);
   expect(m.pipes === 1 && m.crossings === 'road,stream', `expected 1 pipeline with a road and a stream crossing, got ${JSON.stringify(m)}`);
-  at('selecting the pipeline'); await page.click('[data-view=plan]'); await page.waitForTimeout(1500);
+  at('selecting the pipeline'); await menu(page, 'look'); await page.click('[data-view=plan]'); await shut(page); await page.waitForTimeout(1500);
   const c = await page.locator('canvas:visible').last().boundingBox(); await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
   await page.waitForFunction(() => /12345/.test(document.querySelector('#pipeInfo:not(.hidden)')?.textContent || ''), null, { timeout: 10000 });
   await page.click('#pipeClose');
+  await menu(page, 'look');
   for (const look of ['realistic', 'hillshade', 'model']) { at(`switching to the ${look} look`); await page.click(`[data-look=${look}]`); await page.waitForTimeout(1500); }
-  at('opening the section'); await page.click('#secBtn'); await page.waitForTimeout(1500); await page.click('#secClose');
-  at('opening every tab of the card'); for (const t of ['analysis', 'layers', 'light', 'out', 'view']) { await page.click(`[data-tab=${t}]`); await page.waitForSelector(`[data-pane=${t}]:visible`); }
-  at('comparing with 30 m'); await page.click('[data-view=persp]'); await page.click('#cmpBtn'); await page.waitForSelector('.cut:visible'); await page.click('#cmpBtn'); await page.waitForSelector('.sunpuck:visible');
+  at('opening the section'); await shut(page); await page.click('#secBtn'); await page.waitForTimeout(1500); await page.click('#secClose');
+  at('opening every menu'); for (const t of ['ground', 'geology', 'water', 'built', 'land', 'points', 'light', 'out', 'look']) { await menu(page, t); await page.waitForSelector(`[data-pane=${t}]:visible`); }
+  at('colouring the ground by slope'); await menu(page, 'ground'); await page.click('[data-map=slope]'); await page.waitForSelector('[data-map=slope].on'); await page.waitForSelector('[data-pane=ground] #anaPnl:visible'); await page.waitForSelector('#mapKey:has-text("Slope angle")');
+  at('a map that could not be fetched says so'); await page.waitForSelector('[data-map=insar].failed'); await page.click('[data-map=slope]'); await page.waitForFunction(() => !window.terraform.viewer.maps.shown()); await shut(page);
+  at('maps beside the model'); await page.click('[data-wall=both]'); await page.waitForSelector('.big[data-k=meet] canvas'); await page.click('.big[data-k=twi] .tk'); await page.click('.big[data-k=insar] .tk');
+  await page.click('.big[data-k=meet] .im'); await page.waitForSelector('#mapKey:has-text("of the ground")'); expect(await page.evaluate(() => window.terraform.viewer.maps.shown() === 'meet' && document.querySelector('#view3d').getBoundingClientRect().left > 300), 'the model did not make room for the maps');
+  at('changing a map'); await page.click('.big[data-k=twi] .nm'); await page.click('[data-put=slope]'); await page.waitForFunction(() => document.querySelector('.big').dataset.k === 'twi' && document.querySelector('#mapSet').value === 'mine');
+  at('all maps'); await page.click('[data-wall=all]'); await page.waitForSelector('.big[data-k=slope].ok'); await page.click('.big[data-k=slope] .im'); await page.waitForFunction(() => document.body.dataset.wall === 'both' && window.terraform.viewer.maps.shown() === 'slope'); await page.click('[data-wall=model]'); await page.click('[data-off]');
+  at('comparing with 30 m'); await menu(page, 'look'); await page.click('[data-view=persp]'); await menu(page, 'compare'); await page.waitForSelector('.cut:visible'); await page.click('#cmpBtn'); await page.waitForSelector('.sunpuck:visible');
   at('dropping a file on the model');
   await page.setInputFiles('#ownPick', { name: 'points.csv', mimeType: 'text/csv', buffer: Buffer.from('Depth,Longitude,Site,Latitude\n12,-116.8066,BH-01,54.4012\n4,-116.70,BH-99,54.35\n') });
-  await page.waitForSelector('#panel .ownRow:has-text("1 of 2 places")'); await page.click('[data-tab=view]');
+  await page.waitForSelector('#panel .ownRow:has-text("1 of 2 places")'); await shut(page);
   at('turning north'); await page.click('#compass'); await page.waitForFunction(() => /rotate\((-?0(\.0\d*)?(e-\d+)?|-?\d(\.\d+)?e-\d+)rad\)/.test(document.querySelector('#compass svg').style.transform));
   at('turning the sun'); await page.focus('.sunpuck'); await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => +document.querySelector('#azimuth').value === 325);
-  for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); if (!(await page.locator('.kind').isVisible())) await page.click('#pullTog'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
+  for (const k of ['contours', 'layers']) { at(`pulling apart into ${k}`); if (!(await page.locator('.kind').isVisible())) await menu(page, 'pull'); await page.waitForSelector('.kind:visible'); await page.click(`[data-kind=${k}]`); await page.waitForTimeout(1500); }
   at('putting it back together'); await page.click('#pullTog'); await page.waitForSelector('.sunpuck:visible');
-  at('sinking the buildings and raising them again'); await page.waitForTimeout(2500); await page.click('[data-tab=layers]');
+  at('sinking the buildings and raising them again'); await page.waitForTimeout(2500); await menu(page, 'built');
   const flip = on => page.evaluate(on => { const c = document.querySelector('[data-layer=buildings]'); c.checked = on; c.onchange(); }, on);
   await flip(false); await page.waitForFunction(() => !window.terraform.viewer.model.bld.visible); await flip(true); await page.waitForFunction(() => window.terraform.viewer.model.bld.visible);
-  at('dissolving between looks'); await page.click('[data-tab=view]'); await page.click('[data-look=hillshade]'); await page.waitForSelector('.veil', { state: 'attached' }); await page.waitForFunction(() => window.terraform.viewer.getViewState().look === 'hillshade' && !document.querySelector('.veil'));
-  at('turning the model by hand'); await page.mouse.move(c.x + c.width * .6, c.y + c.height * .5); await page.mouse.down(); await page.mouse.move(c.x + c.width * .7, c.y + c.height * .5, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(800);
+  at('dissolving between looks'); await menu(page, 'look'); await page.click('[data-look=hillshade]'); await page.waitForSelector('.veil', { state: 'attached' }); await page.waitForFunction(() => window.terraform.viewer.getViewState().look === 'hillshade' && !document.querySelector('.veil'));
+  at('turning the model by hand'); await shut(page); await page.mouse.move(c.x + c.width * .6, c.y + c.height * .5); await page.mouse.down(); await page.mouse.move(c.x + c.width * .7, c.y + c.height * .5, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(800);
+  at('building again with a map on'); await menu(page, 'ground'); await page.click('[data-map=slope]'); await page.waitForSelector('[data-map=slope].on'); await page.evaluate(() => { window.first = window.terraform.viewer.model; }); await page.click('#stat [data-mode=map]'); await page.click('#buildBtn'); await page.waitForFunction(() => window.terraform.viewer.model !== window.first && window.terraform.viewer.model?.ctxDone);
+  expect(await page.evaluate(() => !window.terraform.viewer.maps.shown() && !document.querySelector('.kit') && window.terraform.viewer.maps.model === window.terraform.viewer.model), 'the menus still show the first model');
   expect(await page.evaluate(() => { const v = window.terraform.viewer.getViewState(); return Math.abs(v.tx) < 400 && Math.abs(v.tz) < 400 && Number.isFinite(v.px); }), 'the view left the model');
 });
 // The map gets its style a moment after the page is up. Ground can be pressed and a file added before that.

@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { $, fmt } from './app-shared.js?v=5.35.2';
-import { sampleSection, steepest, slopeBetween, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.35.2';
-import { zoneLabel } from './terrain-core.js?v=5.35.2';
-import { exportFilename } from './share-view.js?v=5.35.2';
+import { $, fmt } from './app-shared.js?v=5.36.0';
+import { sampleSection, steepest, slopeBetween, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.36.0';
+import { zoneLabel } from './terrain-core.js?v=5.36.0';
+import { exportFilename } from './share-view.js?v=5.36.0';
 
 export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy }) {
   const box = $('secPnl'), svg = $('secSvg'), btn = $('secBtn'), note = $('secNote');
@@ -58,14 +58,14 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
     const m = span && slopeBetween(cur, ...span);
     if (m) {
       const m1 = cur.rows[1] && slopeBetween(cur, ...span, 1);
-      note.innerHTML = `<b>${m.deg.toFixed(1)}°</b> (${Math.abs(m.pct).toFixed(0)}%${m.hv < 50 ? `, ${m.hv.toFixed(1)}H:1V` : ''}) · ${m.run.toFixed(1)} m run, ${Math.abs(m.rise).toFixed(1)} m ${m.rise < 0 ? 'drop' : 'rise'}${m1 ? ` · 30 m: <b>${m1.deg.toFixed(1)}°</b>` : ''}`; return;
+      note.innerHTML = `<b>${m.deg.toFixed(1)} deg</b> (${Math.abs(m.pct).toFixed(0)}%${m.hv < 50 ? `, ${m.hv.toFixed(1)}H:1V` : ''}) · ${m.run.toFixed(1)} m run, ${Math.abs(m.rise).toFixed(1)} m ${m.rise < 0 ? 'drop' : 'rise'}${m1 ? ` · 30 m: <b>${m1.deg.toFixed(1)} deg</b>` : ''}`; return;
     }
     if (hover >= 0) {
       const [a, b] = cur.rows.map(r => r[hover]), at = `${far(hover * cur.step)} · ${a === a ? `<b>${a.toFixed(1)} m</b>` : 'no data'}`;
       note.innerHTML = b === b && b !== undefined ? `${at} · 30 m: ${b.toFixed(1)} m${a === a ? ` (${a - b >= 0 ? '+' : '−'}${Math.abs(a - b).toFixed(1)} m)` : ''}` : at; return;
     }
     const q = relief(cur.rows[0]), w = Math.max(20, Math.round(M.g.cell * 3)), deg = cur.rows.map(r => steepest(r, cur.step, w));
-    note.innerHTML = `Steepest <b>${deg[0] === deg[0] ? Math.round(deg[0]) + '°' : '–'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (30 m: ${Math.round(deg[1])}°)` : ''} · ${far(cur.len)} · ${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m relief`;
+    note.innerHTML = `Steepest <b>${deg[0] === deg[0] ? Math.round(deg[0]) + ' deg' : '–'}</b>${deg[1] === deg[1] && deg[1] !== undefined ? ` (30 m: ${Math.round(deg[1])} deg)` : ''} · ${far(cur.len)} · ${q.hi >= q.lo ? (q.hi - q.lo).toFixed(1) : '0'} m relief`;
   }
   // The line on the model, lying on the ground at the current vertical scale.
   function place() {
@@ -108,7 +108,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, shown(), k, null, span); say(); redraw(); });
   $('secFlip').onclick = () => { if (!P) return; P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
-    const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.35.2');
+    const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.36.0');
     triggerDownload(new Blob(['\ufeff' + sectionCsv(s, names, (x, z) => utm(M.g, x, z))], { type: 'text/csv' }), exportFilename(M.g.frame, 'csv').replace('terraform-', 'terraform-section-')); status(`Coordinates: ${M.g.zone > 0 && M.g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(M.g.zone)}`, 3500);
   };
   function open(yes) {

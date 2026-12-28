@@ -1,11 +1,12 @@
-import {regional,regionPlan} from './regional.js?v=5.35.2';
-import * as TC from './terrain-core.js?v=5.35.2';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.35.2';
-import { offerPipes } from './map-tools.js?v=5.35.2';
-import { createViewer } from './viewer3d.js?v=5.35.2';
-import { groundInFrame } from './ground-frame.js?v=5.35.2';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.35.2';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.35.2';
+import {regional,regionPlan} from './regional.js?v=5.36.0';
+import * as TC from './terrain-core.js?v=5.36.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.36.0';
+import { offerPipes } from './map-tools.js?v=5.36.0';
+import { createViewer } from './viewer3d.js?v=5.36.0';
+import { bindMenus } from './menu-bar.js?v=5.36.0';
+import { groundInFrame } from './ground-frame.js?v=5.36.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.36.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.36.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
@@ -36,7 +37,7 @@ const style = {
     relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },
   },
   layers: [
-    { id: 'plain', type: 'background', paint: { 'background-color': '#0f1418' } },
+    { id: 'plain', type: 'background', paint: { 'background-color': '#dde1e0' } },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
     { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
@@ -63,7 +64,7 @@ const frameBounds = () => {
   return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
 };
 const framePad = () => innerWidth > 760
-  ? { top: 110, bottom: 60, left: 400, right: 80 }
+  ? { top: 120, bottom: 130, left: 90, right: 90 }
   : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 };
 const map = new maplibregl.Map({
   container: 'map',
@@ -122,7 +123,7 @@ function updatePanel() {
   for (const [r, n, v] of [['wRange', 'wNum', frame.width], ['hRange', 'hNum', frame.height]]) { $(r).value = fromSize(v).toFixed(1); syncFill($(r)); $(n).value = v; }
   $('regionalHint').hidden=!regional(frame);
   $('fastSrc').closest('label').classList.toggle('hidden',regional(frame));
-  $('hBox').classList.toggle('hidden', frame.shape === 'circle');
+  for (const id of ['hBox', 'hBox2']) $(id).classList.toggle('hidden', frame.shape === 'circle');
   $('wLabel').textContent = frame.shape === 'circle' ? 'Diameter' : 'Width';
   document.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === frame.shape));
   const a = TC.frameArea(frame);
@@ -168,7 +169,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.35.2', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.36.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -376,7 +377,7 @@ function frameFile(f) {
   if (f.name) named = [f.name, lat, lon];
   if (Math.max(wide, high) * 1.25 <= 5000) { const W = size(wide), H = size(high); setFrame(frame.shape === 'circle' ? { lat, lon, width: Math.min(5000, Math.max(W, H)) } : { lat, lon, width: W, height: H }); fitFrame(); return; }
   const mid = k => f.items.map(it => it.rings[0][0][k]).sort((a, b) => a - b)[f.items.length >> 1], X = mid(0), Y = mid(1), off = p => Math.hypot((p[0] - X) * Math.cos(Y * Math.PI / 180), p[1] - Y);
-  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 90, bottom: 60, left: 380, right: 80 }, maxZoom: 14, essential: true });
+  const [x, y] = f.items.map(it => it.rings[0][0]).reduce((a, b) => off(b) < off(a) ? b : a); setFrame({ lat: y, lon: x }); map.fitBounds([[w, s], [e, n]], { padding: phone() ? 40 : { top: 120, bottom: 130, left: 90, right: 90 }, maxZoom: 14, essential: true });
 }
 // Eastings and northings alone do not say which zone they are in. When the file does not either, and no zone puts them
 // beside the box, the person says. Nothing is placed until then, so nothing lands in the wrong spot unseen.
@@ -411,7 +412,7 @@ async function addFiles(list) {
 function settle(fresh, clean, n) {
   const all = { name: fresh.length === 1 ? fresh[0].name : '', items: fresh.flatMap(f => f.items) }, what = fresh.length === 1 ? fresh[0].name : `${fresh.length} files`, zone = fresh.length === 1 && fresh[0].utm ? `, UTM zone ${fresh[0].zone}` : '';
   if (!inModel()) { frameFile(all); if (clean) toast(`Added ${say(all.items.length)} from ${what}${zone}`); }
-  else { hooks.openTab('layers'); if (clean) toast(fresh.length > 1 || n ? `Added ${what}${zone}` : `${what} is not on this model. Press Go to under Layers`); }
+  else { hooks.openTab('points'); if (clean) toast(fresh.length > 1 || n ? `Added ${what}${zone}` : `${what} is not on this model. Press Go to under Points`); }
 }
 $('ownPick').accept = ACCEPT; $('ownPick').onchange = () => { addFiles([...$('ownPick').files]); $('ownPick').value = ''; };
 for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => $('ownPick').click();
@@ -661,7 +662,7 @@ function stepUI(id, state, detail) {
 // On phones the frame panel folds down to its title, the lidar badge and Build.
 const fold = on => { $('framePnl').classList.toggle('min', on); $('foldBtn').setAttribute('aria-expanded', String(!on)); };
 $('foldBtn').onclick = () => fold(!$('framePnl').classList.contains('min'));
-if (innerWidth <= 760) fold(true);
+fold(true);
 $('infoBtn').onclick = () => { const open = $('info3d').classList.toggle('hidden') === false; $('infoBtn').setAttribute('aria-expanded', String(open)); };
 $('buildClose').onclick = () => $('buildPnl').classList.add('hidden');
 const foldBuild = on => { $('buildPnl').classList.toggle('min', on); $('buildFold').setAttribute('aria-expanded', String(!on)); };
@@ -709,6 +710,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });
+    dispatchEvent(new Event('modelready'));
     V.diagnostics.record('terrain');
     V.setExtras(work('extras', f).then(x => ({ ...x, hs30Canvas: x.hs30 ? hillshadeCanvas(g, x.hs30, x.z30) : null })));
     setupCompare(g, f); setupHigh(g, maxCells);
@@ -777,22 +779,10 @@ $('focusSite').onclick=()=>{
 };
 hooks.extrasProgress = d => V.status(d);
 
-// ---------- the model's card: four tabs, and it folds down to its title ----------
+// ---------- the menus along the top, and the maps beside the model ----------
 const phone = () => innerWidth <= 760;
-function openTab(name) {
-  const panel = $('panel'); panel.dataset.open = name || '';
-  for (const b of panel.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-  for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
-}
-hooks.openTab = name => { foldPanel(false); openTab(name); };
-// On a phone the tabs stand along the bottom, and a second press closes the one that is open.
-$('panel').querySelector('.tabs').onclick = e => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (t) { $('featureCard').hidden = true; openTab(phone() && $('panel').dataset.open === t ? '' : t); } };
-function foldPanel(on) { document.body.classList.toggle('folded', on); $('panelFold').setAttribute('aria-expanded', String(!on)); placePanel(); }
-const placePanel = () => { const px = phone() || document.body.classList.contains('folded') ? 0 : 340; document.body.style.setProperty('--pl', `${px}px`); V.setInset(px); };
-$('panelFold').onclick = () => foldPanel(!document.body.classList.contains('folded'));
-openTab(phone() ? '' : 'view'); placePanel();
-matchMedia('(max-width:760px)').addEventListener('change', () => { openTab(phone() ? '' : 'view'); placePanel(); });
-function closePanels() { $('featureCard').hidden = true; if (phone()) openTab(''); }
+hooks.openTab = name => menus.openTab(name);
+function closePanels() { $('featureCard').hidden = true; menus.close(); fold(true); }
 addEventListener('keydown', e => { if (e.key==='Escape') closePanels(); });
 const paths = {                                                     // each layer's picture, which is also its switch: plain line drawings, one weight, as in SlopeWalk
   lines:'<path d="M3 17c4-7 7-2 10-6s4-6 8-6M3 11c3-4 5-2 7-5M8 21c4-5 7-2 13-8"/>',
@@ -811,13 +801,14 @@ const paths = {                                                     // each laye
   rows:'<path d="M9.5 21 14 3M4 20v-3.500M4 9l2.3 7.500H1.700zM20 20v-3.500M20 9l2.3 7.500h-4.600z"/>'
 };
 for (const input of document.querySelectorAll('.lrow input')) {
-  input.insertAdjacentHTML('afterend',`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[input.dataset.layer || input.name]}</svg>`);
+  input.insertAdjacentHTML('afterend',`<span class="pic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[input.dataset.layer || input.name]}</svg></span>`);
 }
+const menus = bindMenus(V);
 // ---------- Map / 3D switch ----------
 function setMode(m) {
   const is3d = m !== 'map';
   document.body.classList.toggle('mode3d', is3d);
-  for (const id of ['view3d', 'panel', 'compass']) $(id).classList.toggle('hidden', !is3d);
+  for (const id of ['view3d', 'compass', 'stat']) $(id).classList.toggle('hidden', !is3d);
   if (!is3d) $('imgNote').classList.add('hidden');
   if (is3d) {
     const ab=alberta(V.model.g.frame);
@@ -825,6 +816,7 @@ function setMode(m) {
     if(ab && !pipelineFiltersLoaded) { pipelineFiltersLoaded=true; addPipelines(); }
   }
   if (!is3d) { V.stopCity(); closePanels(); }
+  menus.newModel();
   if (is3d) V.wake(); else map.resize();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
@@ -840,7 +832,7 @@ addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat 
 
 // Layers card: option toggles mirror hidden checkboxes; branches fold
 (() => {
-  const P = document.getElementById('layersPnl');
+  const P = $('panel');
   const sync = () => P.querySelectorAll('.seg.mini').forEach(sg => { const v = document.getElementById(sg.dataset.for).checked ? '1' : '0'; sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); });
   P.querySelectorAll('.seg.mini button').forEach(b => b.onclick = () => {
     const cb = document.getElementById(b.parentElement.dataset.for), on = b.dataset.v === '1';
