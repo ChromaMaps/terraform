@@ -1,13 +1,13 @@
-import {regional,regionPlan} from './regional.js?v=5.38.0';
-import * as TC from './terrain-core.js?v=5.38.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.38.0';
-import { offerPipes } from './map-tools.js?v=5.38.0';
-import { createViewer } from './viewer3d.js?v=5.38.0';
-import { bindMenus } from './menu-bar.js?v=5.38.0';
-import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.38.0';
-import { groundInFrame } from './ground-frame.js?v=5.38.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.38.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.38.0';
+import {regional,regionPlan} from './regional.js?v=5.38.1';
+import * as TC from './terrain-core.js?v=5.38.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.38.1';
+import { offerPipes } from './map-tools.js?v=5.38.1';
+import { createViewer } from './viewer3d.js?v=5.38.1';
+import { bindMenus } from './menu-bar.js?v=5.38.1';
+import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.38.1';
+import { groundInFrame } from './ground-frame.js?v=5.38.1';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.38.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.38.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -113,7 +113,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.38.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.38.1', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';

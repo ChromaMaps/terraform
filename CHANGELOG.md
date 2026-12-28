@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.38.1: Whole maps under the model
+
+- On a wide screen the strip under the model cut off the bottom of each map. Each map now shows whole, and the strip is taller on a large screen.
+
 ## v5.38.0: A list on the left
 
 - **The maps and layers are one list down the left**, in groups that fold: Ground, Geology, Water, Land, Built, Points. It never covers the model. Maps show their own colours beside the name, layers have a switch, and each group says what is on.
