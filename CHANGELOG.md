@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.39.0: A calmer start map
+
+- The ground shows as soon as its tiles are here. It no longer waits for the 3D part of the tool, or behind the photo's tiles.
+- Nothing blinks while the map or the frame moves: not the mark in the middle, not Photo and Ground, not the dot beside the lidar answer.
+- The last lidar answer stays, a little paler, until the new one is here. The bar along the bottom keeps one height.
+- On Both and All maps the spot is an orange ring at the same place on every map. It is larger on the map you point at.
+- Add your file is gone from the top bar: drop a file on the map instead. On a touch screen it is under More.
+
 ## v5.38.1: Whole maps under the model
 
 - On a wide screen the strip under the model cut off the bottom of each map. Each map now shows whole, and the strip is taller on a large screen.

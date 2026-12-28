@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.38.1';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.38.1';
+import { $, fmt, toast } from './app-shared.js?v=5.39.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.39.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -130,8 +130,8 @@ export function bindMenus(V) {
   }
   $('wallSeg').onclick = e => { const w = e.target.closest('[data-wall]')?.dataset.wall; if (w) setWall(w); };
   let small = phone(); addEventListener('resize', () => { if (phone() !== small) { small = phone(); openTab(); } later(); });
-  const card = k => k === 'meet' ? `<div class="big" data-k="meet"><div class="bh"><b>Where they meet</b><button type="button" class="link" data-lim>Limits</button></div><button type="button" class="im"><canvas></canvas><i class="cx" hidden></i><em hidden></em></button><div class="kk"></div></div>`
-    : `<div class="big" data-k="${k}"><div class="bh"><button type="button" class="tk" aria-pressed="false" aria-label="Use ${MAPS[k].name} in Where they meet"></button><button type="button" class="nm" title="Show another map here"><b><span class="l">${MAPS[k].name}</span><span class="s">${MAPS[k].short || MAPS[k].name}</span></b>${chev}</button></div><button type="button" class="im" aria-label="Show ${MAPS[k].name} on the model"><canvas></canvas><span class="wd"></span><i class="cx" hidden></i><em hidden></em></button><div class="kk"></div></div>`;
+  const card = k => k === 'meet' ? `<div class="big" data-k="meet"><div class="bh"><b>Where they meet</b><button type="button" class="link" data-lim>Limits</button></div><button type="button" class="im"><canvas></canvas><i class="cx" hidden><i></i></i><em hidden></em></button><div class="kk"></div></div>`
+    : `<div class="big" data-k="${k}"><div class="bh"><button type="button" class="tk" aria-pressed="false" aria-label="Use ${MAPS[k].name} in Where they meet"></button><button type="button" class="nm" title="Show another map here"><b><span class="l">${MAPS[k].name}</span><span class="s">${MAPS[k].short || MAPS[k].name}</span></b>${chev}</button></div><button type="button" class="im" aria-label="Show ${MAPS[k].name} on the model"><canvas></canvas><span class="wd"></span><i class="cx" hidden><i></i></i><em hidden></em></button><div class="kk"></div></div>`;
   function buildWall() {
     $('mapSet').innerHTML = Object.entries(SETS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('') + (saved.mine || set === 'mine' ? '<option value="mine">My set</option>' : ''); $('mapSet').value = set; $('setPick').hidden = Q.ids().length < 4;
     wallBox.innerHTML = [...pics, 'meet'].map(card).join(''); wallBox.dataset.n = pics.length + 1; wallBox.style.setProperty('--a', box.W / box.H);
@@ -190,7 +190,8 @@ export function bindMenus(V) {
   wallBox.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const p = spotOf(e); if (p) spot(p); });
   addEventListener('spot', e => { if (wall === 'both') spot(e.detail); });
   let markDue = 0;
-  function spot(p) { at = p; cross(); say(); pin(); }
+  let spotDue = 0;
+  function spot(p) { at = p; if (!spotDue) spotDue = requestAnimationFrame(() => { spotDue = 0; cross(); say(); pin(); }); }   // once a frame, however fast the mouse is
   function pin() { if (at && wall === 'both' && !markDue) markDue = requestAnimationFrame(() => { markDue = 0; const k = Q.shown(); Q.mark(at, k && k !== 'meet' ? read(k, Q.shape(k), box, ...at) : heightAt(at)); }); }
   const heightAt = p => { const z = model && heights()[Math.min(H - 1, (p[1] / box.H + .5) * H | 0) * W + Math.min(W - 1, (p[0] / box.W + .5) * W | 0)]; return z === z ? `${fmt(z, 0)} m` : ''; };
   function cross() {
@@ -199,7 +200,7 @@ export function bindMenus(V) {
       if (at) text = k === 'meet' ? (used().length > 1 ? (n => n === used().length ? 'All meet here' : used().length > 2 && n === used().length - 1 ? 'All but one' : 'Not here')(meeting().count[Math.min(H - 1, (at[1] / box.H + .5) * H | 0) * W + Math.min(W - 1, (at[0] / box.W + .5) * W | 0)]) : '') : Q.state(k) === 'ok' ? read(k, Q.shape(k), box, ...at) : '';
       c.hidden = !at; t.hidden = !text; if (!at) continue;
       const w = im.clientWidth, h = im.clientHeight, x = (at[0] / box.W + .5) * w, y = (at[1] / box.H + .5) * h; c.style.left = `${x}px`; c.style.top = `${y}px`;
-      if (text) { t.textContent = text; const a = Math.min(w, t.offsetWidth), d = t.offsetHeight; t.style.left = `${Math.max(0, Math.min(w - a, x > w * .6 ? x - a - 8 : x + 8))}px`; t.style.top = `${y - d - 8 < 0 ? y + 8 : y - d - 8}px`; }
+      if (text) { t.textContent = text; const a = Math.min(w, t.offsetWidth), d = t.offsetHeight; t.style.left = `${Math.max(0, Math.min(w - a, x > w * .6 ? x - a - 15 : x + 15))}px`; t.style.top = `${y - d - 12 < 0 ? y + 12 : y - d - 12}px`; }
     }
   }
 

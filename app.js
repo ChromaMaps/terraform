@@ -1,19 +1,19 @@
-import {regional,regionPlan} from './regional.js?v=5.38.1';
-import * as TC from './terrain-core.js?v=5.38.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.38.1';
-import { offerPipes } from './map-tools.js?v=5.38.1';
-import { createViewer } from './viewer3d.js?v=5.38.1';
-import { bindMenus } from './menu-bar.js?v=5.38.1';
-import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.38.1';
-import { groundInFrame } from './ground-frame.js?v=5.38.1';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.38.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.38.1';
+import {regional,regionPlan} from './regional.js?v=5.39.0';
+import * as TC from './terrain-core.js?v=5.39.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.39.0';
+import { offerPipes } from './map-tools.js?v=5.39.0';
+import { createViewer } from './viewer3d.js?v=5.39.0';
+import { bindMenus } from './menu-bar.js?v=5.39.0';
+import { start, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.39.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.39.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.39.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
 let hashTimer = 0;
 const writeHash = () => { clearTimeout(hashTimer); hashTimer = setTimeout(saveHash, 150); };   // not at every step of a drag
-const saveHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
+// Never while the frame is held: each new address can make the browser draw the tab's icon again.
+const saveHash = () => { if (drag) return writeHash(); const h = `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`; if (h !== location.hash) history.replaceState(null, '', h); };
 
 // ---------- map (started by site-map.js) ----------
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
@@ -30,11 +30,12 @@ const edgeTag = (key, name) => {
   for (const n of ['mousedown', 'touchstart', 'dblclick', 'wheel']) el.addEventListener(n, e => e.stopPropagation(), { passive: true });
   input.onchange = () => { setFrame({ [key]: +input.value }); fitFrame(); };
   input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
-  return { input, mark: new maplibregl.Marker({ element: el, anchor: 'center' }) };
+  return { input, mark: new maplibregl.Marker({ element: el, anchor: 'center', subpixelPositioning: true }) };
 };
-const wTag = edgeTag('width', 'Width'), hTag = edgeTag('height', 'Height'), peekTag = new maplibregl.Marker({ element: $('peek'), anchor: 'right' });
+const wTag = edgeTag('width', 'Width'), hTag = edgeTag('height', 'Height'), peekTag = new maplibregl.Marker({ element: $('peek'), anchor: 'right', subpixelPositioning: true });
 $('peek').addEventListener('mousedown', e => e.stopPropagation()); $('peek').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
-const centre = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'centre', title: 'Drag to move' }), draggable: true });
+// The mark in the middle only shows the place. A press goes through it to the frame, so there is one way to move, and it does not shake.
+const centre = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'centre' }), subpixelPositioning: true });
 
 // The frame is drawn over the map in the same step as the map itself, so it never trails behind a drag. It always stands
 // straight on the screen: while the map is still turning to the grid of a new place, the frame does not turn with it.
@@ -46,7 +47,7 @@ function shapeFrame() {
   const f = frame, p = [];
   if (f.shape === 'circle') for (let i = 0; i < 96; i++) { const a = i / 48 * Math.PI; p.push([f.e + f.width / 2 * Math.cos(a), f.n + f.width / 2 * Math.sin(a)]); }
   else for (const [a, b, c, d] of [[f.xmin, f.ymax, f.xmax, f.ymax], [f.xmax, f.ymax, f.xmax, f.ymin], [f.xmax, f.ymin, f.xmin, f.ymin], [f.xmin, f.ymin, f.xmin, f.ymax]]) for (let i = 0; i < 4; i++) p.push([a + (c - a) * i / 4, b + (d - b) * i / 4]);
-  ring = p.map(q => onFrame(...q));
+  ring = p.map(q => onFrame(...q)); setRing(ring);
 }
 function paintFrame() { const d = ring.map(q => { const p = map.project(q); return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }).join('L'); for (const o of frameBox.children) o.setAttribute('d', `M${d}Z`); }
 map.on('move', () => paintFrame());
@@ -87,10 +88,7 @@ updatePanel();
 // isStyleLoaded() is also false while tiles load, long after 'style.load' has fired, so what has happened is kept here.
 let styled = false; styleReady.then(() => { styled = true; });
 const onStyle = fn => { if (styled) fn(); else styleReady.then(fn); };
-const merc = ([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [m.x, m.y]; };
-const cutGround = groundInFrame({ ring: () => ring.map(merc) });
 onStyle(() => {
-  map.addLayer(cutGround.cut, 'ground'); map.addLayer(cutGround.clear, 'labels');
   for (const t of [wTag.mark, hTag.mark, peekTag]) t.setLngLat([frame.lon, frame.lat]).addTo(map);
   centre.setLngLat([frame.lon, frame.lat]).addTo(map);
   drawFrame(); updatePanel(); writeHash();
@@ -113,7 +111,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.38.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.39.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -128,8 +126,6 @@ function fitFrame(animate = true) {
   map.fitBounds(frameBounds(frame),
     { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 450, essential: true });
 }
-centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
-centre.on('dragend', () => { scheduleCoverage(); });
 let drag = null;
 const snap10 = v => Math.round(v / 10) * 10;
 const px = (e, n) => map.project(TC.fromUTM(frame.zone, e, n));
@@ -200,12 +196,14 @@ $('mapLabels').onchange = () => onStyle(() => map.setLayoutProperty('labels', 'v
 document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFrame({ shape: b.dataset.shape, height: frame.width }));
 
 // ---------- coverage badge ----------
-let covTimer = 0, covToken = 0, lastCov = null;
+let covTimer = 0, slowTimer = 0, covToken = 0, lastCov = null;
 const frameKey = f => `${f.lat.toFixed(6)},${f.lon.toFixed(6)},${f.width},${f.height},${f.shape}`;
-function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge keep ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
+function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge keep ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = c.title = sub; }
 function scheduleCoverage(delay = 200) {
   clearTimeout(covTimer);
-  setBadge('wait', 'Checking…', 'Looking for lidar in this frame');
+  // The last answer stays, paler, until the new one is here. Only a slow check says that it is checking.
+  $('cov').classList.add('wait'); clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => { if ($('cov').classList.contains('wait')) setBadge('wait slow', 'Checking…', 'Looking for lidar in this frame'); }, 3000);
   covTimer = setTimeout(runCoverage, delay);
 }
 async function runCoverage() {
@@ -242,16 +240,10 @@ async function runCoverage() {
 // around it are fetched as well, so the switch is only a fade and panning in Ground is as quick as in Photo.
 const warmGround = () => { if (map.getLayoutProperty('ground', 'visibility') === 'none') map.setLayoutProperty('ground', 'visibility', 'visible'); };
 if (!navigator.connection?.saveData) map.once('idle', () => setTimeout(warmGround, 300));
-let groundShown = false;
-const revealGround = on => {
-  if (groundShown === on) return;
-  groundShown = on;
-  for (const [k, v] of Object.entries(inks(on))) if (!k.endsWith('transition')) map.setPaintProperty('ground', k, v);
-  cutGround.show(on);
-};
+stopFirst();
 const groundBusy = () => {
   const ready = styled && map.isSourceLoaded('relief');
-  const wait = ground && !ready;
+  const wait = ground && !ready && !groundShown;   // once the ground shows, moving the map does not call it loading again
   $('peek').classList.toggle('busy', wait);
   $('peekWait').hidden = !wait || document.body.classList.contains('mode3d');
   if (ground && ready) revealGround(true);

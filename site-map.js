@@ -1,6 +1,7 @@
 // The map behind the frame. It starts on its own, before the 3D tool has loaded, so the site's photo is on screen first.
 // Keep this module small: whatever it imports has to arrive before the map can start.
-import * as TC from './terrain-core.js?v=5.38.1';
+import * as TC from './terrain-core.js?v=5.39.0';
+import { groundInFrame } from './ground-frame.js?v=5.39.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
@@ -21,16 +22,15 @@ const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.a
 export const inks = on => Object.fromEntries([['shadow', '43,53,60'], ['highlight', '251,248,238'], ['accent', '85,98,107']].flatMap(([k, c]) => [[`hillshade-${k}-color`, `rgba(${c},${on ? 1 : 0})`], [`hillshade-${k}-color-transition`, { duration: 260 }]]));
 const style = {
   version: 8,
-  sources: {
+  sources: {   // the ground first: it is what the tool opens on
+    relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },   // the national lidar as map tiles, shaded on the graphics card
     imagery: { ...esri('World_Imagery'), maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
     labels: { ...esri('Reference/World_Boundaries_and_Places'), maxzoom: 19 },
-    // Ground: the national lidar as map tiles, shaded on the graphics card.
-    relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },
   },
   layers: [
     { id: 'plain', type: 'background', paint: { 'background-color': '#dde1e0' } },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
-    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
+    { id: 'ground', type: 'hillshade', source: 'relief', paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
     { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
   ],
 };
@@ -57,6 +57,7 @@ export const frameBounds = frame => {
 export const framePad = () => innerWidth > 760
   ? { top: 120, bottom: 130, left: 90, right: 90 }
   : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 };
+maplibregl.setMaxParallelImageRequests(48);   // the ground does not queue behind the photo's many small tiles
 export const map = new maplibregl.Map({
   container: 'map',
   bounds: frameBounds(start), fitBoundsOptions: { padding: framePad() },
@@ -65,3 +66,22 @@ export const map = new maplibregl.Map({
 });
 // Kept from the first moment: the style can be ready before the rest of the tool has arrived to listen for it.
 export const styleReady = new Promise(done => map.once('style.load', done));
+
+// ---------- the ground inside the frame ----------
+// It shows as soon as its tiles are here, without waiting for the rest of the tool. app.js then takes over the frame.
+const merc = ([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [m.x, m.y]; };
+let ring = TC.frameRing(start, 4).slice(0, -1);
+export const setRing = r => { ring = r; };
+const cutGround = groundInFrame({ ring: () => ring.map(merc) });
+export let groundShown = false;
+export function revealGround(on) {
+  if (groundShown === on) return;
+  groundShown = on;
+  for (const [k, v] of Object.entries(inks(on))) if (!k.endsWith('transition')) map.setPaintProperty('ground', k, v);
+  cutGround.show(on);
+}
+let first = true;
+export const stopFirst = () => { first = false; };
+styleReady.then(() => { map.addLayer(cutGround.cut, 'ground'); map.addLayer(cutGround.clear, 'labels'); });
+const early = () => { if (!first) return map.off('sourcedata', early); if (map.getLayer('ground-cut') && map.isSourceLoaded('relief')) revealGround(true); };
+map.on('sourcedata', early);
