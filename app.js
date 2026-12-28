@@ -789,3 +789,5 @@ const asked = new URLSearchParams(location.search);
 let pendingView = decodeViewState(asked.get('v'));
 if (asked.has('build')) history.replaceState(null, '', location.pathname + location.hash);
 if(pendingView || asked.has('build')) build();
+// A place typed on the landing page: search for it as if it was typed here.
+if (asked.get('find')) { history.replaceState(null, '', location.pathname + location.hash); $('q').value = asked.get('find').slice(0, 120); $('q').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }

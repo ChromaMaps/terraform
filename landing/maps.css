@@ -1,0 +1,47 @@
+/* Landing page. White, charcoal and Geologica like the tool. The maps bring the colour; orange is only the logo's band. */
+:root { color-scheme:light; --ink:#22272c; --soft:#5c656d; --rule:#dfe2e5; --edge:#a6adb3; --fill:#f0f2f3; --band:#e07a00; --pad:clamp(18px, 3.4vw, 56px); --top:64px; }
+*, *::before, *::after { box-sizing:border-box; }
+html { scroll-padding-top:var(--top); -webkit-text-size-adjust:100%; }
+body { margin:0; background:#fff; color:var(--ink); font:300 17px/1.5 Geologica, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+button, input { font:inherit; color:inherit; } button { border:0; padding:0; background:none; cursor:pointer; } a { color:inherit; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:3px; border-radius:4px; }
+h1, h2 { margin:0; font-weight:600; letter-spacing:-.025em; text-wrap:balance; } p { margin:0; } b { font-weight:600; }
+
+.bar { position:sticky; z-index:9; top:0; height:var(--top); padding:0 var(--pad); display:flex; align-items:center; gap:26px; background:#fff; border-bottom:1px solid var(--rule); }
+.brand { display:flex; align-items:center; gap:11px; margin-right:auto; font-weight:600; font-size:21px; text-decoration:none; } .brand svg { width:27px; height:27px; fill:var(--ink); } .brand path:nth-child(2) { fill:var(--band); }
+.bar nav { display:flex; gap:26px; } .bar nav a { padding:8px 0; font-size:16px; text-decoration:none; } .bar nav a:hover { text-decoration:underline; text-underline-offset:5px; }
+.go { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:0 24px; border-radius:8px; background:var(--ink); color:#fff; font-weight:500; text-decoration:none; white-space:nowrap; } .go:hover { background:#3a4249; } .go.small { min-height:42px; padding:0 18px; font-size:16px; }
+
+/* one screen that stays while the page scrolls through seven views */
+.track { height:720vh; } .stage { position:sticky; top:var(--top); height:calc(100vh - var(--top)); height:calc(100svh - var(--top)); overflow:hidden; }
+#gl { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; cursor:grab; opacity:0; transition:opacity .5s; } #gl:active { cursor:grabbing; } .live #gl { opacity:1; }
+.say { position:absolute; left:var(--pad); top:clamp(28px, 9vh, 104px); width:min(35vw, 480px); opacity:0; visibility:hidden; transform:translateY(10px); transition:opacity .22s, transform .22s, visibility 0s .22s; } .say.on { opacity:1; visibility:visible; transform:none; transition:opacity .35s .12s, transform .35s .12s, visibility 0s; }
+.say h1 { font-size:clamp(34px, 4.3vw, 72px); line-height:1.04; } .say h2 { font-size:clamp(30px, 3.2vw, 52px); line-height:1.08; } .say p { margin-top:18px; max-width:44ch; color:var(--soft); font-size:clamp(16px, 1.25vw, 19px); } .say p b { color:var(--ink); } .say .go { margin-top:24px; }
+#find { display:flex; gap:8px; margin-top:28px; max-width:440px; } #q { flex:1; min-width:0; height:52px; padding:0 16px; border:1px solid var(--edge); border-radius:8px; background:#fff; font-size:17px; } #q::placeholder { color:var(--soft); } #find .go { margin:0; }
+.key { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; } .say .key { font-size:15px; } .key span { display:flex; align-items:center; gap:7px; } .key span i { width:14px; height:14px; border-radius:2px; } .ramp { width:130px; height:12px; border-radius:2px; }
+
+/* the tool's own list, here to jump between views */
+.steps { position:absolute; left:calc(var(--pad) - 12px); bottom:clamp(18px, 4vh, 40px); margin:0; padding:0; list-style:none; width:236px; } .steps button { display:flex; align-items:center; gap:12px; width:100%; min-height:38px; padding:0 12px; border-radius:8px; text-align:left; font-size:16px; } .steps button:hover { background:var(--fill); } .steps button[aria-current=true] { background:#e3e7ea; font-weight:500; } .steps i { width:34px; height:18px; border-radius:3px; flex:none; box-shadow:0 0 0 1px #0000001a; }
+.site { position:absolute; right:var(--pad); bottom:clamp(18px, 4vh, 40px); color:var(--soft); font-size:15px; }
+#tags span { position:absolute; left:0; top:0; padding:2px 0 2px 14px; font-weight:500; font-size:15px; white-space:nowrap; will-change:transform; } #tags span::before { content:""; position:absolute; left:0; top:50%; width:9px; height:1px; background:var(--ink); }
+
+.cut { position:absolute; z-index:2; top:0; bottom:0; left:0; width:0; opacity:0; visibility:hidden; transition:opacity .25s; } .cut.on { opacity:1; visibility:visible; } .cut::before { content:""; position:absolute; top:0; bottom:0; left:-1px; width:2px; background:var(--ink); }
+.cut button { position:absolute; left:-24px; top:62%; width:48px; height:48px; border-radius:50%; background:var(--ink); border:3px solid #fff; cursor:ew-resize; touch-action:none; display:grid; place-items:center; } .cut svg { width:24px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .cut span { position:absolute; top:22px; font-weight:600; white-space:nowrap; } .cut .l { right:14px; } .cut .r { left:14px; }
+
+.wide { padding:clamp(72px, 12vh, 140px) var(--pad) 0; } .wide h2 { font-size:clamp(32px, 4.2vw, 68px); line-height:1.05; } .lede { margin-top:18px; max-width:60ch; color:var(--soft); font-size:18px; } .also { margin-top:36px; }
+.groups { display:grid; grid-template-columns:repeat(4, 1fr); gap:32px clamp(20px, 3vw, 48px); margin-top:44px; } .groups h3 { margin:0; padding-bottom:10px; border-bottom:1px solid var(--ink); font-size:18px; font-weight:600; } .groups ul { margin:0; padding:0; list-style:none; } .groups li { display:grid; grid-template-columns:34px 1fr; gap:0 12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--rule); } .groups i { width:34px; height:18px; border-radius:3px; box-shadow:0 0 0 1px #0000001a; } .groups small { grid-column:2; color:var(--soft); font-size:14.5px; line-height:1.35; } .groups li span { font-weight:400; line-height:1.3; }
+.places { margin:40px 0 0; padding:0; list-style:none; border-top:1px solid var(--ink); } .places a { display:flex; align-items:baseline; justify-content:space-between; gap:6px 32px; padding:18px 0; border-bottom:1px solid var(--rule); text-decoration:none; } .places b { font-size:clamp(22px, 2.4vw, 36px); letter-spacing:-.02em; line-height:1.15; font-weight:500; } .places span { color:var(--soft); text-align:right; } .places a:hover { border-color:var(--ink); } .places a:hover b { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:6px; }
+footer { margin-top:clamp(72px, 12vh, 140px); padding:44px var(--pad) 56px; border-top:1px solid var(--rule); color:var(--soft); font-size:14px; line-height:1.55; } footer p { max-width:100ch; margin-top:16px; }
+
+@media (max-width:1000px) { .groups { grid-template-columns:1fr 1fr; } }
+@media (max-width:760px), (max-aspect-ratio:1/1) {
+  .bar { gap:14px; } .bar nav { display:none; }
+  .say { width:auto; right:var(--pad); top:22px; } .say h1 { font-size:clamp(31px, 8.6vw, 60px); } .say h2 { font-size:clamp(27px, 7.4vw, 48px); } .say p { margin-top:10px; font-size:16px; line-height:1.42; } #find { margin-top:16px; } .say .go { margin-top:14px; min-height:46px; } #find .go { margin:0; min-height:52px; padding:0 18px; }
+  .steps { left:0; right:0; bottom:0; width:auto; display:flex; gap:4px; padding:8px 12px calc(10px + env(safe-area-inset-bottom)); overflow-x:auto; scrollbar-width:none; border-top:1px solid var(--rule); background:#fff; } .steps button { width:auto; min-height:44px; white-space:nowrap; gap:8px; } .steps i { width:20px; }
+  .site { display:none; } #tags { display:none; } .cut { bottom:63px; } .cut span { top:0; font-size:15px; }
+  .places a { flex-direction:column; } .places span { text-align:left; }
+}
+@media (max-width:480px) { .groups { grid-template-columns:1fr; } }
+@media (max-height:640px) and (min-width:761px) { .say { top:20px; } .steps button { min-height:30px; } .say h1 { font-size:34px; } .say p { margin-top:10px; font-size:15px; } #find { margin-top:14px; } }
+@media (prefers-reduced-motion:reduce) { .say, .cut, #gl { transition:none !important; } }
+.failed .track { height:auto; } .failed .stage { position:static; height:auto; padding:0 0 40px; } .failed :is(#gl, .cut, .steps, .site, #tags) { display:none; } .failed .say { position:static; opacity:1; visibility:visible; transform:none; width:auto; margin:40px var(--pad) 0; }
