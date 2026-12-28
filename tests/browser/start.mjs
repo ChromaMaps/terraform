@@ -49,6 +49,9 @@ const expect = (ok, text) => { if (!ok) throw Error(text); };
 await check('landing page', 'index.html', async (page, at) => {
   at('drawing the 3D model'); await page.waitForSelector('canvas');
   await page.waitForFunction(() => { const c = document.querySelector('canvas'); return c.width > 100 && c.height > 100; });
+  at('building the valley'); await page.waitForFunction(() => window.stageReady && !document.body.classList.contains('failed'));
+  at('jumping to a map'); await page.click('[data-go="4"]'); await page.waitForFunction(() => document.querySelector('.say.on h2')?.textContent === 'Flood');
+  expect(await page.locator('#groups li').count() === 13, 'the map list is not complete');
   at('scrolling to the end'); await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
 });
 await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page, at) => {

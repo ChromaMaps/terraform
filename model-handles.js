@@ -2,7 +2,7 @@
 // corner, and the cut between two surveys. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.39.0';
+import { $ } from './app-shared.js?v=5.40.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -64,6 +64,18 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     if (M.g.frame.shape === 'circle') return [0, 90, 180, 270].map(t => [Math.sin(yaw + t * rad) * W, Math.cos(yaw + t * rad) * W]);
     return [[W, D], [-W, D], [W, -D], [-W, -D]];
   }
+  // Does the model stand between a point and the eye? Walks from the point to the eye over the real ground, so a mountain
+  // hides what is behind it from any angle.
+  function hides({ M, cam, ex, groundAt }) {
+    const W = M.m.width / 2, D = M.m.depth / 2, tall = M.m.relief * ex + 1, far = 4 * Math.max(W, D), eye = cam.getWorldDirection(new THREE.Vector3()).negate(), C = cam.position;
+    return (x, y, z) => {
+      let dx = eye.x, dy = eye.y, dz = eye.z, most = far; if (!cam.isOrthographicCamera) { dx = C.x - x; dy = C.y - y; dz = C.z - z; most = Math.hypot(dx, dy, dz) || 1; dx /= most; dy /= most; dz /= most; }
+      let a = 0, b = most; for (const [p, d, half] of [[x, dx, W], [z, dz, D]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) > half) return false; continue; } const s = (-half - p) / d, t = (half - p) / d; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); }
+      if (dy > 1e-9) b = Math.min(b, (tall - y) / dy); if (a >= b) return false;
+      for (let i = 0; i <= 40; i++) { const t = a + (b - a) * (i + .5) / 41; if (y + dy * t < groundAt(x + dx * t, z + dz * t) * ex) return true; }
+      return false;
+    };
+  }
   // Called after every picture.
   function follow() {
     const S = state(), { M, cam, ex, view, compareOn, stacked, sectionOn } = S, ready = !!M && !M.preview, phone = innerWidth <= 760;
@@ -81,14 +93,15 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
         put(kind, clamp((left + w) / 2 - 110, left + 8, w - 228), phone ? 62 : 20);
         for (const b of kind.children) { const on = b.dataset.kind === S.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
       }
+      const behind = hides(S);
+      if (M.grid?.visible) for (const o of M.grid.children) if (o.isCSS2DObject) { const c = !stacked && behind(o.position.x, base, o.position.z) ? '0' : ''; if (o.element.style.opacity !== c) o.element.style.opacity = c; }   // distances on the far side
       if (!sun.hidden) {
-        const vx = Math.sin(yaw), vz = Math.cos(yaw), W = M.m.width / 2, D = M.m.depth / 2, top = M.m.relief * ex * .5, round = M.g.frame.shape === 'circle';
-        const box = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => P(cam, a * W * (round ? .72 : 1), top, b * D * (round ? .72 : 1)));
-        const behind = (x, z, p) => { if (x * vx + z * vz >= 0) return false; let c = false; box.forEach((a, i) => { const b = box[(i + 1) % 4]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }); return c; };
         let path = '', pen = false;
-        for (let i = 0; i <= 120; i++) { const [x, z] = track(M, i * 3), p = P(cam, x, base, z), gone = p[2] > 1 || behind(x, z, p); if (!gone) path += (pen ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); pen = !gone; }
+        for (let i = 0; i <= 120; i++) { const [x, z] = track(M, i * 3), p = P(cam, x, base, z), gone = p[2] > 1 || behind(x, base, z); if (!gone) path += (pen ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); pen = !gone; }
         const [x, z] = track(M, L.az), foot = P(cam, x, base, z), t = P(cam, x, base + rise(M, L.alt), z), sx = clamp(t[0], left + 28, w - 28), sy = clamp(t[1], 28, h - 28);
         s = `<path class="track" d="${path}"/>${Math.abs(sx - t[0]) + Math.abs(sy - t[1]) < 2 ? `<path class="stem" d="M${foot[0].toFixed(1)} ${foot[1].toFixed(1)}L${t[0].toFixed(1)} ${t[1].toFixed(1)}"/>` : ''}`;
+        // it goes once the model covers its stem up to the middle, unless it is being used
+        const gone = !popped && document.activeElement !== sun && behind(x, base + rise(M, L.alt) * .5, z), lost = gone || seenSun < .35; sun.style.opacity = gone ? 0 : seenSun; if (sun.classList.contains('far') !== lost) sun.classList.toggle('far', lost); if (gone) s = `<path class="track" d="${path}"/>`;
         put(sun, sx, sy); if (!pop.hidden) { put(pop, sx + 270 > w ? sx - 270 : sx + 34, clamp(sy - 40, 12, h - 110)); text(pop.firstChild, sayLight(L)); const r = pop.lastChild; if (document.activeElement !== r) r.value = L.alt; }
       }
       if (!cut.hidden) {

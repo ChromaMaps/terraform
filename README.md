@@ -139,7 +139,7 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Stable app (placeholder until Phase 1) |
+| `index.html` | Landing page. Its script, styles and maps are `landing/maps.*` |
 | `dev.html` | Working page markup |
 | `site-map.js` | The map behind the frame; starts before the 3D tool has loaded |
 | `app.js` | Framing and build wiring |

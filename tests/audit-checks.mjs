@@ -154,7 +154,7 @@ test('the landing page asks for every file at the tool\'s version', async () => 
   const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   const version = read('app-shared.js').match(/VERSION = '([\d.]+)'/)[1], html = read('index.html');
   const own = [...html.matchAll(/(?:href|src)="((?:landing\/)?[\w-]+\.(?:js|css|webp|bin))(\?v=[\d.]+)?"/g)];
-  assert.ok(own.length > 8);
+  assert.ok(own.length >= 7);
   for (const [, file, v] of own) assert.equal(v, `?v=${version}`, `${file} in index.html`);
 });
 

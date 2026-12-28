@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.40.0: A landing page to match
+
+- **New landing page** in the tool's own look. The Edmonton river valley opens with four of the tool's maps above it. As the page scrolls, the maps wash over the ground one after another, buildings and trees rise, and it ends on Where they meet.
+- The maps and percentages on it were read from the tool for that site.
+- A place typed on the landing page opens the tool there (`dev.html?find=`).
+- Skip intro is gone. The bare address always shows the landing page.
+- In the tool, the sun, its dotted ring and the distances no longer show through the model. A mountain hides them from any angle, down to a low one.
+
 ## v5.39.0: A calmer start map
 
 - The ground shows as soon as its tiles are here. It no longer waits for the 3D part of the tool, or behind the photo's tiles.

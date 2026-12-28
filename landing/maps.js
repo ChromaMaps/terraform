@@ -1,5 +1,5 @@
-// New landing page: one valley, and the tool's own maps of it. Scroll drives one 3D stage.
-// Data: edmonton.bin and detail.webp as on the first landing page. maps.webp holds four grey pictures, one under the other:
+// Landing page: one valley, and the tool's own maps of it. Scroll drives one 3D stage.
+// Data: edmonton.bin (4 m heights, buildings, trees) and detail.webp (2 m surface direction, water). maps.webp holds four grey pictures, one under the other:
 // flood chance (0 to 100%), ground movement (128 = still, 20 steps = 1 mm a year), soils (0, 128, 255) and where steep
 // ground (15 deg) and flood chance (20%) meet. All four were read from the tool for this same site.
 const V = new URL(import.meta.url).search, here = f => new URL(f + V, import.meta.url).href;
