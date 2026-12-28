@@ -1,8 +1,8 @@
 // Handles that sit on the model: the sun on its track, the vertical scale on the front corner, Pull apart on the right
-// corner, the cut between two surveys, and Section on the edge nearest the viewer. They follow the model after every
+// corner, and the cut between two surveys. They follow the model after every
 // picture. The viewer owns all the settings; this file only places the handles and reports what the person did.
 import * as THREE from 'three';
-import { $ } from './app-shared.js?v=5.37.0';
+import { $ } from './app-shared.js?v=5.38.0';
 
 const SUN = '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M32 8l-2.8 2.8M10.8 29.2 8 32"/><circle cx="20" cy="20" r="8.5"/></svg>';
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -15,12 +15,11 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
   const sun = make('button', 'sunpuck', SUN), cut = make('button', 'cut', '<i></i>');
   const kind = make('div', 'seg kind', '<button type="button" data-kind="contours">Contours</button><button type="button" data-kind="layers">Map layers</button>');
   const pop = make('div', 'card sunpop', '<b></b><input type="range" min="5" max="85" step="1" aria-label="Height of the light, in degrees">');
-  const chip = $('secBtn'); el.append(chip);
   sun.setAttribute('aria-label', 'Light. Drag it round the model, or use the arrow keys.');
   cut.setAttribute('aria-label', 'Move the cut. Drag it, or use the arrow keys.');
   kind.setAttribute('role', 'group'); kind.setAttribute('aria-label', 'Pull apart into');
   const v = new THREE.Vector3(); let w = 1, h = 1, popped = false, drawn = '', seen = 1, seenSun = 1, seenCmp = false;
-  const others = [cut, kind, chip];
+  const others = [cut, kind];
   // The handles belong to the whole model. Zoomed in to look at the ground, the dotted sun track and puck fade out
   // immediately past the full-block overview so they never cut across close-up views; zooming out brings them back.
   function fade(S) {
@@ -71,7 +70,7 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
     w = el.clientWidth; h = el.clientHeight; if (!w || !h) return false;
     const t0 = performance.now(); dt = Math.min(50, t0 - last); last = t0; glides = false;
     const plan = view === 'plan', L = light(), free = ready && !compareOn && !stacked;
-    show(sun, free && !plan && !(phone && sectionOn)); show(chip, ready && !compareOn && !stacked); show(cut, ready && compareOn);
+    show(sun, free && !plan && !(phone && sectionOn)); show(cut, ready && compareOn);
     show(kind, ready && stacked); show(pop, popped && !sun.hidden);
     let s = '';
     if (ready) {
@@ -81,11 +80,6 @@ export function bindHandles(el, { state, light, setLight, setScale, pull, setKin
       if (stacked) {
         put(kind, clamp((left + w) / 2 - 110, left + 8, w - 228), phone ? 62 : 20);
         for (const b of kind.children) { const on = b.dataset.kind === S.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-      }
-      if (!chip.hidden) {
-        // On the edge of the block to the left of the front corner; the vertical scale has the corner itself.
-        const l = spots.filter(o => o !== front).reduce((a, b) => b.p[0] < a.p[0] ? b : a), t = phone ? .2 : .45, m = P(cam, front.x * t + l.x * (1 - t), base, front.z * t + l.z * (1 - t)), round = M.g.frame.shape === 'circle';
-        glide(chip, plan ? clamp((left + w) / 2, left + 60, w - 60) : keep(round ? (front.p[0] + l.p[0]) / 2 - 20 : m[0]), clamp(plan ? Math.max(...spots.map(o => o.p[1])) + 26 : (round ? (front.p[1] * .7 + l.p[1] * .3) + 14 : m[1] + 26), 120, h - 30), `${view}${spots.indexOf(l)}`);
       }
       if (!sun.hidden) {
         const vx = Math.sin(yaw), vz = Math.cos(yaw), W = M.m.width / 2, D = M.m.depth / 2, top = M.m.relief * ex * .5, round = M.g.frame.shape === 'circle';

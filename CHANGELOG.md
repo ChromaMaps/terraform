@@ -1,5 +1,15 @@
 # Changelog
 
+## v5.38.0: A list on the left
+
+- **The maps and layers are one list down the left**, in groups that fold: Ground, Geology, Water, Land, Built, Points. It never covers the model. Maps show their own colours beside the name, layers have a switch, and each group says what is on.
+- **Look, Light, Section, Pull apart, Compare and Export** stay along the top. What they open takes the place of the list. On a phone the list is two menus, Maps and Layers, that open from the bottom.
+- **Both** puts the maps in one strip under the model, with Where they meet first.
+- A map is fetched when it is pressed or shown on Both or All maps, not when a menu opens.
+- **New look.** White, with sky blue for what is on and canola yellow for what is chosen. The grey behind the model is gone and the model stands on a soft shadow. Letters are Geologica.
+- **New logo**: one site pulled apart along its slope.
+- The Section button on the model is gone. Section is in the bar along the top.
+
 ## v5.37.0: The map starts first
 
 - The site's photo no longer waits for the 3D part of the tool. The map is its own small module, `site-map.js`, and the other modules load behind it.

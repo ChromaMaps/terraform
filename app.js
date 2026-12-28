@@ -1,13 +1,13 @@
-import {regional,regionPlan} from './regional.js?v=5.37.0';
-import * as TC from './terrain-core.js?v=5.37.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.37.0';
-import { offerPipes } from './map-tools.js?v=5.37.0';
-import { createViewer } from './viewer3d.js?v=5.37.0';
-import { bindMenus } from './menu-bar.js?v=5.37.0';
-import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.37.0';
-import { groundInFrame } from './ground-frame.js?v=5.37.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.37.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.37.0';
+import {regional,regionPlan} from './regional.js?v=5.38.0';
+import * as TC from './terrain-core.js?v=5.38.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.38.0';
+import { offerPipes } from './map-tools.js?v=5.38.0';
+import { createViewer } from './viewer3d.js?v=5.38.0';
+import { bindMenus } from './menu-bar.js?v=5.38.0';
+import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.38.0';
+import { groundInFrame } from './ground-frame.js?v=5.38.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.38.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.38.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -113,7 +113,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.37.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.38.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -728,25 +728,6 @@ const phone = () => innerWidth <= 760;
 hooks.openTab = name => menus.openTab(name);
 function closePanels() { $('featureCard').hidden = true; menus.close(); fold(true); }
 addEventListener('keydown', e => { if (e.key==='Escape') closePanels(); });
-const paths = {                                                     // each layer's picture, which is also its switch: plain line drawings, one weight, as in SlopeWalk
-  lines:'<path d="M3 17c4-7 7-2 10-6s4-6 8-6M3 11c3-4 5-2 7-5M8 21c4-5 7-2 13-8"/>',
-  labels:'<path d="M4 6.5V4.5h16v2M12 4.5v15M9 19.5h6"/>',
-  buildings:'<path d="M4 20.5V9l7-4.5v16M11 9.5h9v11M2.5 20.5h19M14.5 13h2M14.5 16.5h2M7 12v.01M7 15.5v.01"/>',
-  trees:'<path d="M12 21v-4M12 3l5 6.5h-2.6L18.5 17h-13l4.1-7.5H7z"/>',
-  water:'<path d="M12 3.5c3.6 4.3 6 7.4 6 10.6a6 6 0 0 1-12 0c0-3.2 2.4-6.3 6-10.600z"/><path d="M9.3 14.600a2.8 2.8 0 0 0 2.7 2.7"/>',
-  roads:'<path d="M8.5 3.5 4.5 20.500M15.5 3.500l4 17M12 4.500v2.500M12 10.500v3M12 17v3"/>',
-  rails:'<path d="M8 3.500v17M16 3.500v17M5 7h14M5 12h14M5 17h14"/>',
-  tunnels:'<path d="M3.5 20V12.500a8.5 8.5 0 0 1 17 0V20M8 20v-7a4 4 0 0 1 8 0v7M2.5 20h19"/>',
-  rides:'<path d="M3 19c3.5 0 4-12 8-12s4 9 7 9 3-3 3-5M7.5 19v-5M11 19V11M15 19v-4.500M3 19.500h18"/>',
-  visible:'<path d="M3 9.500h11a4 4 0 0 1 4 4V21M3 14.500h9.500a.5.5 0 0 1 .5.5v6M6.5 7.500v9M11 21h9"/>',
-  crossings:'<circle cx="12" cy="12" r="3.2"/><path d="M4 4l5.7 5.700M20 4l-5.7 5.700M4 20l5.7-5.700M20 20l-5.7-5.7"/>',
-  power:'<path d="M12 3 7 21M12 3l5 18M9.7 12.500h4.600M8.3 17h7.400M5 8h14M5 8v2.500M19 8v2.5"/>',
-  landuse:'<path d="M3.5 6.5 9 4l6 2.500L20.5 4v13.500L15 20l-6-2.500L3.5 20zM9 4v13.500M15 6.500V20"/>',
-  rows:'<path d="M9.5 21 14 3M4 20v-3.500M4 9l2.3 7.500H1.700zM20 20v-3.500M20 9l2.3 7.500h-4.600z"/>'
-};
-for (const input of document.querySelectorAll('.lrow input')) {
-  input.insertAdjacentHTML('afterend',`<span class="pic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[input.dataset.layer || input.name]}</svg></span>`);
-}
 const menus = bindMenus(V);
 // ---------- Map / 3D switch ----------
 function setMode(m) {

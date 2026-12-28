@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { $, fmt } from './app-shared.js?v=5.37.0';
-import { sampleSection, steepest, slopeBetween, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.37.0';
-import { zoneLabel } from './terrain-core.js?v=5.37.0';
-import { exportFilename } from './share-view.js?v=5.37.0';
+import { $, fmt } from './app-shared.js?v=5.38.0';
+import { sampleSection, steepest, slopeBetween, relief, rayToGround, drawSection, readSection, sectionCsv } from './section.js?v=5.38.0';
+import { zoneLabel } from './terrain-core.js?v=5.38.0';
+import { exportFilename } from './share-view.js?v=5.38.0';
 
 export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy }) {
-  const box = $('secPnl'), svg = $('secSvg'), btn = $('secBtn'), note = $('secNote');
+  const box = $('secPnl'), svg = $('secSvg'), btn = $('secTog'), note = $('secNote');
   const over = new LineMaterial({ color: 0xe07b00, linewidth: 4, fog: false, toneMapped: false }), ghost = new LineMaterial({ color: 0xe07b00, linewidth: 4, transparent: true, opacity: .4, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   const geo = [new LineSegmentsGeometry(), null], root = new THREE.Group(), lines = [new LineSegments2(geo[0], ghost), new LineSegments2(geo[0], over)]; lines.forEach((o, i) => { o.renderOrder = 6 + i; o.frustumCulled = false; root.add(o); }); root.visible = false; scene.add(root);
   const dot = document.createElement('i'); dot.className = 'secDot'; dot.hidden = true; el.append(dot);
@@ -108,7 +108,7 @@ export function bindSection(el, scene, { state, groundAt, redraw, status, zoomBy
   for (const n of ['pointerleave', 'pointercancel']) svg.addEventListener(n, () => { held = null; if (!k) return; hover = readSection(svg, shown(), k, null, span); say(); redraw(); });
   $('secFlip').onclick = () => { if (!P) return; P.reverse(); measure(); };
   $('secCsv').onclick = async () => {
-    const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.37.0');
+    const { M } = state(); if (!M || !s) return; const { triggerDownload } = await import('./export-model.js?v=5.38.0');
     triggerDownload(new Blob(['\ufeff' + sectionCsv(s, names, (x, z) => utm(M.g, x, z))], { type: 'text/csv' }), exportFilename(M.g.frame, 'csv').replace('terraform-', 'terraform-section-')); status(`Coordinates: ${M.g.zone > 0 && M.g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(M.g.zone)}`, 3500);
   };
   function open(yes) {

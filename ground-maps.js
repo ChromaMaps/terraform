@@ -8,19 +8,19 @@
 
 export const GROUPS = { ground: 'Ground', geology: 'Geology', water: 'Water', land: 'Land' };
 export const MAPS = {
-  slope:        { name: 'Slope angle', group: 'ground', about: 'How steep the ground is' },
-  twi:          { name: 'Wet ground', group: 'ground', about: 'Where water collects' },
-  insar:        { name: 'Ground movement', short: 'Movement', group: 'ground', about: 'Satellite radar, 40 m' },
-  permafrost:   { name: 'Permafrost', group: 'ground', about: 'Extent and ground ice' },
-  surficial:    { name: 'Surface geology', short: 'Surface', group: 'geology', about: 'Soils at the surface' },
-  bedrock:      { name: 'Bedrock geology', short: 'Bedrock', group: 'geology', about: 'Rock under the soil' },
-  bedrock_topo: { name: 'Bedrock surface', group: 'geology', about: 'Height of the rock' },
-  aggregate:    { name: 'Sand and gravel', group: 'geology', about: 'Mapped deposits' },
-  glacial:      { name: 'Glacial landforms', short: 'Landforms', group: 'geology', about: 'Ridges and channels' },
-  structures:   { name: 'Faults and folds', group: 'geology', about: 'Bedrock structures' },
-  flood:        { name: 'Flood', group: 'water', about: 'How likely, and past floods' },
-  wetlands:     { name: 'Wetlands', group: 'water', about: 'Bog, fen, marsh and swamp' },
-  wildfire:     { name: 'Past wildfires', short: 'Wildfires', group: 'land', about: 'Burned areas by year' },
+  slope:        { name: 'Slope angle', group: 'ground', about: 'How steep the ground is', colours: '7cb062 ecc244 e47c2e c63026' },
+  twi:          { name: 'Wet ground', group: 'ground', about: 'Where water collects', colours: '4eced0 2684d6 183492' },
+  insar:        { name: 'Ground movement', short: 'Movement', group: 'ground', about: 'Satellite radar, 40 m', colours: '1c3e80 4fd1c5 eeeeee e8a33a a5241d' },
+  permafrost:   { name: 'Permafrost', group: 'ground', about: 'Extent and ground ice', colours: 'dcefee 9fd3da 5b9fb8' },
+  surficial:    { name: 'Surface geology', short: 'Surface', group: 'geology', about: 'Soils at the surface', colours: 'e8c66a c9764b 8fa7c9 9db07f' },
+  bedrock:      { name: 'Bedrock geology', short: 'Bedrock', group: 'geology', about: 'Rock under the soil', colours: '7f8f86 d8b56d' },
+  bedrock_topo: { name: 'Bedrock surface', group: 'geology', about: 'Height of the rock', colours: '2b5a8c 6fb0a0 d9cf8a b5764a' },
+  aggregate:    { name: 'Sand and gravel', group: 'geology', about: 'Mapped deposits', colours: 'e0a43a e9d9b6' },
+  glacial:      { name: 'Glacial landforms', short: 'Landforms', group: 'geology', about: 'Ridges and channels', colours: '5d7fa8 c0a26b' },
+  structures:   { name: 'Faults and folds', group: 'geology', about: 'Bedrock structures', colours: 'a02c4a e2dfd9' },
+  flood:        { name: 'Flood', group: 'water', about: 'How likely, and past floods', colours: '4cc9da 2980d6 302a94' },
+  wetlands:     { name: 'Wetlands', group: 'water', about: 'Bog, fen, marsh and swamp', colours: 'ba8a48 6eae66 48bea2 3a98d6' },
+  wildfire:     { name: 'Past wildfires', short: 'Wildfires', group: 'land', about: 'Burned areas by year', colours: 'a8844c d99234 e0522c' },
 };
 // Ready-made sets: the maps in order, and the two that start ticked. A map with no data at the site gives its place to the next.
 export const SETS = {
@@ -31,6 +31,8 @@ export const SETS = {
   fire:  ['After a wildfire', ['wildfire', 'slope', 'twi', 'surficial', 'insar', 'bedrock', 'flood'], ['slope', 'wildfire']],
 };
 export const SPARE = ['slope', 'twi', 'insar', 'surficial', 'bedrock', 'flood', 'wetlands', 'aggregate', 'glacial', 'structures', 'bedrock_topo', 'permafrost', 'wildfire'];
+// The chip beside a map's name: its own colours, side by side.
+export const chipOf = id => { const c = MAPS[id].colours.split(' '), n = 100 / c.length; return `linear-gradient(90deg, ${c.map((h, i) => `#${h} ${Math.round(i * n)}% ${Math.round((i + 1) * n)}%`).join(', ')})`; };
 export function fillSet(want, here, n = 7) {
   const out = want.filter(k => here.includes(k));
   for (const k of SPARE) if (out.length < n && here.includes(k) && !out.includes(k)) out.push(k);

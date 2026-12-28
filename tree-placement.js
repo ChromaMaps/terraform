@@ -1,5 +1,5 @@
-import {treeVariation} from './city-stream.js?v=5.37.0';
-import {paintLayers} from './terrain-paint.js?v=5.37.0';
+import {treeVariation} from './city-stream.js?v=5.38.0';
+import {paintLayers} from './terrain-paint.js?v=5.38.0';
 
 // Region growing and canopy scans can touch millions of cells. Yield between
 // slices so that map navigation and cancelling a superseded model stay usable.

@@ -1,34 +1,40 @@
-// The bar along the top of the model: menus that open under their button, with the ground maps as pictures, and the map
-// wall beside the model or over the whole screen. The viewer (viewer.maps) fetches and paints the maps. This file asks
-// for one only when a menu or the wall shows it, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.37.0';
-import { MAPS, GROUPS, SETS, LIMITS, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.37.0';
+// The list down the left of the model: ground maps and layers in groups that fold, and in their place whatever the bar along
+// the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
+// The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
+// are on screen, so nothing here holds up a build.
+import { $, fmt, toast } from './app-shared.js?v=5.38.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.38.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const phone = () => innerWidth <= 760, INK = '#111416';
+const phone = () => innerWidth <= 760, INK = '#12304f';
 const chev = '<svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
 const andList = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+const PANES = { list: ['ground', 'geology', 'water', 'land', 'built', 'points'], maps: ['ground', 'geology', 'water', 'land'], layers: ['water', 'land', 'built', 'points'] };
+const HOME = { ground: 'maps', geology: 'maps', water: 'maps', land: 'maps', built: 'layers', points: 'layers' };   // where a group is on a phone
 
 export function bindMenus(V) {
   const Q = V.maps, panel = $('panel'), kit = $('mapKit'), wallBox = $('wall');
 
   // ---------- menus ----------
   let open = '', from = null, slot = '';
-  const tabOf = t => document.querySelector(`#menus [data-tab="${t}"]`);
-  function place() {
-    if (!open || phone()) { panel.style.cssText = ''; return; }
-    const b = (from?.isConnected ? from : tabOf(open))?.getBoundingClientRect() || { left: 8, bottom: 56 }, top = Math.max(62, Math.min(b.bottom + 6, innerHeight * .45));
-    panel.style.cssText = `left:${Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, b.left))}px;top:${top}px;max-height:${innerHeight - top - 70}px`;
-  }
+  const tabOf = t => document.querySelector(`#menus [data-tab="${t}"]`), paneOf = n => panel.querySelector(`[data-pane="${n}"]`);
   function openTab(name = '', at = null) {
+    const group = HOME[name] ? name : '', was = open;
+    if (phone()) name = name === 'list' ? '' : HOME[name] || name; else if (!name || group || name === 'maps' || name === 'layers') name = 'list';
     open = name; from = at; panel.dataset.open = name; panel.classList.toggle('hidden', !name);
     for (const b of document.querySelectorAll('#menus [data-tab]')) { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-expanded', String(b.dataset.tab === name)); }
-    for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
+    for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = !(PANES[name] || [name]).includes(p.dataset.pane);
     if (!name) return;
-    $('featureCard').hidden = true; panel.scrollTop = 0;
+    if (name !== 'list') $('featureCard').hidden = true; if (name !== was) panel.scrollTop = 0;
     if (name === 'limits') drawLimits(); if (name === 'swap') drawSwap();
-    pictures(); place();
+    pictures();
+    if (group) { fold(group, false); paneOf(group).scrollIntoView({ block: 'nearest' }); }
   }
+  // the groups fold, and stay as the person left them on this device
+  let shut = ['geology', 'land', 'points']; try { shut = JSON.parse(localStorage.getItem('terraform.shut')) || shut; } catch {}
+  function fold(n, on) { shut = shut.filter(k => k !== n); if (on) shut.push(n); const p = paneOf(n); p.classList.toggle('shut', on); p.querySelector('.foldH').setAttribute('aria-expanded', String(!on)); }
+  for (const n of PANES.list) { fold(n, shut.includes(n)); paneOf(n).querySelector('.foldH').onclick = () => { if (phone()) return; fold(n, !shut.includes(n)); try { localStorage.setItem('terraform.shut', JSON.stringify(shut)); } catch {} }; }
   $('menus').addEventListener('click', e => {
     const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
     if (open === t) return openTab();
@@ -37,10 +43,8 @@ export function bindMenus(V) {
     if (t === 'compare' && !$('cmpBtn').disabled && !$('cmpBtn').classList.contains('on') && !document.querySelector('[data-look=change]').classList.contains('on')) $('cmpBtn').click();
   });
   panel.addEventListener('click', e => { if (e.target.closest('[data-shut]')) { const b = from?.isConnected ? from : tabOf(open); openTab(); b?.focus(); } });
-  // a press on the model or the map closes the menu
-  $('view3d').addEventListener('pointerdown', () => { if (open && !['light', 'pull', 'compare'].includes(open)) openTab(); });
-  addEventListener('resize', () => { place(); });
-  new ResizeObserver(place).observe(panel);
+  // on a phone a press on the model closes the menu
+  $('view3d').addEventListener('pointerdown', () => { if (phone() && open && !['light', 'pull', 'compare'].includes(open)) openTab(); });
   const live = () => { tabOf('pull').classList.toggle('live', $('pullTog').classList.contains('on')); tabOf('compare').classList.toggle('live', $('cmpBtn').classList.contains('on') || document.querySelector('[data-look=change]').classList.contains('on')); $('cmpName').textContent = $('cmpWith').selectedOptions[0]?.textContent || ''; };
   for (const el of [$('pullTog'), $('cmpBtn'), document.querySelector('[data-look=change]')]) new MutationObserver(live).observe(el, { attributes: true, attributeFilter: ['class'] });
   $('cmpWith').addEventListener('change', live);
@@ -51,7 +55,7 @@ export function bindMenus(V) {
 
   // ---------- pictures ----------
   let model = null, box = null, W = 0, H = 0, land = null;              // the site the pictures belong to
-  const busy = new Set(), queue = [];
+  const busy = new Set(), queue = []; let wanted = '';
   function fetchMaps(ids, again = false) {
     for (const k of ids) if (k && k !== 'meet' && Q.state(k) === 'wait' | (again && Q.state(k) === 'failed') && !busy.has(k) && !queue.includes(k)) queue.push(k);
     while (busy.size < 3 && queue.length) { const k = queue.shift(); busy.add(k); setTimeout(() => Q.load(k).finally(() => { busy.delete(k); fetchMaps([]); })); }
@@ -67,58 +71,47 @@ export function bindMenus(V) {
     c.restore();
   }
   function trace(c, w, h, pieces, width, colour = INK) { if (!pieces?.length) return; c.save(); c.strokeStyle = colour; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); for (const [a, b, d, e] of pieces) { c.moveTo((a / box.W + .5) * w, (b / box.H + .5) * h); c.lineTo((d / box.W + .5) * w, (e / box.H + .5) * h); } c.stroke(); c.restore(); }
-  // Small ones are cut to one shape, so every menu keeps even rows; the wall shows the whole site.
-  function fit(cv, w, whole) { const a = whole ? box.H / box.W : .72, W = Math.round(w * Math.min(2, devicePixelRatio || 1)), H = Math.round(W * a); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const c = cv.getContext('2d'); c.clearRect(0, 0, W, H); if (whole) return [c, W, H]; const k = Math.max(W / box.W, H / box.H), w2 = box.W * k, h2 = box.H * k; c.setTransform(1, 0, 0, 1, (W - w2) / 2, (H - h2) / 2); return [c, w2, h2]; }
+  function fit(cv, w) { const W = Math.round(w * Math.min(2, devicePixelRatio || 1)), H = Math.round(W * box.H / box.W); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const c = cv.getContext('2d'); c.clearRect(0, 0, W, H); return [c, W, H]; }
   function pale(c, w, h, strong = .45) { c.drawImage(Q.bare(), 0, 0, w, h); c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strong; c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.restore(); }
-  const inner = c => { const t = c.getTransform(); return [t.e, t.f]; };
-  function drawMap(cv, id, w, whole) {
-    const [c, a, b] = fit(cv, w, whole), [ox, oy] = inner(c);
-    const pic = id === 'meet' ? meeting().cv : id ? Q.picture(id) : null;
-    c.imageSmoothingQuality = 'high'; if (pic) c.drawImage(pic, 0, 0, a, b); else pale(c, a, b, id ? .6 : 0);
-    if (whole) { trace(c, a, b, outlinePieces, Math.max(.9, a / 330)); lines(c, a, b); }
-    void ox; void oy;
-  }
-  const LINE = { roads: [[1], '#5a6264', 1.6], rails: [[4], INK, 1.8], tunnels: [[4], '#8a4a24', 1.8], rows: [[5], '#8a6d1a', 1.6], crossings: [[6], '#8c9698', 1.2], visible: [[6], pipeInk, 2.4], water: [[2, 3], '#2b7bc0', 1.6], rides: [[], INK, 1] };
-  function drawThing(cv, k, w) {
-    const [c, a, b] = fit(cv, w, false), L = Q.lines(), m = Q.model, X = x => (x / box.W + .5) * a, Y = z => (z / box.H + .5) * b, s = Math.min(2, devicePixelRatio || 1);
-    pale(c, a, b, .5); const dot = (x, z, r, colour) => { c.beginPath(); c.arc(X(x), Y(z), r * s, 0, 7); c.fillStyle = colour; c.fill(); c.lineWidth = 1.2 * s; c.strokeStyle = '#fff'; c.stroke(); };
-    const poly = (kinds, colour) => { if (!L?.rpoly) return; c.fillStyle = colour; for (let i = 0; i < L.rpoly.length;) { const id = L.rpoly[i], on = kinds.includes(L.pk[id]); if (on) c.beginPath(); do { if (on) for (let q = L.rs[i]; q < L.rs[i + 1]; q++) c[q === L.rs[i] ? 'moveTo' : 'lineTo'](X(L.pp[2 * q]), Y(L.pp[2 * q + 1])); } while (L.rpoly[++i] === id); if (on) c.fill('evenodd'); } };
-    poly([10], k === 'water' ? '#4e9fd6' : '#b9d3df'); if (k === 'landuse') { poly([24, 25, 27], '#7fae7299'); poly([20, 21, 22, 23, 28], '#b98bd699'); poly([26], '#dcc36b99'); }
-    if (LINE[k] && L?.lk) { const [kinds, colour, width] = LINE[k]; c.lineWidth = width * s; c.lineJoin = c.lineCap = 'round'; for (let i = 0; i < L.lk.length; i++) if (kinds.includes(L.lk[i])) { c.strokeStyle = typeof colour === 'string' ? colour : colour(L.lprops?.[i]); c.beginPath(); for (let q = L.ls[i]; q < L.ls[i + 1]; q++) c[q === L.ls[i] ? 'moveTo' : 'lineTo'](X(L.lp[2 * q]), Y(L.lp[2 * q + 1])); c.stroke(); } }
-    if (k === 'buildings') { const B = m.ctx?.buildings; c.fillStyle = '#39424a'; if (B?.pts) for (let i = 0; i < B.base.length; i++) { c.beginPath(); for (let q = B.starts[i]; q < B.starts[i + 1]; q++) c[q === B.starts[i] ? 'moveTo' : 'lineTo'](X(B.pts[2 * q]), Y(B.pts[2 * q + 1])); c.fill(); } }
-    if (k === 'trees') { c.fillStyle = '#3f7038'; const T = Q.trees(), n = Math.max(1, Math.ceil(T.length / 4000)); for (let i = 0; i < T.length; i += n) c.fillRect(X(T[i].x) - .8 * s, Y(T[i].z) - .8 * s, 1.6 * s, 1.6 * s); }
-    if (k === 'crossings') for (const q of m.pipes?.cross || []) dot(q.x, q.z, 3.6, '#e08a00');
-    if (k === 'power') { c.strokeStyle = INK; c.lineWidth = 1.6 * s; c.setLineDash([5 * s, 3 * s]); for (const l of m.power?.lines || []) { c.beginPath(); l.pts.forEach(([x, z], i) => c[i ? 'lineTo' : 'moveTo'](X(x), Y(z))); c.stroke(); } c.setLineDash([]); }
-    if (k === 'lines') { const g = m.g, n = 7; c.lineWidth = 1 * s; for (let q = 1; q < n; q++) { const lim = g.zmin + (g.zmax - g.zmin) * q / n, sh = { kind: 'grid', w: W, h: H, a: heights() }; trace(c, a, b, contour(sh, lim), 1 * s, '#4d585b'); } }
-    for (const [key, list, colour] of [['wells', m.wellData, '#7a5b2e'], ['stations', m.stnData, '#1b6fb0'], ['dams', m.damData, INK], ['quakes', m.seismicData?.quakes, '#a8327f']]) if (k === key) for (const q of list || []) if (Number.isFinite(q.x)) dot(q.x, q.z, 4, colour);
+  function drawMap(cv, id, w) {
+    const [c, a, b] = fit(cv, w), pic = id === 'meet' ? meeting().cv : Q.picture(id);
+    c.imageSmoothingQuality = 'high'; if (pic) c.drawImage(pic, 0, 0, a, b); else pale(c, a, b, .6);
+    trace(c, a, b, outlinePieces, Math.max(.9, a / 330)); lines(c, a, b);
   }
   // once the site's lines are in, a layer it does not have leaves its menu
   const lacks = k => { const L = Q.lines(), m = Q.model; if (!m?.ctxDone || !L?.lk) return false; const has = (...n) => L.lk.some(v => n.includes(v)); return k === 'rails' || k === 'tunnels' ? !has(4) : k === 'rows' ? !has(5) : k === 'power' ? !m.power?.lines?.length : k === 'landuse' ? !L.pk?.some(v => v >= 20 && v <= 28) : k === 'crossings' ? !m.pipes?.cross?.length : false; };
   let hz = null; const heights = () => { if (hz) return hz; const g = model.g; hz = new Float32Array(W * H); for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) hz[k] = g.z[Math.min(g.ny - 1, (j + .5) / H * g.ny | 0) * g.nx + Math.min(g.nx - 1, (i + .5) / W * g.nx | 0)]; return hz; };
-  const contour = (s, v) => outline('slope', s, box, { limit: v });
 
-  // ---------- picture menus ----------
-  const word = k => { const s = k ? Q.state(k) : 'ok'; return s === 'wait' ? 'Loading' : s === 'failed' ? 'Not loaded, press to try' : s === 'none' ? 'None mapped here' : k ? MAPS[k].about : 'No ground map'; };
-  const tile = (k, a) => `<div class="lg"><div class="lrow"><button type="button" class="tile" ${a}="${k}"><span class="pic"><canvas></canvas></span>${k ? MAPS[k].name : 'Bare ground'}<small></small></button></div></div>`;
+  // ---------- the list ----------
+  const word = k => { const s = k ? Q.state(k) : 'ok'; return busy.has(k) && k === wanted ? 'Loading' : s === 'wait' ? busy.has(k) ? 'Loading' : '' : s === 'failed' ? 'Try again' : s === 'none' ? 'None here' : ''; };
+  const tile = (k, a) => `<button type="button" class="tile" ${a}="${k}" title="${MAPS[k].about}"><i style="background:${chipOf(k)}"></i><span>${MAPS[k].name}</span><small></small></button>`;
   function buildTiles() {
     const here = Q.ids();
-    for (const el of panel.querySelectorAll('[data-maps]')) { const g = el.dataset.maps, ks = here.filter(k => MAPS[k].group === g); el.innerHTML = (g === 'ground' ? tile('', 'data-map') : '') + ks.map(k => tile(k, 'data-map')).join(''); el.closest('[data-pane]').classList.toggle('few', !ks.length); }
-    tabOf('geology').hidden = !here.some(k => MAPS[k].group === 'geology');
+    for (const el of panel.querySelectorAll('[data-maps]')) { const g = el.dataset.maps, ks = here.filter(k => MAPS[k].group === g); el.innerHTML = ks.map(k => tile(k, 'data-map')).join(''); el.closest('[data-pane]').classList.toggle('bare', !ks.length); }
   }
   function pictures() {
     if (!open || !model) return;
     for (const r of panel.querySelectorAll('input[type=range]')) r.style.setProperty('--fill', `${(r.value - r.min) / (r.max - r.min || 1) * 100}%`);
-    const pane = panel.querySelector(`[data-pane="${open}"]`), shown = Q.shown();
-    const maps = [...pane.querySelectorAll('[data-map], [data-put]')]; fetchMaps(maps.map(b => b.dataset.map ?? b.dataset.put));
-    for (const b of maps) { const k = b.dataset.map ?? b.dataset.put, st = k ? Q.state(k) : 'ok'; drawMap(b.querySelector('canvas'), k, 160); b.className = `tile ${st}`; if (b.dataset.map !== undefined) { b.classList.toggle('on', shown === k); b.setAttribute('aria-pressed', String(shown === k)); } b.querySelector('small').textContent = b.dataset.put !== undefined && pics.includes(k) && k !== slot ? 'Trade places' : word(k); }
-    for (const p of pane.querySelectorAll('.pic[data-thing]')) { const k = p.dataset.thing; p.closest('.lg').classList.toggle('gone', lacks(k)); if (k === 'labels') continue; drawThing(p.querySelector('canvas'), k, 160); p.classList.add('drawn'); }
+    const shown = Q.shown();
+    for (const b of panel.querySelectorAll('[data-map], [data-put]')) {
+      const put = b.dataset.put, k = put ?? b.dataset.map; b.className = `tile ${Q.state(k)}`;
+      if (put === undefined) { b.classList.toggle('on', shown === k); b.setAttribute('aria-pressed', String(shown === k)); }
+      b.lastChild.textContent = put !== undefined && pics.includes(k) && k !== slot ? 'Trade places' : word(k);
+    }
+    for (const el of panel.querySelectorAll('.lrow input, button[data-thing]')) el.closest('.lg').classList.toggle('gone', lacks(el.dataset.thing || el.dataset.layer || el.name));
+    // beside each group's name: the map that is on, or how many layers are
+    for (const n of PANES.list) {
+      const p = paneOf(n), map = MAPS[shown]?.group === n && MAPS[shown].name, on = [...p.querySelectorAll('.lg:not(.gone) > .lrow :is(input, button[data-thing])')].filter(x => x.matches('input') ? x.checked : x.classList.contains('on')).length, all = p.querySelectorAll('[data-map]').length;
+      p.querySelector('.foldH em').textContent = map || (on ? `${on} on` : all ? `${all} ${all === 1 ? 'map' : 'maps'}` : '');
+    }
   }
   panel.addEventListener('click', e => {
     const b = e.target.closest('[data-map]'); if (!b) return; const k = b.dataset.map;
-    if (k && Q.state(k) === 'failed') return fetchMaps([k], true);
-    Q.show(Q.shown() === k ? '' : k);
+    // not here yet: fetch it, and show it once it has arrived. A second press takes the wish back.
+    if (['wait', 'failed'].includes(Q.state(k))) { wanted = wanted === k ? '' : k; if (wanted) fetchMaps([k], true); return pictures(); }
+    wanted = ''; Q.show(Q.shown() === k ? '' : k);
   });
-  // the settings of the map that is on stand under the pictures of its own menu
+  // the settings of the map that is on stand under the names in its own group
   function seatKit() { const k = Q.shown(), id = k && k !== 'meet' && Q.pane(k); for (const el of document.querySelectorAll('.kit')) if (el.id !== id) { el.classList.remove('kit'); kit.append(el); } if (id) { const el = $(id); el.classList.add('kit'); panel.querySelector(`[data-maps="${MAPS[k].group}"]`).after(el); } }
 
   // ---------- the wall ----------
@@ -133,12 +126,10 @@ export function bindMenus(V) {
   function setWall(w) {
     wall = w; document.body.dataset.wall = w; $('maps').hidden = w === 'model';
     for (const b of $('wallSeg').children) { b.classList.toggle('on', b.dataset.wall === w); b.setAttribute('aria-pressed', String(b.dataset.wall === w)); }
-    openTab(); if (w !== 'both') Q.mark(null); seat(); if (w !== 'model') refresh(); else say();
+    openTab(); if (w !== 'both') Q.mark(null); if (w !== 'model') refresh(); else say();
   }
-  // The model gives up the left of the screen to the maps.
-  const seat = () => { if (wall === 'all') return; const px = wall === 'both' && !phone() ? Math.round(Math.max(340, Math.min(380, innerWidth * .3))) : 0; document.body.style.setProperty('--pl', `${px}px`); };
   $('wallSeg').onclick = e => { const w = e.target.closest('[data-wall]')?.dataset.wall; if (w) setWall(w); };
-  addEventListener('resize', () => { seat(); later(); });
+  let small = phone(); addEventListener('resize', () => { if (phone() !== small) { small = phone(); openTab(); } later(); });
   const card = k => k === 'meet' ? `<div class="big" data-k="meet"><div class="bh"><b>Where they meet</b><button type="button" class="link" data-lim>Limits</button></div><button type="button" class="im"><canvas></canvas><i class="cx" hidden></i><em hidden></em></button><div class="kk"></div></div>`
     : `<div class="big" data-k="${k}"><div class="bh"><button type="button" class="tk" aria-pressed="false" aria-label="Use ${MAPS[k].name} in Where they meet"></button><button type="button" class="nm" title="Show another map here"><b><span class="l">${MAPS[k].name}</span><span class="s">${MAPS[k].short || MAPS[k].name}</span></b>${chev}</button></div><button type="button" class="im" aria-label="Show ${MAPS[k].name} on the model"><canvas></canvas><span class="wd"></span><i class="cx" hidden></i><em hidden></em></button><div class="kk"></div></div>`;
   function buildWall() {
@@ -154,7 +145,7 @@ export function bindMenus(V) {
       fetchMaps(pics);
       for (const b of wallBox.children) {
         const k = b.dataset.k, im = b.querySelector('.im'), st = k === 'meet' ? 'ok' : Q.state(k); b.className = `big ${st} ${shown === k ? 'sel' : ''}`;
-        drawMap(b.querySelector('canvas'), k, Math.max(120, im.clientWidth), true); b.querySelector('.kk').innerHTML = k === 'meet' ? meetKey() : st === 'ok' ? legend(k) : '';
+        drawMap(b.querySelector('canvas'), k, Math.max(120, im.clientWidth)); b.querySelector('.kk').innerHTML = k === 'meet' ? meetKey() : st === 'ok' ? legend(k) : '';
         if (k === 'meet') continue; const t = b.querySelector('.tk'), can = st !== 'ok' || usable(k); t.disabled = !can; t.title = can ? 'Use in Where they meet' : 'This map is a picture here, so it cannot be measured'; t.setAttribute('aria-pressed', String(ticks.includes(k) && can));
         b.querySelector('.wd').textContent = st === 'ok' ? '' : word(k);
       }
@@ -252,18 +243,17 @@ export function bindMenus(V) {
   }
   function say() {
     if (!model) return; const k = Q.shown(), key = $('mapKey'), meets = wall === 'all' || k === 'meet';
-    const html = meets ? `<div class="says">${verdict()}</div>` : k && Q.state(k) === 'ok' ? `<b>${MAPS[k].name}</b><div class="kk">${legend(k, true)}</div><button type="button" class="link" data-kit>Settings</button><button type="button" class="link" data-off>Turn off</button>` : k ? `<b>${MAPS[k].name}</b><span class="soft">${Q.state(k) === 'none' ? esc(Q.why(k)) || 'None mapped here' : Q.state(k) === 'failed' ? 'Could not load. Open its menu to try again.' : 'Loading'}</span><button type="button" class="link" data-off>Turn off</button>` : '';
+    const html = meets ? `<div class="says">${verdict()}</div>${k === 'meet' ? '<button type="button" class="link" data-off>Turn off</button>' : ''}` : k && Q.state(k) === 'ok' ? `<b>${MAPS[k].name}</b><div class="kk">${legend(k, true)}</div><button type="button" class="link" data-kit>Settings</button><button type="button" class="link" data-off>Turn off</button>` : k ? `<b>${MAPS[k].name}</b><span class="soft">${Q.state(k) === 'none' ? esc(Q.why(k)) || 'None mapped here' : Q.state(k) === 'failed' ? 'Could not load. Press it in the list to try again.' : 'Loading'}</span><button type="button" class="link" data-off>Turn off</button>` : '';
     if (key.dataset.html !== html) key.innerHTML = key.dataset.html = html;
     $('hov').textContent = wall === 'model' ? '' : at ? heightAt(at) : 'Point at a map to read them all there';
-    for (const g of ['ground', 'geology', 'water', 'land', 'built', 'points']) { const u = tabOf(g).querySelector('u'), n = (MAPS[k]?.group === g ? 1 : 0) + panel.querySelectorAll(`[data-pane="${g}"] button[data-thing].on`).length; u.hidden = !n; u.textContent = n; }
+    for (const [t, n] of [['maps', +!!MAPS[k]], ['layers', panel.querySelectorAll('button[data-thing].on').length]]) { const u = tabOf(t).querySelector('u'); u.hidden = !n; u.textContent = n; }
   }
-  $('mapKey').onclick = e => { if (e.target.closest('[data-off]')) Q.show(''); if (e.target.closest('[data-kit]')) { const g = MAPS[Q.shown()]?.group; if (g) openTab(open === g ? '' : g); } };
+  $('mapKey').onclick = e => { if (e.target.closest('[data-off]')) Q.show(''); if (e.target.closest('[data-kit]')) { const g = MAPS[Q.shown()]?.group; if (g) openTab(phone() && open === HOME[g] ? '' : g); } };
 
-  // ---------- things on the model: the same pictures ----------
-  for (const i of panel.querySelectorAll('.lrow input, .lrow button[data-thing]')) { const p = i.matches('button') ? i.querySelector('.pic') : i.nextElementSibling; p.dataset.thing = i.dataset.thing || i.dataset.layer || i.name; p.prepend(document.createElement('canvas')); }
+  // ---------- keeping up ----------
   $('info3d').addEventListener('click', e => e.stopPropagation());
   for (const n of ['mapschange', 'lookchange']) addEventListener(n, () => { seatKit(); pin(); later(); });
-  addEventListener('mapready', e => { if (e.detail === line) drawOutline(); met = null; delete named[e.detail]; if (Q.shown() === 'meet') Q.paint(meeting().cv); if (open === 'limits') drawLimits(); later(); });
+  addEventListener('mapready', e => { if (e.detail === wanted) { wanted = ''; if (Q.state(e.detail) !== 'failed') Q.show(e.detail); } if (e.detail === line) drawOutline(); met = null; delete named[e.detail]; if (Q.shown() === 'meet') Q.paint(meeting().cv); if (open === 'limits') drawLimits(); later(); });
   addEventListener('click', e => { if (e.target.closest('button[data-thing], [data-layer]')) later(); });
   // the notes of these four say when their points are in
   for (const n of ['eqNote', 'damNote', 'stnNote', 'wellNote']) new MutationObserver(later).observe($(n), { childList: true, attributes: true });
@@ -271,7 +261,7 @@ export function bindMenus(V) {
   // A new model: new pictures. The preview has none yet.
   function newModel() {
     const m = Q.model; if (!m || m === model) return; model = m; box = boxOf(m.g); const k = 320 / Math.max(m.g.nx, m.g.ny); W = Math.max(2, Math.round(m.g.nx * Math.min(1, k))); H = Math.max(2, Math.round(m.g.ny * Math.min(1, k)));
-    land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
+    wanted = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
   }
   addEventListener('modelready', newModel); addEventListener('contextready', later);
   setWall('model');
