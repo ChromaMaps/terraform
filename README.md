@@ -145,7 +145,7 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | `app.js` | Framing and build wiring |
 | `viewer-identify.js`, `pointer-tap.js` | Feature identification and tap filtering |
 | `roof-colour.js`, `facade-material.js`, `lighting.js` | Imagery sampling, material shader and lighting presets |
-| `model-handles.js` | Handles on the model: sun, vertical scale, Pull apart, the compare cut and Section |
+| `model-handles.js` | Handles on the model: sun, vertical scale, Pull apart and the compare cut |
 | `user-files.js`, `table-reader.js` | KML, KMZ, CSV and Excel files people drop on the tool |
 | `label-layer.js` | Street and place names, and pins, over the 3D view |
 | `cad-export.js` | DXF export for AutoCAD |
