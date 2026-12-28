@@ -1,77 +1,21 @@
-import {regional,regionPlan} from './regional.js?v=5.36.0';
-import * as TC from './terrain-core.js?v=5.36.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.36.0';
-import { offerPipes } from './map-tools.js?v=5.36.0';
-import { createViewer } from './viewer3d.js?v=5.36.0';
-import { bindMenus } from './menu-bar.js?v=5.36.0';
-import { groundInFrame } from './ground-frame.js?v=5.36.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.36.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.36.0';
+import {regional,regionPlan} from './regional.js?v=5.37.0';
+import * as TC from './terrain-core.js?v=5.37.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.37.0';
+import { offerPipes } from './map-tools.js?v=5.37.0';
+import { createViewer } from './viewer3d.js?v=5.37.0';
+import { bindMenus } from './menu-bar.js?v=5.37.0';
+import { start, map, styleReady, inks, frameBounds, framePad } from './site-map.js?v=5.37.0';
+import { groundInFrame } from './ground-frame.js?v=5.37.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.37.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.37.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
-const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
-function readHash() {
-  const p = location.hash.slice(1).split(',');
-  if (p.length < 5) return { ...DEFAULT };
-  const [lat, lon, w, h, shape] = p;
-  if (!isFinite(+lat) || !isFinite(+lon)) return { ...DEFAULT };
-  return { lat: +lat, lon: +lon, width: +w || 2000, height: +h || 2000, shape: shape === 'circle' ? 'circle' : 'rect' };
-}
-let frame = TC.makeFrame(readHash());
+let frame = start;
 let hashTimer = 0;
 const writeHash = () => { clearTimeout(hashTimer); hashTimer = setTimeout(saveHash, 150); };   // not at every step of a drag
 const saveHash = () => history.replaceState(null, '', `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`);
 
-// ---------- map ----------
-// True North stays locked at 0° (Web Mercator, like QGIS over XYZ basemaps), so the map never tilts or wobbles.
-// Base map: Esri World Imagery with place labels.
-const esri = path => ({ type: 'raster', tileSize: 256, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`] });
-// The ground's shading, and the same colours clear, to fade between.
-const inks = on => Object.fromEntries([['shadow', '43,53,60'], ['highlight', '251,248,238'], ['accent', '85,98,107']].flatMap(([k, c]) => [[`hillshade-${k}-color`, `rgba(${c},${on ? 1 : 0})`], [`hillshade-${k}-color-transition`, { duration: 260 }]]));
-const style = {
-  version: 8,
-  sources: {
-    imagery: { ...esri('World_Imagery'), maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
-    labels: { ...esri('Reference/World_Boundaries_and_Places'), maxzoom: 19 },
-    // Ground: the national lidar as map tiles, shaded on the graphics card.
-    relief: { type: 'raster-dem', tileSize: 512, encoding: 'terrarium', maxzoom: 15, tiles: [`${TC.MAPTERHORN}/{z}/{x}/{y}.webp`] },
-  },
-  layers: [
-    { id: 'plain', type: 'background', paint: { 'background-color': '#dde1e0' } },
-    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -0.15, 'raster-brightness-max': 0.92 } },
-    { id: 'ground', type: 'hillshade', source: 'relief', layout: { visibility: 'none' }, paint: { 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map', 'hillshade-exaggeration': .85, ...inks(false) } },
-    { id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.85 } },
-  ],
-};
-// Retry a failed MapLibre script download once before creating the map.
-if (!window.maplibregl) {
-  await new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
-    script.crossOrigin = 'anonymous';
-    script.integrity = 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj';
-    script.onload = resolve;
-    script.onerror = () => {
-      $('buildBtn').disabled = true;
-      $('buildBtn').textContent = 'Map unavailable. Reload to retry.';
-      reject(new Error('MapLibre could not load'));
-    };
-    document.head.append(script);
-  });
-}
-const frameBounds = () => {
-  const r = TC.frameRing(frame, 2), lons = r.map(p => p[0]), lats = r.map(p => p[1]);
-  return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
-};
-const framePad = () => innerWidth > 760
-  ? { top: 120, bottom: 130, left: 90, right: 90 }
-  : { top: 80, bottom: innerHeight * 0.3, left: 46, right: 24 };
-const map = new maplibregl.Map({
-  container: 'map',
-  bounds: frameBounds(), fitBoundsOptions: { padding: framePad() },
-  maxPitch: 0, dragRotate: false, doubleClickZoom: false,
-  attributionControl: false, style, bearing: 0,
-});
+// ---------- map (started by site-map.js) ----------
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 // Sources start folded behind the ⓘ button. MapLibre opens them until the map is first moved.
@@ -141,8 +85,8 @@ function setFrame(next, { quiet = false } = {}) {
 // Frame layers need only the style, not the imagery tiles ('load' waits for those, so a slow tile server held up the frame).
 updatePanel();
 // isStyleLoaded() is also false while tiles load, long after 'style.load' has fired, so what has happened is kept here.
-let styled = map.isStyleLoaded(); if (!styled) map.once('style.load', () => { styled = true; });
-const onStyle = fn => styled ? fn() : map.once('style.load', fn);
+let styled = false; styleReady.then(() => { styled = true; });
+const onStyle = fn => { if (styled) fn(); else styleReady.then(fn); };
 const merc = ([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]); return [m.x, m.y]; };
 const cutGround = groundInFrame({ ring: () => ring.map(merc) });
 onStyle(() => {
@@ -169,7 +113,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.36.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.37.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -181,8 +125,8 @@ async function addPipelines() {
 }
 
 function fitFrame(animate = true) {
-  map.fitBounds(frameBounds(),
-    { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 900, essential: true });
+  map.fitBounds(frameBounds(frame),
+    { padding: framePad(), animate, duration: document.body.classList.contains('still') ? 0 : 450, essential: true });
 }
 centre.on('drag', () => { const { lng, lat } = centre.getLngLat(); setFrame({ lat, lon: lng }, { quiet: true }); });
 centre.on('dragend', () => { scheduleCoverage(); });
@@ -259,7 +203,7 @@ document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => setFram
 let covTimer = 0, covToken = 0, lastCov = null;
 const frameKey = f => `${f.lat.toFixed(6)},${f.lon.toFixed(6)},${f.width},${f.height},${f.shape}`;
 function setBadge(cls, title, sub) { const c = $('cov'); c.className = `badge keep ${cls}`; c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; }
-function scheduleCoverage(delay = 700) {
+function scheduleCoverage(delay = 200) {
   clearTimeout(covTimer);
   setBadge('wait', 'Checking…', 'Looking for lidar in this frame');
   covTimer = setTimeout(runCoverage, delay);
@@ -454,7 +398,7 @@ function goTo(lat, lon) {
   $('results').classList.add('hidden');
   if(document.body.classList.contains('mode3d')) setMode('map');
   setFrame({ lat, lon });
-  fitFrame();
+  scheduleCoverage(0); fitFrame();
 }
 const SEARCH_PRESETS = [
   ['Eiffel Tower', 48.85826, 2.29450, 800, 'Paris · Landmark'],

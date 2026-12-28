@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.37.0: The map starts first
+
+- The site's photo no longer waits for the 3D part of the tool. The map is its own small module, `site-map.js`, and the other modules load behind it.
+- The lidar check starts at once after a search and 0.2 s after a drag, instead of 0.7 s.
+- The map moves to a new place in 0.45 s instead of 0.9 s.
+- The build worker's address follows the version, so a release never runs with an older worker.
+
 ## v5.36.0: Menus with pictures, and all the maps together
 
 - **New screen.** White and flat, with one bar of menus along the top and one bar along the bottom for the site, the colours and the reading. The map before the build has its settings in one bar too.

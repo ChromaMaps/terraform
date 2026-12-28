@@ -16,10 +16,13 @@ const walk = (file, query) => {
     if (u.startsWith('.')) { const [path, q = ''] = u.split('?'); walk(normalize(join(dirname(file), path)), q); } else bare.add(u);
   }
 };
-const [, entry, q] = html.match(/type="module" src="\.\/(app\.js)\?([^"]+)"/); walk(entry, q);
+// The map's own modules come first. Files arrive in this order, so the map starts before the 3D part is here.
+const entry = name => { const [, file, q] = html.match(new RegExp(`type="module" src="\\./(${name})\\?([^"]+)"`)); walk(file, q); };
+entry('site-map\\.js'); const early = [...bare]; entry('app\\.js');
 const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
 const url = u => /^https:/.test(u) ? u : map[u] ?? (u.startsWith('three/addons/') ? map['three/addons/'] + u.slice(13) : null);
-const list = [...[...bare].map(url).filter(Boolean), ...[...seen].map(([f, v]) => `./${f}${v ? `?${v}` : ''}`)];
+const list = [...seen].map(([f, v]) => `./${f}${v ? `?${v}` : ''}`), first = list.indexOf('./app.js?' + seen.get('app.js'));
+list.splice(first, 0, ...[...bare].filter(u => !early.includes(u)).map(url).filter(Boolean)); list.unshift(...early.map(url).filter(Boolean));
 const block = `${A}${eol}${list.map(u => `<link rel="modulepreload" href="${u}">`).join(eol)}${eol}${Z}`;
 const next = html.includes(A) ? html.replace(new RegExp(`${A}[\\s\\S]*?${Z}`), () => block) : html.replace('<link rel="stylesheet" href="./styles.css', () => `${block}${eol}<link rel="stylesheet" href="./styles.css`);
 if (process.argv.includes('--check')) { if (next !== html) { console.error('dev.html module list is out of date: run node tools/preload-list.mjs'); process.exit(1); } }

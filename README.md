@@ -141,7 +141,8 @@ Imports stay in this tab. Loading a different file replaces the current one. Rem
 | --- | --- |
 | `index.html` | Stable app (placeholder until Phase 1) |
 | `dev.html` | Working page markup |
-| `app.js` | Map, framing and build wiring |
+| `site-map.js` | The map behind the frame; starts before the 3D tool has loaded |
+| `app.js` | Framing and build wiring |
 | `viewer-identify.js`, `pointer-tap.js` | Feature identification and tap filtering |
 | `roof-colour.js`, `facade-material.js`, `lighting.js` | Imagery sampling, material shader and lighting presets |
 | `model-handles.js` | Handles on the model: sun, vertical scale, Pull apart, the compare cut and Section |
