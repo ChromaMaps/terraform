@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.46.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.46.1';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -246,11 +246,12 @@ async function fetchAgsBedrockTopo(g, signal) {
       if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
       if (y < by0) by0 = y; if (y > by1) by1 = y;
     }
-    const name = a.SubRegName || a.RegionName || 'Alberta Hydrogeological Region';
+    const said = v => v && !/^\s*(n\/?a|none|null)\s*$/i.test(v) && v;              // the source writes N/A where it has no name
+    const name = said(a.SubRegName) || said(a.RegionName) || 'Alberta Hydrogeological Region';
     const detail = [
       Number.isFinite(+a.SedMean_m) && `Mean overburden ${(+a.SedMean_m).toFixed(0)} m${Number.isFinite(+a.SedStd_m) ? ` (±${(+a.SedStd_m).toFixed(0)} m)` : ''}`,
-      a.BedType && `Bedrock: ${a.BedType}`,
-      a.LandDesc,
+      said(a.BedType) && `Bedrock: ${a.BedType}`,
+      said(a.LandDesc),
     ].filter(Boolean).join(' · ');
     features.push({ rings, bx0, by0, bx1, by1, name, detail, rgb: [160, 175, 190] });
   }

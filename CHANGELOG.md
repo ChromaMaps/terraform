@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.46.1: Map key in narrow windows
+
+- In a narrow window the key puts the map's name above its colours, so they are no longer cut off after the first.
+- A Bedrock surface click no longer shows the source's "N/A".
+
 ## v5.46.0: Bedrock heights, wet ground and exports
 
 - **Bedrock surface shows its heights.** The key lists the height steps at the site, and a click gives the step and about how far below ground the rock is. The picture also lines up on large sites, where it could be hundreds of metres off.
