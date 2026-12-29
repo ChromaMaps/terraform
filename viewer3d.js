@@ -29,6 +29,7 @@ import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, 
 import { inGeology, inAlberta, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.45.0';
 import { WETLAND_CLASSES, NO_DATA, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.45.0';
 import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.45.0';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.45.0';
 import { inPermafrost, fetchPermafrost, permafrostAt, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup, inWildfires, fetchWildfires, wildfireAt, paintWildfires } from './geohazards.js?v=5.45.0';
 import { fetchStations, buildStationGroup, fetchWells, buildWellGroup } from './instrumentation.js?v=5.45.0';
 import { computeTerrainAnalysis, paintTerrainAnalysis } from './terrain-analysis.js?v=5.45.0';
@@ -1757,7 +1758,8 @@ export function createViewer() {
     if (geoOn && M.geo?.[geoKind]?.data && !M.geo[geoKind].data.empty) {
       const hit = geologyAt(M.geo[geoKind].data, e, n);
       if (hit) return [hit.name, hit.detail, M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
-      return M.geo[geoKind].data.sourceLabel;
+      const d = M.geo[geoKind].data; if (d.source === 'AGS_LINES') return `${readMap(geoKind, maps.shape(geoKind), boxOf(g), x, z)} · ${d.sourceLabel}`;   // the line within 50 m, or that there is none
+      return d.source === 'AGS' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
     }
     if (wetOn && M.wet?.data && !M.wet.data.empty) {
       const [lon, lat] = TC.fromUTM(g.zone, e, n);
@@ -2023,7 +2025,8 @@ export function createViewer() {
     insar: async (m, mode) => { const data = await fetchInSAR(m.g.frame, mode, { signal: m.abort.signal }); (m.insar ??= {})[mode] = { data, sampled: data.empty ? null : sampleGridInSAR(m.g, data) }; },
     flood: async (m, mode) => {
       const [data, hist] = await Promise.all([fetchFloodSusceptibility(m.g.frame, mode, { signal: m.abort.signal }), (m.floodHist?.failed?.length ? null : m.floodHist) || (m.floodPast ??= fetchHistoricalFloods(m.g, { signal: m.abort.signal }).catch(e => { m.floodPast = null; throw e; }))]);
-      m.floodHist = hist; if (hist.failed?.length) { m.floodPast = null; delete m.mapJobs[`flood|${mode}`]; }   // the next time Flood is turned on it asks again (m.flood ??= {})[mode] = { data, sampled: data.empty ? null : sampleGridFlood(m.g, data) };
+      m.floodHist = hist; if (hist.failed?.length) { m.floodPast = null; delete m.mapJobs[`flood|${mode}`]; }   // the next time Flood is turned on it asks again
+      (m.flood ??= {})[mode] = { data, sampled: data.empty ? null : sampleGridFlood(m.g, data) };
     },
     geo: async (m, kind) => { const data = await fetchGeology(m.g, kind, { signal: m.abort.signal }); (m.geo ??= {})[kind] = { data }; },
     wet: async m => { const data = await fetchWetlands(m.g.frame, { signal: m.abort.signal }); m.wet = { data, sampled: data.empty ? null : sampleGridWetlands(m.g, data) }; },
