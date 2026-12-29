@@ -2,8 +2,8 @@
 // Classes: 1 = Bog, 2 = Fen, 3 = Swamp, 4 = Marsh, 5 = Water; 0 = not wetland, 15 = no data. From the colour table in the file and
 // NRCan's legend (datacube.services.geo.ca/assets/legend/legend_wetlands_classification.png). The Pan-Arctic file's own table
 // (pan_arctic_wetlands.tif.vat.dbf) has the same five, then 6 = snow and ice, 7 = upland; there 0 = no data.
-import { Cog } from './cog-lite.js?v=5.51.3';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.3';
+import { Cog } from './cog-lite.js?v=5.51.4';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.4';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';
