@@ -795,6 +795,9 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     satCells = sampleInto(z, xy, wins, true);
     if (satCells) via = lidarCells ? `${via} + satellite` : 'NRCan COG (satellite)';
   }
+  // Build was pressed before the lidar check, and the lidar files nearby hold nothing for this site: cells as fine as lidar would
+  // promise detail that is not there, so start again at the size of the ground that is.
+  if (!coverage && forceCell == null && !preview && tiles.length && !lidarCells && !satCells && !usTiles.length) return buildGrid(f, { maxCells, onStep, signal, source, onLayout, coverage: { level: '30m', gem: gemFirst(f) && await gemHere(f), lidarShare: 0 } });
   step('read', 'done', satCells || tiles.length || usTiles.length || bcTiles.length || lidarCells ? `${nx} × ${ny} cells at ${cell} m · ${via}` : 'skipped');
   step('fill', 'run');
   let fill30 = null;

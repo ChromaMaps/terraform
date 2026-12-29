@@ -91,6 +91,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         // footprints concurrently with elevation. Only the final grid does this.
         const full = TC.buildGrid(frame, { ...opts, onStep,
           onLayout:layout=>{
+            earlySurface=undefined;
             buildingData=startBuildingSources(layout);
             earlyStructures=import('./context-core.js?v=5.47.0').then(m=>m.structureSources(layout)).catch(()=>null);
             earlyRoads={value:null,send:null};
