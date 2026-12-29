@@ -7,8 +7,8 @@ import {
   overlappingBuildingIndices,
 } from '../landmarks/polyfork.js';
 
-test('POLYFORK_LANDMARKS Wave 1 entries have unique keys/slugs and valid coordinates, scale, height', () => {
-  assert.equal(POLYFORK_LANDMARKS.length, 31);
+test('POLYFORK_LANDMARKS Wave 1+2 entries have unique keys/slugs and valid coordinates, scale, height', () => {
+  assert.equal(POLYFORK_LANDMARKS.length, 53);
   const keys = new Set(), slugs = new Set();
   for (const e of POLYFORK_LANDMARKS) {
     assert.ok(e.key && e.name && e.slug && e.city);
@@ -31,7 +31,13 @@ test('nearbyPolyfork matches global Wave 1 clusters and skips Edmonton', () => {
   const shanghai = nearbyPolyfork({ lat: 31.236, lon: 121.503, width: 1500, height: 1500 });
   assert.deepEqual(
     shanghai.map(e => e.key).sort(),
-    ['jin_mao_tower', 'oriental_pearl', 'shanghai_tower']
+    ['jin_mao_tower', 'oriental_pearl', 'shanghai_tower', 'shanghai_wfc']
+  );
+
+  const ba = nearbyPolyfork({ lat: -34.606, lon: -58.373, width: 2000, height: 1500 });
+  assert.deepEqual(
+    ba.map(e => e.key).sort(),
+    ['casa_rosada', 'obelisco_ba', 'puente_mujer']
   );
 
   const moscow = nearbyPolyfork({ lat: 55.7525, lon: 37.622, width: 800, height: 800 });
