@@ -10,7 +10,8 @@ try { await import('proj4'); [GH, TC] = [await import('../geohazards.js'), await
 test('inPermafrost requires northern Canada (>= 50 N)', { skip: !GH }, () => {
   assert.equal(GH.inPermafrost(TC.makeFrame({ lat: 62.45, lon: -114.37, width: 1500, height: 1500 })), true);
   assert.equal(GH.inPermafrost(TC.makeFrame({ lat: 56.72, lon: -111.38, width: 1500, height: 1500 })), true);
-  assert.equal(GH.inPermafrost(TC.makeFrame({ lat: 45.42, lon: -75.70, width: 1500, height: 1500 })), false);
+  assert.equal(GH.inPermafrost(TC.makeFrame({ lat: 46.55, lon: 7.98, width: 1500, height: 1500 })), true);
+  assert.equal(GH.inPermafrost(null), false);
   assert.equal(Object.keys(GH.PERMAFROST_LAYERS).length, 5);
 });
 

@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.50.0';
-import { inAlberta } from './geology.js?v=5.50.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.0';
+import { inAlberta } from './geology.js?v=5.51.0';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -18,6 +18,9 @@ const OVERPASS_URLS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const WF_HIST = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
+const NIFC_WF = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/InterAgencyFirePerimeterHistory_All_Years_View/FeatureServer/0/query';
+const GLIMS_WFS = 'https://www.glims.org/geoserver/GLIMS/ows';
+const inUS = f => !!f && f.lat >= 18 && f.lat <= 72 && f.lon >= -179 && f.lon <= -65;
 
 export const PERMAFROST_LAYERS = {
   C: { label: 'Continuous (>90%)',             rgb: [52, 76, 168] },
@@ -27,7 +30,6 @@ export const PERMAFROST_LAYERS = {
   A: { label: 'Alpine permafrost',             rgb: [128, 114, 196] },
 };
 
-export const inPermafrost = f => !!f && nearCanada(f) && f.lat >= 50;
 
 function utmEpsg(zone) {
   const z = Math.abs(zone) % 100;
@@ -60,8 +62,60 @@ export function permafrostAt(pf, e, n) {
 }
 const allAt = (features, e, n) => (features || []).filter(f => e >= f.bx0 && e <= f.bx1 && n >= f.by0 && n <= f.by1 && f.rings.reduce((c, r) => c + wfPointInRing(e, n, r), 0) % 2 === 1);
 
+export const inPermafrost = f => !!f;
+
+async function fetchGlimsGlaciers(g, signal) {
+  const bbox = frameBbox(g.frame, 0.004);
+  const url = `${GLIMS_WFS}?service=WFS&version=1.0.0&request=GetFeature&typeName=GLIMS:GLIMS_Glacier_Outlines&maxFeatures=120&outputFormat=application/json&bbox=${bbox.map(v => v.toFixed(5)).join(',')}`;
+  const r = await fetch(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`GLIMS ${r.status}`);
+  const j = await r.json();
+  // Keep newest outline per glacier ID so historical outlines don't stack over modern extents.
+  const latest = new Map();
+  for (const ft of (j?.features || [])) {
+    const p = ft.properties || {};
+    const id = p.glac_id || p.glac_name || String(latest.size);
+    const dt = String(p.src_date || p.anlys_time || '');
+    const prev = latest.get(id);
+    if (!prev || dt > prev.dt) latest.set(id, { dt, ft });
+  }
+  const features = [];
+  const rgb = [118, 198, 232];
+  for (const { dt, ft } of latest.values()) {
+    const geom = ft.geometry; if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+    const rings = [];
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const poly of polys) for (const ring of poly) {
+      const utm = [];
+      for (const [lon, lat] of ring) {
+        const [e, n] = toUTM(g.zone, lon, lat);
+        if (!Number.isFinite(e) || !Number.isFinite(n)) continue;
+        if (e < bx0) bx0 = e; if (e > bx1) bx1 = e;
+        if (n < by0) by0 = n; if (n > by1) by1 = n;
+        utm.push([e, n]);
+      }
+      if (utm.length >= 3) rings.push(utm);
+    }
+    if (!rings.length) continue;
+    const p = ft.properties || {};
+    const name = p.glac_name && p.glac_name !== 'None' ? p.glac_name : 'Mapped glacier';
+    const yr = dt.slice(0, 4);
+    const detail = [yr && `Mapped ${yr}`, p.glac_id, 'GLIMS Global Glacier Database'].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, code: 'G', name, detail, rgb, share: 100 });
+  }
+  return {
+    source: 'GLIMS Global Glaciers',
+    features,
+    legend: features.length ? [{ label: 'Glacier ice (GLIMS)', rgb }] : [],
+    empty: features.length === 0,
+    reason: features.length === 0 ? 'No mapped glaciers in this frame (GLIMS)' : '',
+  };
+}
+
 export async function fetchPermafrost(g, _layerId = 0, { signal } = {}) {
-  if (!inPermafrost(g.frame)) return { features: [], legend: [], empty: true, reason: 'Outside Canada permafrost coverage (>= 50°N)' };
+  if (!inPermafrost(g.frame)) return { features: [], legend: [], empty: true, reason: 'Outside permafrost / glacier coverage' };
+  if (!nearCanada(g.frame) || g.frame.lat < 50) return fetchGlimsGlaciers(g, signal);
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
   const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&geometryPrecision=1&resultRecordCount=500&f=json`;
@@ -765,8 +819,8 @@ export function buildDamGroup(dams, groundAt, ex, span) {
   return grp;
 }
 
-// ---------- Wildfire Burn History (NRCan NBAC via Living Atlas FeatureServer, CORS *) ----------
-export const inWildfires = f => !!f && nearCanada(f);
+// ---------- Wildfire Burn History (NRCan NBAC in Canada + NIFC All-Years in US, CORS *) ----------
+export const inWildfires = f => !!f && (nearCanada(f) || inUS(f));
 
 function wfPointInRing(x, y, ring) {
   let inside = false;
@@ -784,8 +838,47 @@ export function wildfireAt(wf, e, n) {
   return before.length ? { ...at[0], detail: [at[0].detail, `Also burned ${before.join(', ')}`].filter(Boolean).join(' · ') } : at[0];
 }
 
+async function fetchNifcWildfires(g, signal) {
+  const bbox = frameBbox(g.frame, 0.004);
+  const env = bbox.map(v => v.toFixed(5)).join(',');
+  const q = `${NIFC_WF}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=INCIDENT,FIRE_YEAR,GIS_ACRES,AGENCY&returnGeometry=true&maxAllowableOffset=0.0002&geometryPrecision=5&resultRecordCount=1000&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`NIFC Wildfire ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || 'NIFC query error');
+  const features = [];
+  for (const feat of (j.features || [])) {
+    const rawRings = feat.geometry?.rings; if (!rawRings?.length) continue;
+    const a = feat.attributes || {};
+    const rings = [];
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rawRings) {
+      const utm = [];
+      for (const [lon, lat] of ring) {
+        const [e, n] = toUTM(g.zone, lon, lat);
+        if (!Number.isFinite(e) || !Number.isFinite(n)) continue;
+        if (e < bx0) bx0 = e; if (e > bx1) bx1 = e;
+        if (n < by0) by0 = n; if (n > by1) by1 = n;
+        utm.push([e, n]);
+      }
+      if (utm.length >= 3) rings.push(utm);
+    }
+    if (!rings.length) continue;
+    const year = +(a.FIRE_YEAR || 0);
+    const ha = Math.round(+(a.GIS_ACRES || 0) * 0.404686);
+    const rgb = year >= 2015 ? [224, 82, 44] : year >= 2000 ? [217, 146, 52] : [168, 132, 76];
+    const name = a.INCIDENT ? `${a.INCIDENT}${year ? ` (${year})` : ''}` : year ? `${year} Wildfire` : 'Historical wildfire';
+    const detail = [ha > 0 && `${ha.toLocaleString()} ha`, a.AGENCY, 'NIFC Fire History'].filter(Boolean).join(' · ');
+    features.push({ rings, bx0, by0, bx1, by1, year, name, detail, rgb });
+  }
+  features.sort((a, b) => a.year - b.year);
+  const years = [...new Set(features.map(f => f.year).filter(Boolean))].sort((a, b) => b - a);
+  return { source: 'NIFC US Wildfire History', features, years, empty: features.length === 0, reason: features.length === 0 ? 'No recorded US wildfire burn scars in this frame (NIFC)' : '' };
+}
+
 export async function fetchWildfires(g, { signal } = {}) {
-  if (!inWildfires(g.frame)) return { features: [], years: [], empty: true, reason: 'Outside Canada wildfire history coverage' };
+  if (!inWildfires(g.frame)) return { features: [], years: [], empty: true, reason: 'Outside wildfire history coverage (Canada & US)' };
+  if (!nearCanada(g.frame)) return fetchNifcWildfires(g, signal);
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
   const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&geometryPrecision=1&resultRecordCount=1000&f=json`;

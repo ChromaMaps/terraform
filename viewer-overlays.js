@@ -3,9 +3,9 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=5.50.0';
-import { $ } from './app-shared.js?v=5.50.0';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.50.0';
+import * as TC from './terrain-core.js?v=5.51.0';
+import { $ } from './app-shared.js?v=5.51.0';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.51.0';
 
 export const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
 export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
@@ -13,8 +13,8 @@ export const inGeology = f => !!f;
 export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
 export const inSoils = f => !!f && f.lat > -60 && f.lat < 84;
 export const inWetlands = f => !!f && f.lat > -50 && f.lat < 80;
-export const inPermafrost = f => !!f && TC.nearCanada(f) && f.lat >= 50;
-export const inWildfires = f => !!f && TC.nearCanada(f);
+export const inPermafrost = f => !!f;
+export const inWildfires = f => !!f && (TC.nearCanada(f) || (f.lat >= 18 && f.lat <= 72 && f.lon >= -179 && f.lon <= -65));
 
 export function bindOverlays({
   getModel, getLook, setLook, group, pipeMat, groundAt, applyLook, dissolve, status,
@@ -516,7 +516,7 @@ export function bindOverlays({
     legend: id => { const M = getModel(); return M && GROUND[id].got(M)?.data.legend || []; },
     years: () => getModel()?.wf?.data.years || [],
     signs: () => { const s = getMod('insar')?.INSAR_MODES?.[insarMode] || { neg: 'subsiding', pos: 'uplifting' }; return { neg: s.neg, pos: s.pos, flip: insarFlip }; },
-    source: id => { const M = getModel(); return ({ slope: `This model, ${M?.ana?.slope.cell} m`, twi: `This model, ${M?.ana?.wet.cell} m`, insar: 'NRCan, 40 m', flood: M?.flood?.[floodMode]?.data.source || 'NRCan, 30 m', wetlands: `${M?.wet?.data.source || 'CWI v3A'}, ${M?.wet?.data.res || 10} m`, permafrost: 'Government of Canada', wildfire: 'NRCan, burned areas', soil: 'ISRIC SoilGrids, 250 m' })[id] || M?.geo?.[id]?.data.sourceLabel || ''; },
+    source: id => { const M = getModel(); return ({ slope: `This model, ${M?.ana?.slope.cell} m`, twi: `This model, ${M?.ana?.wet.cell} m`, insar: 'NRCan, 40 m', flood: M?.flood?.[floodMode]?.data.source || 'NRCan, 30 m', wetlands: `${M?.wet?.data.source || 'CWI v3A'}, ${M?.wet?.data.res || 10} m`, permafrost: M?.pf?.[pfLayer]?.data.source || 'Government of Canada', wildfire: M?.wf?.data.source || 'NRCan, burned areas', soil: 'ISRIC SoilGrids, 250 m' })[id] || M?.geo?.[id]?.data.sourceLabel || ''; },
     get model() { return ready() ? getModel() : null; },
     lines: () => { const M = getModel(); return M?.ctx?.lines || M?.lines0 || null; },
     trees: () => (getModel()?.treeSets || []).filter(t => !t.trunk).flatMap(t => t.list),

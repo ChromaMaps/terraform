@@ -1,5 +1,5 @@
 // Terraform shared helpers for the page modules: DOM shortcuts, number format, toast, and the build-worker client.
-export const VERSION = '5.50.0';
+export const VERSION = '5.51.0';
 export const $ = id => document.getElementById(id);
 const formats = [];   // one per number of decimals: making one is slow, and a drag needs several at every step
 export const fmt = (v, d = 0) => (formats[d] ??= new Intl.NumberFormat('en-CA', { maximumFractionDigits: d, minimumFractionDigits: d })).format(v);
@@ -10,7 +10,7 @@ let worker;
 const jobs = new Map(); let jobId = 0;
 export const hooks = { extrasProgress: null };                      // set by the page: progress of the background extras
 function createWorker() {
-  const current=new Worker('./build-worker.js?v=5.50.0',{type:'module'});
+  const current=new Worker('./build-worker.js?v=5.51.0',{type:'module'});
   current.onmessage = ({ data }) => {
     if (data.extrasProgress) { hooks.extrasProgress?.(data.extrasProgress); return; }
     const job = jobs.get(data.id); if (!job) return;

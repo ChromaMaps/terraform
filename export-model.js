@@ -1,7 +1,7 @@
 // Lazy-loaded 3D model exporters (STL for 3D printing, GLB for Blender and 3D viewers).
 import * as THREE from 'three';
-import { block, closed, writeSTL } from './solid.js?v=5.50.0';
-import { zoneLabel } from './terrain-core.js?v=5.50.0';
+import { block, closed, writeSTL } from './solid.js?v=5.51.0';
+import { zoneLabel } from './terrain-core.js?v=5.51.0';
 
 function floatGeometry(src) {
   const g = new THREE.BufferGeometry();
