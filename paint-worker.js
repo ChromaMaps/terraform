@@ -1,11 +1,12 @@
 // Paints roads, water, rails and land use into the ground's picture, away from the page, so a layer switch never holds the
 // view. The picture goes back in strips: the page hands one a frame to the graphics card (see paintAway in viewer3d.js).
-import { paintLayers } from './terrain-paint.js?v=5.47.1';
+import { paintLayers } from './terrain-paint.js?v=5.47.2';
 
 const kept = new Map();                                              // the site's lines and ponds, sent once
 onmessage = async ({ data: d }) => {
   if (d.site) { kept.clear(); kept.set(d.id, d.site); return; }
   const { id, job, W, H, width, depth, base, show, pipes, strips, premultiply } = d, site = kept.get(id);
+  if (!site) { postMessage({ job, error: 'stale site' }); return; }
   try {
     const cv = new OffscreenCanvas(W, H), c = cv.getContext('2d', { willReadFrequently: true });
     if (base) { c.fillStyle = base; c.fillRect(0, 0, W, H); }

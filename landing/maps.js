@@ -42,7 +42,7 @@ import(here('../ground-maps.js')).then(({ MAPS, GROUPS, chipOf }) => {
 const get = (f, as) => fetch(here(f)).then(r => { if (!r.ok) throw Error(`${f} ${r.status}`); return r[as](); });
 async function data() {
   const [buf, detail, maps] = await Promise.all([get('edmonton.bin', 'arrayBuffer'), get('detail.webp', 'blob'), get('maps.webp', 'blob')]);
-  const pic = await createImageBitmap(maps), w = pic.width, h = pic.height / 4, c = Object.assign(document.createElement('canvas'), { width: w, height: 4 * h }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(pic, 0, 0);
+  const pic = await createImageBitmap(maps), w = pic.width, h = pic.height / 4, c = Object.assign(document.createElement('canvas'), { width: w, height: 4 * h }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(pic, 0, 0); pic.close();
   const g = x.getImageData(0, 0, w, 4 * h).data, layers = new Uint8Array(4 * w * h); for (let k = 0; k < w * h; k++) for (let n = 0; n < 4; n++) layers[4 * k + n] = g[4 * (k + n * w * h)];
   const model = await new Promise((ok, no) => {
     const wk = new Worker(here('model-worker.js'), { type: 'module' }); wk.onerror = () => no(Error('worker'));
@@ -147,10 +147,15 @@ function start(T, { H, z, tex, w, h, lidar, bld, trees, layers, lw, lh }) {
     });
     return intro < 1 || v !== p;
   }
-  size(); new ResizeObserver(size).observe(stage);
-  let shown = true; new IntersectionObserver(([e]) => { shown = e.isIntersecting; dirty = true; }).observe(stage);
-  const frame = now => { requestAnimationFrame(frame); if (!dirty || !shown) return; dirty = pose(now); renderer.render(scene, cam); };
-  born = performance.now(); document.body.classList.add('live'); requestAnimationFrame(frame);
+  let shown = true, raf = 0;
+  const wake = () => { dirty = true; if (!raf && shown) raf = requestAnimationFrame(frame); };
+  addEventListener('scroll', wake, { passive: true });
+  new ResizeObserver(() => { size(); wake(); }).observe(stage);
+  new IntersectionObserver(([e]) => { shown = e.isIntersecting; if (shown) wake(); }).observe(stage);
+  const frame = now => { raf = 0; if (!shown) return; dirty = pose(now); renderer.render(scene, cam); if (dirty) raf = requestAnimationFrame(frame); };
+  canvas.addEventListener('pointermove', () => { if (held) wake(); });
+  size();
+  born = performance.now(); document.body.classList.add('live'); wake();
   $('siteSay').textContent = 'Edmonton river valley, 2.9 by 2.0 km. Drag to turn it.'; window.stageReady = true;
 }
 Promise.all([import('three'), data()]).then(([T, d]) => start(T, d)).catch(e => { console.error(e); document.body.classList.add('failed'); for (const s of says) s.inert = false; });

@@ -99,6 +99,7 @@ export function mask(id, s, box, w, h, { limit, unit } = {}) {
   if (s.kind === 'areas') return fillAreas(unit ? s.features.filter(f => f.name === unit) : s.features, box, w, h);
   if (s.kind === 'lines') return nearLines(s.lines, box, w, h, NEAR);
   const out = new Uint8Array(w * h), ok = passes[id], n = limit ?? LIMITS[id]?.value;
+  if (!ok) return null;
   for (let j = 0, k = 0; j < h; j++) { const q = Math.min(s.h - 1, ((j + .5) / h * s.h) | 0) * s.w; for (let i = 0; i < w; i++, k++) { const v = s.a[q + Math.min(s.w - 1, ((i + .5) / w * s.w) | 0)]; if (v === v && ok(v, n)) out[k] = 1; } }
   return out;
 }
@@ -144,7 +145,7 @@ export function read(id, s, box, x, z) {
     for (const l of s.lines) for (const p of l.paths) for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((e - ax) * dx + (n - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(e - ax - t * dx, n - ay - t * dy); if (d < best) { best = d; name = l.name; } }
     return name;
   }
-  const v = s.a[Math.min(s.h - 1, ((z / box.H + .5) * s.h) | 0) * s.w + Math.min(s.w - 1, ((x / box.W + .5) * s.w) | 0)];
+  const v = s.a[Math.max(0, Math.min(s.h - 1, ((z / box.H + .5) * s.h) | 0)) * s.w + Math.max(0, Math.min(s.w - 1, ((x / box.W + .5) * s.w) | 0))];
   if (id === 'wetlands') return v === 255 ? 'No data' : WET[v] || 'Not wetland';
   if (!(v === v)) return id === 'insar' ? 'No signal' : 'No data';
   return id === 'slope' ? `${v.toFixed(0)} deg` : id === 'twi' ? (v >= 11 ? 'Wet' : v >= 8 ? 'Damp' : 'Dry') : id === 'insar' ? (Math.abs(v) < .5 ? 'Steady' : `${v > 0 ? '+' : ''}${v.toFixed(1)} mm/yr`) : `${Math.round(v)}%`;

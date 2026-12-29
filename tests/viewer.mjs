@@ -143,3 +143,19 @@ test('menu-bar and click audit fixes: fetchMaps precedence, none-tile guard, ear
   assert.match(vi,/M\.ctx\?\.lines \? groundFeature/);
   assert.match(ap,/\$?\('pipeInfo'\)\.classList\.add\('hidden'\)/);
 });
+
+test('sections 2-6 audit fixes: paint-worker bitmap cleanup, site-map early unhook, ground-maps guards, landing idle RAF',()=>{
+  const pw=readFileSync(new URL('../paint-worker.js',import.meta.url),'utf8');
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const sm=readFileSync(new URL('../site-map.js',import.meta.url),'utf8');
+  const gm=readFileSync(new URL('../ground-maps.js',import.meta.url),'utf8');
+  const lm=readFileSync(new URL('../landing/maps.js',import.meta.url),'utf8');
+  assert.match(pw,/if\s*\(!site\)/);
+  assert.match(v3,/s\.bitmap\?\.close\?\.\(\)/);
+  assert.match(v3,/data\.bitmap\?\.close\?\.\(\)/);
+  assert.match(v3,/clearTimeout\(resting\)/);
+  assert.match(sm,/revealGround\(true\);\s*first = false;\s*map\.off\('sourcedata', early\)/);
+  assert.match(gm,/if\s*\(!ok\)\s*return null/);
+  assert.match(lm,/pic\.close\(\)/);
+  assert.match(lm,/if \(dirty\) raf = requestAnimationFrame\(frame\)/);
+});
