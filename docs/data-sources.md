@@ -170,3 +170,17 @@ Notes from the global audit (other open agencies checked for future expansion):
 ## Source evaluation (v2.7)
 
 See [CityGML, PLATEAU and street imagery evaluation](sources-v2.7.md) for licensing, datum and static-hosting findings across Montreal, Toronto, Vancouver, 3DBAG, Japan PLATEAU and crowdsourced street imagery.
+
+## Global Geoscience, Geohazards & Instrumentation (v5.48–v5.51)
+
+| Source | Layer | Coverage | Endpoint | Licence |
+| --- | --- | --- | --- | --- |
+| Macrostrat | Global bedrock & surficial geology (MVT vector tiles) | Global (outside Alberta/Canada GSC) | `https://tiles.macrostrat.org/carto/{z}/{x}/{y}.mvt` | CC BY 4.0 |
+| GEM Foundation | Global Active Faults Database (GAF-DB, 13,696 traces) | Global (outside Alberta AGS) | `https://raw.githubusercontent.com/GEMScienceTools/gem-global-active-faults/master/geojson/gem_active_faults_harmonized.geojson` | CC BY-SA 4.0 |
+| ISRIC SoilGrids | Global soil properties (250 m: clay, sand, silt, bulk density, organic carbon) | Global (60°S–84°N) | `https://maps.isric.org/mapserv` (WCS 2.0.1 GeoTIFF) | CC BY 4.0 |
+| EC JRC / Google | Global Surface Water 30 m (`occurrence` for flood, `seasonality` for wetlands) | Global (50°S–80°N, outside Canada NRCan) | `https://storage.googleapis.com/global-surface-water/downloads2021/` (10°×10° COGs) | EC JRC / Google Open Data |
+| USGS Water Data | US real-time stream gauges & groundwater wells | United States | `https://api.waterdata.usgs.gov/ogcapi/v0/` | Public Domain (USGS) |
+| NOAA CO-OPS | Coastal & Great Lakes water-level / tide stations | United States & Territories | `https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels` | Public Domain (NOAA) |
+| UK Environment Agency | River & tidal flood monitoring gauges | England | `https://environment.data.gov.uk/flood-monitoring/id/stations` | Open Government Licence v3.0 |
+| NIFC | US InterAgency Fire Perimeter History (All Years) | United States | `https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/InterAgencyFirePerimeterHistory_All_Years_View/FeatureServer/0/query` | Public Domain (NIFC) |
+| GLIMS | Global Glacier Outlines WFS | Global alpine & polar | `https://www.glims.org/geoserver/GLIMS/ows` (`GLIMS:GLIMS_Glacier_Outlines`) | Open / GLIMS Attribution |

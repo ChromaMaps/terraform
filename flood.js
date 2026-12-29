@@ -1,7 +1,7 @@
 // NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
 // Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
-import { Cog } from './cog-lite.js?v=5.51.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.1';
+import { Cog } from './cog-lite.js?v=5.51.2';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.2';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
@@ -9,9 +9,17 @@ const EGS_EXPORT = 'https://maps-cartes.services.geo.ca/server_serveur/rest/serv
 const HFE_QUERY = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/historical_flood_event_en/MapServer/0/query';
 const JRC_OCC = 'https://storage.googleapis.com/global-surface-water/downloads2021/occurrence/occurrence_';
 
-function jrcTag(lon, lat) {
-  const lon0 = Math.floor(lon / 10) * 10, lat0 = Math.ceil(lat / 10) * 10;
-  return `${lon0 < 0 ? Math.abs(lon0) + 'W' : lon0 + 'E'}_${lat0 < 0 ? Math.abs(lat0) + 'S' : lat0 + 'N'}`;
+function jrcTiles(bx0, by0, bx1, by1) {
+  const out = [];
+  const x0 = Math.floor(bx0 / 10) * 10, x1 = Math.floor(bx1 / 10) * 10;
+  const y0 = Math.ceil(by0 / 10) * 10, y1 = Math.ceil(by1 / 10) * 10;
+  for (let lat0 = y1; lat0 >= y0; lat0 -= 10) {
+    if (lat0 <= -50 || lat0 > 80) continue;
+    for (let lon0 = x0; lon0 <= x1; lon0 += 10) {
+      out.push(`${lon0 < 0 ? Math.abs(lon0) + 'W' : lon0 + 'E'}_${lat0 < 0 ? Math.abs(lat0) + 'S' : lat0 + 'N'}`);
+    }
+  }
+  return out;
 }
 
 export const FLOOD_MODES = {
@@ -53,34 +61,51 @@ function sampleWindow(data, w, h, wx, wy, res, x, y) {
 
 async function fetchJrcOccurrence(frame, mode, signal) {
   const spec = { label: 'JRC 1984–2021 water occurrence' };
-  const cog = await openFloodCog(`${JRC_OCC}${jrcTag(frame.lon, frame.lat)}v1_4_2021.tif`);
-  const l = cog.levels[0];
+  const res = 0.00025;
   const ring = frameRing(frame, 8);
-  const pad = l.res * 3;
+  const pad = res * 3;
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const bx0 = Math.min(...xs) - pad, bx1 = Math.max(...xs) + pad;
   const by0 = Math.min(...ys) - pad, by1 = Math.max(...ys) + pad;
-  const x0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res));
-  const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
-  const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
-  const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
-  if (x1 <= x0 || y1 <= y0) return { mode, spec, source: 'JRC Global Surface Water, 30 m', crs: 'EPSG:4326', empty: true, reason: 'Outside JRC surface water bounds' };
-  const r = await cog.read(l, x0, y0, x1, y1, { signal });
-  const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
+  const gx0 = Math.floor(bx0 / res), gx1 = Math.ceil(bx1 / res);
+  const gy0 = Math.floor(-by1 / res), gy1 = Math.ceil(-by0 / res);
+  const w = gx1 - gx0, h = gy1 - gy0;
+  if (w <= 0 || h <= 0) return { mode, spec, source: 'JRC Global Surface Water, 30 m', crs: 'EPSG:4326', empty: true, reason: 'Outside JRC surface water bounds' };
+  const wx = gx0 * res, wy = -gy0 * res;
+  const data = new Uint8Array(w * h).fill(255);
+  await Promise.all(jrcTiles(bx0, by0, bx1, by1).map(async tag => {
+    const cog = await openFloodCog(`${JRC_OCC}${tag}v1_4_2021.tif`).catch(() => null);
+    if (!cog) return;
+    const l = cog.levels[0];
+    const tx0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res)), tx1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
+    const ty0 = Math.max(0, Math.floor((cog.oy - by1) / l.res)), ty1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
+    if (tx1 <= tx0 || ty1 <= ty0) return;
+    const r = await cog.read(l, tx0, ty0, tx1, ty1, { signal }).catch(() => null);
+    if (!r) return;
+    const dx = Math.round((cog.ox + tx0 * l.res - wx) / res);
+    const dy = Math.round((wy - (cog.oy - ty0 * l.res)) / res);
+    for (let j = 0; j < r.h; j++) {
+      const dj = dy + j; if (dj < 0 || dj >= h) continue;
+      for (let i = 0; i < r.w; i++) {
+        const di = dx + i; if (di < 0 || di >= w) continue;
+        data[dj * w + di] = r.data[j * r.w + i];
+      }
+    }
+  }));
   let valid = 0, maxPct = 0, highCount = 0;
-  for (let k = 0; k < r.data.length; k++) {
-    const v = r.data[k];
+  for (let k = 0; k < data.length; k++) {
+    const v = data[k];
     if (v > 0 && v <= 100) {
       valid++;
       if (v > maxPct) maxPct = v;
       if (v >= 50) highCount++;
     }
   }
-  const sampleLonLat = (lon, lat) => sampleWindow(r.data, r.w, r.h, wx, wy, l.res, lon, lat);
+  const sampleLonLat = (lon, lat) => sampleWindow(data, w, h, wx, wy, res, lon, lat);
   return {
     mode, spec, source: 'JRC Global Surface Water, 30 m', crs: 'EPSG:4326',
-    data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
-    valid, total: r.data.length, maxPct, highShare: valid ? highCount / valid : 0,
+    data, w, h, wx, wy, res,
+    valid, total: data.length, maxPct, highShare: valid ? highCount / valid : 0,
     empty: valid === 0,
     reason: valid === 0 ? 'No surface water occurrence mapped in this frame (JRC 30 m)' : '',
     sampleLonLat,

@@ -2,8 +2,8 @@
 // Classes: 1 = Bog, 2 = Fen, 3 = Swamp, 4 = Marsh, 5 = Water; 0 = not wetland, 15 = no data. From the colour table in the file and
 // NRCan's legend (datacube.services.geo.ca/assets/legend/legend_wetlands_classification.png). The Pan-Arctic file's own table
 // (pan_arctic_wetlands.tif.vat.dbf) has the same five, then 6 = snow and ice, 7 = upland; there 0 = no data.
-import { Cog } from './cog-lite.js?v=5.51.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.1';
+import { Cog } from './cog-lite.js?v=5.51.2';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.2';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';
@@ -17,6 +17,22 @@ export function jrcTileTag(lon, lat) {
   const ew = lon0 < 0 ? `${Math.abs(lon0)}W` : `${lon0}E`;
   const ns = lat0 < 0 ? `${Math.abs(lat0)}S` : `${lat0}N`;
   return `${ew}_${ns}`;
+}
+
+// All JRC 10° tile tags overlapping a [bx0, by0, bx1, by1] WGS84 bbox (1 tile normally, 2–4 across 10° seams).
+export function jrcTilesForBbox(bx0, by0, bx1, by1) {
+  const out = [];
+  const x0 = Math.floor(bx0 / 10) * 10, x1 = Math.floor(bx1 / 10) * 10;
+  const y0 = Math.ceil(by0 / 10) * 10, y1 = Math.ceil(by1 / 10) * 10;
+  for (let lat0 = y1; lat0 >= y0; lat0 -= 10) {
+    if (lat0 <= -50 || lat0 > 80) continue;
+    for (let lon0 = x0; lon0 <= x1; lon0 += 10) {
+      const ew = lon0 < 0 ? `${Math.abs(lon0)}W` : `${lon0}E`;
+      const ns = lat0 < 0 ? `${Math.abs(lat0)}S` : `${lat0}N`;
+      out.push({ tag: `${ew}_${ns}`, ox: lon0, oy: lat0 });
+    }
+  }
+  return out;
 }
 
 // Register EPSG:3573 (WGS 84 / North Pole LAEA Canada) for Pan-Arctic Wetland Inventory fallback.
@@ -89,35 +105,52 @@ async function readWetlandSource(frame, url, crs, label, nodata, signal) {
 }
 
 async function readJrcSeasonality(frame, signal) {
-  const tag = jrcTileTag(frame.lon, frame.lat);
-  const cog = await openWetCog(`${JRC_SEAS}${tag}v1_4_2021.tif`);
-  const l = cog.levels[0];
+  const res = 0.00025;
   const ring = frameRing(frame, 8);
-  const pad = l.res * 3;
+  const pad = res * 3;
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const bx0 = Math.min(...xs) - pad, bx1 = Math.max(...xs) + pad;
   const by0 = Math.min(...ys) - pad, by1 = Math.max(...ys) + pad;
-  const x0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res));
-  const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
-  const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
-  const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
-  if (x1 <= x0 || y1 <= y0) return { source: 'JRC Surface Water (30 m)', crs: 'EPSG:4326', res: 30, empty: true, reason: 'Outside JRC tile bounds' };
-  const r = await cog.read(l, x0, y0, x1, y1, { signal });
-  const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
-  const mapped = new Uint8Array(r.data.length);
+  const gx0 = Math.floor(bx0 / res), gx1 = Math.ceil(bx1 / res);
+  const gy0 = Math.floor(-by1 / res), gy1 = Math.ceil(-by0 / res);
+  const w = gx1 - gx0, h = gy1 - gy0;
+  if (w <= 0 || h <= 0) return { source: 'JRC Surface Water (30 m)', crs: 'EPSG:4326', res: 30, empty: true, reason: 'Outside JRC tile bounds' };
+  const wx = gx0 * res, wy = -gy0 * res;
+  const raw = new Uint8Array(w * h).fill(255);
+  const tiles = jrcTilesForBbox(bx0, by0, bx1, by1);
+  await Promise.all(tiles.map(async t => {
+    const cog = await openWetCog(`${JRC_SEAS}${t.tag}v1_4_2021.tif`).catch(() => null);
+    if (!cog) return;
+    const l = cog.levels[0];
+    const tx0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res)), tx1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
+    const ty0 = Math.max(0, Math.floor((cog.oy - by1) / l.res)), ty1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
+    if (tx1 <= tx0 || ty1 <= ty0) return;
+    const r = await cog.read(l, tx0, ty0, tx1, ty1, { signal }).catch(() => null);
+    if (!r) return;
+    const dx = Math.round((cog.ox + tx0 * l.res - wx) / res);
+    const dy = Math.round((wy - (cog.oy - ty0 * l.res)) / res);
+    for (let j = 0; j < r.h; j++) {
+      const dj = dy + j; if (dj < 0 || dj >= h) continue;
+      for (let i = 0; i < r.w; i++) {
+        const di = dx + i; if (di < 0 || di >= w) continue;
+        raw[dj * w + di] = r.data[j * r.w + i];
+      }
+    }
+  }));
+  const mapped = new Uint8Array(raw.length);
   const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let wetCount = 0;
-  for (let k = 0; k < r.data.length; k++) {
-    const m = r.data[k];
+  for (let k = 0; k < raw.length; k++) {
+    const m = raw[k];
     if (m === 255) { mapped[k] = NO_DATA; continue; }
     if (m === 0) { mapped[k] = 0; continue; }
     const cls = m >= 10 ? 5 : m >= 6 ? 3 : 4; // 10–12 mo permanent water, 6–9 mo semi-permanent swamp/wetland, 1–5 mo seasonal marsh
     mapped[k] = cls; counts[cls]++; wetCount++;
   }
-  const sampleLonLat = (lon, lat) => sampleClass(mapped, r.w, r.h, wx, wy, l.res, lon, lat, NO_DATA);
+  const sampleLonLat = (lon, lat) => sampleClass(mapped, w, h, wx, wy, res, lon, lat, NO_DATA);
   return {
     source: 'JRC Surface Water Seasonality', crs: 'EPSG:4326', nodata: NO_DATA,
-    data: mapped, w: r.w, h: r.h, wx, wy, res: 30,
+    data: mapped, w, h, wx, wy, res: 30,
     counts, wetCount, total: mapped.length,
     share: mapped.length ? wetCount / mapped.length : 0,
     empty: wetCount === 0,
