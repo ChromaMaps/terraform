@@ -2,8 +2,8 @@
 // Classes: 1 = Bog, 2 = Fen, 3 = Swamp, 4 = Marsh, 5 = Water; 0 = not wetland, 15 = no data. From the colour table in the file and
 // NRCan's legend (datacube.services.geo.ca/assets/legend/legend_wetlands_classification.png). The Pan-Arctic file's own table
 // (pan_arctic_wetlands.tif.vat.dbf) has the same five, then 6 = snow and ice, 7 = upland; there 0 = no data.
-import { Cog } from './cog-lite.js?v=5.51.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.0';
+import { Cog } from './cog-lite.js?v=5.51.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';
@@ -130,10 +130,14 @@ export async function fetchWetlands(frame, { signal } = {}) {
   if (!inWetlands(frame)) return { empty: true, reason: 'Outside wetland inventory coverage' };
   if (!nearCanada(frame)) return readJrcSeasonality(frame, signal);
   const cwi = await readWetlandSource(frame, CWI_URL, 'EPSG:3979', 'CWI v3A', 15, signal);
-  if (!cwi.empty || frame.lat < 58) return cwi;
-  // If this one cannot be read the map has failed. It must not say that there are no wetlands.
-  const pawi = await readWetlandSource(frame, PAWI_URL, 'EPSG:3573', 'Pan-Arctic Wetland Inventory', 0, signal);
-  return pawi.empty ? cwi : pawi;
+  if (!cwi.empty) return cwi;
+  if (frame.lat >= 58) {
+    const pawi = await readWetlandSource(frame, PAWI_URL, 'EPSG:3573', 'Pan-Arctic Wetland Inventory', 0, signal);
+    if (!pawi.empty) return pawi;
+  }
+  // US border sites (e.g. Seattle, Chicago, Boston) fall inside nearCanada's loose box — fall back to global JRC 30 m.
+  if (frame.lat < 49.5) return readJrcSeasonality(frame, signal);
+  return cwi;
 }
 
 export function sampleGridWetlands(g, wet, maxDim = 512) {

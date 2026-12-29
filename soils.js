@@ -1,6 +1,6 @@
 // Global Soil & Ground Properties via ISRIC SoilGrids 250 m (WCS 2.0.1 GeoTIFF, CC BY 4.0).
 // Covers topsoil (0–5 cm mean) clay %, sand %, silt %, bulk density (g/cm³), and organic carbon (g/kg).
-import { fromUTM, frameRing } from './terrain-core.js?v=5.51.0';
+import { fromUTM, frameRing } from './terrain-core.js?v=5.51.1';
 
 const ISRIC_WCS = 'https://maps.isric.org/mapserv';
 
@@ -139,14 +139,21 @@ export async function fetchSoil(frame, prop = 'clay', { signal } = {}) {
 export function sampleGridSoil(g, soil, maxDim = 512) {
   const scale = Math.min(1, maxDim / Math.max(g.nx, g.ny));
   const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
+  const S = 16, glon = new Float64Array((S + 1) * (S + 1)), glat = new Float64Array((S + 1) * (S + 1));
   const W = g.nx * g.cell, H = g.ny * g.cell;
+  for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
+    const [lon, lat] = fromUTM(g.zone, g.x0 + (i / S) * W, g.y0 - (j / S) * H);
+    glon[j * (S + 1) + i] = lon; glat[j * (S + 1) + i] = lat;
+  }
   const vals = new Float32Array(cw * ch);
-  for (let j = 0; j < ch; j++) {
-    const n = g.y0 - (j + 0.5) / ch * H;
-    for (let i = 0; i < cw; i++) {
-      const e = g.x0 + (i + 0.5) / cw * W;
-      const [lon, lat] = fromUTM(g.zone, e, n);
-      vals[j * cw + i] = soil.sampleLonLat(lon, lat);
+  for (let py = 0; py < ch; py++) {
+    const fy = ((py + 0.5) / ch) * S, j0 = Math.min(S - 1, Math.floor(fy)), ty = fy - j0;
+    for (let px = 0; px < cw; px++) {
+      const fx = ((px + 0.5) / cw) * S, i0 = Math.min(S - 1, Math.floor(fx)), tx = fx - i0;
+      const k00 = j0 * (S + 1) + i0, k10 = k00 + 1, k01 = k00 + S + 1, k11 = k01 + 1;
+      const lon = (glon[k00] * (1 - tx) + glon[k10] * tx) * (1 - ty) + (glon[k01] * (1 - tx) + glon[k11] * tx) * ty;
+      const lat = (glat[k00] * (1 - tx) + glat[k10] * tx) * (1 - ty) + (glat[k01] * (1 - tx) + glat[k11] * tx) * ty;
+      vals[py * cw + px] = soil.sampleLonLat(lon, lat);
     }
   }
   return { cw, ch, vals };

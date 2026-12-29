@@ -94,7 +94,7 @@ function cutLines(paths, box) {
   }
   return out;
 }
-const passes = { slope: (v, n) => v >= n, twi: (v, n) => v >= n, insar: (v, n) => Math.abs(v) >= n, flood: (v, n) => v >= n, wetlands: v => v >= 1 && v <= 5 };
+const passes = { slope: (v, n) => v >= n, twi: (v, n) => v >= n, insar: (v, n) => Math.abs(v) >= n, flood: (v, n) => v >= n, soil: (v, n) => v >= n, wetlands: v => v >= 1 && v <= 5 };
 // One byte per cell: 1 where the map counts. null when the map cannot be measured.
 export function mask(id, s, box, w, h, { limit, unit } = {}) {
   if (!measurable(s)) return null;
@@ -150,6 +150,7 @@ export function read(id, s, box, x, z) {
   const v = s.a[Math.max(0, Math.min(s.h - 1, ((z / box.H + .5) * s.h) | 0)) * s.w + Math.max(0, Math.min(s.w - 1, ((x / box.W + .5) * s.w) | 0))];
   if (id === 'wetlands') return v === 255 ? 'No data' : WET[v] || 'Not wetland';
   if (!(v === v)) return id === 'insar' ? 'No signal' : 'No data';
+  if (id === 'soil') return v < 3 ? `${v.toFixed(2)} g/cm³` : `${v.toFixed(1)}%`;
   return id === 'slope' ? `${v.toFixed(0)} deg` : id === 'twi' ? (v >= 11 ? 'Wet' : v >= 8 ? 'Damp' : 'Dry') : id === 'insar' ? (Math.abs(v) < .5 ? 'Steady' : `${v > 0 ? '+' : ''}${v.toFixed(1)} mm/yr`) : `${Math.round(v)}%`;
 }
 

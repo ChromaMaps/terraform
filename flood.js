@@ -1,7 +1,7 @@
 // NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
 // Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
-import { Cog } from './cog-lite.js?v=5.51.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.0';
+import { Cog } from './cog-lite.js?v=5.51.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.1';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
@@ -103,7 +103,7 @@ export async function fetchFloodSusceptibility(frame, mode = 'historic', { signa
   const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
   const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
   const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
-  if (x1 <= x0 || y1 <= y0) return { mode, spec, empty: true, reason: 'Outside flood susceptibility mosaic' };
+  if (x1 <= x0 || y1 <= y0) return fetchJrcOccurrence(frame, mode, signal);
   const r = await cog.read(l, x0, y0, x1, y1, { signal });
   const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
   let valid = 0, maxPct = 0, highCount = 0;
@@ -115,6 +115,7 @@ export async function fetchFloodSusceptibility(frame, mode = 'historic', { signa
       if (v >= 50) highCount++;
     }
   }
+  if (valid === 0) return fetchJrcOccurrence(frame, mode, signal);
   const sampleLonLat = (lon, lat) => {
     const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
     return Number.isFinite(x) && Number.isFinite(y) ? sampleWindow(r.data, r.w, r.h, wx, wy, l.res, x, y) : NaN;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { oriented } from '../helpers.js?v=5.51.0';
+import { oriented } from '../helpers.js?v=5.51.1';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };

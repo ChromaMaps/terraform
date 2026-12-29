@@ -7,7 +7,8 @@ registerHooks({ resolve: (id, ctx, next) => /^https:/.test(id) ? /npm\/proj4@/.t
 
 const { inGeology, parseHexRgb, geologyAt } = await import('../geology.js');
 const { parseGemTuple } = await import('../geohazards.js');
-const { SOIL_PROPS, inSoils, decodeSoilTiff } = await import('../soils.js');
+const { SOIL_PROPS, inSoils, decodeSoilTiff, sampleGridSoil } = await import('../soils.js');
+const { mask, read } = await import('../ground-maps.js');
 
 test('global Phase 1 geology: inGeology is global, parseHexRgb decodes hex, geologyAt reads MACROSTRAT polygons', () => {
   assert.equal(inGeology({ lat: 37.77, lon: -122.42 }), true);   // San Francisco
@@ -74,4 +75,18 @@ test('global Phase 1 SoilGrids: inSoils bounds, 5 properties, and Int16 TIFF dec
   assert.equal(tif.w, 3); assert.equal(tif.h, 2);
   assert.deepEqual([...tif.data], [200, 250, 310, 180, 150, 150]);
   assert.equal(tif.ox, -122.5); assert.equal(tif.oy, 37.8);
+});
+
+test('global audit fixes: ground-maps mask/read support soil and sampleGridSoil uses bilinear grid', () => {
+  const s = { kind: 'grid', w: 2, h: 2, a: new Float32Array([10, 30, 40, NaN]) };
+  const box = { x0: 0, y0: 100, W: 100, H: 100 };
+  const m = mask('soil', s, box, 2, 2, { limit: 25 });
+  assert.deepEqual([...m], [0, 1, 1, 0]);
+  assert.equal(read('soil', s, box, 25, -25), '30.0%');
+  assert.equal(read('soil', s, box, 25, 25), 'No data');
+
+  const g = { nx: 32, ny: 32, cell: 10, x0: 332000, y0: 5936000, zone: 12 };
+  const res = sampleGridSoil(g, { sampleLonLat: () => 24.5 }, 32);
+  assert.equal(res.cw, 32); assert.equal(res.ch, 32);
+  assert.equal(res.vals[0], 24.5);
 });

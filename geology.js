@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.0';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.1';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([
@@ -305,6 +305,8 @@ async function fetchMacrostrat(g, kind, signal) {
   const gx0 = g.x0, gx1 = g.x0 + W, gy0 = g.y0 - H, gy1 = g.y0;
   const features = [], legendMap = new Map();
 
+  const lonMin = Math.min(...lons), lonMax = Math.max(...lons);
+  const latMin = Math.min(...lats), latMax = Math.max(...lats);
   const { VectorTile, Pbf } = await loadMvt();
   await Promise.all(tiles.map(async ([x, y]) => {
     const r = await fetch(`${MACRO_MVT}/${z}/${x}/${y}.mvt`, { signal: sig });
@@ -315,11 +317,21 @@ async function fetchMacrostrat(g, kind, signal) {
     const layer = vt.layers.units;
     if (!layer) return;
     const ext = layer.extent || 4096;
+    // Frame bbox in tile-pixel space to skip 90%+ of out-of-frame polygons before proj4 toUTM.
+    const fpx0 = ((lonMin + 180) / 360 * n - x) * ext, fpx1 = ((lonMax + 180) / 360 * n - x) * ext;
+    const mercY = lat => (0.5 - Math.log((1 + Math.sin(lat * Math.PI / 180)) / (1 - Math.sin(lat * Math.PI / 180))) / (4 * Math.PI)) * n;
+    const fpy0 = (mercY(latMax) - y) * ext, fpy1 = (mercY(latMin) - y) * ext;
     for (let i = 0; i < layer.length; i++) {
       const ft = layer.feature(i);
       if (ft.type !== 3) continue; // Polygon only
-      const p = ft.properties || {};
       const geom = ft.loadGeometry();
+      let tminX = Infinity, tmaxX = -Infinity, tminY = Infinity, tmaxY = -Infinity;
+      for (const ringPts of geom) for (const pt of ringPts) {
+        if (pt.x < tminX) tminX = pt.x; if (pt.x > tmaxX) tmaxX = pt.x;
+        if (pt.y < tminY) tminY = pt.y; if (pt.y > tmaxY) tmaxY = pt.y;
+      }
+      if (tmaxX < fpx0 || tminX > fpx1 || tmaxY < fpy0 || tminY > fpy1) continue;
+      const p = ft.properties || {};
       const rings = [];
       let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       for (const ringPts of geom) {
