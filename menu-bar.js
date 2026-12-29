@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.51.2';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.51.2';
+import { $, fmt, toast } from './app-shared.js?v=5.51.3';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.51.3';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -82,8 +82,9 @@ export function bindMenus(V) {
   let model = null, box = null, W = 0, H = 0, land = null;              // the site the pictures belong to
   const busy = new Set(), queue = []; let wanted = '';
   function fetchMaps(ids, again = false) {
+    const forModel = model;
     for (const k of ids) if (k && k !== 'meet' && (Q.state(k) === 'wait' || (again && Q.state(k) === 'failed')) && !busy.has(k) && !queue.includes(k)) queue.push(k);
-    while (busy.size < 3 && queue.length) { const k = queue.shift(); busy.add(k); setTimeout(() => Q.load(k).finally(() => { busy.delete(k); fetchMaps([]); })); }
+    while (busy.size < 3 && queue.length) { const k = queue.shift(); busy.add(k); setTimeout(() => Q.load(k).finally(() => { if (model === forModel) { busy.delete(k); fetchMaps([]); } })); }
   }
   const pipeInk = p => /gas/i.test(p?.sub || '') ? '#c99a00' : /oil|crude|bitumen/i.test(p?.sub || '') ? '#8a4a24' : /water/i.test(p?.sub || '') ? '#2b7bc0' : INK;
   function lines(c, w, h, { roads = true, pipes = true } = {}) {
@@ -273,6 +274,7 @@ export function bindMenus(V) {
     if (k === 'flood') return ramp(all ? `${$('floodThr').value}%` : 'Less prone', '#4cc9da,#2980d6,#302a94', all ? '100% susceptibility' : 'More prone') + ($('floodExt').checked && Q.pastFloods() ? chip('Past floods', '#d646b2') : '');
     if (k === 'wetlands') return [...document.querySelectorAll('[data-wcls]')].filter(c => c.checked).map(c => chip(c.parentNode.textContent.trim(), c.nextElementSibling.style.background)).join('');
     if (k === 'wildfire') return chip('Since 2015', '#e0522c') + chip('2000 to 2014', '#d99234') + chip('Before 2000', '#a8844c');
+    if (k === 'soil') return ramp('Low', '#ece0c6,#daa66c,#ba683e,#7e3022', 'High');
     const L = Q.legend(k), n = all ? 6 : 4; if (!L.length) return '<span>Colours as on the source map</span>';
     return L.slice(0, n).map(u => chip(u.label.replace(/^[^:]{1,12}: /, ''), `rgb(${u.rgb})`)).join('') + (L.length > n ? `<span>and ${L.length - n} more</span>` : '');
   }
@@ -296,7 +298,7 @@ export function bindMenus(V) {
   // A new model: new pictures. The preview has none yet.
   function newModel() {
     const m = Q.model; if (!m || m === model) return; model = m; box = boxOf(m.g); const k = 320 / Math.max(m.g.nx, m.g.ny); W = Math.max(2, Math.round(m.g.nx * Math.min(1, k))); H = Math.max(2, Math.round(m.g.ny * Math.min(1, k)));
-    wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
+    wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; busy.clear(); for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
   }
   addEventListener('modelready', newModel); addEventListener('contextready', later);
   setWall('model');

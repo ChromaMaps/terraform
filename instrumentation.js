@@ -4,9 +4,9 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.2';
-import { inAlberta } from './geology.js?v=5.51.2';
-import { gather, json } from './geohazards.js?v=5.51.2';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.51.3';
+import { inAlberta } from './geology.js?v=5.51.3';
+import { gather, json } from './geohazards.js?v=5.51.3';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
