@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.43.1';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.43.1';
+import { $, fmt, toast } from './app-shared.js?v=5.44.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.44.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -37,7 +37,12 @@ export function bindMenus(V) {
   for (const n of PANES.list) { fold(n, shut.includes(n)); paneOf(n).querySelector('.foldH').onclick = () => { if (phone()) return; fold(n, !shut.includes(n)); try { localStorage.setItem('terraform.shut', JSON.stringify(shut)); } catch {} }; }
   $('menus').addEventListener('click', e => {
     const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
-    if (open === t) return openTab();
+    if (open === t) {                                                // a second press takes back what the first one did, as with Section
+      const change = document.querySelector('[data-look=change]');
+      if (t === 'pull' && $('pullTog').classList.contains('on')) $('pullTog').click();
+      if (t === 'compare') for (const b of [change, $('cmpBtn')]) if (b.classList.contains('on')) b.click();
+      return openTab();
+    }
     openTab(t);
     if (t === 'pull' && !$('pullTog').classList.contains('on')) $('pullTog').click();   // the button does what it says; the menu holds how
     if (t === 'compare' && !$('cmpBtn').disabled && !$('cmpBtn').classList.contains('on') && !document.querySelector('[data-look=change]').classList.contains('on')) $('cmpBtn').click();
@@ -54,6 +59,15 @@ export function bindMenus(V) {
     const change = document.querySelector('[data-look=change]'), press = change.onclick; let back = 'model';
     change.onclick = () => { if (change.classList.contains('on')) document.querySelector(`[data-look=${back}]`).click(); else { back = document.querySelector('.looks .on')?.dataset.look || 'model'; press(); } };
   }
+
+  // Switches that do nothing in the present view are grey and say so. They keep their setting for the other views.
+  function idle() {
+    const [out, why] = V.leftOut();
+    for (const el of [...panel.querySelectorAll('.lrow input[data-layer], button[data-thing]'), $('gridBtn')]) {
+      const off = out.includes(el.dataset.layer || el.dataset.thing || 'grid'), face = el.matches('input') ? el.parentNode : el; el.disabled = off; face.classList.toggle('idle', off); if (off) face.dataset.why = why;
+    }
+  }
+  addEventListener('viewchange', idle);
 
   // ---------- pictures ----------
   let model = null, box = null, W = 0, H = 0, land = null;              // the site the pictures belong to

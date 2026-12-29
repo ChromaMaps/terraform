@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.44.0: Switches that answer
+
+- Switches that do nothing in the present view are grey and say why: Not in Plan, Not when apart, Not in Compare. They keep their setting for the other views.
+- A second press on Pull apart or Compare turns it off, as Section already did. After Back to the list, the first press opens its settings again.
+
 ## v5.43.1: Button check
 
 - All off and All on now also switch the pipelines. Before, their switch moved but the lines stayed. The counts beside the groups follow too, and no longer include a switch that is not shown.
