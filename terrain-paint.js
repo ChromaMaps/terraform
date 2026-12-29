@@ -1,4 +1,4 @@
-import {matchesPipe} from './map-tools.js?v=5.41.0';
+import {matchesPipe} from './map-tools.js?v=5.42.0';
 
 const OV = { water: '#9cc9e6', wetland: '#bcd8c4', stream: '#6fb0dc', road: '#b9c0c5', roadCase: '#8f989e', rail: '#7d868c', cutline: '#e6dcc4', pipeRow: '#ead6b0', pipe: '#c9782c' };
 // Paint water, streams and roads (model coordinates) into a 2D context that already has the model-to-pixel transform.
@@ -9,7 +9,7 @@ export function paintLayers(t, show, L) {
     t.strokeStyle = color; t.lineCap = 'round'; t.lineJoin = 'round'; t.setLineDash(dash ? dash.map(d => d / sx) : []);
     for (let i = 0; i < L.lk.length; i++) {
       if (marking && L.lw[i] < 7) continue;
-      if (L.lk[i] === 6 && !show.allPipes && !matchesPipe(L.lprops?.[i])) continue;
+      if (L.lk[i] === 6 && !show.allPipes && !(L.shown ? L.shown[i] : matchesPipe(L.lprops?.[i]))) continue;
       if (!kinds.includes(L.lk[i]) || L.lb?.[i]) continue;         // bridges are 3D decks, not paint
       t.lineWidth = marking ? Math.max(.19,1/sx) : L.lw[i] + extra; t.beginPath();
       for (let q = L.ls[i]; q < L.ls[i + 1]; q++) q === L.ls[i] ? t.moveTo(L.lp[2 * q], L.lp[2 * q + 1]) : t.lineTo(L.lp[2 * q], L.lp[2 * q + 1]);

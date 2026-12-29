@@ -1,5 +1,11 @@
 # Changelog
 
+## v5.42.0: Layers painted in the background
+
+- Roads, water, land use, rails and the other painted layers are drawn into the ground's picture by a background worker and handed to the graphics card in strips. A switch no longer holds the view, and everything it changes comes in with one fade.
+- All on and All off paint the ground once, not once for each layer.
+- The loading card has a last step, Getting ready. The first use of maps, Hillshade and Realistic is prepared there, not while you are already working.
+
 ## v5.41.0: Softer changes
 
 - **Ground maps fade into each other** on the model, and so do Model and Both. They used to cut.
