@@ -4,9 +4,9 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.49.0';
-import { inAlberta } from './geology.js?v=5.49.0';
-import { gather, json } from './geohazards.js?v=5.49.0';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.50.0';
+import { inAlberta } from './geology.js?v=5.50.0';
+import { gather, json } from './geohazards.js?v=5.50.0';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
@@ -15,8 +15,30 @@ const BC_PGOWN  = 'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/ser
 const AGS_HH    = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/CR_HH_NEW/FeatureServer/0/query';
 const AGS_ST37  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/AB_Well_Licence_WebM/FeatureServer/0/query';
 const AGS_OSW   = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Oil_Sands_Wells/FeatureServer/0/query';
+const USGS_LOC  = 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items';
+const USGS_RT   = 'https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items';
+const NOAA_STN  = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels';
+const UK_EA_STN = 'https://environment.data.gov.uk/flood-monitoring/id/stations';
 
 const inBC = f => !!f && f.lat >= 48.2 && f.lat <= 60.1 && f.lon >= -139.1 && f.lon <= -114.0;
+export const inUS = f => !!f && f.lat >= 18 && f.lat <= 72 && f.lon >= -179 && f.lon <= -65;
+export const inUK = f => !!f && f.lat >= 49.8 && f.lat <= 56.0 && f.lon >= -6.5 && f.lon <= 2.1;
+
+let noaaP = null;
+const loadNoaaStations = () => (noaaP ??= fetch(NOAA_STN, { signal: AbortSignal.timeout(12000) })
+  .then(r => { if (!r.ok) throw new Error(`NOAA ${r.status}`); return r.json(); })
+  .then(j => j?.stations || [])
+  .catch(err => { noaaP = null; throw err; }));
+
+// Format a USGS OGC latest-continuous reading into metric units (ft³/s -> m³/s, ft -> m).
+export function fmtUsgsReading(param, val) {
+  const num = parseFloat(val);
+  if (!Number.isFinite(num)) return '';
+  if (param === '00060') return `Flow ${(num * 0.0283168).toFixed(1)} m³/s`;
+  if (param === '00065') return `Stage ${(num * 0.3048).toFixed(2)} m`;
+  if (param === '72019') return `Depth to water ${(num * 0.3048).toFixed(2)} m`;
+  return '';
+}
 
 function frameBbox(f, padDeg = 0.004) {
   const ring = frameRing(f, 4);
@@ -40,12 +62,14 @@ function insideModel(g, x, z) {
 // ---------- Monitoring Stations (Hydrometric + Climate + Groundwater Piezometers) ----------
 export async function fetchStations(g, { signal } = {}) {
   const f = g.frame;
-  if (!nearCanada(f)) return [];
+  const ca = nearCanada(f), us = inUS(f), uk = inUK(f);
+  if (!ca && !us && !uk) return Object.assign([], { failed: [] });
   const bbox = frameBbox(f, 0.004);
   const bboxStr = bbox.map(v => v.toFixed(5)).join(',');
   const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
 
-  const jobs = [
+  const jobs = [];
+  if (ca) jobs.push(
     // 1. ECCC Hydrometric Gauges (+ live water level/discharge via 1-shot parallel bbox query)
     ['stream gauges', Promise.all([
       json(`${HYDRO_STN}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig }),
@@ -121,8 +145,8 @@ export async function fetchStations(g, { signal } = {}) {
           title: p.STATION_NAME || 'Climate Station',
           detail: [p.CLIMATE_IDENTIFIER && `ID ${p.CLIMATE_IDENTIFIER}`, y0 && `Records ${y0} to ${y1 || 'now'}`, Number.isFinite(elev) && `${elev.toFixed(0)} m elev`, 'ECCC Climate Station'].filter(Boolean).join(' · '),
         };
-      }).filter(Boolean))],
-  ];
+      }).filter(Boolean))]
+  );
 
   // 3a. BC PGOWN Groundwater Observation Wells (Piezometers)
   if (inBC(f)) {
@@ -159,6 +183,77 @@ export async function fetchStations(g, { signal } = {}) {
             ].filter(Boolean).join(' · '),
           } : null;
         }).filter(Boolean))
+    ]);
+  }
+
+  // 4. US USGS Water Data OGC API (real-time stream gauges & groundwater wells) + NOAA CO-OPS water levels
+  if (us) {
+    jobs.push(['USGS gauges & wells', Promise.all([
+      json(`${USGS_LOC}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig }),
+      json(`${USGS_RT}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig }).catch(() => null),
+    ]).then(([loc, rt]) => {
+      const liveById = new Map();
+      for (const ft of (rt?.features || [])) {
+        const p = ft?.properties;
+        const id = p?.monitoring_location_id;
+        const txt = fmtUsgsReading(p?.parameter_code, p?.value);
+        if (!id || !txt) continue;
+        const cur = liveById.get(id) || [];
+        if (!cur.some(s => s.startsWith(txt.split(' ')[0]))) cur.push(txt);
+        liveById.set(id, cur);
+      }
+      return (loc?.features || []).map(ft => {
+        const [lon, lat] = ft.geometry?.coordinates || [];
+        const p = ft.properties || {};
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+        const stc = String(p.site_type_code || '');
+        const isGw = stc.startsWith('GW'), isSw = stc.startsWith('ST') || stc.startsWith('LK') || stc.startsWith('ES') || stc.startsWith('OC');
+        if (!isGw && !isSw) return null;
+        const [x, z] = toLocal(g, lon, lat);
+        if (!insideModel(g, x, z)) return null;
+        const id = p.id || `USGS-${p.monitoring_location_number || ''}`;
+        const live = (liveById.get(id) || []).join(' · ');
+        return {
+          kind: isGw ? 'piezo' : 'hydro', x, z,
+          title: `${p.monitoring_location_name || (isGw ? 'USGS Groundwater Well' : 'USGS Stream Gauge')} (${p.monitoring_location_number || id})`,
+          detail: [live, isGw ? 'Groundwater well' : 'Stream / water gauge', 'USGS Water Data'].filter(Boolean).join(' · '),
+        };
+      }).filter(Boolean);
+    })]);
+
+    jobs.push(['NOAA water-level stations', loadNoaaStations().then(stns =>
+      stns.map(s => {
+        const lon = +s.lng, lat = +s.lat;
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+        if (lon < bbox[0] || lon > bbox[2] || lat < bbox[1] || lat > bbox[3]) return null;
+        const [x, z] = toLocal(g, lon, lat);
+        if (!insideModel(g, x, z)) return null;
+        return {
+          kind: 'hydro', x, z,
+          title: `${s.name || 'NOAA Water Level Station'} (${s.id})`,
+          detail: [s.tidal ? 'Tidal water-level gauge' : s.greatlakes ? 'Great Lakes water-level gauge' : 'Water-level gauge', s.state, 'NOAA CO-OPS'].filter(Boolean).join(' · '),
+        };
+      }).filter(Boolean)
+    )]);
+  }
+
+  // 5. England UK Environment Agency Flood Monitoring API (river & tidal gauges)
+  if (uk) {
+    const distKm = Math.max(2, Math.min(30, Math.ceil(Math.hypot(f.width, f.height) / 1000)));
+    jobs.push(['UK EA gauges', json(`${UK_EA_STN}?lat=${f.lat.toFixed(5)}&long=${f.lon.toFixed(5)}&dist=${distKm}&_limit=100`, { signal: sig })
+      .then(j => (j?.items || []).map(s => {
+        const lon = +s.long, lat = +s.lat;
+        if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+        const [x, z] = toLocal(g, lon, lat);
+        if (!insideModel(g, x, z)) return null;
+        const ms = Array.isArray(s.measures) ? s.measures : s.measures ? [s.measures] : [];
+        const params = [...new Set(ms.map(m => m.parameterName).filter(Boolean))].slice(0, 3).join(', ');
+        return {
+          kind: 'hydro', x, z,
+          title: `${s.label || 'River Gauge'}${s.stationReference ? ` (${s.stationReference})` : ''}`,
+          detail: [s.riverName, params, s.catchmentName, 'UK Environment Agency'].filter(Boolean).join(' · '),
+        };
+      }).filter(Boolean))
     ]);
   }
 
