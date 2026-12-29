@@ -1,7 +1,7 @@
 // NRCan Sentinel-1 DInSAR (2017–2024) pilot active ground deformation overlay.
 // National 40 m Cloud Optimized GeoTIFFs in EPSG:3979 (m/yr), read on demand via cog-lite.
-import { Cog } from './cog-lite.js?v=5.52.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.52.0';
+import { Cog } from './cog-lite.js?v=5.53.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.53.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/land-deformation/land-deformation-mosaic/active_deformation_processes_sentinel1_2017-2024_';

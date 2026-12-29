@@ -1,27 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  POLYFORK_PILOT,
+  POLYFORK_LANDMARKS,
   nearbyPolyfork,
   desaturateColorArray,
   overlappingBuildingIndices,
 } from '../landmarks/polyfork.js';
 
-test('POLYFORK_PILOT entries have valid coordinates, slugs, and positive heights', () => {
-  assert.equal(POLYFORK_PILOT.length, 4);
-  for (const e of POLYFORK_PILOT) {
-    assert.ok(e.key && e.name && e.slug);
+test('POLYFORK_LANDMARKS Wave 1 entries have unique keys/slugs and valid coordinates, scale, height', () => {
+  assert.equal(POLYFORK_LANDMARKS.length, 31);
+  const keys = new Set(), slugs = new Set();
+  for (const e of POLYFORK_LANDMARKS) {
+    assert.ok(e.key && e.name && e.slug && e.city);
+    assert.ok(!keys.has(e.key), `duplicate key: ${e.key}`);
+    assert.ok(!slugs.has(e.slug), `duplicate slug: ${e.slug}`);
+    keys.add(e.key); slugs.add(e.slug);
     assert.ok(Number.isFinite(e.lat) && Math.abs(e.lat) <= 90);
     assert.ok(Number.isFinite(e.lon) && Math.abs(e.lon) <= 180);
-    assert.ok(e.height > 0 && e.radius > 0);
+    assert.ok(e.scale > 0 && e.height > 0 && e.radius > 0);
   }
 });
 
-test('nearbyPolyfork matches London and Rio and skips Edmonton', () => {
+test('nearbyPolyfork matches global Wave 1 clusters and skips Edmonton', () => {
   const london = nearbyPolyfork({ lat: 51.505, lon: -0.135, width: 2200, height: 1500 });
   assert.deepEqual(
     london.map(e => e.key).sort(),
     ['buckingham_palace', 'national_gallery', 'nelsons_column']
+  );
+
+  const shanghai = nearbyPolyfork({ lat: 31.236, lon: 121.503, width: 1500, height: 1500 });
+  assert.deepEqual(
+    shanghai.map(e => e.key).sort(),
+    ['jin_mao_tower', 'oriental_pearl', 'shanghai_tower']
+  );
+
+  const moscow = nearbyPolyfork({ lat: 55.7525, lon: 37.622, width: 800, height: 800 });
+  assert.deepEqual(
+    moscow.map(e => e.key).sort(),
+    ['spasskaya_tower', 'st_basils']
+  );
+
+  const nyc = nearbyPolyfork({ lat: 40.754, lon: -73.974, width: 1800, height: 1800 });
+  assert.deepEqual(
+    nyc.map(e => e.key).sort(),
+    ['grand_central', 'rockefeller_center', 'un_hq']
   );
 
   const rio = nearbyPolyfork({ lat: -22.952, lon: -43.210, width: 1000, height: 1000 });
@@ -34,10 +56,8 @@ test('nearbyPolyfork matches London and Rio and skips Edmonton', () => {
 test('desaturateColorArray softens bright RGB while preserving neutral grey', () => {
   const arr = new Float32Array([1.0, 0.0, 0.0, 0.5, 0.5, 0.5]);
   desaturateColorArray(arr, 3, 0.25, false);
-  // Pure red pulled 25% toward luminance 0.2126
   assert.ok(arr[0] < 0.85 && arr[0] > 0.78);
   assert.ok(arr[1] > 0.04 && arr[1] < 0.07);
-  // Neutral grey stays exact
   assert.ok(Math.abs(arr[3] - 0.5) < 1e-6);
   assert.ok(Math.abs(arr[4] - 0.5) < 1e-6);
   assert.ok(Math.abs(arr[5] - 0.5) < 1e-6);
@@ -45,12 +65,12 @@ test('desaturateColorArray softens bright RGB while preserving neutral grey', ()
 
 test('overlappingBuildingIndices suppresses footprints inside landmark radius', () => {
   const g = { zone: 30, x0: 0, y0: 1000, nx: 100, ny: 100, cell: 10 };
-  const toUTM = () => [500, 500]; // maps to model (0, 0)
+  const toUTM = () => [500, 500];
   const B = {
     starts: [0, 4, 8],
     pts: new Float32Array([
-      -10, -10, 10, -10, 10, 10, -10, 10,       // b=0 at (0, 0) -> inside radius 50
-      200, 200, 220, 200, 220, 220, 200, 220,   // b=1 at (210, 210) -> outside
+      -10, -10, 10, -10, 10, 10, -10, 10,
+      200, 200, 220, 200, 220, 220, 200, 220,
     ]),
     base: new Float32Array([0, 0]),
   };

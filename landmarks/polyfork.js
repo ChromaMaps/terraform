@@ -1,21 +1,71 @@
-// Lazy-loaded Polyfork flat-shaded GLB landmarks (pilot set).
+// Lazy-loaded Polyfork flat-shaded GLB landmarks (Wave 1 — 31 global icons).
 // Dual-look shading: architectural white plaster in Model look, subtly desaturated
 // vertex colors in Realistic look so models match Terraform's palette.
 
 export const POLYFORK_CDN = 'https://polyfork.dev/cdn/';
 
-export const POLYFORK_PILOT = [
-  { key: 'buckingham_palace', name: 'Buckingham Palace', lat: 51.50136, lon: -0.14189, slug: 'buckingham-palace-london-970535', rot: -28, radius: 72, height: 32 },
-  { key: 'national_gallery',  name: 'National Gallery',  lat: 51.50893, lon: -0.12830, slug: 'national-gallery-trafalgar-square-f426cb', rot: 14, radius: 72, height: 32 },
-  { key: 'nelsons_column',    name: "Nelson's Column",   lat: 51.50774, lon: -0.12797, slug: 'nelson-s-column-trafalgar-785d8e', rot: 14, radius: 14, height: 52 },
-  { key: 'christ_redeemer',   name: 'Christ the Redeemer', lat: -22.95192, lon: -43.21049, slug: 'christ-the-redeemer-rio-3f4cec', rot: 90, radius: 22, height: 38 },
+export const POLYFORK_LANDMARKS = [
+  // London (5)
+  { key: 'buckingham_palace',       name: 'Buckingham Palace',           city: 'London',        lat: 51.50136,  lon: -0.14189,  slug: 'buckingham-palace-london-970535',           rot: -28, scale: 1,    radius: 73,  height: 32 },
+  { key: 'national_gallery',        name: 'National Gallery',            city: 'London',        lat: 51.50893,  lon: -0.12830,  slug: 'national-gallery-trafalgar-square-f426cb',  rot: 14,  scale: 1,    radius: 66,  height: 32 },
+  { key: 'nelsons_column',          name: "Nelson's Column",             city: 'London',        lat: 51.50774,  lon: -0.12797,  slug: 'nelson-s-column-trafalgar-785d8e',          rot: 14,  scale: 1,    radius: 15,  height: 52 },
+  { key: 'royal_albert_hall',       name: 'Royal Albert Hall',           city: 'London',        lat: 51.50094,  lon: -0.17744,  slug: 'royal-albert-hall-london-bdbd47',           rot: 0,   scale: 1,    radius: 49,  height: 41 },
+  { key: 'battersea_power_station', name: 'Battersea Power Station',     city: 'London',        lat: 51.48165,  lon: -0.14456,  slug: 'battersea-power-station-london-93775f',     rot: -18, scale: 1,    radius: 85,  height: 103 },
+
+  // Paris (3)
+  { key: 'palais_garnier',          name: 'Palais Garnier',              city: 'Paris',         lat: 48.87196,  lon: 2.33160,   slug: 'palais-garnier-paris-opera-b0bb32',         rot: -12, scale: 1,    radius: 68,  height: 56 },
+  { key: 'grand_palais',            name: 'Grand Palais',                city: 'Paris',         lat: 48.86616,  lon: 2.31255,   slug: 'grand-palais-paris-fe1d18',                 rot: 16,  scale: 1,    radius: 125, height: 60 },
+  { key: 'moulin_rouge',            name: 'Moulin Rouge',                city: 'Paris',         lat: 48.88412,  lon: 2.33225,   slug: 'moulin-rouge-paris-7ed314',                 rot: 15,  scale: 1,    radius: 15,  height: 22 },
+
+  // Amsterdam (2)
+  { key: 'rijksmuseum',             name: 'Rijksmuseum',                 city: 'Amsterdam',     lat: 52.35999,  lon: 4.88522,   slug: 'rijksmuseum-amsterdam-556d2b',              rot: -34, scale: 1,    radius: 68,  height: 45 },
+  { key: 'van_gogh_museum',         name: 'Van Gogh Museum',             city: 'Amsterdam',     lat: 52.35842,  lon: 4.88108,   slug: 'van-gogh-museum-amsterdam-46e32c',          rot: -34, scale: 1,    radius: 37,  height: 19 },
+
+  // Moscow (2)
+  { key: 'st_basils',               name: "St Basil's Cathedral",        city: 'Moscow',        lat: 55.75252,  lon: 37.62309,  slug: 'st-basil-s-cathedral-e01393',               rot: 36,  scale: 1,    radius: 22,  height: 48 },
+  { key: 'spasskaya_tower',         name: 'Spasskaya Tower',             city: 'Moscow',        lat: 55.75255,  lon: 37.62140,  slug: 'spasskaya-tower-moscow-kremlin-e9059c',     rot: 36,  scale: 1,    radius: 14,  height: 71 },
+
+  // New York (3)
+  { key: 'rockefeller_center',      name: 'Rockefeller Center',          city: 'New York',      lat: 40.75874,  lon: -73.97867, slug: 'rockefeller-center-new-york-1ccd48',        rot: -29, scale: 2.58, radius: 58,  height: 259 },
+  { key: 'grand_central',           name: 'Grand Central Terminal',      city: 'New York',      lat: 40.75273,  lon: -73.97723, slug: 'beaux-arts-rail-terminal-c901c5',           rot: -29, scale: 2.2,  radius: 32,  height: 53 },
+  { key: 'un_hq',                   name: 'United Nations Headquarters', city: 'New York',      lat: 40.74888,  lon: -73.96801, slug: 'united-nations-headquarters-new-3e4f3b',    rot: -29, scale: 2.48, radius: 66,  height: 154 },
+
+  // Los Angeles (1)
+  { key: 'hollywood_sign',          name: 'Hollywood Sign',              city: 'Los Angeles',   lat: 34.13412,  lon: -118.32155, slug: 'hillside-white-corrugated-block-c76f24',   rot: 0,   scale: 1,    radius: 48,  height: 15 },
+
+  // Tokyo & Kyoto (4)
+  { key: 'tokyo_station',           name: 'Tokyo Station Marunouchi',    city: 'Tokyo',         lat: 35.68124,  lon: 139.76712, slug: 'red-brick-twin-domed-8e786e',               rot: -76, scale: 2.4,  radius: 46,  height: 43 },
+  { key: 'rainbow_bridge_tokyo',    name: 'Rainbow Bridge',              city: 'Tokyo',         lat: 35.63656,  lon: 139.76315, slug: 'white-twin-tower-double-820dee',            rot: 22,  scale: 4.0,  radius: 140, height: 126 },
+  { key: 'kinkaku_ji',              name: 'Kinkaku-ji',                  city: 'Kyoto',         lat: 35.03937,  lon: 135.72924, slug: 'kinkaku-ji-the-golden-750bae',              rot: 0,   scale: 1,    radius: 14,  height: 13 },
+  { key: 'kiyomizu_dera',           name: 'Kiyomizu-dera',               city: 'Kyoto',         lat: 34.99486,  lon: 135.78505, slug: 'kiyomizu-dera-main-hall-9fcab3',            rot: 0,   scale: 1,    radius: 25,  height: 33 },
+
+  // Hong Kong & Shanghai (4)
+  { key: 'bank_of_china_hk',        name: 'Bank of China Tower',         city: 'Hong Kong',     lat: 22.27929,  lon: 114.16147, slug: 'bank-of-china-tower-b581e9',                rot: -15, scale: 1,    radius: 43,  height: 367 },
+  { key: 'oriental_pearl',          name: 'Oriental Pearl Tower',        city: 'Shanghai',      lat: 31.23969,  lon: 121.49976, slug: 'tripod-three-sphere-broadcast-d1193b',      rot: 0,   scale: 3.95, radius: 55,  height: 468 },
+  { key: 'shanghai_tower',          name: 'Shanghai Tower',              city: 'Shanghai',      lat: 31.23349,  lon: 121.50563, slug: 'spiralling-twisting-glass-megatall-0c79f7', rot: 0,   scale: 4.56, radius: 64,  height: 632 },
+  { key: 'jin_mao_tower',           name: 'Jin Mao Tower',               city: 'Shanghai',      lat: 31.23526,  lon: 121.50576, slug: 'jin-mao-tower-shanghai-e74837',             rot: 0,   scale: 3.56, radius: 46,  height: 421 },
+
+  // Mumbai (1)
+  { key: 'gateway_of_india',        name: 'Gateway of India',            city: 'Mumbai',        lat: 18.92198,  lon: 72.83465,  slug: 'yellow-basalt-indo-saracenic-b282d3',       rot: 60,  scale: 1.33, radius: 18,  height: 26 },
+
+  // Cairo & Giza (2)
+  { key: 'great_sphinx',            name: 'Great Sphinx of Giza',        city: 'Giza',          lat: 29.97527,  lon: 31.13757,  slug: 'great-sphinx-8eeb79',                       rot: 90,  scale: 2.5,  radius: 26,  height: 20 },
+  { key: 'grand_egyptian_museum',   name: 'Grand Egyptian Museum',       city: 'Giza',          lat: 29.99422,  lon: 31.11955,  slug: 'grand-egyptian-museum-giza-b78d5f',         rot: -32, scale: 2.5,  radius: 96,  height: 45 },
+
+  // Latin America (4)
+  { key: 'palacio_bellas_artes',    name: 'Palacio de Bellas Artes',     city: 'Mexico City',   lat: 19.43520,  lon: -99.14120, slug: 'white-marble-orange-domed-e052c7',          rot: 0,   scale: 2.4,  radius: 40,  height: 53 },
+  { key: 'christ_redeemer',         name: 'Christ the Redeemer',         city: 'Rio de Janeiro', lat: -22.95192, lon: -43.21049, slug: 'christ-the-redeemer-rio-3f4cec',            rot: 90,  scale: 1,    radius: 20,  height: 38 },
+  { key: 'casa_rosada',             name: 'Casa Rosada',                 city: 'Buenos Aires',  lat: -34.60806, lon: -58.37028, slug: 'dusty-pink-presidential-triumphal-75bedb',  rot: 0,   scale: 1.6,  radius: 32,  height: 33 },
+  { key: 'gran_torre_santiago',     name: 'Gran Torre Santiago',         city: 'Santiago',      lat: -33.41701, lon: -70.60669, slug: 'tapered-faceted-glass-megatall-f4db0a',     rot: 0,   scale: 2.19, radius: 40,  height: 300 },
 ];
 
+export const POLYFORK_PILOT = POLYFORK_LANDMARKS;
+
 // Fast pure-JS frame filter (no Three.js import needed until a frame actually hits).
-export function nearbyPolyfork(frame, entries = POLYFORK_PILOT) {
+export function nearbyPolyfork(frame, entries = POLYFORK_LANDMARKS) {
   if (!frame || !Number.isFinite(frame.lat) || !Number.isFinite(frame.lon)) return [];
-  const w = (frame.width || 1500) / 2 + 80;
-  const h = (frame.height || 1500) / 2 + 80;
+  const w = (frame.width || 1500) / 2 + 120;
+  const h = (frame.height || 1500) / 2 + 120;
   const dLat = h / 111320;
   const cosLat = Math.max(0.1, Math.cos(frame.lat * Math.PI / 180));
   const dLon = w / (111320 * cosLat);
@@ -144,9 +194,11 @@ export async function loadPolyforkGroup(g, entries, groundAt, ex, isReal, { toUT
     const x = e - cx0, z = cz0 - n;
     const y = groundAt(x, z);
     if (!Number.isFinite(y)) continue;
+    const scale = entry.scale || 1;
     const holder = new THREE.Group();
     const clone = tpl.root.clone(true);
-    clone.position.y -= tpl.minY;
+    if (scale !== 1) clone.scale.setScalar(scale);
+    clone.position.y -= tpl.minY * scale;
     holder.add(clone);
     holder.position.set(x, y * ex, z);
     holder.rotation.y = (entry.rot || 0) * Math.PI / 180;
