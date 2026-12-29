@@ -1,12 +1,12 @@
-import {newYork} from './world-buildings.js?v=5.47.3';
-import {regional,regionPlan,mapLimited} from './regional.js?v=5.47.3';
-import {RequestCache} from './request-cache.js?v=5.47.3';
-import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.47.3';
-import { plateauBuildings } from './plateau.js?v=5.47.3';
-import { intersectsOsaka, liveRoutes } from './rides.js?v=5.47.3';
-import { supportRuns } from './infrastructure.js?v=5.47.3';
-import { loadPacks } from './landmark-packs.js?v=5.47.3';
-import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.47.3';
+import {newYork} from './world-buildings.js?v=5.47.4';
+import {regional,regionPlan,mapLimited} from './regional.js?v=5.47.4';
+import {RequestCache} from './request-cache.js?v=5.47.4';
+import {municipalMeshes,edmontonInventory,parcelAddress} from './alberta.js?v=5.47.4';
+import { plateauBuildings } from './plateau.js?v=5.47.4';
+import { intersectsOsaka, liveRoutes } from './rides.js?v=5.47.4';
+import { supportRuns } from './infrastructure.js?v=5.47.4';
+import { loadPacks } from './landmark-packs.js?v=5.47.4';
+import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade } from './building-data.js?v=5.47.4';
 // Terraform context core — buildings, roads and water for a built grid, in model coordinates.
 //   Buildings: Overture Maps (OpenStreetMap + Microsoft / Google / Esri footprints), heights from lidar
 //              (surface model minus ground), else the footprint's own height, else 6 m.
@@ -20,10 +20,10 @@ import { observationWheels, Footprints, inside, cityRoofs, siteLandmarks, facade
 import { PMTiles, FileSource } from 'https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm';
 import { VectorTile } from 'https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm';
 import Pbf from 'https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm';
-import { toUTM, gridCorners } from './terrain-core.js?v=5.47.3';
-import { ChunkedSource, RangeSource } from './chunked-source.js?v=5.47.3';
-import { canadaBuildings, looksBuilt, SOURCE as NRCAN } from './canada-buildings.js?v=5.47.3';
-import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.47.3';
+import { toUTM, gridCorners } from './terrain-core.js?v=5.47.4';
+import { ChunkedSource, RangeSource } from './chunked-source.js?v=5.47.4';
+import { canadaBuildings, looksBuilt, SOURCE as NRCAN } from './canada-buildings.js?v=5.47.4';
+import { skPipelines, osmPipe, osmWanted, regulatedHere, alreadyMapped, FEDERAL, canadaWater } from './canada-lines.js?v=5.47.4';
 
 export const OVERTURE_BUILDINGS = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles';
 export const OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
@@ -199,9 +199,9 @@ export async function structureSources(g) {
       }
       return null;
     })(),
-    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.47.3',import.meta.url),{signal:AbortSignal.timeout(3500)})
+    osaka ? fetch(new URL('./data/usj-tracks.json?v=5.47.4',import.meta.url),{signal:AbortSignal.timeout(3500)})
       .then(r=>r.ok?r.json():null).catch(()=>null) : null,
-    mapLimited(tileRange(g,13),4,async ([z,x,y])=>({
+    mapLimited(tileRange(g,13),8,async ([z,x,y])=>({
       z,x,y,L:(await baseTile(z,x,y).catch(()=>null))?.layers.infrastructure
     }))
   ]);
@@ -769,7 +769,7 @@ async function pipelineLines(g) {
   const src = await pipelinesSource(); if (!src) return [];
   const h = await src.getHeader(), z = Math.min(14, h.maxZoom);
   const out = [];
-  const tiles=await mapLimited(tileRange(g,z),4,async ([zz,x,y])=>({
+  const tiles=await mapLimited(tileRange(g,z),8,async ([zz,x,y])=>({
     zz,x,y,r:await src.getZxy(zz,x,y).catch(()=>null)
   }));
   for (const {zz,x,y,r} of tiles) {
@@ -855,7 +855,7 @@ const caWater = g => { const b = frameBox(g); return once(`cawater/${b}`, () => 
 async function osmPipelines(g) {
   const box = frameBox(g); if (!osmWanted(box)) return [];
   const federalOnly = regulatedHere(box), out = [];
-  const tiles = await mapLimited(tileRange(g, 13), 4, async ([z, x, y]) => ({ z, x, y, L: (await baseTile(z, x, y).catch(() => null))?.layers.infrastructure }));
+  const tiles = await mapLimited(tileRange(g, 13), 8, async ([z, x, y]) => ({ z, x, y, L: (await baseTile(z, x, y).catch(() => null))?.layers.infrastructure }));
   for (const { z, x, y, L } of tiles) for (let k = 0; k < (L?.length || 0); k++) {
     const f = L.feature(k), p = f.properties; if (p.class !== 'pipeline' || f.type !== 2) continue;
     let tags = {}, src = []; try { tags = JSON.parse(p.source_tags || '{}'); src = JSON.parse(p.sources || '[]'); } catch {}
@@ -893,7 +893,7 @@ export async function linesAndWater(g,{maskOnly=false,onEarly=null}={}) {
   const t0=performance.now(), timing={};
   const timed=(k,p)=>Promise.resolve(p).finally(()=>{ timing[k]=Math.round(performance.now()-t0); });
   let sources;
-  if (wide) sources=[await mapLimited(tileRange(g,Math.min(11,regionPlan(g.frame,1024).zoom)),4,
+  if (wide) sources=[await mapLimited(tileRange(g,Math.min(11,regionPlan(g.frame,1024).zoom)),8,
       async ([z,x,y])=>({vt:await openFreeMapTile(z,x,y),z,x,y})),[],[],[],[],[]];
   else {
     const tilesP=timed('roads',Promise.all(tileRange(g, 14).map(([z, x, y]) => openFreeMapTile(z, x, y).then(vt => ({ vt, z, x, y })))));

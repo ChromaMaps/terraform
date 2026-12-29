@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.3';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.4';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -58,7 +58,7 @@ async function fetchAgs(g, kind, signal) {
   const W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
   const fields = isBed ? 'Unit_Name,Lithology,Age,Environ,RGB' : 'MAP_LABEL,GENETIC_GR,UNIT_DESC,TEXTURE,AGE,RGB';
-  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&resultRecordCount=2000&f=json`;
+  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&maxAllowableOffset=5&geometryPrecision=1&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS ${r.status}`);
   const j = await r.json();
@@ -122,7 +122,7 @@ async function fetchGsc(g, kind, signal) {
 async function fetchAgsAggregate(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_AGG}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=MATERIAL,PROPORTION,GENESIS,SRF_BURIED&returnGeometry=true&resultRecordCount=2000&f=json`;
+  const q = `${AGS_AGG}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=MATERIAL,PROPORTION,GENESIS,SRF_BURIED&returnGeometry=true&maxAllowableOffset=5&geometryPrecision=1&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Aggregate ${r.status}`);
   const j = await r.json();
@@ -154,7 +154,7 @@ async function fetchAgsAggregate(g, signal) {
 async function fetchAgsGlacial(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_GLAC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=DESCRIPTIO&returnGeometry=true&resultRecordCount=2000&f=json`;
+  const q = `${AGS_GLAC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=DESCRIPTIO&returnGeometry=true&maxAllowableOffset=5&geometryPrecision=1&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Glacial ${r.status}`);
   const j = await r.json();
@@ -177,7 +177,7 @@ async function fetchAgsGlacial(g, signal) {
 async function fetchAgsStructures(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_STRUC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=2000&f=json`;
+  const q = `${AGS_STRUC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&maxAllowableOffset=5&geometryPrecision=1&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Bedrock Structures ${r.status}`);
   const j = await r.json();
@@ -231,7 +231,7 @@ async function fetchAgsBedrockTopo(g, signal) {
     (async () => {
       const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
       const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-      const q = `${AGS_SED}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=RegionName,SubRegName,SedMean_m,SedStd_m,BedType,LandDesc&returnGeometry=true&resultRecordCount=40&f=json`;
+      const q = `${AGS_SED}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=RegionName,SubRegName,SedMean_m,SedStd_m,BedType,LandDesc&returnGeometry=true&maxAllowableOffset=15&geometryPrecision=1&resultRecordCount=40&f=json`;
       return fetch(q, { signal: sig }).then(r => r.ok ? r.json() : null).catch(() => null);
     })(),
   ]);

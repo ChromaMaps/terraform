@@ -4,9 +4,9 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.3';
-import { inAlberta } from './geology.js?v=5.47.3';
-import { gather, json } from './geohazards.js?v=5.47.3';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.4';
+import { inAlberta } from './geology.js?v=5.47.4';
+import { gather, json } from './geohazards.js?v=5.47.4';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
@@ -46,9 +46,11 @@ export async function fetchStations(g, { signal } = {}) {
   const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
 
   const jobs = [
-    // 1. ECCC Hydrometric Gauges (+ live water level/discharge for active real-time stations)
-    ['stream gauges', json(`${HYDRO_STN}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig })
-      .then(async j => {
+    // 1. ECCC Hydrometric Gauges (+ live water level/discharge via 1-shot parallel bbox query)
+    ['stream gauges', Promise.all([
+      json(`${HYDRO_STN}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig }),
+      json(`${HYDRO_RT}?f=json&bbox=${bboxStr}&sortby=-DATETIME&limit=100`, { signal: sig }).catch(() => null),
+    ]).then(async ([j, rtBulk]) => {
         const list = (j?.features || []).map(ft => {
           const [lon, lat] = ft.geometry?.coordinates || [];
           const p = ft.properties || {};
@@ -65,22 +67,39 @@ export async function fetchStations(g, { signal } = {}) {
             live: '',
           };
         }).filter(Boolean);
-        // Fetch latest live reading for up to 20 real-time gauges in frame
-        const rtList = list.filter(s => s.realtime && s.id).slice(0, 20);
-        await Promise.all(rtList.map(s =>
-          fetch(`${HYDRO_RT}?f=json&STATION_NUMBER=${encodeURIComponent(s.id)}&sortby=-DATETIME&limit=1`, { signal: sig })
-            .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-            .then(rj => {
-              const rp = rj?.features?.[0]?.properties;
-              if (!rp) return;
-              const bits = [];
-              if (Number.isFinite(rp.LEVEL)) bits.push(`Level ${rp.LEVEL.toFixed(2)} m${s.datum ? ` ${s.datum}` : ''}`);
-              if (Number.isFinite(rp.DISCHARGE)) bits.push(`Flow ${rp.DISCHARGE.toFixed(1)} m³/s`);
-              if (rp.DATETIME_LST) bits.push(String(rp.DATETIME_LST).slice(0, 16).replace('T', ' ') + ' standard time');
-              s.live = bits.join(' · ');
-            })
-            .catch(() => { s.live = 'Live reading did not load'; })
-        ));
+        // Index newest live reading per station from the parallel bbox response
+        const rtById = new Map();
+        for (const ft of (rtBulk?.features || [])) {
+          const rp = ft?.properties;
+          const id = rp?.STATION_NUMBER;
+          if (id && !rtById.has(id)) rtById.set(id, rp);
+        }
+        const fmtLive = (s, rp) => {
+          const bits = [];
+          if (Number.isFinite(rp.LEVEL)) bits.push(`Level ${rp.LEVEL.toFixed(2)} m${s.datum ? ` ${s.datum}` : ''}`);
+          if (Number.isFinite(rp.DISCHARGE)) bits.push(`Flow ${rp.DISCHARGE.toFixed(1)} m³/s`);
+          if (rp.DATETIME_LST) bits.push(String(rp.DATETIME_LST).slice(0, 16).replace('T', ' ') + ' standard time');
+          return bits.join(' · ');
+        };
+        const missing = [];
+        for (const s of list) {
+          if (!s.realtime || !s.id) continue;
+          const rp = rtById.get(s.id);
+          if (rp) s.live = fmtLive(s, rp);
+          else if (missing.length < 10) missing.push(s);
+        }
+        // Only fall back to per-station lookup for real-time gauges not covered by the bulk bbox page
+        if (missing.length) {
+          await Promise.all(missing.map(s =>
+            fetch(`${HYDRO_RT}?f=json&STATION_NUMBER=${encodeURIComponent(s.id)}&sortby=-DATETIME&limit=1`, { signal: sig })
+              .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+              .then(rj => {
+                const rp = rj?.features?.[0]?.properties;
+                if (rp) s.live = fmtLive(s, rp);
+              })
+              .catch(() => { s.live = 'Live reading did not load'; })
+          ));
+        }
         return list.map(s => ({
           ...s,
           title: `${s.name} (${s.id})`,
@@ -108,7 +127,7 @@ export async function fetchStations(g, { signal } = {}) {
   // 3a. BC PGOWN Groundwater Observation Wells (Piezometers)
   if (inBC(f)) {
     jobs.push(['BC observation wells',
-      json(`${BC_PGOWN}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=name,label,aquifertype,status,welltagno,datasource&returnGeometry=true&resultRecordCount=500&f=json`, { signal: sig })
+      json(`${BC_PGOWN}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=name,label,aquifertype,status,welltagno,datasource&returnGeometry=true&geometryPrecision=5&resultRecordCount=500&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -125,7 +144,7 @@ export async function fetchStations(g, { signal } = {}) {
   // 3b. Alberta AGS Groundwater Observation Wells & Hydraulic Head (DIG 2018-0005)
   if (inAlberta(f)) {
     jobs.push(['AGS groundwater wells',
-      json(`${AGS_HH}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=WellLoc_ID,SWL_m,HydrHead_m,Data_Type&returnGeometry=true&resultRecordCount=1000&f=json`, { signal: sig })
+      json(`${AGS_HH}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=WellLoc_ID,SWL_m,HydrHead_m,Data_Type&returnGeometry=true&geometryPrecision=5&resultRecordCount=1000&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -299,7 +318,7 @@ export async function fetchWells(g, { signal } = {}) {
 
   let more = false;                                                    // the server has more wells here than it hands over at once
   const { got: [st37, osw], failed } = await gather([
-    ['AER well list', json(`${AGS_ST37}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Category,Surface_Location,Well_Type&returnGeometry=true&resultRecordCount=2000&f=json`, { signal: sig })
+    ['AER well list', json(`${AGS_ST37}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Category,Surface_Location,Well_Type&returnGeometry=true&geometryPrecision=5&resultRecordCount=2000&f=json`, { signal: sig })
       .then(j => {
         more = !!j.exceededTransferLimit;
         return (j?.features || []).map(ft => {
@@ -316,7 +335,7 @@ export async function fetchWells(g, { signal } = {}) {
         }).filter(Boolean);
       })],
 
-    ['AGS core holes', json(`${AGS_OSW}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Name,UWI_Label,WellLic_No,KB_Elev_m,Grnd_Elev_m&returnGeometry=true&resultRecordCount=1000&f=json`, { signal: sig })
+    ['AGS core holes', json(`${AGS_OSW}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Name,UWI_Label,WellLic_No,KB_Elev_m,Grnd_Elev_m&returnGeometry=true&geometryPrecision=5&resultRecordCount=1000&f=json`, { signal: sig })
       .then(j => {
         return (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};

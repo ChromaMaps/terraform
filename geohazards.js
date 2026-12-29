@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.3';
-import { inAlberta } from './geology.js?v=5.47.3';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.4';
+import { inAlberta } from './geology.js?v=5.47.4';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -63,7 +63,7 @@ export async function fetchPermafrost(g, _layerId = 0, { signal } = {}) {
   if (!inPermafrost(g.frame)) return { features: [], legend: [], empty: true, reason: 'Outside Canada permafrost coverage (>= 50°N)' };
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&resultRecordCount=500&f=json`;
+  const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&geometryPrecision=1&resultRecordCount=500&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`Permafrost ${r.status}`);
   const j = await r.json();
@@ -191,7 +191,7 @@ export async function fetchSeismic(g, { signal } = {}) {
 
   // The layer holds folds as well. Only faults belong here; Faults and folds in the list shows both.
   const fltPromise = ab
-    ? json(`${AGS_FLT}?where=${encodeURIComponent("Type LIKE '%Fault%'")}&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=1000&f=json`, init)
+    ? json(`${AGS_FLT}?where=${encodeURIComponent("Type LIKE '%Fault%'")}&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&maxAllowableOffset=0.0001&geometryPrecision=5&resultRecordCount=1000&f=json`, init)
         .then(j => (j.features || []).flatMap(ft => {
           const type = ft.attributes?.Type || 'Major bedrock fault';
           return (ft.geometry?.paths || []).map(path => ({
@@ -739,7 +739,7 @@ export async function fetchWildfires(g, { signal } = {}) {
   if (!inWildfires(g.frame)) return { features: [], years: [], empty: true, reason: 'Outside Canada wildfire history coverage' };
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&resultRecordCount=1000&f=json`;
+  const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&geometryPrecision=1&resultRecordCount=1000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`Wildfire ${r.status}`);
   const j = await r.json();
