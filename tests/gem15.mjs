@@ -29,3 +29,7 @@ test('no easing beside treetops or without enough overlap, and blanks in both st
   joinIn(z, base, w, h, 15, { ease: false }); assert.equal(z[30], 10); assert.ok(Number.isNaN(z[55]));
   const few = grid(w, h, (i, j) => i < 2 && j < 4 ? 20 : NaN); joinIn(few, base, w, h, 15); assert.equal(few[5], 10);
 });
+test('the full build is never asked for as a preview: that drops the survey names', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../build-worker.js', import.meta.url), 'utf8');
+  assert.match(src, /const full = TC\.buildGrid\(frame, \{ \.\.\.opts, preview: false,/);
+});

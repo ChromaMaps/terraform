@@ -713,7 +713,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let cell = forceCell;
   if (cell == null) { cell = native; while (Math.max(f.width, f.height) / cell > maxCells * 1.02) cell *= 2; }
   const nx = Math.round(f.width / cell), ny = Math.round(f.height / cell);
-  step('find', 'done', coverage?.level === 'sat' ? 'Satellite surface (2 m)' : tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : 'No lidar here, using 30 m');
+  step('find', 'done', coverage?.level === 'sat' ? 'Satellite surface (2 m)' : tiles.length ? `${tiles.length} lidar tile${tiles.length > 1 ? 's' : ''} (${native} m)` : usTiles.length ? `${usTiles.length} USGS lidar tile${usTiles.length > 1 ? 's' : ''} (1 m)` : bcTiles.length ? `${bcTiles.length} LidarBC tile${bcTiles.length > 1 ? 's' : ''} (${native} m)` : useGSILidar ? `${gsi.label} (airborne lidar)` : mtRes ? `Lidar from Mapterhorn (about ${mtRes.toFixed(1)} m)` : gsi ? 'Checking GSI Japan DEM10B' : gem15 ? 'No lidar here, using 15 m' : 'No lidar here, using 30 m');
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
 
   const groundWarm = !!warmed?.ground && warmed.key === warmKey(f, tiles.map(t => t.href), warmed.cell);

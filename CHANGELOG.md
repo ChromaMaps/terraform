@@ -6,6 +6,8 @@
 - It fills the rest of sites that are partly lidar. The 30 m map fills Google's gaps: rivers, lakes and some mountain ground.
 - **Where two elevation sources meet, the coarser one is eased into the better one over 150 m.** Before, the join could show a step that looks like a scarp.
 - The site panel and the model details name it. It is still too coarse for small slides and scarps.
+- **The lidar survey's name and year are back, and so is comparing with an older survey.** They were missing since v5.35.2.
+- Pressing Build before the lidar check is done no longer gives 2 or 4 m cells where there is only 15 or 30 m ground.
 - Not used in the United States and Japan, which have finer 10 m models. Models kept from earlier visits without full lidar are built again once.
 
 ## v5.46.1: Map key in narrow windows

@@ -76,6 +76,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
       if (rec?.grid && !meta?.pinned && ((TC.inUS(frame) && rec.grid.usTiles===undefined) ||
         (TC.inNorth(frame) && rec.grid.satShare===undefined && !(rec.grid.lidarShare>=TC.SAT_BELOW)) ||
         (rec.grid.gemShare===undefined && !(rec.grid.lidarShare>=.98)) ||          // built before Google's 15 m ground
+        (rec.grid.tiles?.length && !rec.grid.projects?.length) ||                  // v5.35.2 to v5.46.1 kept no survey names
         (opts.source==='nrcan' && rec.grid.tiles?.length && rec.grid.via?.startsWith('Mapterhorn')))) rec=null;
       // Retry primary sources after a temporary outage. Respect pinned offline sites.
       if(rec?.grid?.source?.startsWith("Mapzen") && !meta?.pinned) rec=null;
@@ -89,7 +90,7 @@ onmessage = async ({ data: { id, cmd, frame, opts = {} } }) => {
         import('./context-core.js?v=5.47.0').then(m => { CC = m; m.prefetch(frame); }).catch(() => {});
         // Once the grid dimensions are known, fetch municipal models and
         // footprints concurrently with elevation. Only the final grid does this.
-        const full = TC.buildGrid(frame, { ...opts, onStep,
+        const full = TC.buildGrid(frame, { ...opts, preview: false, onStep,
           onLayout:layout=>{
             earlySurface=undefined;
             buildingData=startBuildingSources(layout);
