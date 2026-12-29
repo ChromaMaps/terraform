@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.45.1: Bedrock surface
+
+- The Bedrock surface map shows again. Its server labels the pictures as plain data, and the tool threw them away and said there was none.
+
 ## v5.45.0: Numbers and sources
 
 - **Wetlands: Marsh and Swamp were the wrong way round, everywhere in Canada.** Fixed on the map, in the names, the settings and the readings, from NRCan's own legend.

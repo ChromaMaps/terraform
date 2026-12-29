@@ -40,3 +40,16 @@ test('geologyAt resolves point-in-polygon with holes (even-odd)', { skip: !GEO }
   assert.equal(GEO.geologyAt(geo, 50, 50), null); // inside hole
   assert.equal(GEO.geologyAt(geo, 150, 50), null);
 });
+
+test('bedrock surface takes pictures that the server labels as plain data, and says when they fail', { skip: !GEO }, async () => {
+  const f = TC.makeFrame({ lat: 53.53, lon: -113.5, width: 2000, height: 2000 }), g = { nx: 20, ny: 20, cell: 100, x0: f.xmin, y0: f.ymax, zone: f.zone, frame: f };
+  const real = globalThis.fetch, bitmap = globalThis.createImageBitmap; globalThis.createImageBitmap = async () => ({ width: 256, height: 256, close() {} });
+  try {
+    globalThis.fetch = async u => String(u).includes('/tile/') ? new Response(new Uint8Array([255, 216, 255]), { headers: { 'content-type': 'application/octet-stream' } }) : Response.json({ features: [] });
+    assert.equal((await GEO.fetchGeology(g, 'bedrock_topo')).empty, false);
+    globalThis.fetch = async u => String(u).includes('/tile/') ? new Response('', { status: 404 }) : Response.json({ features: [] });
+    assert.equal((await GEO.fetchGeology(g, 'bedrock_topo')).empty, true);
+    globalThis.fetch = async u => String(u).includes('/tile/') ? new Response('', { status: 503 }) : Response.json({ features: [] });
+    await assert.rejects(GEO.fetchGeology(g, 'bedrock_topo'), /did not load/);
+  } finally { globalThis.fetch = real; globalThis.createImageBitmap = bitmap; }
+});

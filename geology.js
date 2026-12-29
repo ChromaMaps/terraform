@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.1';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -216,8 +216,8 @@ async function fetchAgsBedrockTopo(g, signal) {
   const [bitmaps, sedResp] = await Promise.all([
     Promise.all(tiles.map(([tx, ty]) =>
       fetch(`${AGS_BTOP}/${z}/${ty}/${tx}`, { signal: sig })
-        .then(r => { if (r.status !== 404 && !r.ok) throw new Error(`Tile ${r.status}`); return r.ok && /^image\//i.test(r.headers.get('content-type') || '') ? r.blob() : null; })
-        .then(b => b && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
+        .then(r => { if (r.status !== 404 && !r.ok) throw new Error(`Tile ${r.status}`); return r.ok ? r.blob() : null; })           // the server calls its JPEGs application/octet-stream, so the type is not asked
+        .then(b => b?.size && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
         .catch(err => { if (signal?.aborted) throw err; lost++; return null; })
     )),
     (async () => {
