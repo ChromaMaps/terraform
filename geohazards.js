@@ -3,8 +3,8 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.44.1';
-import { inAlberta } from './geology.js?v=5.44.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
+import { inAlberta } from './geology.js?v=5.45.0';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
@@ -14,7 +14,7 @@ const FED_DAM = 'https://services2.arcgis.com/wCOMu5IS7YdSyPNx/arcgis/rest/servi
 const ON_DAM  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
 const OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
 ];
 const WF_HIST = 'https://services.arcgis.com/wjcPoefzjpzCgffS/arcgis/rest/services/Historical_Wildfire_Perimeters_in_Canada/FeatureServer/0/query';
 
@@ -52,22 +52,18 @@ function insideModel(g, x, z) {
 }
 
 // ---------- Permafrost (Government of Canada / AAFC National Ecological Framework, CORS *) ----------
+// A district can hold several kinds, each with its share of the area. The largest comes first, the others follow in the detail.
 export function permafrostAt(pf, e, n) {
-  if (!pf?.features?.length) return null;
-  for (const f of pf.features) {
-    if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
-    let hits = 0;
-    for (const r of f.rings) if (wfPointInRing(e, n, r)) hits++;
-    if (hits % 2 === 1) return f;
-  }
-  return null;
+  const at = allAt(pf?.features, e, n).sort((a, b) => (b.share || 0) - (a.share || 0)); if (at.length < 2) return at[0] || null;
+  return { ...at[0], detail: `${at[0].detail} · Also ${at.slice(1).map(f => `${f.name}${f.share ? ` (${f.share}% of the area)` : ''}`).join('; ')}` };
 }
+const allAt = (features, e, n) => (features || []).filter(f => e >= f.bx0 && e <= f.bx1 && n >= f.by0 && n <= f.by1 && f.rings.reduce((c, r) => c + wfPointInRing(e, n, r), 0) % 2 === 1);
 
 export async function fetchPermafrost(g, _layerId = 0, { signal } = {}) {
   if (!inPermafrost(g.frame)) return { features: [], legend: [], empty: true, reason: 'Outside Canada permafrost coverage (>= 50°N)' };
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&resultRecordCount=80&f=json`;
+  const q = `${PF_URL}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=PERMAFROST_CODE,PERMAFROST_PERCENT,DESCRIPTION_EN,DESC_CARTO_EN&returnGeometry=true&maxAllowableOffset=20&resultRecordCount=500&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`Permafrost ${r.status}`);
   const j = await r.json();
@@ -88,9 +84,10 @@ export async function fetchPermafrost(g, _layerId = 0, { signal } = {}) {
     const name = a.DESCRIPTION_EN || a.DESC_CARTO_EN || spec.label;
     const pct = Number.isFinite(+a.PERMAFROST_PERCENT) && +a.PERMAFROST_PERCENT > 0 ? `${Math.round(+a.PERMAFROST_PERCENT)}% area` : '';
     const detail = [code && `Code ${code}`, pct, 'Government of Canada Permafrost'].filter(Boolean).join(' · ');
-    features.push({ rings, bx0, by0, bx1, by1, code, name, detail, rgb: spec.rgb });
+    features.push({ rings, bx0, by0, bx1, by1, code, name, detail, rgb: spec.rgb, share: Number.isFinite(+a.PERMAFROST_PERCENT) ? Math.round(+a.PERMAFROST_PERCENT) : 0 });
     if (!legendMap.has(spec.label)) legendMap.set(spec.label, { label: spec.label, rgb: spec.rgb });
   }
+  features.sort((a, b) => a.share - b.share);                          // the largest share is painted last, on top
   return {
     features,
     legend: [...legendMap.values()],
@@ -143,51 +140,59 @@ export function quakeColor(mag) {
   return 0x5cc8d7;
 }
 
+// Several sources at once. One that cannot be reached is named in `failed`, so that nothing found is never mistaken for nothing there.
+export async function gather(jobs, signal) {
+  const failed = [], got = await Promise.all(jobs.map(([name, job]) => job.catch(err => { if (signal?.aborted) throw err; console.warn(`${name}:`, err); failed.push(name); return []; })));
+  return { got, failed };
+}
+export async function json(url, init) {
+  const r = await fetch(url, init); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json(); if (j?.error) throw new Error(j.error.message || 'query error'); return j;
+}
+const MOST_QUAKES = 300;                                             // drawn on the model, the largest first
+export const QUAKE_TYPES = { SI: 'Suspected induced', KI: 'Known induced', E: 'Thought to be natural' };
+
 export async function fetchSeismic(g, { signal } = {}) {
   const f = g.frame;
   const bbox = frameBbox(f, 0.01);
   const env = bbox.map(v => v.toFixed(5)).join(',');
-  const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
+  const init = { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) };
   const ab = inAlberta(f);
 
   const eqPromise = ab
-    ? fetch(`${AGS_EQ}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Datetime_MT,Latitude,Longitude,Depth_km,Earthquake_type,MLy,ML,M,Mw,Location&returnGeometry=false&resultRecordCount=300&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
-        .then(j => (j?.features || []).map(ft => {
+    ? json(`${AGS_EQ}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Datetime_MT,Latitude,Longitude,Depth_km,Earthquake_type,MLy,ML,M,Mw,Location&returnGeometry=false&resultRecordCount=5000&f=json`, init)
+        .then(j => (j.features || []).map(ft => {
           const a = ft.attributes || {};
-          const mag = [a.Mw, a.M, a.ML, a.MLy].find(v => Number.isFinite(+v) && +v > 0);
-          const [x, z] = toLocal(g, +a.Longitude, +a.Latitude);
+          const mag = [a.Mw, a.M, a.ML, a.MLy].find(Number.isFinite);
+          const [x, z] = toLocal(g, +a.Longitude, +a.Latitude), type = String(a.Earthquake_type || '').trim();
           return {
-            x, z, mag: mag != null ? +mag : 0,
-            depth: Number.isFinite(+a.Depth_km) ? +a.Depth_km : null,
+            x, z, mag: mag ?? null,
+            depth: Number.isFinite(a.Depth_km) ? a.Depth_km : null,
             date: String(a.Datetime_MT || '').slice(0, 10),
-            type: a.Earthquake_type === 'SI' ? 'Suspected induced' : a.Earthquake_type || '',
+            type: QUAKE_TYPES[type] || (type && `AGS type ${type}`),
             place: a.Location || '',
             src: 'AGS Alberta Earthquakes',
           };
         }).filter(q => Number.isFinite(q.x) && insideModel(g, q.x, q.z)))
-        .catch(() => [])
-    : fetch(`${USGS_EQ}?format=geojson&minlongitude=${bbox[0].toFixed(4)}&minlatitude=${bbox[1].toFixed(4)}&maxlongitude=${bbox[2].toFixed(4)}&maxlatitude=${bbox[3].toFixed(4)}&minmagnitude=1.5&limit=200`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
-        .then(j => (j?.features || []).map(ft => {
+    : json(`${USGS_EQ}?format=geojson&minlongitude=${bbox[0].toFixed(4)}&minlatitude=${bbox[1].toFixed(4)}&maxlongitude=${bbox[2].toFixed(4)}&maxlatitude=${bbox[3].toFixed(4)}&minmagnitude=1.5&limit=5000`, init)
+        .then(j => (j.features || []).map(ft => {
           const c = ft.geometry?.coordinates, p = ft.properties || {};
           if (!c || c.length < 2) return null;
           const [x, z] = toLocal(g, c[0], c[1]);
           return {
-            x, z, mag: Number.isFinite(+p.mag) ? +p.mag : 0,
-            depth: Number.isFinite(+c[2]) ? +c[2] : null,
+            x, z, mag: Number.isFinite(p.mag) ? p.mag : null,
+            depth: Number.isFinite(c[2]) ? c[2] : null,
             date: p.time ? new Date(p.time).toISOString().slice(0, 10) : '',
             type: p.type || '',
             place: p.place || '',
             src: 'USGS Earthquake Catalog',
           };
-        }).filter(q => q && insideModel(g, q.x, q.z)))
-        .catch(() => []);
+        }).filter(q => q && insideModel(g, q.x, q.z)));
 
+  // The layer holds folds as well. Only faults belong here; Faults and folds in the list shows both.
   const fltPromise = ab
-    ? fetch(`${AGS_FLT}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=150&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
-        .then(j => (j?.features || []).flatMap(ft => {
+    ? json(`${AGS_FLT}?where=${encodeURIComponent("Type LIKE '%Fault%'")}&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=1000&f=json`, init)
+        .then(j => (j.features || []).flatMap(ft => {
           const type = ft.attributes?.Type || 'Major bedrock fault';
           return (ft.geometry?.paths || []).map(path => ({
             type,
@@ -195,11 +200,11 @@ export async function fetchSeismic(g, { signal } = {}) {
             pts: path.map(([lon, lat]) => toLocal(g, lon, lat)).filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z)),
           })).filter(p => p.pts.length >= 2);
         }))
-        .catch(() => [])
     : Promise.resolve([]);
 
-  const [quakes, faults] = await Promise.all([eqPromise, fltPromise]);
-  return { quakes, faults };
+  const { got: [all, faults], failed } = await gather([['earthquakes', eqPromise], ['faults', fltPromise]], signal);
+  const quakes = [...all].sort((a, b) => (b.mag ?? -9) - (a.mag ?? -9)).slice(0, MOST_QUAKES);
+  return { quakes, faults, total: all.length, failed };
 }
 
 export function buildSeismicGroup(seismic, groundAt, ex, span) {
@@ -228,12 +233,12 @@ export function buildSeismicGroup(seismic, groundAt, ex, span) {
     const y0 = groundAt(q.x, q.z);
     if (!Number.isFinite(y0)) continue;
     const hex = quakeColor(q.mag);
-    const r = scale * (0.38 + Math.max(0, q.mag) * 0.2);
+    const r = scale * (0.38 + Math.max(0, q.mag || 0) * 0.2);
     const stemH = r * 1.9;
     const yG = y0 * ex;
     const meta = {
       kind: 'quake',
-      title: `M ${q.mag.toFixed(1)} earthquake`,
+      title: q.mag == null ? 'Earthquake, magnitude not given' : `M ${q.mag.toFixed(1)} earthquake`,
       detail: [q.date, q.depth != null && `${q.depth.toFixed(1)} km depth`, q.type, q.place, q.src].filter(Boolean).join(' · '),
     };
 
@@ -353,15 +358,14 @@ export async function fetchDams(g, { signal } = {}) {
   const f = g.frame;
   const bbox = frameBbox(f, 0.005);
   const env = bbox.map(v => v.toFixed(5)).join(',');
-  const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
+  const within = ms => signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms), sig = within(12000);
   const inON = f.lat >= 41.6 && f.lat <= 56.9 && f.lon >= -95.2 && f.lon <= -74.3;
 
   const jobs = [];
   if (nearCanada(f)) {
     // Official geo.ca / Open Canada Federal Dams (Parks Canada & federal water control structures, polygon footprints)
-    jobs.push(
-      fetch(`${FED_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Name_Nom,Dam_Type_Barrage&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
+    jobs.push(['federal dams',
+      json(`${FED_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Name_Nom,Dam_Type_Barrage&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const ring = ft.geometry?.rings?.[0], a = ft.attributes || {};
           if (!ring || ring.length < 3) return null;
@@ -377,13 +381,11 @@ export async function fetchDams(g, { signal } = {}) {
             detail: [type, 'geo.ca Federal Dams'].filter(Boolean).join(' · '),
           };
         }).filter(Boolean))
-        .catch(() => [])
-    );
+    ]);
   }
   if (inON) {
-    jobs.push(
-      fetch(`${ON_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=DAM_NAME,DAM_OWNERSHIP,GENERAL_COMMENTS&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
+    jobs.push(['Ontario dams',
+      json(`${ON_DAM}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=DAM_NAME,DAM_OWNERSHIP,GENERAL_COMMENTS&returnGeometry=true&resultRecordCount=100&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -394,22 +396,22 @@ export async function fetchDams(g, { signal } = {}) {
             detail: [a.DAM_OWNERSHIP, 'Ontario Dam Inventory'].filter(Boolean).join(' · '),
           } : null;
         }).filter(Boolean))
-        .catch(() => [])
-    );
+    ]);
   }
   // OSM waterway=dam with full crest/footprint geometry (covers Glenmore, Oldman, Dickson, Ghost, Brazeau, BC, SK, global).
   const q = `[out:json][timeout:10];(node["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)});way["waterway"="dam"](${bbox[1].toFixed(5)},${bbox[0].toFixed(5)},${bbox[3].toFixed(5)},${bbox[2].toFixed(5)}););out geom tags;`;
-  jobs.push((async () => {
+  jobs.push(['OpenStreetMap dams', (async () => {
+    let last = null;
     for (const ep of OVERPASS_URLS) {
       try {
         const r = await fetch(ep, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
           body: 'data=' + encodeURIComponent(q),
-          signal: sig,
+          signal: within(9000),
         });
-        if (!r.ok) continue;
-        const j = await r.json();
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const j = await r.json(); if (/error|timed out/i.test(j.remark || '')) throw new Error(j.remark);
         return (j?.elements || []).map(el => {
           const t = el.tags || {};
           const h = parseFloat(t.height);
@@ -437,14 +439,14 @@ export async function fetchDams(g, { signal } = {}) {
           return insideModel(g, x, z) ? { x, z, height, damType, name: t.name || 'Dam', detail } : null;
         }).filter(Boolean);
       } catch (err) {
-        if (err?.name === 'AbortError') return [];
+        if (signal?.aborted) throw err; last = err;
       }
     }
-    return [];
-  })());
+    throw last;
+  })()]);
 
-  const res = await Promise.all(jobs);
-  return dedupeDams(res.flat());
+  const { got, failed } = await gather(jobs, signal);
+  return Object.assign(dedupeDams(got.flat()), { failed });
 }
 
 // Compute principal crest axis (unit vector [ux, uz]) and half-extents of a polygon or point list.
@@ -726,22 +728,18 @@ function wfPointInRing(x, y, ring) {
   return inside;
 }
 
+// The newest fire at a spot, as the map shows it, and the years of any earlier ones.
 export function wildfireAt(wf, e, n) {
-  if (!wf?.features?.length) return null;
-  for (const f of wf.features) {
-    if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
-    let hits = 0;
-    for (const r of f.rings) if (wfPointInRing(e, n, r)) hits++;
-    if (hits % 2 === 1) return f;
-  }
-  return null;
+  const at = allAt(wf?.features, e, n).reverse(); if (!at.length) return null;   // features run from old to new
+  const before = [...new Set(at.slice(1).map(f => f.year).filter(y => y && y !== at[0].year))];
+  return before.length ? { ...at[0], detail: [at[0].detail, `Also burned ${before.join(', ')}`].filter(Boolean).join(' · ') } : at[0];
 }
 
 export async function fetchWildfires(g, { signal } = {}) {
   if (!inWildfires(g.frame)) return { features: [], years: [], empty: true, reason: 'Outside Canada wildfire history coverage' };
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&resultRecordCount=150&f=json`;
+  const q = `${WF_HIST}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=YEAR,FIRE_YEAR,NFIREID,FIRECAUS,POLY_HA,ADJ_HA,ADMIN_NAME&returnGeometry=true&maxAllowableOffset=15&resultRecordCount=1000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`Wildfire ${r.status}`);
   const j = await r.json();

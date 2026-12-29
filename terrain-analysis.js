@@ -1,4 +1,4 @@
-// Local 1 m lidar terrain analysis (zero network, works worldwide):
+// Terrain analysis from the model's own ground (zero network, works worldwide):
 // - Slope angle (Horn 3x3 gradient in degrees, percent, H:V, and compass aspect)
 // - Drainage / Topographic Wetness Index (D8 flow accumulation -> TWI = ln(a / tan(beta)))
 
@@ -13,39 +13,45 @@ export function aspectName(deg) {
   return COMPASS[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 }
 
-export function computeTerrainAnalysis(g, maxDim = 256) {
-  const step = Math.max(1, Math.ceil(Math.max(g.nx, g.ny) / maxDim));
-  const w = Math.max(3, Math.ceil(g.nx / step)), h = Math.max(3, Math.ceil(g.ny / step));
-  const cell = g.cell * step;
-  const N = w * h;
-  const z = new Float32Array(N);
-  for (let j = 0; j < h; j++) {
-    const sj = Math.min(g.ny - 1, j * step);
-    for (let i = 0; i < w; i++) {
-      const si = Math.min(g.nx - 1, i * step);
-      z[j * w + i] = g.z[sj * g.nx + si];
+// The ground on a grid of at most maxDim cells that covers the site edge to edge, read between the survey's cells.
+function onGrid(g, maxDim) {
+  const k = Math.min(1, maxDim / Math.max(g.nx, g.ny)), w = Math.max(3, Math.round(g.nx * k)), h = Math.max(3, Math.round(g.ny * k));
+  const dx = g.nx * g.cell / w, dy = g.ny * g.cell / h; if (w === g.nx && h === g.ny) return { w, h, dx, dy, z: g.z };
+  const z = new Float32Array(w * h), at = (i, j) => g.z[j * g.nx + i];
+  for (let j = 0, q = 0; j < h; j++) {
+    const y = Math.min(g.ny - 1, Math.max(0, (j + .5) / h * g.ny - .5)), j0 = Math.min(g.ny - 2, y | 0), b = y - j0;
+    for (let i = 0; i < w; i++, q++) {
+      const x = Math.min(g.nx - 1, Math.max(0, (i + .5) / w * g.nx - .5)), i0 = Math.min(g.nx - 2, x | 0), a = x - i0;
+      const v = (at(i0, j0) * (1 - a) + at(i0 + 1, j0) * a) * (1 - b) + (at(i0, j0 + 1) * (1 - a) + at(i0 + 1, j0 + 1) * a) * b;
+      z[q] = v;                                                      // beside a gap it stays a gap, so no slope is made up there
     }
   }
+  return { w, h, dx, dy, z };
+}
+// Horn 3x3 slope and aspect. Beside the edge of the site or a gap the missing height is carried on from the opposite
+// side, so the slope there is not halved.
+function hornSlope({ w, h, dx, dy, z }) {
+  const N = w * h, slopeDeg = new Float32Array(N).fill(NaN), aspectDeg = new Float32Array(N).fill(NaN), slopeTan = new Float32Array(N).fill(0.005); let maxSlope = 0;
+  const get = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? NaN : z[j * w + i];
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
+    const zc = z[k]; if (zc !== zc) continue;
+    let a, b, c, d, e, f, p, q;                                      // a b c / d . e / f p q, north at the top
+    if (i && j && i < w - 1 && j < h - 1) { a = z[k - w - 1]; b = z[k - w]; c = z[k - w + 1]; d = z[k - 1]; e = z[k + 1]; f = z[k + w - 1]; p = z[k + w]; q = z[k + w + 1]; }
+    if (!(a + b + c + d + e + f + p + q === a + b + c + d + e + f + p + q)) {
+      const v = (x, y) => { const o = get(i + x, j + y); if (o === o) return o; const r = get(i - x, j - y); return r === r ? 2 * zc - r : x && y ? v(x, 0) + v(0, y) - zc : zc; };
+      a = v(-1, -1); b = v(0, -1); c = v(1, -1); d = v(-1, 0); e = v(1, 0); f = v(-1, 1); p = v(0, 1); q = v(1, 1);
+    }
+    const gx = ((c + 2 * e + q) - (a + 2 * d + f)) / (8 * dx), gy = ((f + 2 * p + q) - (a + 2 * b + c)) / (8 * dy), mag = Math.sqrt(gx * gx + gy * gy);
+    slopeTan[k] = Math.max(0.005, mag); const deg = slopeDeg[k] = Math.atan(mag) * 180 / Math.PI; if (deg > maxSlope) maxSlope = deg;
+    if (mag > 1e-4) aspectDeg[k] = (Math.atan2(-gx, gy) * 180 / Math.PI + 360) % 360;
+  }
+  return { slopeDeg, aspectDeg, slopeTan, maxSlope };
+}
 
-  // Horn 3x3 slope & aspect
-  const slopeDeg = new Float32Array(N).fill(NaN);
-  const aspectDeg = new Float32Array(N).fill(NaN);
-  const slopeTan = new Float32Array(N).fill(0.005);
-  for (let j = 0; j < h; j++) {
-    const jm = Math.max(0, j - 1), jp = Math.min(h - 1, j + 1);
-    for (let i = 0; i < w; i++) {
-      const k = j * w + i, zc = z[k];
-      if (!(zc === zc)) continue;
-      const im = Math.max(0, i - 1), ip = Math.min(w - 1, i + 1);
-      const v = (x, y) => { const q = z[y * w + x]; return q === q ? q : zc; };
-      const dzdx = ((v(ip, jm) + 2 * v(ip, j) + v(ip, jp)) - (v(im, jm) + 2 * v(im, j) + v(im, jp))) / (8 * cell);
-      const dzdy = ((v(im, jp) + 2 * v(i, jp) + v(ip, jp)) - (v(im, jm) + 2 * v(i, jm) + v(ip, jm))) / (8 * cell);
-      const mag = Math.hypot(dzdx, dzdy);
-      slopeTan[k] = Math.max(0.005, mag);
-      slopeDeg[k] = Math.atan(mag) * 180 / Math.PI;
-      if (mag > 1e-4) aspectDeg[k] = (Math.atan2(-dzdx, dzdy) * 180 / Math.PI + 360) % 360;
-    }
-  }
+// Slope needs the lidar's own detail: on a coarse grid short steep banks flatten out. Wetness is about where water
+// gathers over a whole slope, and its limits (8 damp, 11 wet) are set for the coarse grid.
+export function computeTerrainAnalysis(g, { slopeCells = 1024, wetCells = 256 } = {}) {
+  const fine = onGrid(g, slopeCells), S = hornSlope(fine), coarse = onGrid(g, wetCells), { w, h, z } = coarse, slopeTan = hornSlope(coarse).slopeTan, N = w * h, cell = Math.sqrt(coarse.dx * coarse.dy);
 
   // D8 flow direction + topological flow accumulation (no recursion)
   const down = new Int32Array(N).fill(-1);
@@ -78,10 +84,8 @@ export function computeTerrainAnalysis(g, maxDim = 256) {
   }
 
   const twi = new Float32Array(N).fill(NaN);
-  let maxSlope = 0;
   for (let k = 0; k < N; k++) {
     if (!(z[k] === z[k])) continue;
-    if (slopeDeg[k] > maxSlope) maxSlope = slopeDeg[k];
     const specificArea = acc[k] * cell; // upslope area per unit contour width (m)
     twi[k] = Math.log(Math.max(1, specificArea) / slopeTan[k]);
   }
@@ -90,21 +94,15 @@ export function computeTerrainAnalysis(g, maxDim = 256) {
   function sampleLocal(x, zPos) {
     const u = (x + W / 2) / W, v = (zPos + H / 2) / H;
     if (u < 0 || u > 1 || v < 0 || v > 1) return null;
-    const i = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
-    const j = Math.min(h - 1, Math.max(0, Math.floor(v * h)));
-    const k = j * w + i;
-    if (!(slopeDeg[k] === slopeDeg[k])) return null;
-    const deg = slopeDeg[k], pct = Math.tan(deg * Math.PI / 180) * 100;
+    const cellOf = (nw, nh) => Math.min(nh - 1, Math.floor(v * nh)) * nw + Math.min(nw - 1, Math.floor(u * nw)), k = cellOf(fine.w, fine.h), q = cellOf(w, h);
+    const deg = S.slopeDeg[k]; if (!(deg === deg)) return null;
+    const pct = Math.tan(deg * Math.PI / 180) * 100;
     const hv = pct > 0.5 ? `${(100 / pct).toFixed(1)}H:1V` : 'flat';
-    return {
-      deg, pct, hv,
-      aspect: aspectName(aspectDeg[k]),
-      twi: twi[k],
-      areaHa: (acc[k] * cell * cell) / 10000,
-    };
+    return { deg, pct, hv, aspect: aspectName(S.aspectDeg[k]), twi: twi[q], areaHa: (acc[q] * cell * cell) / 10000 };
   }
 
-  return { w, h, cell, slopeDeg, aspectDeg, twi, acc, maxSlope, sampleLocal };
+  const neat = v => +v.toFixed(1);
+  return { slope: { w: fine.w, h: fine.h, cell: neat(Math.sqrt(fine.dx * fine.dy)) }, wet: { w, h, cell: neat(cell) }, slopeDeg: S.slopeDeg, aspectDeg: S.aspectDeg, maxSlope: S.maxSlope, twi, acc, sampleLocal };
 }
 
 export function slopeColour(deg, minDeg = 5) {
@@ -127,7 +125,7 @@ export function twiColour(v, minTwi = 8) {
 }
 
 export function paintTerrainAnalysis(hsCanvas, analysis, { mode = 'slope', threshold = 5 } = {}) {
-  const { w, h, slopeDeg, twi } = analysis;
+  const { w, h } = mode === 'twi' ? analysis.wet : analysis.slope, { slopeDeg, twi } = analysis;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d');
   ctx.drawImage(hsCanvas, 0, 0, w, h);

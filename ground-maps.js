@@ -18,7 +18,7 @@ export const MAPS = {
   aggregate:    { name: 'Sand and gravel', group: 'geology', about: 'Mapped deposits', colours: 'e0a43a e9d9b6' },
   glacial:      { name: 'Glacial landforms', short: 'Landforms', group: 'geology', about: 'Ridges and channels', colours: '5d7fa8 c0a26b' },
   structures:   { name: 'Faults and folds', group: 'geology', about: 'Bedrock structures', colours: 'a02c4a e2dfd9' },
-  flood:        { name: 'Flood', group: 'water', about: 'How likely, and past floods', colours: '4cc9da 2980d6 302a94' },
+  flood:        { name: 'Flood', group: 'water', about: 'Susceptibility, and past floods', colours: '4cc9da 2980d6 302a94' },
   wetlands:     { name: 'Wetlands', group: 'water', about: 'Bog, fen, marsh and swamp', colours: 'ba8a48 6eae66 48bea2 3a98d6' },
   wildfire:     { name: 'Past wildfires', short: 'Wildfires', group: 'land', about: 'Burned areas by year', colours: 'a8844c d99234 e0522c' },
 };
@@ -44,7 +44,7 @@ export const LIMITS = {
   slope: { label: 'Steeper than', min: 1, max: 45, step: 1, value: 15, unit: ' deg' },
   twi:   { label: 'Wetness over', min: 4, max: 14, step: .5, value: 8, unit: '' },
   insar: { label: 'Moving over', min: 1, max: 15, step: .5, value: 3, unit: ' mm/yr' },
-  flood: { label: 'Flood chance over', min: 5, max: 95, step: 5, value: 20, unit: '%' },
+  flood: { label: 'Flood susceptibility over', min: 5, max: 95, step: 5, value: 20, unit: '%' },
 };
 const NEAR = 50;                                                     // metres either side of a fault, fold or landform line
 export const measurable = s => !!s && (s.kind !== 'image');
@@ -57,7 +57,7 @@ export function units(s, box) {
 }
 export function sayLimit(id, lim, unit) {
   const L = LIMITS[id], v = lim ?? L?.value, u = unit ? unit[0].toLowerCase() + unit.slice(1) : '';
-  return { slope: `steeper than ${v} deg`, twi: 'collecting water', insar: `moving over ${v} mm/yr`, flood: `over ${v}% flood chance`, surficial: `mapped as ${u}`, bedrock: `over ${u}`, permafrost: 'in permafrost',
+  return { slope: `steeper than ${v} deg`, twi: 'collecting water', insar: `moving over ${v} mm/yr`, flood: `over ${v}% flood susceptibility`, surficial: `mapped as ${u}`, bedrock: `over ${u}`, permafrost: 'in permafrost',
     aggregate: 'on mapped sand or gravel', glacial: `within ${NEAR} m of a glacial landform`, structures: `within ${NEAR} m of a fault or fold`, wetlands: 'wetland', wildfire: 'burned in the past' }[id] || '';
 }
 
@@ -133,7 +133,7 @@ export function areaAt(features, e, n) {
   for (let q = features.length - 1; q >= 0; q--) { const f = features[q]; if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue; let hit = false; for (const r of f.rings) if (inRing(e, n, r)) hit = !hit; if (hit) return f; }
   return null;
 }
-const WET = ['', 'Bog', 'Fen', 'Marsh', 'Swamp', 'Shallow water'];
+const WET = ['', 'Bog', 'Fen', 'Swamp', 'Marsh', 'Shallow water'];
 export function read(id, s, box, x, z) {
   if (!s || Math.abs(x) > box.W / 2 || Math.abs(z) > box.H / 2) return '';
   const e = box.x0 + box.W / 2 + x, n = box.y0 - box.H / 2 - z;
@@ -145,7 +145,7 @@ export function read(id, s, box, x, z) {
     return name;
   }
   const v = s.a[Math.min(s.h - 1, ((z / box.H + .5) * s.h) | 0) * s.w + Math.min(s.w - 1, ((x / box.W + .5) * s.w) | 0)];
-  if (id === 'wetlands') return WET[v] || 'Not wetland';
+  if (id === 'wetlands') return v === 255 ? 'No data' : WET[v] || 'Not wetland';
   if (!(v === v)) return id === 'insar' ? 'No signal' : 'No data';
   return id === 'slope' ? `${v.toFixed(0)} deg` : id === 'twi' ? (v >= 11 ? 'Wet' : v >= 8 ? 'Damp' : 'Dry') : id === 'insar' ? (Math.abs(v) < .5 ? 'Steady' : `${v > 0 ? '+' : ''}${v.toFixed(1)} mm/yr`) : `${Math.round(v)}%`;
 }

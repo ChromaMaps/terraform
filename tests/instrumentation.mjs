@@ -50,3 +50,10 @@ test('separateStations nudges co-located stations at least 6 m apart without mov
   assert.equal(out[2].x, 200);
   assert.equal(out[2].z, 200);
 });
+
+test('wells on one pad stay separate, and working wells are green', { skip: !INST }, () => {
+  const W = (x, category) => ({ x, z: 0, hasCore: false, category, title: `Well ${x}`, detail: 'AER' });
+  assert.equal(INST.dedupeWells([W(0, 'Oil'), W(8, 'Oil'), W(16, 'Oil'), W(16, 'Oil')]).length, 3);
+  assert.deepEqual(['Oil', 'Gas', 'Crude Bitumen'].map(category => INST.wellColor({ category })), [0x45b87a, 0x45b87a, 0x45b87a]);
+  assert.deepEqual(['Suspended Oil', 'Abandoned Gas', 'Injection'].map(category => INST.wellColor({ category })), [0xd98a36, 0x8e99a2, 0x3b92d6]);
+});

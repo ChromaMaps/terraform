@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.44.1';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.44.1';
+import { $, fmt, toast } from './app-shared.js?v=5.45.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.45.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -259,8 +259,8 @@ export function bindMenus(V) {
   function legend(k, all = false) {
     if (k === 'slope') { const lo = +$('anaThr').value, on = $('anaPnl').classList.contains('kit') && Q.shown() === 'slope' ? lo : 5; return [[15, '#7cb062'], [25, '#ecc244'], [35, '#e47c2e'], [45, '#c63026'], [90, '#741222']].map(([top, c], i, A) => top <= on ? '' : chip(top === 90 ? 'Over 45 deg' : `${Math.max(on, i ? A[i - 1][0] : 0)} to ${top}`, c)).join(''); }
     if (k === 'twi') return ramp('Damp', '#4eced0,#2684d6,#183492', 'Channel');
-    if (k === 'insar') { const s = Q.signs(), cap = t => t[0].toUpperCase() + t.slice(1), warm = '#e8a33a,#c93b2b,#7d141d', cold = '#1c3e80,#2f7ec7,#4fd1c5'; return ramp(cap(s.neg), s.flip ? `${cold},#eee,${warm}` : `${warm.split(',').reverse()},#eee,${cold.split(',').reverse()}`, cap(s.pos)); }
-    if (k === 'flood') return ramp('Less likely', '#4cc9da,#2980d6,#302a94', 'More likely') + ($('floodExt').checked ? chip('Past floods', '#d646b2') : '');
+    if (k === 'insar') { const s = Q.signs(), cap = t => t[0].toUpperCase() + t.slice(1), warm = '#e8a33a,#c93b2b,#7d141d', cold = '#1c3e80,#2f7ec7,#4fd1c5'; const top = all ? ' 20 mm/yr or more' : ''; return ramp(cap(s.neg) + top, s.flip ? `${cold},#eee,${warm}` : `${warm.split(',').reverse()},#eee,${cold.split(',').reverse()}`, cap(s.pos) + top); }
+    if (k === 'flood') return ramp(all ? `${$('floodThr').value}%` : 'Less prone', '#4cc9da,#2980d6,#302a94', all ? '100% susceptibility' : 'More prone') + ($('floodExt').checked && Q.pastFloods() ? chip('Past floods', '#d646b2') : '');
     if (k === 'wetlands') return [...document.querySelectorAll('[data-wcls]')].filter(c => c.checked).map(c => chip(c.parentNode.textContent.trim(), c.nextElementSibling.style.background)).join('');
     if (k === 'wildfire') return chip('Since 2015', '#e0522c') + chip('2000 to 2014', '#d99234') + chip('Before 2000', '#a8844c');
     const L = Q.legend(k), n = all ? 6 : 4; if (!L.length) return '<span>Colours as on the source map</span>';

@@ -25,3 +25,18 @@ test('slopeColour and twiColour mask below thresholds and return valid RGBA', ()
   assert.equal(aspectName(0), 'N');
   assert.equal(aspectName(225), 'SW');
 });
+
+test('slope is right up to the edge, beside gaps, and on any grid', () => {
+  const nx = 101, ny = 77, cell = 2, z = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = i * cell * .5;   // rises to the east: 26.57 deg, faces west
+  for (let k = 0; k < 6; k++) z[(30 + k) * nx + 40] = NaN;
+  for (const slopeCells of [1024, 60]) {
+    const a = computeTerrainAnalysis({ nx, ny, cell, z }, { slopeCells }), good = a.slopeDeg.filter(v => v === v);
+    assert.ok(Math.min(...good) > 26.4 && Math.max(...good) < 26.7, `${slopeCells}: ${Math.min(...good)} to ${Math.max(...good)}`);
+    assert.equal(a.sampleLocal(-nx * cell / 2 + .5, 0).aspect, 'W');
+  }
+});
+
+test('a steep bank a few metres wide keeps its slope', () => {
+  const nx = 600, ny = 600, cell = 1, z = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = Math.min(6, Math.max(0, i - 300)) * 1;   // 6 m at 45 deg
+  assert.ok(Math.abs(computeTerrainAnalysis({ nx, ny, cell, z }).maxSlope - 45) < .1);
+});

@@ -1,7 +1,9 @@
 // Canadian Wetland Inventory v3A (10 m national COG in EPSG:3979).
-// Classes: 1 = Bog, 2 = Fen, 3 = Marsh, 4 = Swamp, 5 = Shallow water (nodata = 15).
-import { Cog } from './cog-lite.js?v=5.44.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.44.1';
+// Classes: 1 = Bog, 2 = Fen, 3 = Swamp, 4 = Marsh, 5 = Water; 0 = not wetland, 15 = no data. From the colour table in the file and
+// NRCan's legend (datacube.services.geo.ca/assets/legend/legend_wetlands_classification.png). The Pan-Arctic file's own table
+// (pan_arctic_wetlands.tif.vat.dbf) has the same five, then 6 = snow and ice, 7 = upland; there 0 = no data.
+import { Cog } from './cog-lite.js?v=5.45.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const CWI_URL = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/land/wetlands/wetland-inventory/canadian-wetland-inventory-v3a-classification.tif';
@@ -13,8 +15,8 @@ proj4.defs('EPSG:3573', '+proj=laea +lat_0=90 +lon_0=-100 +x_0=0 +y_0=0 +datum=W
 export const WETLAND_CLASSES = {
   1: { name: 'Bog',           rgb: [186, 138, 72] },
   2: { name: 'Fen',           rgb: [110, 174, 102] },
-  3: { name: 'Marsh',         rgb: [72, 190, 162] },
-  4: { name: 'Swamp',         rgb: [54, 126, 86] },
+  3: { name: 'Swamp',         rgb: [54, 126, 86] },
+  4: { name: 'Marsh',         rgb: [72, 190, 162] },
   5: { name: 'Shallow water', rgb: [58, 152, 214] },
 };
 
@@ -30,15 +32,16 @@ function openWetCog(url) {
   return p;
 }
 
-// Nearest-neighbour categorical lookup in EPSG:3979 (returns 1..5 or 0 for non-wetland/nodata).
-function sampleClass(data, w, h, wx, wy, res, x, y) {
+// Nearest-neighbour categorical lookup (returns 1..5, 0 for mapped ground that is not wetland, NO_DATA where nothing is mapped).
+export const NO_DATA = 255;
+function sampleClass(data, w, h, wx, wy, res, x, y, nodata = 15) {
   const i = Math.floor((x - wx) / res), j = Math.floor((wy - y) / res);
-  if (i < 0 || j < 0 || i >= w || j >= h) return 0;
+  if (i < 0 || j < 0 || i >= w || j >= h) return NO_DATA;
   const v = data[j * w + i];
-  return WETLAND_CLASSES[v] ? v : 0;
+  return v === nodata ? NO_DATA : WETLAND_CLASSES[v] ? v : 0;
 }
 
-async function readWetlandSource(frame, url, crs, label, signal) {
+async function readWetlandSource(frame, url, crs, label, nodata, signal) {
   const cog = await openWetCog(url);
   const cell = Math.max(10, Math.ceil(Math.max(frame.width, frame.height) / 512 / 10) * 10);
   const l = cog.pick(cell);
@@ -63,10 +66,10 @@ async function readWetlandSource(frame, url, crs, label, signal) {
   }
   const sampleLonLat = (lon, lat) => {
     const [x, y] = proj4('EPSG:4326', crs, [lon, lat]);
-    return Number.isFinite(x) && Number.isFinite(y) ? sampleClass(r.data, r.w, r.h, wx, wy, l.res, x, y) : 0;
+    return Number.isFinite(x) && Number.isFinite(y) ? sampleClass(r.data, r.w, r.h, wx, wy, l.res, x, y, nodata) : NO_DATA;
   };
   return {
-    source: label, crs, data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
+    source: label, crs, nodata, data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
     counts, wetCount, total: r.data.length,
     share: r.data.length ? wetCount / r.data.length : 0,
     empty: wetCount === 0,
@@ -77,16 +80,11 @@ async function readWetlandSource(frame, url, crs, label, signal) {
 
 export async function fetchWetlands(frame, { signal } = {}) {
   if (!inWetlands(frame)) return { empty: true, reason: 'Outside Canada wetland inventory coverage' };
-  const cwi = await readWetlandSource(frame, CWI_URL, 'EPSG:3979', 'CWI v3A', signal);
+  const cwi = await readWetlandSource(frame, CWI_URL, 'EPSG:3979', 'CWI v3A', 15, signal);
   if (!cwi.empty || frame.lat < 58) return cwi;
-  try {
-    const pawi = await readWetlandSource(frame, PAWI_URL, 'EPSG:3573', 'Pan-Arctic Wetland Inventory', signal);
-    if (!pawi.empty) return pawi;
-  } catch (err) {
-    if (err.name === 'AbortError') throw err;
-    console.warn('PAWI fallback skipped:', err);
-  }
-  return cwi;
+  // If this one cannot be read the map has failed. It must not say that there are no wetlands.
+  const pawi = await readWetlandSource(frame, PAWI_URL, 'EPSG:3573', 'Pan-Arctic Wetland Inventory', 0, signal);
+  return pawi.empty ? cwi : pawi;
 }
 
 export function sampleGridWetlands(g, wet, maxDim = 512) {
@@ -109,7 +107,7 @@ export function sampleGridWetlands(g, wet, maxDim = 512) {
       const k00 = j0 * (S + 1) + i0, k10 = k00 + 1, k01 = k00 + S + 1, k11 = k01 + 1;
       const x = (gx[k00] * (1 - tx) + gx[k10] * tx) * (1 - ty) + (gx[k01] * (1 - tx) + gx[k11] * tx) * ty;
       const y = (gy[k00] * (1 - tx) + gy[k10] * tx) * (1 - ty) + (gy[k01] * (1 - tx) + gy[k11] * tx) * ty;
-      cls[py * cw + px] = sampleClass(wet.data, wet.w, wet.h, wet.wx, wet.wy, wet.res, x, y);
+      cls[py * cw + px] = sampleClass(wet.data, wet.w, wet.h, wet.wx, wet.wy, wet.res, x, y, wet.nodata);
     }
   }
   return { cw, ch, cls };

@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.44.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -58,7 +58,7 @@ async function fetchAgs(g, kind, signal) {
   const W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
   const fields = isBed ? 'Unit_Name,Lithology,Age,Environ,RGB' : 'MAP_LABEL,GENETIC_GR,UNIT_DESC,TEXTURE,AGE,RGB';
-  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&resultRecordCount=400&f=json`;
+  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS ${r.status}`);
   const j = await r.json();
@@ -86,7 +86,7 @@ async function fetchAgs(g, kind, signal) {
   }
   return {
     source: 'AGS',
-    sourceLabel: isBed ? 'AGS Map 600 (Alberta bedrock)' : 'AGS Map 601 (Alberta surficial)',
+    sourceLabel: isBed ? 'AGS Map 600 (Alberta bedrock, 1:1 million)' : 'AGS Map 601 (Alberta surficial, 1:1 million)',
     kind,
     features,
     legend: [...legendMap.values()],
@@ -122,7 +122,7 @@ async function fetchGsc(g, kind, signal) {
 async function fetchAgsAggregate(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_AGG}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=MATERIAL,PROPORTION,GENESIS,SRF_BURIED&returnGeometry=true&resultRecordCount=400&f=json`;
+  const q = `${AGS_AGG}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=MATERIAL,PROPORTION,GENESIS,SRF_BURIED&returnGeometry=true&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Aggregate ${r.status}`);
   const j = await r.json();
@@ -154,7 +154,7 @@ async function fetchAgsAggregate(g, signal) {
 async function fetchAgsGlacial(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_GLAC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=DESCRIPTIO&returnGeometry=true&resultRecordCount=600&f=json`;
+  const q = `${AGS_GLAC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=DESCRIPTIO&returnGeometry=true&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Glacial ${r.status}`);
   const j = await r.json();
@@ -177,7 +177,7 @@ async function fetchAgsGlacial(g, signal) {
 async function fetchAgsStructures(g, signal) {
   const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
   const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
-  const q = `${AGS_STRUC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=600&f=json`;
+  const q = `${AGS_STRUC}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=Type&returnGeometry=true&resultRecordCount=2000&f=json`;
   const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
   if (!r.ok) throw new Error(`AGS Bedrock Structures ${r.status}`);
   const j = await r.json();
@@ -211,14 +211,14 @@ async function fetchAgsBedrockTopo(g, signal) {
   const ty0 = Math.floor(lat2y(nLat)), ty1 = Math.floor(lat2y(sLat));
   const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
 
-  const tiles = [];
+  const tiles = []; let lost = 0;                                      // tiles that could not be fetched, as against ones that do not exist
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) tiles.push([tx, ty]);
   const [bitmaps, sedResp] = await Promise.all([
     Promise.all(tiles.map(([tx, ty]) =>
       fetch(`${AGS_BTOP}/${z}/${ty}/${tx}`, { signal: sig })
-        .then(r => r.ok && /^image\//i.test(r.headers.get('content-type') || '') ? r.blob() : null)
+        .then(r => { if (r.status !== 404 && !r.ok) throw new Error(`Tile ${r.status}`); return r.ok && /^image\//i.test(r.headers.get('content-type') || '') ? r.blob() : null; })
         .then(b => b && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
-        .catch(() => null)
+        .catch(err => { if (signal?.aborted) throw err; lost++; return null; })
     )),
     (async () => {
       const epsg = utmEpsg(g.zone), W = g.nx * g.cell, H = g.ny * g.cell;
@@ -246,7 +246,7 @@ async function fetchAgsBedrockTopo(g, signal) {
     ].filter(Boolean).join(' · ');
     features.push({ rings, bx0, by0, bx1, by1, name, detail, rgb: [160, 175, 190] });
   }
-  const hasAny = bitmaps.some(Boolean);
+  const hasAny = bitmaps.some(Boolean); if (lost) { for (const b of bitmaps) b?.close?.(); throw new Error(`${lost} of ${tiles.length} map tiles did not load`); }
   return {
     source: 'AGS_BTOP', sourceLabel: 'AGS Bedrock Topography (DIG 2020-0022)', kind: 'bedrock_topo',
     tileGrid, features, legend: [], empty: !hasAny,

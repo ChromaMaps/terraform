@@ -1,7 +1,7 @@
 // NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
 // Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
-import { Cog } from './cog-lite.js?v=5.44.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.44.1';
+import { Cog } from './cog-lite.js?v=5.45.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
@@ -12,7 +12,8 @@ export const FLOOD_MODES = {
   historic: { label: 'Historic (2023)', url: `${FS_BASE}fs-historic/fsm-2023-historic-mc.tif` },
   '2050':   { label: 'Future 2050 (SSP2-4.5)', url: `${FS_BASE}fs-future/fsm-2050-245-future-mc.tif` },
   '2070':   { label: 'Future 2070 (SSP2-4.5)', url: `${FS_BASE}fs-future/fsm-2070-245-future-mc.tif` },
-  '2100':   { label: 'Future 2100 (SSP5-8.5)', url: `${FS_BASE}fs-future/fsm-2100-585-future-mc.tif` },
+  '2100':   { label: 'Future 2100 (SSP2-4.5)', url: `${FS_BASE}fs-future/fsm-2100-245-future-mc.tif` },
+  '2100h':  { label: 'Future 2100 (SSP5-8.5)', url: `${FS_BASE}fs-future/fsm-2100-585-future-mc.tif` },
 };
 
 export const inFlood = f => !!f && nearCanada(f);
@@ -102,14 +103,16 @@ export async function fetchHistoricalFloods(g, { signal } = {}) {
   const env = `${(Math.min(...lons) - padDeg).toFixed(4)},${(Math.min(...lats) - padDeg).toFixed(4)},${(Math.max(...lons) + padDeg).toFixed(4)},${(Math.max(...lats) + padDeg).toFixed(4)}`;
   const evtUrl = `${HFE_QUERY}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=year,event_name,flood_cause,event_summary&returnGeometry=false&resultRecordCount=30&f=json`;
 
+  const failed = [], miss = name => err => { if (signal?.aborted) throw err; failed.push(name); return null; };
   const [extent, events] = await Promise.all([
     fetch(expUrl, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) })
-      .then(r => r.ok && /image\/png/i.test(r.headers.get('content-type') || '') ? r.blob() : null)
+      .then(r => { if (!r.ok || !/image\/png/i.test(r.headers.get('content-type') || '')) throw new Error(`Flood archive ${r.status}`); return r.blob(); })
       .then(b => b && b.size > 400 && typeof createImageBitmap === 'function' ? createImageBitmap(b) : null)
-      .catch(() => null),
+      .catch(miss('mapped floods')),
     fetch(evtUrl, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) })
-      .then(r => r.ok ? r.json() : null)
+      .then(r => { if (!r.ok) throw new Error(`Flood events ${r.status}`); return r.json(); })
       .then(j => {
+        if (j.error) throw new Error(j.error.message || 'Flood events query error');
         const seen = new Set(), out = [];
         for (const feat of (j?.features || [])) {
           const a = feat.attributes || {};
@@ -121,9 +124,9 @@ export async function fetchHistoricalFloods(g, { signal } = {}) {
         }
         return out.sort((a, b) => b.year - a.year);
       })
-      .catch(() => []),
+      .catch(miss('flood records')),
   ]);
-  return { extent, events };
+  return { extent, events: events || [], failed };
 }
 
 // Sequential hydrological colour ramp: aqua -> sky -> royal blue -> deep indigo.

@@ -11,7 +11,7 @@ test('inFlood accepts Canadian sites and rejects outside Canada', { skip: !FL },
   assert.equal(FL.inFlood(TC.makeFrame({ lat: 56.7267, lon: -111.3810, width: 1500, height: 1500 })), true);
   assert.equal(FL.inFlood(TC.makeFrame({ lat: 53.5444, lon: -113.4909, width: 1500, height: 1500 })), true);
   assert.equal(FL.inFlood(TC.makeFrame({ lat: 48.858, lon: 2.2945, width: 1500, height: 1500 })), false);
-  assert.equal(Object.keys(FL.FLOOD_MODES).length, 4);
+  assert.equal(Object.keys(FL.FLOOD_MODES).length, 5);
 });
 
 test('floodColour masks below threshold and ramps blue-dominant', { skip: !FL }, () => {

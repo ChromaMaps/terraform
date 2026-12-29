@@ -23,3 +23,19 @@ test('sampleGridWetlands projects categorical CWI classes without interpolating 
   assert.equal(s.ch, 20);
   assert.equal(s.cls[0], 2);
 });
+
+test('wetland class numbers mean what NRCan says they mean', { skip: !WET }, () => {
+  // From NRCan's legend and the colour table in the file (3 orange = Swamp, 4 yellow = Marsh), and the Pan-Arctic attribute table.
+  assert.deepEqual([1, 2, 3, 4, 5].map(k => WET.WETLAND_CLASSES[k].name), ['Bog', 'Fen', 'Swamp', 'Marsh', 'Shallow water']);
+});
+
+test('the names beside the map and in the settings follow the same numbers', { skip: !WET }, async () => {
+  const { read } = await import('../ground-maps.js'), { readFileSync } = await import('node:fs'), page = readFileSync(new URL('../dev.html', import.meta.url), 'utf8');
+  const box = { x0: 0, y0: 100, W: 100, H: 100 };
+  for (const [k, c] of Object.entries(WET.WETLAND_CLASSES)) {
+    assert.equal(read('wetlands', { kind: 'grid', w: 1, h: 1, a: [+k] }, box, 0, 0), c.name);
+    assert.ok(page.includes(`data-wcls="${k}" checked><i style="background:rgb(${c.rgb.join(',')})"></i>${c.name}</label>`), c.name);
+  }
+  assert.equal(read('wetlands', { kind: 'grid', w: 1, h: 1, a: [WET.NO_DATA] }, box, 0, 0), 'No data');
+  assert.equal(read('wetlands', { kind: 'grid', w: 1, h: 1, a: [0] }, box, 0, 0), 'Not wetland');
+});

@@ -78,3 +78,25 @@ test('buildDamGroup creates 3D spillway structures for polygon, polyline, and po
   assert.equal(sg.userData.pickTargets[0].material, sg.userData.pickTargets[1].material);
   assert.equal(sg.children.length, 8); // orb + stem + 2 concentric rings per quake
 });
+
+test('a source that cannot be reached is named, never shown as nothing there', { skip: !GH }, async () => {
+  const INST = await import('../instrumentation.js'), f = TC.makeFrame({ lat: 53.5444, lon: -113.4909, width: 1000, height: 1000 }), g = { nx: 20, ny: 20, cell: 50, x0: f.xmin, y0: f.ymax, zone: f.zone, frame: f };
+  const real = globalThis.fetch, warn = console.warn; console.warn = () => {};
+  try {
+    globalThis.fetch = async () => new Response('down', { status: 503 });
+    assert.deepEqual((await GH.fetchSeismic(g)).failed, ['earthquakes', 'faults']);
+    assert.ok((await GH.fetchDams(g)).failed.includes('OpenStreetMap dams'));
+    assert.ok((await INST.fetchStations(g)).failed.includes('stream gauges'));
+    assert.deepEqual((await INST.fetchWells(g)).failed, ['AER well list', 'AGS core holes']);
+    globalThis.fetch = async () => Response.json({ error: { message: 'busy' } });       // these servers also say no with a 200
+    assert.deepEqual((await INST.fetchWells(g)).failed, ['AER well list', 'AGS core holes']);
+    globalThis.fetch = async () => Response.json({ features: [], elements: [] });
+    assert.deepEqual([(await GH.fetchSeismic(g)).failed, (await GH.fetchDams(g)).failed, (await INST.fetchStations(g)).failed, (await INST.fetchWells(g)).failed], [[], [], [], []]);
+  } finally { globalThis.fetch = real; console.warn = warn; }
+});
+
+test('where fires overlap the newest is read, and the earlier ones are named', { skip: !GH }, () => {
+  const ring = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], F = year => ({ rings: [ring], bx0: 0, by0: 0, bx1: 10, by1: 10, year, name: `${year} Wildfire`, detail: 'NRCan NBAC' });
+  const hit = GH.wildfireAt({ features: [F(1981), F(2016)] }, 5, 5);
+  assert.equal(hit.name, '2016 Wildfire'); assert.match(hit.detail, /Also burned 1981/);
+});

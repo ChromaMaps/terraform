@@ -4,8 +4,9 @@
 // - Groundwater Observation Wells / Piezometers (BC PGOWN Active Wells + AGS Alberta Hydraulic Head)
 // - AER ST37 Alberta Well Licences + AGS Oil Sands Core Boreholes
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.44.1';
-import { inAlberta } from './geology.js?v=5.44.1';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.0';
+import { inAlberta } from './geology.js?v=5.45.0';
+import { gather, json } from './geohazards.js?v=5.45.0';
 
 const HYDRO_STN = 'https://api.weather.gc.ca/collections/hydrometric-stations/items';
 const HYDRO_RT  = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items';
@@ -46,8 +47,7 @@ export async function fetchStations(g, { signal } = {}) {
 
   const jobs = [
     // 1. ECCC Hydrometric Gauges (+ live water level/discharge for active real-time stations)
-    fetch(`${HYDRO_STN}?f=json&bbox=${bboxStr}&limit=40`, { signal: sig })
-      .then(r => r.ok ? r.json() : null)
+    ['stream gauges', json(`${HYDRO_STN}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig })
       .then(async j => {
         const list = (j?.features || []).map(ft => {
           const [lon, lat] = ft.geometry?.coordinates || [];
@@ -61,57 +61,54 @@ export async function fetchStations(g, { signal } = {}) {
             name: p.STATION_NAME || 'Hydrometric Gauge',
             active: p.STATUS_EN === 'Active',
             realtime: p.REAL_TIME === 1,
+            datum: /assum/i.test(p.VERTICAL_DATUM || '') ? 'above the gauge\'s own datum' : p.VERTICAL_DATUM ? `above ${p.VERTICAL_DATUM}` : '',
             live: '',
           };
         }).filter(Boolean);
-        // Fetch latest live reading for up to 6 real-time gauges in frame
-        const rtList = list.filter(s => s.realtime && s.id).slice(0, 6);
+        // Fetch latest live reading for up to 20 real-time gauges in frame
+        const rtList = list.filter(s => s.realtime && s.id).slice(0, 20);
         await Promise.all(rtList.map(s =>
           fetch(`${HYDRO_RT}?f=json&STATION_NUMBER=${encodeURIComponent(s.id)}&sortby=-DATETIME&limit=1`, { signal: sig })
-            .then(r => r.ok ? r.json() : null)
+            .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
             .then(rj => {
               const rp = rj?.features?.[0]?.properties;
               if (!rp) return;
               const bits = [];
-              if (Number.isFinite(rp.LEVEL)) bits.push(`Level ${rp.LEVEL.toFixed(2)} m`);
+              if (Number.isFinite(rp.LEVEL)) bits.push(`Level ${rp.LEVEL.toFixed(2)} m${s.datum ? ` ${s.datum}` : ''}`);
               if (Number.isFinite(rp.DISCHARGE)) bits.push(`Flow ${rp.DISCHARGE.toFixed(1)} m³/s`);
-              if (rp.DATETIME_LST) bits.push(String(rp.DATETIME_LST).slice(0, 16).replace('T', ' '));
+              if (rp.DATETIME_LST) bits.push(String(rp.DATETIME_LST).slice(0, 16).replace('T', ' ') + ' standard time');
               s.live = bits.join(' · ');
             })
-            .catch(() => {})
+            .catch(() => { s.live = 'Live reading did not load'; })
         ));
         return list.map(s => ({
           ...s,
           title: `${s.name} (${s.id})`,
           detail: [s.live, s.active ? (s.realtime ? 'Real-time gauge' : 'Active gauge') : 'Historical gauge', 'Water Survey of Canada (ECCC)'].filter(Boolean).join(' · '),
         }));
-      })
-      .catch(() => []),
+      })],
 
     // 2. ECCC Climate & Weather Stations
-    fetch(`${CLIM_STN}?f=json&bbox=${bboxStr}&limit=25`, { signal: sig })
-      .then(r => r.ok ? r.json() : null)
+    ['climate stations', json(`${CLIM_STN}?f=json&bbox=${bboxStr}&limit=200`, { signal: sig })
       .then(j => (j?.features || []).map(ft => {
         const [lon, lat] = ft.geometry?.coordinates || [];
         const p = ft.properties || {};
         if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
         const [x, z] = toLocal(g, lon, lat);
         if (!insideModel(g, x, z)) return null;
-        const elev = parseFloat(p.ELEVATION);
+        const elev = parseFloat(p.ELEVATION), y0 = String(p.FIRST_DATE || '').slice(0, 4), y1 = String(p.LAST_DATE || '').slice(0, 4);
         return {
           kind: 'climate', x, z,
           title: p.STATION_NAME || 'Climate Station',
-          detail: [p.CLIMATE_IDENTIFIER && `ID ${p.CLIMATE_IDENTIFIER}`, Number.isFinite(elev) && `${elev.toFixed(0)} m elev`, 'ECCC Climate Station'].filter(Boolean).join(' · '),
+          detail: [p.CLIMATE_IDENTIFIER && `ID ${p.CLIMATE_IDENTIFIER}`, y0 && `Records ${y0} to ${y1 || 'now'}`, Number.isFinite(elev) && `${elev.toFixed(0)} m elev`, 'ECCC Climate Station'].filter(Boolean).join(' · '),
         };
-      }).filter(Boolean))
-      .catch(() => []),
+      }).filter(Boolean))],
   ];
 
   // 3a. BC PGOWN Groundwater Observation Wells (Piezometers)
   if (inBC(f)) {
-    jobs.push(
-      fetch(`${BC_PGOWN}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=name,label,aquifertype,status,welltagno,datasource&returnGeometry=true&resultRecordCount=60&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
+    jobs.push(['BC observation wells',
+      json(`${BC_PGOWN}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=name,label,aquifertype,status,welltagno,datasource&returnGeometry=true&resultRecordCount=500&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -122,15 +119,13 @@ export async function fetchStations(g, { signal } = {}) {
             detail: [a.label, a.aquifertype, a.welltagno && `WTN ${a.welltagno}`, a.status, 'BC PGOWN'].filter(Boolean).join(' · '),
           } : null;
         }).filter(Boolean))
-        .catch(() => [])
-    );
+    ]);
   }
 
   // 3b. Alberta AGS Groundwater Observation Wells & Hydraulic Head (DIG 2018-0005)
   if (inAlberta(f)) {
-    jobs.push(
-      fetch(`${AGS_HH}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=WellLoc_ID,SWL_m,HydrHead_m,Data_Type&returnGeometry=true&resultRecordCount=80&f=json`, { signal: sig })
-        .then(r => r.ok ? r.json() : null)
+    jobs.push(['AGS groundwater wells',
+      json(`${AGS_HH}?geometry=${bboxStr}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=WellLoc_ID,SWL_m,HydrHead_m,Data_Type&returnGeometry=true&resultRecordCount=1000&f=json`, { signal: sig })
         .then(j => (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -145,12 +140,11 @@ export async function fetchStations(g, { signal } = {}) {
             ].filter(Boolean).join(' · '),
           } : null;
         }).filter(Boolean))
-        .catch(() => [])
-    );
+    ]);
   }
 
-  const res = await Promise.all(jobs);
-  return separateStations(res.flat());
+  const { got, failed } = await gather(jobs, signal);
+  return Object.assign(separateStations(got.flat()), { failed });
 }
 
 // Gently separate co-located monitoring stations (e.g. a stream gauge and climate station at the same coordinate)
@@ -286,14 +280,14 @@ export function buildStationGroup(stations, groundAt, ex, span) {
 // ---------- Alberta Subsurface Wells & Core Boreholes (AER ST37 + AGS Oil Sands Core) ----------
 export function dedupeWells(list, dist = 25) {
   // Prefer AGS core-logged boreholes first so they keep core details while merging ST37 duplicates
-  const sorted = [...list].sort((a, b) => (b.hasCore ? 1 : 0) - (a.hasCore ? 1 : 0));
-  const out = [];
-  for (const w of sorted) {
-    const hit = out.find(o => Math.hypot(o.x - w.x, o.z - w.z) < dist);
-    if (!hit) { out.push(w); continue; }
-    if (!hit.category && w.category) hit.category = w.category;
+  // (wells of the same list stand a few metres apart on a pad: those are different wells, and only an exact repeat goes).
+  const core = [], out = [], seen = new Set();
+  for (const w of list) if (w.hasCore && !core.some(o => Math.hypot(o.x - w.x, o.z - w.z) < 1)) core.push(w);
+  for (const w of list) {
+    if (w.hasCore) continue; const key = `${Math.round(w.x)},${Math.round(w.z)},${w.title},${w.category}`; if (seen.has(key)) continue; seen.add(key);
+    const hit = core.find(o => Math.hypot(o.x - w.x, o.z - w.z) < dist); if (!hit) out.push(w); else if (!hit.category && w.category) hit.category = w.category;
   }
-  return out;
+  return [...core, ...out];
 }
 
 export async function fetchWells(g, { signal } = {}) {
@@ -303,11 +297,11 @@ export async function fetchWells(g, { signal } = {}) {
   const env = bbox.map(v => v.toFixed(5)).join(',');
   const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
 
-  const [st37, osw] = await Promise.all([
-    fetch(`${AGS_ST37}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Category,Surface_Location,Well_Type&returnGeometry=true&resultRecordCount=300&f=json`, { signal: sig })
-      .then(r => r.ok ? r.json() : null)
+  let more = false;                                                    // the server has more wells here than it hands over at once
+  const { got: [st37, osw], failed } = await gather([
+    ['AER well list', json(`${AGS_ST37}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Category,Surface_Location,Well_Type&returnGeometry=true&resultRecordCount=2000&f=json`, { signal: sig })
       .then(j => {
-        if (j?.error) throw new Error(j.error.message || 'ST37 query error');
+        more = !!j.exceededTransferLimit;
         return (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -320,13 +314,10 @@ export async function fetchWells(g, { signal } = {}) {
             detail: [cat, 'AER ST37 Well Licence'].filter(Boolean).join(' · '),
           };
         }).filter(Boolean);
-      })
-      .catch(() => []),
+      })],
 
-    fetch(`${AGS_OSW}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Name,UWI_Label,WellLic_No,KB_Elev_m,Grnd_Elev_m&returnGeometry=true&resultRecordCount=200&f=json`, { signal: sig })
-      .then(r => r.ok ? r.json() : null)
+    ['AGS core holes', json(`${AGS_OSW}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Well_Name,UWI_Label,WellLic_No,KB_Elev_m,Grnd_Elev_m&returnGeometry=true&resultRecordCount=1000&f=json`, { signal: sig })
       .then(j => {
-        if (j?.error) throw new Error(j.error.message || 'AGS Core Wells query error');
         return (j?.features || []).map(ft => {
           const pt = ft.geometry, a = ft.attributes || {};
           if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
@@ -344,20 +335,23 @@ export async function fetchWells(g, { signal } = {}) {
             ].filter(Boolean).join(' · '),
           };
         }).filter(Boolean);
-      })
-      .catch(() => []),
-  ]);
+      })],
+  ], signal);
 
-  return dedupeWells([...osw, ...st37]).slice(0, 350);
+  // The ones nearest the middle are drawn. The note says how many there are.
+  const all = dedupeWells([...osw, ...st37]).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  return Object.assign(all.slice(0, 350), { total: all.length, more, failed });
 }
 
+// ST37 calls a working well by what it makes: Oil, Gas, Crude Bitumen. Closed ones say so first (Suspended Oil, Abandoned Gas).
 export function wellColor(w) {
   if (w.hasCore) return 0xe8a838; // amber-gold for core-logged boreholes
   const c = (w.category || '').toLowerCase();
-  if (/active|flowing|pump|prod/.test(c)) return 0x45b87a; // green
-  if (/inject|water|dispos|observ/.test(c)) return 0x3b92d6; // blue
+  if (/abandon|reclaim|junk/.test(c)) return 0x8e99a2; // grey
   if (/suspend/.test(c)) return 0xd98a36; // amber
-  return 0x8e99a2; // grey for abandoned / reclaimed
+  if (/inject|water|dispos|observ/.test(c)) return 0x3b92d6; // blue
+  if (/oil|gas|bitumen|active|flowing|pump|prod/.test(c)) return 0x45b87a; // green
+  return 0x8e99a2; // grey where the list does not say
 }
 
 export function buildWellGroup(wells, groundAt, ex, span) {

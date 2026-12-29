@@ -1,5 +1,17 @@
 # Changelog
 
+## v5.45.0: Numbers and sources
+
+- **Wetlands: Marsh and Swamp were the wrong way round, everywhere in Canada.** Fixed on the map, in the names, the settings and the readings, from NRCan's own legend.
+- **Slope is measured on up to 1,024 cells across, not 256.** Short steep banks used to flatten out. Slope is also right along the edge of the site and beside gaps, where it was up to halved. The reading says what grid it is from.
+- Past wildfires: a click reads the newest fire at the spot, as drawn, and names earlier ones. It used to read the oldest.
+- **A source that cannot be reached says so.** Stations, wells, earthquakes, dams and past floods used to say there were none. Turning the layer off and on asks again.
+- Wells: the count is the real one, up to 2,000 (it stopped at 300). Wells on one pad are no longer merged. Working oil and gas wells are green, not grey like abandoned ones.
+- Earthquakes: the count is the real one, and the largest 300 are drawn. Types are written out. Folds no longer count as faults.
+- Flood: the words say susceptibility, not chance, and the note says it is a regional model. 2100 has both climate scenarios.
+- Gauge levels say what they are measured from. Climate stations show the years of their records. Wetlands name the inventory they come from. Permafrost names every kind in a district. The Alberta geology maps show their scale, 1:1 million.
+- The second OpenStreetMap server for dams had stopped answering and is replaced.
+
 ## v5.44.1: Readings, links and memory
 
 - **Clicking the model with Ground movement, Flood or Wetlands on gives that map's value again.** Since v5.35.2 the click failed, and the card kept the value of the map before.
