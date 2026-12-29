@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.43.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.43.0';
+import { $, fmt, toast } from './app-shared.js?v=5.43.1';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.43.1';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -42,6 +42,8 @@ export function bindMenus(V) {
     if (t === 'pull' && !$('pullTog').classList.contains('on')) $('pullTog').click();   // the button does what it says; the menu holds how
     if (t === 'compare' && !$('cmpBtn').disabled && !$('cmpBtn').classList.contains('on') && !document.querySelector('[data-look=change]').classList.contains('on')) $('cmpBtn').click();
   });
+  // a phone has room for one thing at the bottom: Section takes the place of an open menu, and of the maps
+  $('secTog').addEventListener('click', () => { if (!phone() || !document.body.classList.contains('secOpen')) return; openTab(); if (wall === 'both') setWall('model'); });
   panel.addEventListener('click', e => { if (e.target.closest('[data-shut]')) { const b = from?.isConnected ? from : tabOf(open); openTab(); b?.focus(); } });
   // on a phone a press on the model closes the menu
   $('view3d').addEventListener('pointerdown', () => { if (phone() && open && !['light', 'pull', 'compare'].includes(open)) openTab(); });
@@ -103,7 +105,7 @@ export function bindMenus(V) {
     for (const el of panel.querySelectorAll('.lrow input, button[data-thing]')) el.closest('.lg').classList.toggle('gone', lacks(el.dataset.thing || el.dataset.layer || el.name));
     // beside each group's name: the map that is on, or how many layers are
     for (const n of PANES.list) {
-      const p = paneOf(n), map = MAPS[shown]?.group === n && MAPS[shown].name, on = [...p.querySelectorAll('.lg:not(.gone) > .lrow :is(input, button[data-thing])')].filter(x => x.matches('input') ? x.checked : x.classList.contains('on')).length, all = p.querySelectorAll('[data-map]').length;
+      const p = paneOf(n), map = MAPS[shown]?.group === n && MAPS[shown].name, on = [...p.querySelectorAll('.lg:not(.gone, [hidden]) > .lrow :is(input, button[data-thing])')].filter(x => x.matches('input') ? x.checked : x.classList.contains('on')).length, all = p.querySelectorAll('[data-map]').length;
       p.querySelector('.foldH em').textContent = map || (on ? `${on} on` : all ? `${all} ${all === 1 ? 'map' : 'maps'}` : '');
     }
   }
@@ -263,7 +265,7 @@ export function bindMenus(V) {
   $('info3d').addEventListener('click', e => e.stopPropagation());
   for (const n of ['mapschange', 'lookchange']) addEventListener(n, () => { seatKit(); pin(); later(); });
   addEventListener('mapready', e => { if (e.detail === wanted) { wanted = ''; if (Q.state(e.detail) !== 'failed') Q.show(e.detail); } if (e.detail === line) drawOutline(); met = null; delete named[e.detail]; if (Q.shown() === 'meet') Q.paint(meeting().cv); if (open === 'limits') drawLimits(); later(); });
-  addEventListener('click', e => { if (e.target.closest('button[data-thing], [data-layer]')) later(); });
+  addEventListener('click', e => { if (e.target.closest('button[data-thing], [data-layer]')) later(); }); addEventListener('layerschange', later);
   // the notes of these four say when their points are in
   for (const n of ['eqNote', 'damNote', 'stnNote', 'wellNote']) new MutationObserver(later).observe($(n), { childList: true, attributes: true });
 

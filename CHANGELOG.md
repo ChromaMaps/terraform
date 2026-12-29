@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.43.1: Button check
+
+- All off and All on now also switch the pipelines. Before, their switch moved but the lines stayed. The counts beside the groups follow too, and no longer include a switch that is not shown.
+- Side by side with Colour by change no longer draws both surfaces on the older side.
+- On a phone, Both with a section open no longer hides the model behind the maps, and Section closes an open menu that would cover it.
+- When looks are pressed quickly one after another, the last one counts.
+- The letter M or 3, typed in a drop-down list, no longer switches between the map and the model.
+
 ## v5.43.0: The first change of look
 
 - The first press of Realistic or Hillshade no longer stops the view. Getting ready now puts both looks on for a single point of the picture, so every shader and picture they need is there.
