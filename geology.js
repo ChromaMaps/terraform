@@ -2,7 +2,13 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.6';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.48.0';
+
+let mvtP = null;
+const loadMvt = () => (mvtP ??= Promise.all([
+  import('https://cdn.jsdelivr.net/npm/@mapbox/vector-tile@2.0.3/+esm'),
+  import('https://cdn.jsdelivr.net/npm/pbf@4.0.1/+esm'),
+]).then(([{ VectorTile }, { default: Pbf }]) => ({ VectorTile, Pbf })));
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -13,9 +19,16 @@ const AGS_GLAC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/serv
 const AGS_STRUC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_Structures_LINE_DIG_2013_0021/FeatureServer/0/query';
 const GSC_SURF = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_surficial_geology_en/MapServer';
 const GSC_BED  = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_bedrock_geology_en/MapServer';
+const MACRO_MVT = 'https://tiles.macrostrat.org/carto';
 
-export const inGeology = f => !!f && nearCanada(f);
+export const inGeology = f => !!f;
 export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
+
+export function parseHexRgb(hex, seed = '') {
+  const m = String(hex || '').trim().match(/^#?([0-9a-f]{6})$/i);
+  if (m) { const v = parseInt(m[1], 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+  return parseAgsRgb('', seed);
+}
 
 // Parse AGS "R-G-B" string (e.g. "215-190-145") into [r, g, b], with deterministic fallback hue.
 export function parseAgsRgb(raw, seed = '') {
@@ -41,7 +54,7 @@ function pointInRing(x, y, ring) {
 }
 
 export function geologyAt(geo, e, n) {
-  if (!geo || (geo.source !== 'AGS' && geo.source !== 'AGS_BTOP') || !geo.features?.length) return null;
+  if (!geo || (geo.source !== 'AGS' && geo.source !== 'AGS_BTOP' && geo.source !== 'MACROSTRAT') || !geo.features?.length) return null;
   for (const f of geo.features) {
     if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
     let hits = 0;
@@ -272,8 +285,80 @@ async function fetchAgsBedrockTopo(g, signal) {
   };
 }
 
+async function fetchMacrostrat(g, kind, signal) {
+  const ring = frameRing(g.frame, 8);
+  const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+  const spanKm = Math.max(g.frame.width, g.frame.height) / 1000;
+  const z = Math.min(12, Math.max(8, Math.round(12 - Math.log2(Math.max(1, spanKm / 2)))));
+  const n = 2 ** z;
+  const tx = lon => Math.max(0, Math.min(n - 1, Math.floor((lon + 180) / 360 * n)));
+  const ty = lat => {
+    const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
+    return Math.max(0, Math.min(n - 1, Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n)));
+  };
+  const x0 = tx(Math.min(...lons)), x1 = tx(Math.max(...lons));
+  const y0 = ty(Math.max(...lats)), y1 = ty(Math.min(...lats));
+  const tiles = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push([x, y]);
+  const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000);
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const gx0 = g.x0, gx1 = g.x0 + W, gy0 = g.y0 - H, gy1 = g.y0;
+  const features = [], legendMap = new Map();
+
+  const { VectorTile, Pbf } = await loadMvt();
+  await Promise.all(tiles.map(async ([x, y]) => {
+    const r = await fetch(`${MACRO_MVT}/${z}/${x}/${y}.mvt`, { signal: sig });
+    if (!r.ok) return;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (!buf.byteLength) return;
+    const vt = new VectorTile(new Pbf(buf));
+    const layer = vt.layers.units;
+    if (!layer) return;
+    const ext = layer.extent || 4096;
+    for (let i = 0; i < layer.length; i++) {
+      const ft = layer.feature(i);
+      if (ft.type !== 3) continue; // Polygon only
+      const p = ft.properties || {};
+      const geom = ft.loadGeometry();
+      const rings = [];
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (const ringPts of geom) {
+        if (ringPts.length < 3) continue;
+        const utmRing = [];
+        for (const pt of ringPts) {
+          const lon = ((x + pt.x / ext) / n) * 360 - 180;
+          const latRad = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + pt.y / ext) / n)));
+          const lat = latRad * 180 / Math.PI;
+          const [e, nn] = toUTM(g.zone, lon, lat);
+          if (!Number.isFinite(e) || !Number.isFinite(nn)) continue;
+          if (e < bx0) bx0 = e; if (e > bx1) bx1 = e;
+          if (nn < by0) by0 = nn; if (nn > by1) by1 = nn;
+          utmRing.push([e, nn]);
+        }
+        if (utmRing.length >= 3) rings.push(utmRing);
+      }
+      if (!rings.length || bx1 < gx0 || bx0 > gx1 || by1 < gy0 || by0 > gy1) continue;
+      const name = p.name || p.strat_name || p.best_int_name || 'Geologic unit';
+      const rgb = parseHexRgb(p.color, name);
+      const detail = [p.best_int_name || p.t_int_name, p.lith, p.descrip && String(p.descrip).slice(0, 110)].filter(Boolean).join(' · ');
+      features.push({ rings, bx0, by0, bx1, by1, name, code: '', detail, rgb });
+      if (!legendMap.has(name)) legendMap.set(name, { label: name, rgb });
+    }
+  }));
+
+  return {
+    source: 'MACROSTRAT',
+    sourceLabel: 'Macrostrat Global Geology (CC BY 4.0)',
+    kind,
+    features,
+    legend: [...legendMap.values()],
+    empty: features.length === 0,
+    reason: features.length === 0 ? 'No Macrostrat geology mapped in this frame' : '',
+  };
+}
+
 export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
-  if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside Canada geology coverage' };
+  if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside geology coverage' };
   if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo' || kind === 'structures') {
     if (!inAlberta(g.frame)) return { source: 'none', kind, empty: true, reason: 'Alberta Geological Survey layer (Alberta sites only)' };
     if (kind === 'aggregate') return fetchAgsAggregate(g, signal);
@@ -290,7 +375,16 @@ export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
       console.warn('AGS geology fallback to GSC:', err);
     }
   }
-  return fetchGsc(g, kind, signal);
+  if (nearCanada(g.frame)) {
+    try {
+      const gsc = await fetchGsc(g, kind, signal);
+      if (!gsc.empty) return gsc;
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('GSC geology fallback to Macrostrat:', err);
+    }
+  }
+  return fetchMacrostrat(g, kind, signal);
 }
 
 export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
@@ -303,7 +397,7 @@ export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
 
   const ov = document.createElement('canvas'); ov.width = cw; ov.height = ch;
   const oc = ov.getContext('2d');
-  if (geo.source === 'AGS') {
+  if (geo.source === 'AGS' || geo.source === 'MACROSTRAT') {
     const W = g.nx * g.cell, H = g.ny * g.cell;
     const sx = cw / W, sy = ch / H;
     oc.lineJoin = 'round';

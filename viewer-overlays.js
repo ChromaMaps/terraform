@@ -3,14 +3,15 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=5.47.6';
-import { $ } from './app-shared.js?v=5.47.6';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.47.6';
+import * as TC from './terrain-core.js?v=5.48.0';
+import { $ } from './app-shared.js?v=5.48.0';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.48.0';
 
 export const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
 export const inFlood = f => !!f && TC.nearCanada(f);
-export const inGeology = f => !!f && TC.nearCanada(f);
+export const inGeology = f => !!f;
 export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
+export const inSoils = f => !!f && f.lat > -60 && f.lat < 84;
 export const inWetlands = f => !!f && TC.nearCanada(f);
 export const inPermafrost = f => !!f && TC.nearCanada(f) && f.lat >= 50;
 export const inWildfires = f => !!f && TC.nearCanada(f);
@@ -67,6 +68,7 @@ export function bindOverlays({
     if (except !== 'wet'   && wetOn)   { wetOn = false;   $('wetPnl').classList.add('hidden'); }
     if (except !== 'pf'    && pfOn)    { pfOn = false;    $('pfPnl').classList.add('hidden'); }
     if (except !== 'wf'    && wfOn)    { wfOn = false;    $('wfPnl').classList.add('hidden'); }
+    if (except !== 'soil'  && soilOn)  { soilOn = false;  $('soilPnl').classList.add('hidden'); }
     syncAnalysisUI();
   }
   function setInSAR(on) {
@@ -103,7 +105,12 @@ export function bindOverlays({
       if (step) return [`Bedrock surface ${gm.stepName(step)} above sea level`, gm.depthRange(groundAt(x, z) + g.zmin, step), hit && [hit.name, hit.detail].filter(Boolean).join(' · '), M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
       if (hit) return [hit.name, hit.detail, M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
       const d = M.geo[geoKind].data; if (d.source === 'AGS_LINES') return `${readMap(geoKind, maps.shape(geoKind), boxOf(g), x, z)} · ${d.sourceLabel}`;   // the line within 50 m, or that there is none
-      return d.source === 'AGS' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
+      return d.source === 'AGS' || d.source === 'MACROSTRAT' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
+    }
+    if (soilOn && M.soil?.[soilProp]?.data && !M.soil[soilProp].data.empty) {
+      const [lon, lat] = TC.fromUTM(g.zone, e, n);
+      const sd = M.soil[soilProp].data, v = sd.sampleLonLat(lon, lat);
+      return Number.isFinite(v) ? `Soil ${sd.spec.label.toLowerCase()} (0–5 cm): ${v.toFixed(sd.spec.unit === 'g/cm³' ? 2 : 1)} ${sd.spec.unit} · ${sd.source}` : `No soil data here (${sd.source})`;
     }
     const wm = getMod('wetlands');
     if (wetOn && M.wet?.data && !M.wet.data.empty && wm) {
@@ -186,7 +193,7 @@ export function bindOverlays({
     if (entry.data.empty) { $('geoNote').textContent = entry.data.reason || 'No geology data in this frame.'; return; }
     const escG = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const leg = entry.data.legend.slice(0, 6).map(u => `<span class="leg"><i style="background:rgb(${u.rgb.join(',')})"></i>${escG(u.label)}</span>`).join(' ');
-    $('geoNote').innerHTML = `${escG(entry.data.sourceLabel)}.${leg ? '<br>' + leg : ''}${entry.data.source === 'AGS' ? '<br>Click terrain to read unit &amp; lithology.' : ''}`;
+    $('geoNote').innerHTML = `${escG(entry.data.sourceLabel)}.${leg ? '<br>' + leg : ''}${entry.data.source === 'AGS' || entry.data.source === 'MACROSTRAT' ? '<br>Click terrain to read unit &amp; lithology.' : ''}`;
   }
   async function loadGeology() {
     const M = getModel();
@@ -382,6 +389,51 @@ export function bindOverlays({
   }
   $('wfOp').oninput = () => { const M = getModel(); wfOp = +$('wfOp').value / 100; if (wfOn && M?.wf) { updateWfNote(M.wf); applyLook(); } };
 
+  // ---------- Global Soil Properties (ISRIC SoilGrids 250 m) ----------
+  let soilOn = false, soilProp = 'clay', soilOp = 0.62, soilToken = 0;
+  function updateSoilNote(entry) {
+    $('soilOpV').textContent = `${Math.round(soilOp * 100)}%`;
+    if (!entry) { $('soilNote').textContent = 'Reading ISRIC SoilGrids 250 m…'; return; }
+    if (entry.error) { $('soilNote').textContent = `Could not load soil data: ${entry.error}`; return; }
+    if (entry.data.empty) { $('soilNote').textContent = entry.data.reason; return; }
+    const { spec, minVal, maxVal } = entry.data, dp = spec.unit === 'g/cm³' ? 2 : 1;
+    const c0 = spec.ramp[0].join(','), c1 = spec.ramp[spec.ramp.length - 1].join(',');
+    $('soilNote').innerHTML = `${spec.label} (0–5 cm): ${minVal.toFixed(dp)}–${maxVal.toFixed(dp)} ${spec.unit} (ISRIC SoilGrids 250 m).`
+      + ` <span class="leg"><i style="background:rgb(${c0})"></i>low <i style="background:rgb(${c1})"></i>high</span><br>Click terrain for value.`;
+  }
+  async function loadSoil() {
+    const M = getModel();
+    if (!M || !soilOn) return;
+    const model = M, prop = soilProp, tok = ++soilToken;
+    M.soil ??= {};
+    if (M.soil[prop]) { updateSoilNote(M.soil[prop]); applyLook(); return; }
+    updateSoilNote(null);
+    status('Reading ISRIC SoilGrids 250 m…');
+    try {
+      await bring(model, 'soil', prop);
+      if (getModel() !== model || tok !== soilToken || !soilOn) return;
+      updateSoilNote(model.soil[prop]);
+      status(null);
+      applyLook();
+    } catch (err) {
+      if (getModel() !== model || tok !== soilToken || err.name === 'AbortError') return;
+      console.warn(err);
+      updateSoilNote({ error: err.message || 'request failed' });
+      status(null);
+    }
+  }
+  function setSoil(on) {
+    const M = getModel();
+    soilOn = !!on && !!M && inSoils(M.g.frame);
+    if (soilOn) clearOverlays('soil');
+    $('soilPnl').classList.toggle('hidden', !soilOn);
+    syncAnalysisUI();
+    if (soilOn) { loadSoil(); }
+    else if (M) applyLook();
+  }
+  $('soilProp').onchange = () => { soilProp = $('soilProp').value; if (soilOn) loadSoil(); };
+  $('soilOp').oninput = () => { const M = getModel(); soilOp = +$('soilOp').value / 100; if (soilOn && M?.soil?.[soilProp]) { updateSoilNote(M.soil[soilProp]); applyLook(); } };
+
   // ---------- one way in to every ground map, for the menus and the map wall ----------
   const FETCH = {
     insar: async (m, mode) => { const im = await loadMod('insar'); const data = await getOverlay(`insar|${mode}|${siteKey(m.g)}`, () => im.fetchInSAR(m.g.frame, mode, { signal: m.abort.signal })); (m.insar ??= {})[mode] = { data, sampled: data.empty ? null : im.sampleGridInSAR(m.g, data) }; },
@@ -398,6 +450,7 @@ export function bindOverlays({
     wet: async m => { const wm = await loadMod('wetlands'); const data = await getOverlay(`wet|${siteKey(m.g)}`, () => wm.fetchWetlands(m.g.frame, { signal: m.abort.signal })); m.wet = { data, sampled: data.empty ? null : wm.sampleGridWetlands(m.g, data) }; },
     pf: async (m, layer) => { const gh = await loadMod('geohazards'); const data = await getOverlay(`pf|${layer}|${siteKey(m.g)}`, () => gh.fetchPermafrost(m.g, layer, { signal: m.abort.signal })); (m.pf ??= {})[layer] = { data }; },
     wf: async m => { const gh = await loadMod('geohazards'); m.wf = { data: await getOverlay(`wf|${siteKey(m.g)}`, () => gh.fetchWildfires(m.g, { signal: m.abort.signal })) }; },
+    soil: async (m, prop) => { const sm = await loadMod('soils'); const data = await getOverlay(`soil|${prop}|${siteKey(m.g)}`, () => sm.fetchSoil(m.g.frame, prop, { signal: m.abort.signal })); (m.soil ??= {})[prop] = { data, sampled: data.empty ? null : sm.sampleGridSoil(m.g, data) }; },
     ana: async m => { const ta = await loadMod('terrain-analysis'); m.ana ??= ta.computeTerrainAnalysis(m.g); },
   };
   const bring = (m, what, part) => (m.mapJobs ??= {})[`${what}|${part ?? ''}`] ??= Promise.resolve().then(() => FETCH[what](m, part)).catch(e => { delete m.mapJobs[`${what}|${part ?? ''}`]; throw e; });
@@ -412,6 +465,7 @@ export function bindOverlays({
     flood: { what: 'flood', part: () => floodMode, pane: 'floodPnl', here: inFlood, got: m => m.flood?.[floodMode], on: () => floodOn, set: on => setFlood(on), paint: (hs, e) => getMod('flood').paintFlood(hs, e.sampled, getModel().floodHist?.extent, { thresholdPct: floodThr, showExtent: floodExt }), sig: () => [floodMode, floodThr, floodExt, !!getModel()?.floodHist] },
     wetlands: { what: 'wet', part: () => '', pane: 'wetPnl', here: inWetlands, got: m => m.wet, on: () => wetOn, set: on => setWet(on), paint: (hs, e) => getMod('wetlands').paintWetlands(hs, e.sampled, { opacity: wetOp, enabled: wetClasses }), sig: () => [wetOp, ...wetClasses] },
     wildfire: { what: 'wf', part: () => '', pane: 'wfPnl', here: inWildfires, got: m => m.wf, on: () => wfOn, set: on => setWildfires(on), paint: (hs, e) => getMod('geohazards').paintWildfires(getModel().g, hs, e.data, { opacity: wfOp }), sig: () => wfOp },
+    soil: { what: 'soil', part: () => soilProp, pane: 'soilPnl', here: inSoils, got: m => m.soil?.[soilProp], on: () => soilOn, set: on => setSoil(on), paint: (hs, e) => getMod('soils').paintSoil(hs, e.sampled, e.data.spec, { opacity: soilOp }), sig: () => [soilProp, soilOp] },
   };
   const ready = () => { const M = getModel(); return !!M && !M.preview; };
   let spot = null, trace = null;
@@ -450,7 +504,7 @@ export function bindOverlays({
     shape(id) {
       const M = getModel(), e = M && GROUND[id].got(M), d = e?.data; if (!e || d.empty) return null;
       if (id === 'slope' || id === 'twi') return id === 'twi' ? { kind: 'grid', w: d.wet.w, h: d.wet.h, a: d.twi } : { kind: 'grid', w: d.slope.w, h: d.slope.h, a: d.slopeDeg };
-      if (e.sampled) return { kind: 'grid', w: e.sampled.cw, h: e.sampled.ch, a: e.sampled.rates || e.sampled.pcts || e.sampled.cls };
+      if (e.sampled) return { kind: 'grid', w: e.sampled.cw, h: e.sampled.ch, a: e.sampled.rates || e.sampled.pcts || e.sampled.cls || e.sampled.vals };
       if (d.lines) return { kind: 'lines', lines: d.lines };
       const gm = getMod('geology');
       return d.source === 'GSC' || d.source === 'AGS_BTOP' ? { kind: 'image', features: d.features, at: d.stepAt && ((e2, n2) => { const s = d.stepAt(e2, n2); return s && gm ? `Rock at ${gm.stepName(s)}` : ''; }) } : { kind: 'areas', features: d.features };
@@ -458,7 +512,7 @@ export function bindOverlays({
     legend: id => { const M = getModel(); return M && GROUND[id].got(M)?.data.legend || []; },
     years: () => getModel()?.wf?.data.years || [],
     signs: () => { const s = getMod('insar')?.INSAR_MODES?.[insarMode] || { neg: 'subsiding', pos: 'uplifting' }; return { neg: s.neg, pos: s.pos, flip: insarFlip }; },
-    source: id => { const M = getModel(); return ({ slope: `This model, ${M?.ana?.slope.cell} m`, twi: `This model, ${M?.ana?.wet.cell} m`, insar: 'NRCan, 40 m', flood: 'NRCan, 30 m', wetlands: `${M?.wet?.data.source || 'CWI v3A'}, ${M?.wet?.data.res || 10} m`, permafrost: 'Government of Canada', wildfire: 'NRCan, burned areas' })[id] || M?.geo?.[id]?.data.sourceLabel || ''; },
+    source: id => { const M = getModel(); return ({ slope: `This model, ${M?.ana?.slope.cell} m`, twi: `This model, ${M?.ana?.wet.cell} m`, insar: 'NRCan, 40 m', flood: 'NRCan, 30 m', wetlands: `${M?.wet?.data.source || 'CWI v3A'}, ${M?.wet?.data.res || 10} m`, permafrost: 'Government of Canada', wildfire: 'NRCan, burned areas', soil: 'ISRIC SoilGrids, 250 m' })[id] || M?.geo?.[id]?.data.sourceLabel || ''; },
     get model() { return ready() ? getModel() : null; },
     lines: () => { const M = getModel(); return M?.ctx?.lines || M?.lines0 || null; },
     trees: () => (getModel()?.treeSets || []).filter(t => !t.trunk).flatMap(t => t.list),
@@ -491,6 +545,7 @@ export function bindOverlays({
     if (pfOn && M.pf?.[pfLayer]?.data && !M.pf[pfLayer].data.empty) return ['pf', maps.picture('permafrost')];
     if (anaOn && M.ana) return ['ana', maps.picture(anaMode)];
     if (wfOn && M.wf?.data && !M.wf.data.empty) return ['wf', maps.picture('wildfire')];
+    if (soilOn && M.soil?.[soilProp]?.sampled) return ['soil', maps.picture('soil')];
     return null;
   }
 
@@ -502,6 +557,7 @@ export function bindOverlays({
     $('pfPnl').classList.add('hidden'); pfOn = false;
     $('anaPnl').classList.add('hidden'); anaOn = false;
     $('wfPnl').classList.add('hidden'); wfOn = false;
+    $('soilPnl').classList.add('hidden'); soilOn = false;
     meetCv = null;
     clearMarks();
   }

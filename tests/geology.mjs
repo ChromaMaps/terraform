@@ -15,7 +15,8 @@ test('inAlberta and inGeology classify sites cleanly', { skip: !GEO }, () => {
   assert.equal(GEO.inGeology(edm), true);
   assert.equal(GEO.inAlberta(ott), false);
   assert.equal(GEO.inGeology(ott), true);
-  assert.equal(GEO.inGeology(par), false);
+  assert.equal(GEO.inAlberta(par), false);
+  assert.equal(GEO.inGeology(par), true);
 });
 
 test('parseAgsRgb parses R-G-B strings and falls back deterministically', { skip: !GEO }, () => {

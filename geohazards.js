@@ -3,12 +3,13 @@
 // - Earthquakes (AGS Alberta Earthquakes in AB + USGS FDSNWS elsewhere) & AGS Major Bedrock Faults
 // - Dams (geo.ca Parks Canada Federal Dams footprints + Ontario Dam Inventory + OSM waterway=dam crest geometry)
 import * as THREE from 'three';
-import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.47.6';
-import { inAlberta } from './geology.js?v=5.47.6';
+import { toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.48.0';
+import { inAlberta } from './geology.js?v=5.48.0';
 
 const PF_URL  = 'https://services.arcgis.com/lGOekm0RsNxYnT3j/arcgis/rest/services/Cadre_%C3%A9cologique_national_pour_le_Canada_%C3%89codistrict/FeatureServer/6/query';
 const AGS_EQ  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Alberta_Earthquakes_view/FeatureServer/0/query';
 const AGS_FLT = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Major_bedrock_faults/FeatureServer/0/query';
+const GEM_FAULTS = 'https://raw.githubusercontent.com/GEMScienceTools/gem-global-active-faults/master/geojson/gem_active_faults_harmonized.geojson';
 const USGS_EQ = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const FED_DAM = 'https://services2.arcgis.com/wCOMu5IS7YdSyPNx/arcgis/rest/services/vw_Dam_Comp_Barrage_V2_FGP/FeatureServer/0/query';
 const ON_DAM  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open04/MapServer/0/query';
@@ -152,6 +153,54 @@ export async function json(url, init) {
 const MOST_QUAKES = 300;                                             // drawn on the model, the largest first
 export const QUAKE_TYPES = { SI: 'Suspected induced', KI: 'Known induced', E: 'Thought to be natural' };
 
+// Parse GEM tuple strings like "(1.55,0.8,2.22)" -> "1.55".
+export function parseGemTuple(raw) {
+  const m = String(raw || '').match(/(-?\d+(?:\.\d+)?)/);
+  return m ? m[1] : '';
+}
+
+let gemFaultsP = null;
+function loadGemFaults() {
+  return gemFaultsP ??= fetch(GEM_FAULTS, { signal: AbortSignal.timeout(20000) })
+    .then(r => { if (!r.ok) throw new Error(`GEM faults ${r.status}`); return r.json(); })
+    .then(gj => {
+      const idx = [];
+      for (const ft of (gj?.features || [])) {
+        const g = ft.geometry; if (!g) continue;
+        const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+        if (!lines.length) continue;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const ln of lines) for (const [lon, lat] of ln) {
+          if (lon < x0) x0 = lon; if (lon > x1) x1 = lon;
+          if (lat < y0) y0 = lat; if (lat > y1) y1 = lat;
+        }
+        const p = ft.properties || {};
+        const name = p.name || 'Active fault';
+        const slip = p.slip_type ? `${name} (${p.slip_type})` : name;
+        const rate = parseGemTuple(p.net_slip_rate), dip = parseGemTuple(p.average_dip);
+        const src = [rate && `Slip ${rate} mm/yr`, dip && `Dip ${dip}°`, p.catalog_name, 'GEM Global Active Faults (CC BY-SA 4.0)'].filter(Boolean).join(' · ');
+        idx.push({ x0, y0, x1, y1, lines, type: slip, src });
+      }
+      return idx;
+    })
+    .catch(err => { gemFaultsP = null; throw err; });
+}
+
+export async function fetchGemFaults(g, bbox, { signal } = {}) {
+  const idx = await loadGemFaults();
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const [b0, b1, b2, b3] = bbox;
+  const out = [];
+  for (const f of idx) {
+    if (f.x1 < b0 || f.x0 > b2 || f.y1 < b1 || f.y0 > b3) continue;
+    for (const ln of f.lines) {
+      const pts = ln.map(([lon, lat]) => toLocal(g, lon, lat)).filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z));
+      if (pts.length >= 2) out.push({ type: f.type, src: f.src, pts });
+    }
+  }
+  return out;
+}
+
 export async function fetchSeismic(g, { signal } = {}) {
   const f = g.frame;
   const bbox = frameBbox(f, 0.01);
@@ -200,7 +249,7 @@ export async function fetchSeismic(g, { signal } = {}) {
             pts: path.map(([lon, lat]) => toLocal(g, lon, lat)).filter(([x, z]) => Number.isFinite(x) && Number.isFinite(z)),
           })).filter(p => p.pts.length >= 2);
         }))
-    : Promise.resolve([]);
+    : fetchGemFaults(g, bbox, { signal: init.signal });
 
   const { got: [all, faults], failed } = await gather([['earthquakes', eqPromise], ['faults', fltPromise]], signal);
   const quakes = [...all].sort((a, b) => (b.mag ?? -9) - (a.mag ?? -9)).slice(0, MOST_QUAKES);
