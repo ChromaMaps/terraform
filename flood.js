@@ -1,12 +1,18 @@
 // NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
 // Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
-import { Cog } from './cog-lite.js?v=5.48.0';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.48.0';
+import { Cog } from './cog-lite.js?v=5.49.0';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.49.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
 const EGS_EXPORT = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/EGS_Flood_Product_Archive-LCC_en/MapServer/export';
 const HFE_QUERY = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/historical_flood_event_en/MapServer/0/query';
+const JRC_OCC = 'https://storage.googleapis.com/global-surface-water/downloads2021/occurrence/occurrence_';
+
+function jrcTag(lon, lat) {
+  const lon0 = Math.floor(lon / 10) * 10, lat0 = Math.ceil(lat / 10) * 10;
+  return `${lon0 < 0 ? Math.abs(lon0) + 'W' : lon0 + 'E'}_${lat0 < 0 ? Math.abs(lat0) + 'S' : lat0 + 'N'}`;
+}
 
 export const FLOOD_MODES = {
   historic: { label: 'Historic (2023)', url: `${FS_BASE}fs-historic/fsm-2023-historic-mc.tif` },
@@ -16,7 +22,7 @@ export const FLOOD_MODES = {
   '2100h':  { label: 'Future 2100 (SSP5-8.5)', url: `${FS_BASE}fs-future/fsm-2100-585-future-mc.tif` },
 };
 
-export const inFlood = f => !!f && nearCanada(f);
+export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
 
 const cogs = new Map();
 function openFloodCog(url) {
@@ -45,9 +51,46 @@ function sampleWindow(data, w, h, wx, wy, res, x, y) {
   return at(Math.round(fx), Math.round(fy));
 }
 
+async function fetchJrcOccurrence(frame, mode, signal) {
+  const spec = { label: 'JRC 1984–2021 water occurrence' };
+  const cog = await openFloodCog(`${JRC_OCC}${jrcTag(frame.lon, frame.lat)}v1_4_2021.tif`);
+  const l = cog.levels[0];
+  const ring = frameRing(frame, 8);
+  const pad = l.res * 3;
+  const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+  const bx0 = Math.min(...xs) - pad, bx1 = Math.max(...xs) + pad;
+  const by0 = Math.min(...ys) - pad, by1 = Math.max(...ys) + pad;
+  const x0 = Math.max(0, Math.floor((bx0 - cog.ox) / l.res));
+  const x1 = Math.min(l.w, Math.ceil((bx1 - cog.ox) / l.res));
+  const y0 = Math.max(0, Math.floor((cog.oy - by1) / l.res));
+  const y1 = Math.min(l.h, Math.ceil((cog.oy - by0) / l.res));
+  if (x1 <= x0 || y1 <= y0) return { mode, spec, source: 'JRC Global Surface Water, 30 m', crs: 'EPSG:4326', empty: true, reason: 'Outside JRC surface water bounds' };
+  const r = await cog.read(l, x0, y0, x1, y1, { signal });
+  const wx = cog.ox + x0 * l.res, wy = cog.oy - y0 * l.res;
+  let valid = 0, maxPct = 0, highCount = 0;
+  for (let k = 0; k < r.data.length; k++) {
+    const v = r.data[k];
+    if (v > 0 && v <= 100) {
+      valid++;
+      if (v > maxPct) maxPct = v;
+      if (v >= 50) highCount++;
+    }
+  }
+  const sampleLonLat = (lon, lat) => sampleWindow(r.data, r.w, r.h, wx, wy, l.res, lon, lat);
+  return {
+    mode, spec, source: 'JRC Global Surface Water, 30 m', crs: 'EPSG:4326',
+    data: r.data, w: r.w, h: r.h, wx, wy, res: l.res,
+    valid, total: r.data.length, maxPct, highShare: valid ? highCount / valid : 0,
+    empty: valid === 0,
+    reason: valid === 0 ? 'No surface water occurrence mapped in this frame (JRC 30 m)' : '',
+    sampleLonLat,
+  };
+}
+
 export async function fetchFloodSusceptibility(frame, mode = 'historic', { signal } = {}) {
   const spec = FLOOD_MODES[mode] || FLOOD_MODES.historic;
-  if (!inFlood(frame)) return { mode, spec, empty: true, reason: 'Outside Canada flood susceptibility coverage' };
+  if (!inFlood(frame)) return { mode, spec, empty: true, reason: 'Outside flood coverage' };
+  if (!nearCanada(frame)) return fetchJrcOccurrence(frame, mode, signal);
   const cog = await openFloodCog(spec.url);
   const l = cog.pick(30);
   const ring = frameRing(frame, 8).map(p => proj4('EPSG:4326', 'EPSG:3979', p));
@@ -88,7 +131,7 @@ export async function fetchFloodSusceptibility(frame, mode = 'historic', { signa
 // Fetch satellite-mapped historical flood extent PNG (exact UTM alignment) + NRCan historical flood event points.
 export async function fetchHistoricalFloods(g, { signal } = {}) {
   const f = g.frame;
-  if (!inFlood(f)) return { extent: null, events: [] };
+  if (!nearCanada(f)) return { extent: null, events: [], failed: [] };
   const zone = Math.abs(g.zone) % 100;
   const epsg = g.zone > 0 && g.zone <= 60 ? 26900 + zone : 32600 + zone;
   const W = g.nx * g.cell, H = g.ny * g.cell;
@@ -141,6 +184,7 @@ export function floodColour(pct, thr = 20) {
 }
 
 export function sampleGridFlood(g, flood, maxDim = 512) {
+  const crs = flood.crs || 'EPSG:3979';
   const scale = Math.min(1, maxDim / Math.max(g.nx, g.ny));
   const cw = Math.max(2, Math.round(g.nx * scale)), ch = Math.max(2, Math.round(g.ny * scale));
   const S = 16, gx = new Float64Array((S + 1) * (S + 1)), gy = new Float64Array((S + 1) * (S + 1));
@@ -148,7 +192,7 @@ export function sampleGridFlood(g, flood, maxDim = 512) {
   for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
     const e = g.x0 + (i / S) * W, n = g.y0 - (j / S) * H;
     const [lon, lat] = fromUTM(g.zone, e, n);
-    const [x, y] = proj4('EPSG:4326', 'EPSG:3979', [lon, lat]);
+    const [x, y] = crs === 'EPSG:4326' ? [lon, lat] : proj4('EPSG:4326', crs, [lon, lat]);
     gx[j * (S + 1) + i] = x; gy[j * (S + 1) + i] = y;
   }
   const pcts = new Float32Array(cw * ch);

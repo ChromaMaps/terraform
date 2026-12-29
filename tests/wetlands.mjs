@@ -9,7 +9,8 @@ try { await import('proj4'); [WET, TC] = [await import('../wetlands.js'), await 
 
 test('inWetlands accepts Canadian sites and exposes 5 CWI classes', { skip: !WET }, () => {
   assert.equal(WET.inWetlands(TC.makeFrame({ lat: 56.7267, lon: -111.3810, width: 1500, height: 1500 })), true);
-  assert.equal(WET.inWetlands(TC.makeFrame({ lat: 48.858, lon: 2.2945, width: 1500, height: 1500 })), false);
+  assert.equal(WET.inWetlands(TC.makeFrame({ lat: 48.858, lon: 2.2945, width: 1500, height: 1500 })), true);
+  assert.equal(WET.inWetlands({ lat: -65, lon: 0 }), false);
   assert.equal(Object.keys(WET.WETLAND_CLASSES).length, 5);
 });
 
