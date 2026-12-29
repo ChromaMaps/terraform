@@ -1,38 +1,38 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.42.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.42.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.42.0';
-import {regional} from './regional.js?v=5.42.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.42.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.42.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.42.0';
-import {buildingBatches} from './building-batches.js?v=5.42.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.42.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.42.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.42.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.42.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.42.0';
-import {paintLayers} from './terrain-paint.js?v=5.42.0';
-import { coasters, removeKit } from './structures.js?v=5.42.0';
-import { profile } from './profiles.js?v=5.42.0';
-import { bindSection } from './cross-section.js?v=5.42.0';
-import { projectRoutes } from './rides.js?v=5.42.0';
-import {makeBridges} from './bridge-mesh.js?v=5.42.0';
-import {collectTrees} from './tree-placement.js?v=5.42.0';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.42.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.42.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.42.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.42.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.42.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.42.0';
-import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.42.0';
-import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.42.0';
-import { inGeology, inAlberta, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.42.0';
-import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.42.0';
-import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.42.0';
-import { inPermafrost, fetchPermafrost, permafrostAt, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup, inWildfires, fetchWildfires, wildfireAt, paintWildfires } from './geohazards.js?v=5.42.0';
-import { fetchStations, buildStationGroup, fetchWells, buildWellGroup } from './instrumentation.js?v=5.42.0';
-import { computeTerrainAnalysis, paintTerrainAnalysis } from './terrain-analysis.js?v=5.42.0';
-import { createTraffic } from './traffic.js?v=5.42.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.43.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.43.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.43.0';
+import {regional} from './regional.js?v=5.43.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.43.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.43.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.43.0';
+import {buildingBatches} from './building-batches.js?v=5.43.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.43.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.43.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.43.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.43.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.43.0';
+import {paintLayers} from './terrain-paint.js?v=5.43.0';
+import { coasters, removeKit } from './structures.js?v=5.43.0';
+import { profile } from './profiles.js?v=5.43.0';
+import { bindSection } from './cross-section.js?v=5.43.0';
+import { projectRoutes } from './rides.js?v=5.43.0';
+import {makeBridges} from './bridge-mesh.js?v=5.43.0';
+import {collectTrees} from './tree-placement.js?v=5.43.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.43.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.43.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.43.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.43.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.43.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.43.0';
+import { INSAR_MODES, inInSAR, fetchInSAR, sampleGridInSAR, paintInSAR } from './insar.js?v=5.43.0';
+import { FLOOD_MODES, inFlood, fetchFloodSusceptibility, fetchHistoricalFloods, sampleGridFlood, paintFlood } from './flood.js?v=5.43.0';
+import { inGeology, inAlberta, fetchGeology, geologyAt, paintGeology } from './geology.js?v=5.43.0';
+import { WETLAND_CLASSES, inWetlands, fetchWetlands, sampleGridWetlands, paintWetlands } from './wetlands.js?v=5.43.0';
+import { fetchWindTurbines, mergeWindTurbines } from './wind-turbines.js?v=5.43.0';
+import { inPermafrost, fetchPermafrost, permafrostAt, paintPermafrost, fetchSeismic, buildSeismicGroup, fetchDams, buildDamGroup, inWildfires, fetchWildfires, wildfireAt, paintWildfires } from './geohazards.js?v=5.43.0';
+import { fetchStations, buildStationGroup, fetchWells, buildWellGroup } from './instrumentation.js?v=5.43.0';
+import { computeTerrainAnalysis, paintTerrainAnalysis } from './terrain-analysis.js?v=5.43.0';
+import { createTraffic } from './traffic.js?v=5.43.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -43,13 +43,13 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.42.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.42.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.42.0';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.42.0';
-import { makePins } from './pins3d.js?v=5.42.0';
-import { bindLabels } from './label-layer.js?v=5.42.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.42.0';
+import * as TC from './terrain-core.js?v=5.43.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.43.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.43.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.43.0';
+import { makePins } from './pins3d.js?v=5.43.0';
+import { bindLabels } from './label-layer.js?v=5.43.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.43.0';
 
 export function createViewer() {
   return (() => {
@@ -89,6 +89,8 @@ export function createViewer() {
   // The sun is fixed to the model, so shadows change only when the scene does, not when the camera moves:
   // the shadow pass (every triangle again, into a 4096² map) runs only on frames marked dirty.
   renderer.shadowMap.autoUpdate = false;
+  // Asking for shader errors makes the first use of each one wait for the graphics card. Only the tests need the answer.
+  renderer.debug.checkShaderErrors = !!navigator.webdriver;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.localClippingEnabled = true;
@@ -645,7 +647,7 @@ export function createViewer() {
     const { g, m, overlay: ov } = M, lines = M.ctx?.lines; if (painter === false || !ov || !lines?.lp || typeof OffscreenCanvas === 'undefined' || !['model', 'hillshade', 'realistic'].includes(key)) return null;
     if (!painter) {
       const quit = () => { painter = false; for (const f of painting.values()) f(null); painting.clear(); };
-      try { painter = new Worker('./paint-worker.js?v=5.42.0', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => painting.get(data.job)?.(data); } catch { quit(); return null; }
+      try { painter = new Worker('./paint-worker.js?v=5.43.0', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => painting.get(data.job)?.(data); } catch { quit(); return null; }
     }
     if (painter.site !== lines) { painter.site = lines; const { lp, ls, lk, lw, lb, pp, pk, rs, rpoly } = lines; painter.postMessage({ id: M.revision ?? 0, site: { lines: { lp, ls, lk, lw, lb, pp, pk, rs, rpoly }, ponds: g.ponds?.count ? { mask: g.ponds.mask, nx: g.nx, ny: g.ny } : null } }); painter.id = M.revision ?? 0; }
     const job = ++paintJob, W = ov.w, H = ov.h, gl = renderer.getContext();
@@ -2751,16 +2753,29 @@ export function createViewer() {
         model.mesh.material = mats.realistic; if (model.bld) model.bld.material = facadeMat; scene.fog = new THREE.FogExp2(0xe8d9c8, fogDensity(Math.max(model.m.width, model.m.depth)));
         const ready = renderer.compileAsync(scene, cam);                 // shaders start building here; the swap back is before the next frame
         model.mesh.material = ground; if (model.bld) model.bld.material = walls; scene.fog = fog;
-        return ready.catch(() => {});
+        return built = ready.catch(() => {});
       },
+      // Then each look is put on for one single point of the picture, and taken off before the next frame. That finds
+      // every shader and picture it needs. Only while the card is up, so a slow device never waits for it.
+      () => rehearse('hillshade'),
+      () => rehearse('realistic'),
     ];
+    let built = null;
+    const rehearse = l => built?.then(() => {
+      if (M !== model || model.revision !== revision || look !== 'model' || maps.shown() || stackMode || stackCam || compareOn || lost || view !== 'persp' || !busy()) return;
+      const was = renderer.shadowMap.needsUpdate;
+      try {
+        setLook(l); updateDetail();
+        renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
+      } finally { renderer.setScissorTest(false); setLook('model'); updateDetail(); renderer.shadowMap.needsUpdate = was; forceShadow = true; dirty = true; }
+    });
     // While the card is up this runs without breaks, as its last step. Whatever is left after four seconds goes on quietly.
     const t0 = performance.now(), busy = () => loadState?.ready.state === 'run', finish = () => { if (busy()) stepLoad('ready', 'done'); };
     const next = () => {
       if (M !== model || model.revision !== revision) return; if (isReal() || !jobs.length) return finish(); if (busy() && performance.now() - t0 > 4000) finish();
       if (inMotion || interacting || animFrame || compareOn) return setTimeout(next, 500);
-      try { jobs.shift()(); } catch (error) { console.warn('Realistic preparation skipped:', error); return finish(); }
-      setTimeout(next, busy() ? 16 : 120);
+      let after = null; try { after = jobs.length <= 2 ? jobs.shift()() : void jobs.shift()(); } catch (error) { console.warn('Realistic preparation skipped:', error); return finish(); }
+      if (after) after.catch(error => console.warn('Look preparation skipped:', error)).then(() => setTimeout(next, 16)); else setTimeout(next, busy() ? 16 : 120);
     };
     if (!regional(model.g.frame)) { stepLoad('ready', 'run'); setTimeout(next, busy() ? 60 : 900); }
   }
@@ -3501,6 +3516,21 @@ export function createViewer() {
     if (mine !== ask) { tex?.dispose(); return; }                    // another switch followed: its picture has this one in it
     const good = tex && M === model && M.revision === revision && look === key && !compareOn; if (!good) tex?.dispose();
     const list = [...waiting]; waiting.clear(); dissolve(() => { if (asOne(() => { for (const c of list) switched(c); })) composeTextures(good ? { key, tex } : null); });
+    clearTimeout(resting); resting = setTimeout(freshen, 900);
+  }
+  // The other looks keep a picture of the ground too. After a switch those are out of date: they are made again in the
+  // background, once things are quiet, so that the next change of look finds them ready.
+  let resting = 0;
+  async function freshen() {
+    const mine = ask, model = M, revision = M?.revision; if (!model || model.preview || compareOn || model.cityActive) return;
+    if (inMotion || interacting || animFrame) { resting = setTimeout(freshen, 600); return; }
+    for (const key of ['hillshade', 'realistic', 'model']) {
+      const has = () => key === 'realistic' ? !M.coverDirty : !!mats[key].map; if (key === look || has()) continue;
+      const tex = await paintAway({ ...layers }, key); if (!tex) return;
+      if (mine !== ask || M !== model || M.revision !== revision || has()) { tex.dispose(); if (mine !== ask) return; continue; }
+      if (key === 'realistic') { surface.cover.value?.dispose(); surface.cover.value = tex; M.coverDirty = false; }
+      else { mats[key].map = mats30[key].map = tex; mats[key].needsUpdate = mats30[key].needsUpdate = true; }
+    }
   }
   $('layersAllOn').onclick = () => all(true);
   $('layersAllOff').onclick = () => all(false);
@@ -3635,7 +3665,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.42.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.43.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -3647,8 +3677,8 @@ export function createViewer() {
     try {
       if (ext === 'glb' && M.mesh.material.map?.isDataTexture) composeTextures();   // the file needs the picture on the page
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.42.0'),
-        import('./share-view.js?v=5.42.0'),
+        import('./export-model.js?v=5.43.0'),
+        import('./share-view.js?v=5.43.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

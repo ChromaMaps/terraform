@@ -1,5 +1,10 @@
 # Changelog
 
+## v5.43.0: The first change of look
+
+- The first press of Realistic or Hillshade no longer stops the view. Getting ready now puts both looks on for a single point of the picture, so every shader and picture they need is there.
+- After a layer switch the pictures of the other looks are made again in the background.
+
 ## v5.42.0: Layers painted in the background
 
 - Roads, water, land use, rails and the other painted layers are drawn into the ground's picture by a background worker and handed to the graphics card in strips. A switch no longer holds the view, and everything it changes comes in with one fade.
