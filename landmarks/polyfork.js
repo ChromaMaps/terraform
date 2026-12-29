@@ -1,4 +1,4 @@
-// Lazy-loaded Polyfork flat-shaded GLB landmarks (Waves 1–3 — 114 global icons).
+// Lazy-loaded Polyfork flat-shaded GLB landmarks (Waves 1–4 — 161 global icons).
 // Dual-look shading: architectural white plaster in Model look, subtly desaturated
 // vertex colors in Realistic look so models match Terraform's palette.
 
@@ -104,44 +104,91 @@ export const POLYFORK_LANDMARKS = [
   { key: 'sixth_street_viaduct',    name: 'Sixth Street Viaduct',        city: 'Los Angeles',   lat: 34.03917,  lon: -118.22694, slug: 'sculptural-multi-arch-white-641710',       rot: 84,  scale: 1.4,  radius: 48,  height: 30 },
   { key: 'randys_donuts',           name: "Randy's Donuts",              city: 'Los Angeles',   lat: 33.96194,  lon: -118.37056, slug: 'los-angeles-giant-donut-01e55d',           rot: 0,   scale: 1.06, radius: 10,  height: 12 },
 
-  // Tokyo & Kyoto (4)
+  // Tokyo, Kyoto & Osaka (23)
   { key: 'tokyo_station',           name: 'Tokyo Station Marunouchi',    city: 'Tokyo',         lat: 35.68124,  lon: 139.76712, slug: 'red-brick-twin-domed-8e786e',               rot: -76, scale: 2.4,  radius: 46,  height: 43 },
   { key: 'rainbow_bridge_tokyo',    name: 'Rainbow Bridge',              city: 'Tokyo',         lat: 35.63656,  lon: 139.76315, slug: 'white-twin-tower-double-820dee',            rot: 22,  scale: 4.0,  radius: 140, height: 126 },
+  { key: 'tokyo_metro_gov',         name: 'Tokyo Metropolitan Gov Bldg', city: 'Tokyo',         lat: 35.68963,  lon: 139.69210, slug: 'split-twin-tower-civic-4b5f6a',             rot: 10,  scale: 2.75, radius: 60,  height: 243 },
+  { key: 'national_diet_tokyo',     name: 'National Diet Building',      city: 'Tokyo',         lat: 35.67589,  lon: 139.74485, slug: 'stepped-pyramid-stone-parliament-266fa5',   rot: 12,  scale: 2.5,  radius: 52,  height: 65 },
+  { key: 'japan_national_stadium',  name: 'Japan National Stadium',      city: 'Tokyo',         lat: 35.67785,  lon: 139.71454, slug: 'japan-national-stadium-tokyo-446bb7',       rot: 0,   scale: 2.5,  radius: 140, height: 47 },
+  { key: 'nippon_budokan',          name: 'Nippon Budokan',              city: 'Tokyo',         lat: 35.69332,  lon: 139.74988, slug: 'nippon-budokan-tokyo-919604',               rot: 0,   scale: 2.0,  radius: 52,  height: 42 },
+  { key: 'tokyo_dome',              name: 'Tokyo Dome',                  city: 'Tokyo',         lat: 35.70564,  lon: 139.75189, slug: 'white-air-supported-baseball-f4ec8b',       rot: 0,   scale: 2.8,  radius: 105, height: 56 },
+  { key: 'sensoji_main_hall',       name: 'Senso-ji Main Hall',          city: 'Tokyo',         lat: 35.71477,  lon: 139.79665, slug: 'senso-ji-main-hall-5bf256',                 rot: 0,   scale: 1.2,  radius: 30,  height: 29 },
+  { key: 'kaminarimon_gate',        name: 'Kaminarimon Gate',            city: 'Tokyo',         lat: 35.71112,  lon: 139.79636, slug: 'vermilion-temple-gate-with-cafc61',         rot: 0,   scale: 1,    radius: 10,  height: 12 },
+  { key: 'asahi_beer_hall',         name: 'Asahi Golden Flame Beer Hall', city: 'Tokyo',        lat: 35.71020,  lon: 139.80036, slug: 'golden-flame-beer-hall-e76b04',             rot: -20, scale: 1.9,  radius: 48,  height: 95 },
+  { key: 'fuji_tv_odaiba',          name: 'Fuji TV Building',            city: 'Tokyo',         lat: 35.62717,  lon: 139.77454, slug: 'bay-broadcaster-headquarters-with-d926d5',  rot: -40, scale: 3.0,  radius: 95,  height: 123 },
+  { key: 'mode_gakuen_cocoon',      name: 'Mode Gakuen Cocoon Tower',    city: 'Tokyo',         lat: 35.69156,  lon: 139.69702, slug: 'woven-lattice-cocoon-tower-d4842f',         rot: 0,   scale: 2.22, radius: 48,  height: 204 },
+  { key: 'ntt_docomo_yoyogi',       name: 'NTT Docomo Yoyogi Building',  city: 'Tokyo',         lat: 35.68444,  lon: 139.70333, slug: 'stepped-clock-topped-skyscraper-2be7e8',    rot: 0,   scale: 2.31, radius: 42,  height: 240 },
+  { key: 'tokyo_big_sight',         name: 'Tokyo Big Sight',             city: 'Tokyo',         lat: 35.62980,  lon: 139.79425, slug: 'tokyo-big-sight-conference-f9b384',         rot: -45, scale: 1.93, radius: 66,  height: 58 },
+  { key: 'kabukiza_theatre',        name: 'Kabukiza Theatre',            city: 'Tokyo',         lat: 35.66939,  lon: 139.76775, slug: 'kabukiza-theatre-ginza-tokyo-ed2e74',       rot: -36, scale: 2.0,  radius: 44,  height: 119 },
+  { key: 'wako_clock_tower',        name: 'Wako Clock Tower',            city: 'Tokyo',         lat: 35.67167,  lon: 139.76500, slug: 'curved-corner-limestone-clock-3972ba',      rot: -36, scale: 1.67, radius: 20,  height: 40 },
+  { key: 'shibuya_109',             name: 'Shibuya 109',                 city: 'Tokyo',         lat: 35.65948,  lon: 139.69870, slug: 'cylindrical-corner-fashion-tower-31d112',   rot: 15,  scale: 1.79, radius: 20,  height: 50 },
   { key: 'kinkaku_ji',              name: 'Kinkaku-ji',                  city: 'Kyoto',         lat: 35.03937,  lon: 135.72924, slug: 'kinkaku-ji-the-golden-750bae',              rot: 0,   scale: 1,    radius: 14,  height: 13 },
   { key: 'kiyomizu_dera',           name: 'Kiyomizu-dera',               city: 'Kyoto',         lat: 34.99486,  lon: 135.78505, slug: 'kiyomizu-dera-main-hall-9fcab3',            rot: 0,   scale: 1,    radius: 25,  height: 33 },
+  { key: 'ginkaku_ji',              name: 'Ginkaku-ji (Silver Pavilion)', city: 'Kyoto',        lat: 35.02702,  lon: 135.79821, slug: 'ginkaku-ji-the-silver-f357c5',              rot: 0,   scale: 1,    radius: 10,  height: 11 },
+  { key: 'kyoto_imperial_palace',   name: 'Kyoto Imperial Palace',       city: 'Kyoto',         lat: 35.02541,  lon: 135.76213, slug: 'shishinden-kyoto-imperial-palace-d8d80b',   rot: 0,   scale: 1.2,  radius: 30,  height: 16 },
+  { key: 'nijo_castle_ninomaru',    name: 'Nijo Castle Ninomaru Palace', city: 'Kyoto',         lat: 35.01423,  lon: 135.74822, slug: 'ninomaru-palace-nijo-castle-a046c3',        rot: 0,   scale: 1,    radius: 75,  height: 15 },
+  { key: 'dotonbori_osaka',         name: 'Dotonbori Neon Canal Building', city: 'Osaka',       lat: 34.66872,  lon: 135.50131, slug: 'dotonbori-neon-canal-building-6712d8',      rot: 0,   scale: 1.2,  radius: 12,  height: 28 },
 
-  // Hong Kong & Shanghai (6)
+  // Hong Kong & Shanghai (15)
   { key: 'bank_of_china_hk',        name: 'Bank of China Tower',         city: 'Hong Kong',     lat: 22.27929,  lon: 114.16147, slug: 'bank-of-china-tower-b581e9',                rot: -15, scale: 1,    radius: 43,  height: 367 },
+  { key: 'central_plaza_hk',        name: 'Central Plaza',               city: 'Hong Kong',     lat: 22.28000,  lon: 114.17361, slug: 'central-plaza-wan-chai-d231ae',             rot: 0,   scale: 1,    radius: 40,  height: 374 },
+  { key: 'jardine_house_hk',        name: 'Jardine House',               city: 'Hong Kong',     lat: 22.28306,  lon: 114.15889, slug: 'jardine-house-hong-kong-045171',            rot: 18,  scale: 1,    radius: 34,  height: 178 },
+  { key: 'peak_tower_hk',           name: 'The Peak Tower',              city: 'Hong Kong',     lat: 22.27111,  lon: 114.15000, slug: 'the-peak-tower-hong-e19c7f',                rot: -20, scale: 1,    radius: 38,  height: 45 },
+  { key: 'tin_hau_temple_hk',       name: 'Tin Hau Temple',              city: 'Hong Kong',     lat: 22.28278,  lon: 114.19250, slug: 'tin-hau-temple-by-77841a',                  rot: 0,   scale: 1,    radius: 12,  height: 9 },
   { key: 'oriental_pearl',          name: 'Oriental Pearl Tower',        city: 'Shanghai',      lat: 31.23969,  lon: 121.49976, slug: 'tripod-three-sphere-broadcast-d1193b',      rot: 0,   scale: 3.95, radius: 55,  height: 468 },
   { key: 'shanghai_tower',          name: 'Shanghai Tower',              city: 'Shanghai',      lat: 31.23349,  lon: 121.50563, slug: 'spiralling-twisting-glass-megatall-0c79f7', rot: 0,   scale: 4.56, radius: 64,  height: 632 },
   { key: 'jin_mao_tower',           name: 'Jin Mao Tower',               city: 'Shanghai',      lat: 31.23526,  lon: 121.50576, slug: 'jin-mao-tower-shanghai-e74837',             rot: 0,   scale: 3.56, radius: 46,  height: 421 },
   { key: 'shanghai_wfc',            name: 'Shanghai World Financial Ctr', city: 'Shanghai',     lat: 31.23472,  lon: 121.50775, slug: 'trapezoidal-sky-portal-glass-c4978e',       rot: 15,  scale: 4.05, radius: 52,  height: 492 },
   { key: 'lupu_bridge',             name: 'Lupu Bridge',                 city: 'Shanghai',      lat: 31.19028,  lon: 121.47639, slug: 'monumental-steel-through-arch-360b03',      rot: -28, scale: 3.5,  radius: 110, height: 100 },
+  { key: 'china_art_museum',        name: 'China Art Museum',            city: 'Shanghai',      lat: 31.18528,  lon: 121.49417, slug: 'china-art-museum-shanghai-4bdc95',          rot: 0,   scale: 3.0,  radius: 64,  height: 63 },
+  { key: 'shanghai_grand_theatre',  name: 'Shanghai Grand Theatre',      city: 'Shanghai',      lat: 31.23194,  lon: 121.46944, slug: 'shanghai-grand-theatre-3bea5c',             rot: 0,   scale: 3.0,  radius: 52,  height: 32 },
+  { key: 'custom_house_bund',       name: 'Custom House, The Bund',      city: 'Shanghai',      lat: 31.23611,  lon: 121.49028, slug: 'beaux-arts-granite-clock-8bd713',           rot: 72,  scale: 1.86, radius: 42,  height: 79 },
+  { key: 'jingan_temple',           name: "Jing'an Temple",              city: 'Shanghai',      lat: 31.22361,  lon: 121.44556, slug: 'jing-an-temple-shanghai-359b57',            rot: 0,   scale: 1.2,  radius: 30,  height: 36 },
+  { key: 'huxinting_teahouse',      name: 'Huxinting Teahouse',          city: 'Shanghai',      lat: 31.22722,  lon: 121.49222, slug: 'huxinting-teahouse-yu-garden-25ec08',       rot: 0,   scale: 1,    radius: 10,  height: 13 },
 
   // Mumbai (3)
   { key: 'gateway_of_india',        name: 'Gateway of India',            city: 'Mumbai',        lat: 18.92198,  lon: 72.83465,  slug: 'yellow-basalt-indo-saracenic-b282d3',       rot: 60,  scale: 1.33, radius: 18,  height: 26 },
   { key: 'cst_mumbai',              name: 'Chhatrapati Shivaji Terminus', city: 'Mumbai',       lat: 18.93982,  lon: 72.83547,  slug: 'victorian-gothic-domed-stone-d73e19',       rot: -18, scale: 2.0,  radius: 48,  height: 69 },
   { key: 'bandra_worli',            name: 'Bandra-Worli Sea Link',       city: 'Mumbai',        lat: 19.03681,  lon: 72.81722,  slug: 'twin-pylon-cable-stayed-63f844',            rot: -16, scale: 1.8,  radius: 110, height: 126 },
 
-  // Cairo & Giza (4)
+  // Cairo & Giza (7)
   { key: 'great_sphinx',            name: 'Great Sphinx of Giza',        city: 'Giza',          lat: 29.97527,  lon: 31.13757,  slug: 'great-sphinx-8eeb79',                       rot: 90,  scale: 2.5,  radius: 26,  height: 20 },
   { key: 'grand_egyptian_museum',   name: 'Grand Egyptian Museum',       city: 'Giza',          lat: 29.99422,  lon: 31.11955,  slug: 'grand-egyptian-museum-giza-b78d5f',         rot: -32, scale: 2.5,  radius: 96,  height: 45 },
   { key: 'cairo_tower',             name: 'Cairo Tower',                 city: 'Cairo',         lat: 30.04592,  lon: 31.22429,  slug: 'cairo-tower-gezira-29ea05',                 rot: 0,   scale: 2.08, radius: 22,  height: 187 },
   { key: 'muhammad_ali_mosque',     name: 'Mosque of Muhammad Ali',      city: 'Cairo',         lat: 30.02870,  lon: 31.25991,  slug: 'mosque-of-muhammad-ali-c21942',             rot: -40, scale: 1.35, radius: 42,  height: 82 },
+  { key: 'al_azhar_mosque',         name: 'Al-Azhar Mosque',             city: 'Cairo',         lat: 30.04569,  lon: 31.26269,  slug: 'al-azhar-mosque-cairo-5907e8',              rot: -28, scale: 1.3,  radius: 38,  height: 52 },
+  { key: 'sultan_hassan_mosque',    name: 'Sultan Hassan Mosque',        city: 'Cairo',         lat: 30.03208,  lon: 31.25653,  slug: 'mosque-madrasa-of-sultan-ab40c1',           rot: -40, scale: 1.35, radius: 40,  height: 81 },
+  { key: 'egyptian_museum_tahrir',  name: 'Egyptian Museum',             city: 'Cairo',         lat: 30.04785,  lon: 31.23365,  slug: 'egyptian-museum-tahrir-square-5cd669',      rot: 0,   scale: 2.0,  radius: 60,  height: 40 },
 
-  // Latin America (12)
+  // Latin America (28)
   { key: 'palacio_bellas_artes',    name: 'Palacio de Bellas Artes',     city: 'Mexico City',   lat: 19.43520,  lon: -99.14120, slug: 'white-marble-orange-domed-e052c7',          rot: 0,   scale: 2.4,  radius: 40,  height: 53 },
   { key: 'angel_independence',      name: 'Angel of Independence',       city: 'Mexico City',   lat: 19.42702,  lon: -99.16766, slug: 'gilded-winged-victory-column-577635',       rot: 24,  scale: 1.73, radius: 18,  height: 45 },
   { key: 'torre_latinoamericana',   name: 'Torre Latinoamericana',       city: 'Mexico City',   lat: 19.43395,  lon: -99.14056, slug: 'mid-century-curtain-wall-87a37c',           rot: 0,   scale: 2.33, radius: 28,  height: 182 },
+  { key: 'templo_mayor',            name: 'Templo Mayor',                city: 'Mexico City',   lat: 19.43500,  lon: -99.13139, slug: 'twin-shrine-plastered-stepped-d80085',      rot: 8,   scale: 2.0,  radius: 28,  height: 32 },
+  { key: 'metropolitan_cathedral_mx', name: 'Metropolitan Cathedral',    city: 'Mexico City',   lat: 19.43427,  lon: -99.13310, slug: 'baroque-twin-tower-stone-1f2098',           rot: 8,   scale: 2.3,  radius: 46,  height: 65 },
+  { key: 'chapultepec_castle',      name: 'Chapultepec Castle',          city: 'Mexico City',   lat: 19.42044,  lon: -99.18193, slug: 'hilltop-neoclassical-palace-with-e10ca4',   rot: 20,  scale: 2.0,  radius: 40,  height: 36 },
+  { key: 'monumento_revolucion',    name: 'Monumento a la Revolución',   city: 'Mexico City',   lat: 19.43620,  lon: -99.15463, slug: 'copper-domed-four-pier-6f5000',             rot: 0,   scale: 2.4,  radius: 34,  height: 67 },
+  { key: 'torre_reforma',           name: 'Torre Reforma',               city: 'Mexico City',   lat: 19.42444,  lon: -99.17417, slug: 'triangular-concrete-and-glass-932d0a',      rot: 24,  scale: 2.86, radius: 36,  height: 246 },
   { key: 'christ_redeemer',         name: 'Christ the Redeemer',         city: 'Rio de Janeiro', lat: -22.95192, lon: -43.21049, slug: 'christ-the-redeemer-rio-3f4cec',            rot: 90,  scale: 1,    radius: 20,  height: 38 },
   { key: 'maracana_stadium',        name: 'Maracanã Stadium',            city: 'Rio de Janeiro', lat: -22.91216, lon: -43.23018, slug: 'maracana-stadium-rio-de-f3aae5',            rot: 0,   scale: 2.4,  radius: 135, height: 41 },
   { key: 'museum_of_tomorrow',      name: 'Museum of Tomorrow',          city: 'Rio de Janeiro', lat: -22.89401, lon: -43.17946, slug: 'museum-of-tomorrow-rio-e1604c',             rot: -8,  scale: 2.0,  radius: 75,  height: 32 },
+  { key: 'sugarloaf_cable_car',     name: 'Sugarloaf Cable Car',         city: 'Rio de Janeiro', lat: -22.94890, lon: -43.15720, slug: 'sugarloaf-cable-car-rio-231ae6',            rot: 0,   scale: 1.2,  radius: 22,  height: 17 },
+  { key: 'rio_cathedral',           name: 'Rio Metropolitan Cathedral',  city: 'Rio de Janeiro', lat: -22.91083, lon: -43.18083, slug: 'metropolitan-cathedral-rio-de-ed7635',      rot: 0,   scale: 1.78, radius: 75,  height: 75 },
   { key: 'octavio_frias_bridge',    name: 'Octávio Frias Bridge',        city: 'São Paulo',     lat: -23.61282, lon: -46.69916, slug: 'x-pylon-twin-deck-504b9d',                  rot: 32,  scale: 1.8,  radius: 75,  height: 138 },
+  { key: 'masp_museum',             name: 'MASP Art Museum',             city: 'São Paulo',     lat: -23.56141, lon: -46.65588, slug: 'suspended-brutalist-glass-museum-5c394b',   rot: 42,  scale: 2.18, radius: 42,  height: 36 },
+  { key: 'copan_building',          name: 'Copan Building',              city: 'São Paulo',     lat: -23.54656, lon: -46.64444, slug: 'serpentine-s-curved-brise-1b2282',          rot: -18, scale: 1.83, radius: 46,  height: 118 },
   { key: 'casa_rosada',             name: 'Casa Rosada',                 city: 'Buenos Aires',  lat: -34.60806, lon: -58.37028, slug: 'dusty-pink-presidential-triumphal-75bedb',  rot: 0,   scale: 1.6,  radius: 32,  height: 33 },
   { key: 'obelisco_ba',             name: 'Obelisco de Buenos Aires',    city: 'Buenos Aires',  lat: -34.60374, lon: -58.38157, slug: 'white-concrete-modernist-avenue-16080f',    rot: 0,   scale: 1.75, radius: 18,  height: 68 },
   { key: 'puente_mujer',            name: 'Puente de la Mujer',          city: 'Buenos Aires',  lat: -34.60795, lon: -58.36497, slug: 'cantilevered-white-needle-cable-0bd327',    rot: 82,  scale: 1.5,  radius: 26,  height: 34 },
+  { key: 'teatro_colon',            name: 'Teatro Colón',                city: 'Buenos Aires',  lat: -34.60107, lon: -58.38307, slug: 'belle-epoque-limestone-grand-a56474',       rot: 0,   scale: 2.4,  radius: 50,  height: 64 },
+  { key: 'floralis_generica',       name: 'Floralis Generica',           city: 'Buenos Aires',  lat: -34.58169, lon: -58.39394, slug: 'floralis-generica-buenos-aires-fccb4a',     rot: 0,   scale: 1,    radius: 24,  height: 21 },
+  { key: 'la_bombonera',            name: 'La Bombonera Stadium',        city: 'Buenos Aires',  lat: -34.63561, lon: -58.36476, slug: 'la-bombonera-stadium-buenos-facbc4',        rot: -18, scale: 2.0,  radius: 95,  height: 60 },
   { key: 'gran_torre_santiago',     name: 'Gran Torre Santiago',         city: 'Santiago',      lat: -33.41701, lon: -70.60669, slug: 'tapered-faceted-glass-megatall-f4db0a',     rot: 0,   scale: 2.19, radius: 40,  height: 300 },
   { key: 'la_moneda',               name: 'Palacio de La Moneda',        city: 'Santiago',      lat: -33.44291, lon: -70.65387, slug: 'white-neoclassical-two-storey-4ae35b',      rot: 10,  scale: 2.5,  radius: 56,  height: 37 },
+  { key: 'torre_entel',             name: 'Torre Entel',                 city: 'Santiago',      lat: -33.44444, lon: -70.65611, slug: 'brutalist-fluted-concrete-telecommunications-b21784', rot: 0, scale: 1.43, radius: 16, height: 127 },
+  { key: 'estadio_nacional_chile',  name: 'Estadio Nacional de Chile',   city: 'Santiago',      lat: -33.46444, lon: -70.61056, slug: 'estadio-nacional-de-chile-46f9fc',          rot: 0,   scale: 2.5,  radius: 115, height: 60 },
+  { key: 'estacion_central_santiago', name: 'Estación Central',          city: 'Santiago',      lat: -33.45194, lon: -70.67889, slug: 'monumental-arched-cast-iron-7aee74',        rot: 10,  scale: 2.0,  radius: 52,  height: 46 },
+  { key: 'mercado_central_santiago', name: 'Mercado Central',            city: 'Santiago',      lat: -33.43333, lon: -70.65083, slug: 'cast-iron-domed-neoclassical-708191',       rot: 10,  scale: 2.0,  radius: 40,  height: 34 },
 ];
 
 export const POLYFORK_PILOT = POLYFORK_LANDMARKS;
@@ -197,9 +244,29 @@ export function overlappingBuildingIndices(B, g, entries, toUTM) {
   return hide;
 }
 
+const CACHE_LIMIT = 32;
 const templateCache = new Map();
 let mats = null;
 let loaderPromise = null;
+
+function cacheGet(slug) {
+  if (!templateCache.has(slug)) return null;
+  const tpl = templateCache.get(slug);
+  templateCache.delete(slug);
+  templateCache.set(slug, tpl);
+  return tpl;
+}
+
+function cacheSet(slug, tpl) {
+  if (templateCache.has(slug)) templateCache.delete(slug);
+  templateCache.set(slug, tpl);
+  while (templateCache.size > CACHE_LIMIT) {
+    const oldestKey = templateCache.keys().next().value;
+    const old = templateCache.get(oldestKey);
+    templateCache.delete(oldestKey);
+    old?.root?.traverse(o => { if (o.isMesh) o.geometry?.dispose(); });
+  }
+}
 
 async function getDeps() {
   if (!loaderPromise) {
@@ -218,7 +285,8 @@ async function getDeps() {
 }
 
 async function fetchTemplate(slug, signal) {
-  if (templateCache.has(slug)) return templateCache.get(slug);
+  const hit = cacheGet(slug);
+  if (hit) return hit;
   const { THREE, loader } = await getDeps();
   const res = await fetch(`${POLYFORK_CDN}${slug}.glb`, { signal });
   if (!res.ok) throw new Error(`Polyfork ${slug}: HTTP ${res.status}`);
@@ -240,7 +308,7 @@ async function fetchTemplate(slug, signal) {
     obj.receiveShadow = true;
   });
   const tpl = { root, minY };
-  templateCache.set(slug, tpl);
+  cacheSet(slug, tpl);
   return tpl;
 }
 

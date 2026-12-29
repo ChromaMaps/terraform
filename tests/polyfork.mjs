@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   POLYFORK_LANDMARKS,
   nearbyPolyfork,
@@ -7,8 +9,40 @@ import {
   overlappingBuildingIndices,
 } from '../landmarks/polyfork.js';
 
-test('POLYFORK_LANDMARKS Wave 1-3 entries have unique keys/slugs and valid coordinates, scale, height', () => {
-  assert.equal(POLYFORK_LANDMARKS.length, 114);
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+test('POLYFORK_LANDMARKS has zero spatial overlaps (<120 m) with core, wheels, or city-pack landmarks', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const bd = fs.readFileSync(path.join(root, 'building-data.js'), 'utf8');
+  const existing = [];
+  for (const m of bd.matchAll(/\[\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g)) {
+    existing.push({ key: m[1], lon: +m[3], lat: +m[4] });
+  }
+  for (const m of bd.matchAll(/\{key:'([^']+)',\s*name:'([^']+)',\s*center:\[(-?\d*\.?\d+),(-?\d*\.?\d+)\]/g)) {
+    existing.push({ key: m[1], lon: +m[3], lat: +m[4] });
+  }
+  const packDir = path.join(root, 'landmarks', 'packs');
+  for (const f of fs.readdirSync(packDir)) {
+    if (!f.endsWith('.json') || f === 'index.json') continue;
+    const j = JSON.parse(fs.readFileSync(path.join(packDir, f), 'utf8'));
+    for (const s of j.sites || []) existing.push({ key: s.key, lon: s.lon, lat: s.lat });
+  }
+  assert.ok(existing.length >= 150);
+  for (const p of POLYFORK_LANDMARKS) {
+    for (const e of existing) {
+      const d = haversineM(p.lat, p.lon, e.lat, e.lon);
+      assert.ok(d >= 120, `Overlap: ${p.key} is ${Math.round(d)} m from existing ${e.key}`);
+    }
+  }
+});
+
+test('POLYFORK_LANDMARKS Wave 1-4 entries have unique keys/slugs and valid coordinates, scale, height', () => {
+  assert.equal(POLYFORK_LANDMARKS.length, 161);
   const keys = new Set(), slugs = new Set();
   for (const e of POLYFORK_LANDMARKS) {
     assert.ok(e.key && e.name && e.slug && e.city);
@@ -37,7 +71,7 @@ test('nearbyPolyfork matches global Wave 1 clusters and skips Edmonton', () => {
   const ba = nearbyPolyfork({ lat: -34.606, lon: -58.373, width: 2000, height: 1500 });
   assert.deepEqual(
     ba.map(e => e.key).sort(),
-    ['casa_rosada', 'obelisco_ba', 'puente_mujer']
+    ['casa_rosada', 'obelisco_ba', 'puente_mujer', 'teatro_colon']
   );
 
   const moscow = nearbyPolyfork({ lat: 55.7525, lon: 37.622, width: 800, height: 800 });
