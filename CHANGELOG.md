@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.47.0: 15 m ground where there is no lidar
+
+- **Sites without lidar are built from Google's new 15 m bare ground instead of 30 m.** At nine sites in the BC Peace it was two to four times closer to lidar than the 30 m map. Lidar still comes first everywhere.
+- It fills the rest of sites that are partly lidar, moved to meet the lidar. The 30 m map fills Google's gaps, mostly rivers and lakes.
+- The site panel and the model details name it. It is still too coarse for small slides and scarps.
+- Not used in the United States and Japan, which have finer 10 m models. Models kept from earlier visits without full lidar are built again once.
+
 ## v5.46.1: Map key in narrow windows
 
 - In a narrow window the key puts the map's name above its colours, so they are no longer cut off after the first.

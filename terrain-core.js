@@ -1,6 +1,7 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.46.1';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.47.0';
+import { gemFiles, fillLevelled, GEM_NAME, GEM_CELL } from './gem15.js?v=5.47.0';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.46.1';
+import {RequestCache} from './request-cache.js?v=5.47.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -11,7 +12,7 @@ import {RequestCache} from './request-cache.js?v=5.46.1';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.46.1';
+import { Cog } from './cog-lite.js?v=5.47.0';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 export const VERSION = '5.21.0';
@@ -272,7 +273,7 @@ export async function checkCoverage(f, { signal, warm = true, maxCells = 1024, s
     const surf = dsmCoverage(f, false);
     if (mz >= 13) return { level: 'mt', res: mtRes, lidarShare: 1, tiles: 0, approx: true, ...surf };
     if (gsi) return { level: 'jp', res: gsi.res, lidarShare: 0, tiles: 0, gsi: gsi.id };
-    return { level: '30m', lidarShare: 0, tiles: 0, ...surf };
+    return { level: '30m', gem: gemFirst(f) && await gemHere(f), lidarShare: 0, tiles: 0, ...surf };
   }
   const use1 = one.has >= two.has - 0.02 && one.near > 0;
   const pick = use1 ? one : two;
@@ -312,6 +313,11 @@ function warmUp(f, hrefs, lcc, cell, { small, surface, source }) {
   } else ground();
   if (surface && small) mine.surface = grounded.then(() => stop.signal.aborted ? [] : surfaceWindows({ frame: f, tiles: hrefs }, surfCell, undefined, stop.signal)).catch(() => []);
 }
+
+// Is Google's 15 m ground the best there is after lidar? Not in the United States and Japan, whose 10 m models are finer. The box
+// used for the United States also holds southern Canada, so along the 49th parallel the latitude decides.
+const gemFirst = f => !(inUS(f) && !(f.lat > 49.01 && f.lon < -95.2)) && !japan(f);
+const gemHere = async f => (await Promise.all(gemFiles(frameBounds(f).ll).map(h => openCog(h).then(() => true, () => false)))).some(Boolean);
 
 // ---------- United States: USGS 3DEP (G2) ----------
 // Found through The National Map's product search (TNM Access API), read from the USGS bucket (prd-tnm, public,
@@ -698,8 +704,10 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     japan(f) ? probeGSI(f).catch(() => null) : Promise.resolve(null),
   ]);
   const mtRes = mtZ >= 13 ? mercRes(f.lat, mtZ) : 0;
+  const noLidar = !tiles.length && !usTiles.length && !bcTiles.length && !mtRes && !gsi && coverage?.level !== 'sat';
+  const gem15 = noLidar && gemFirst(f) && (coverage?.gem ?? await gemHere(f));
   const useGSILidar = !!(gsi?.lidar && (!mtRes || gsi.res < mtRes * 0.9));
-  const native = coverage?.level === 'sat' ? 2 : tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : bcTiles.length ? Math.max(1, Math.round(bcTiles[0].res)) : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : 30;
+  const native = coverage?.level === 'sat' ? 2 : tiles.length ? (collection.endsWith('1m') ? 1 : 2) : usTiles.length ? 1 : bcTiles.length ? Math.max(1, Math.round(bcTiles[0].res)) : useGSILidar ? gsi.res : mtRes ? [1, 2, 4, 8, 16].find(c => c >= mtRes * 0.95) || 16 : gsi ? 10 : gem15 ? GEM_CELL : 30;
   // Cells snap to the files' own levels (native, 2×, 4× …), so each cell is read straight from an overview
   // without resampling, and a big site reads a coarser level instead of 4× the data.
   let cell = forceCell;
@@ -794,14 +802,22 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const r=await readTerrainTiles(f,nx,ny,cell,z,prog,{zoom:14,provider:'gsi',allowPartial:true,onlyNaN:true}).catch(()=>null);
     if(r?.filled>0) fill30='GSI Japan DEM10B · 10 m';
   }
+  let gemCells = 0;
+  const google = async () => {
+    const gz = new Float32Array(z.length).fill(NaN), r = await readProjected(gemFiles(ll), f, nx, ny, cell, gz, prog).catch(() => ({ filled: 0 }));
+    if (r.filled) { const n = fillLevelled(z, gz, { level: !satCells }).filled; if (n) { gemCells += n; fill30 = fill30 ? `${fill30} + ${GEM_NAME}` : GEM_NAME; } }
+  };
+  const holes = z.reduce((n, v) => n + (v !== v), 0);
+  if (gemFirst(f) && holes > z.length * .005) await google();     // a few holes in lidar are water, which Google leaves blank too
   if (z.some(Number.isNaN)) {
     const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
-    if (mr && sampleInto(z, xy, [mr], true)) fill30 = 'MRDEM-30';
+    if (mr && sampleInto(z, xy, [mr], true)) fill30 = fill30 ? `${fill30} + MRDEM-30` : 'MRDEM-30';
     if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
       const t10 = await tnm(US_10M, ll, 8).catch(() => []);
       const r = await readProjected(t10.map(t => t.downloadURL), f, nx, ny, cell, z, prog);
       if (r.filled) fill30 = 'USGS 10 m';
     }
+    if (!gemFirst(f) && z.some(v => v !== v)) await google();
     if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
       const zc = new Float32Array(z.length).fill(NaN);
       const r = await readTerrainTiles(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
@@ -825,7 +841,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
 
   const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : satCells && !lidarCells ? [] : await projectsP;
   return { z, xy, projects, nx, ny, cell, zone: f.zone, x0: f.xmin, y0: f.ymax, zmin, zmax, frame: f,
-    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, satShare: satCells / z.length,
+    tiles: tiles.map(t => t.href), lidarShare: lidarCells / z.length, satShare: satCells / z.length, gemShare: gemCells / z.length,
     usTiles: usTiles.map(t => t.href), bcTiles: bcCells ? bcTiles.map(t => t.href) : [],
     source: satCells && !lidarCells ? SAT_SOURCE : hrCells && bcCells ? `HRDEM ${native} m + LidarBC` : bcCells ? 'LidarBC 1 m' : tiles.length ? `HRDEM ${native} m` : usTiles.length && lidarCells ? `USGS 3DEP ${native} m` : gsiLidar ? gsiLidar.label : mtRes && lidarCells ? `Lidar ${native} m (Mapterhorn)` : fill30 || '30 m', via: via || fill30 || '', ms: performance.now() - t0 };
 }
@@ -962,7 +978,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.46.1';
+export {hillshade} from './terrain-mesh.js?v=5.47.0';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -970,7 +986,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.46.1';
+export {meshArrays} from './terrain-mesh.js?v=5.47.0';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected

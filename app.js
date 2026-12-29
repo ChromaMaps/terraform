@@ -1,12 +1,12 @@
-import {regional,regionPlan} from './regional.js?v=5.46.1';
-import * as TC from './terrain-core.js?v=5.46.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.46.1';
-import { offerPipes } from './map-tools.js?v=5.46.1';
-import { createViewer } from './viewer3d.js?v=5.46.1';
-import { bindMenus } from './menu-bar.js?v=5.46.1';
-import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.46.1';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.46.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.46.1';
+import {regional,regionPlan} from './regional.js?v=5.47.0';
+import * as TC from './terrain-core.js?v=5.47.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.47.0';
+import { offerPipes } from './map-tools.js?v=5.47.0';
+import { createViewer } from './viewer3d.js?v=5.47.0';
+import { bindMenus } from './menu-bar.js?v=5.47.0';
+import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.47.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.47.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.47.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -17,7 +17,7 @@ const saveHash = () => { if (drag) return writeHash(); const h = `#${frame.lat.t
 
 // ---------- map (started by site-map.js) ----------
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Google GEM-15 (CC BY 4.0; this dataset is produced by Google), Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Search © OpenStreetMap' }), 'bottom-right');
 // Sources start folded behind the ⓘ button. MapLibre opens them until the map is first moved.
 for (const el of document.querySelectorAll('.maplibregl-ctrl-attrib')) { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -111,7 +111,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.46.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.47.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -220,14 +220,15 @@ async function runCoverage() {
       if (c.lidarShare > 0) setBadge(c.res <= 1 ? 'l1' : 'l2', `Lidar ${c.res} m`, 'GSI Japan airborne lidar');
       else setBadge('','Japan DEM','GSI 10 m where available, global terrain elsewhere');
     }
+    else if (c.level === '30m' && c.gem) setBadge('', `15 m ground${dsmTag}`, `No lidar here. Google GEM-15, bare ground from satellite images up to 2024, 30 m where it has gaps. For screening: small slides and scarps do not show${dsmSub}.`);
     else if (c.level === '30m') setBadge('', `30 m only${dsmTag}`, c.dsm ? `No lidar terrain in this frame${dsmSub}.` : 'No lidar in this frame. The model will use 30 m data (MRDEM in Canada, Copernicus elsewhere).');
-    else if (c.level === 'sat') setBadge('l2', 'Satellite 2 m', `No lidar here. NRCan surface from satellite images (ArcticDEM, 2017–2021): treetops and roofs are part of the ground.${c.satShare < 0.98 ? ` Covers about ${Math.round(c.satShare * 100)}% of the site, the rest will use 30 m.` : ''}`);
+    else if (c.level === 'sat') setBadge('l2', 'Satellite 2 m', `No lidar here. NRCan surface from satellite images (ArcticDEM, 2017–2021): treetops and roofs are part of the ground.${c.satShare < 0.98 ? ` Covers about ${Math.round(c.satShare * 100)}% of the site, the rest will use 15 m ground.` : ''}`);
     else if (c.level === 'mt') setBadge(c.res <= 1.2 ? 'l1' : 'l2', `Lidar about ${fmt(c.res, 1)} m${dsmTag}`, `National lidar through Mapterhorn${dsmSub}`);
     else if (c.level === 'us') setBadge('l1', 'Lidar 1 m', `USGS 3DEP${c.newest ? ` · newest: ${c.newest}` : ''}`);
-    else if (c.level === 'bc') setBadge(pct >= 98 ? 'l1' : 'part', `Lidar ${fmt(c.res || 1)} m${pct < 98 ? ` · about ${pct}% of site` : ''}${dsmTag}`, `LidarBC (Province of British Columbia)${c.newest ? ` · ${c.newest}` : ''}${pct < 98 ? '. The rest will use 30 m MRDEM.' : ''}`);
+    else if (c.level === 'bc') setBadge(pct >= 98 ? 'l1' : 'part', `Lidar ${fmt(c.res || 1)} m${pct < 98 ? ` · about ${pct}% of site` : ''}${dsmTag}`, `LidarBC (Province of British Columbia)${c.newest ? ` · ${c.newest}` : ''}${pct < 98 ? '. The rest will use 15 m ground.' : ''}`);
     else if (pct >= 98) setBadge(c.level === '1m' ? 'l1' : 'l2', `Lidar ${c.level.replace('m', ' m')}${dsmTag}`, `Full coverage from NRCan HRDEM${dsmSub}`);
-    else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site${dsmTag}`, `The rest will use 30 m MRDEM${dsmSub}. Exact share shows after Build.`);
-    else setBadge('part', `Lidar ${c.level.replace('m', ' m')} at the edge`, 'Most of this frame will use 30 m MRDEM.');
+    else if (pct >= 10) setBadge('part', `Lidar ${c.level.replace('m', ' m')} · about ${pct}% of site${dsmTag}`, `The rest will use 15 m ground${dsmSub}. Exact share shows after Build.`);
+    else setBadge('part', `Lidar ${c.level.replace('m', ' m')} at the edge`, 'Most of this frame will use 15 m ground.');
   } catch (err) {
     if (token !== covToken) return;
     console.error(err);
@@ -547,7 +548,7 @@ function gridEstimate() {
     return;
   }
   const c = lastCov?.key === frameKey(frame) ? lastCov.c : null;
-  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' || c.level === 'sat' ? 2 : c.level === '30m' ? 30 : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : c.level === 'bc' ? Math.max(1, Math.round(c.res || 1)) : 1;   // 'us': 1 m
+  const native = !c ? 1 : c.level === 'jp' ? 10 : c.level === '2m' || c.level === 'sat' ? 2 : c.level === '30m' ? (c.gem ? 15 : 30) : c.level === 'mt' ? [1, 2, 4, 8, 16].find(v => v >= c.res * 0.95) || 16 : c.level === 'bc' ? Math.max(1, Math.round(c.res || 1)) : 1;   // 'us': 1 m
   let cell = native; while (Math.max(frame.width, frame.height) / cell > maxCellsFor() * 1.02) cell *= 2;
   const nx = Math.round(frame.width / cell), ny = Math.round(frame.height / cell);
   $('gridEst').textContent = native === 30 ? '30 m data' : `${fmt(nx)} × ${fmt(ny)} at ${cell} m`;
@@ -635,14 +636,15 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     window.terraform = { grid: g, hs, mesh, core: TC, viewer: V };               // handy for testing in the console
     const cv = hillshadeCanvas(g, hs, g.z);
     $('siteName').textContent = nameOf(f);
-    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : '30 m'}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + 30 m` : g.source;
+    const rest = g.gemShare > .005 ? 'Google 15 m' : '30 m';
+    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : rest}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + ${rest}` : g.source;
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
     $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
-    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : g.satShare > 0 ? 'satellite images 2017–2021, not lidar' : 'none (30 m only)');
+    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : g.satShare > 0 ? 'satellite images 2017–2021, not lidar' : g.gemShare > .5 ? 'none (Google 15 m, satellite images up to 2024)' : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });

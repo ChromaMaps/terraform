@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clockDialMat } from './helpers.js?v=5.46.1';
+import { clockDialMat } from './helpers.js?v=5.47.0';
 
 const STONE = { r: 0.62, m: 0.03 };
 const SLATE = { r: 0.42, m: 0.24 };
