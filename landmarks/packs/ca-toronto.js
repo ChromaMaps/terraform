@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { oriented, signMesh, clockDialMat, flatironMuralMesh } from '../helpers.js?v=5.47.2';
+import { oriented, signMesh, clockDialMat, flatironMuralMesh } from '../helpers.js?v=5.47.3';
 
 const STONE = { r: .64, m: .03 };
 const CONCRETE = { r: .72, m: .02 };

@@ -1,7 +1,7 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.47.2';
-import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.47.2';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.47.3';
+import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.47.3';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.47.2';
+import {RequestCache} from './request-cache.js?v=5.47.3';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -12,7 +12,7 @@ import {RequestCache} from './request-cache.js?v=5.47.2';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.47.2';
+import { Cog } from './cog-lite.js?v=5.47.3';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 export const VERSION = '5.21.0';
@@ -586,7 +586,7 @@ async function readTerrainTiles(f, nx, ny, cell, z, prog, { maxZ = 15, zoom: for
   if (!allowPartial && !together && !(await elevationTile(zoom, Math.floor((x0 + x1) / (2*size)), Math.floor((y0 + y1) / (2*size)), prog, provider))) return { zoom, filled: -1 };
   const tiles = new Map(), jobs = [];
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push([tx,ty]);
-  await mapLimited(jobs,6,async ([tx,ty])=>tiles.set(`${tx}/${ty}`,await elevationTile(zoom,tx,ty,prog,provider)));
+  await mapLimited(jobs,12,async ([tx,ty])=>tiles.set(`${tx}/${ty}`,await elevationTile(zoom,tx,ty,prog,provider)));
   if (!allowPartial && [...tiles.values()].some(t => !t)) return { zoom, filled: -1 };   // a tile missing at this zoom: no lidar tiles here
   const at = (px, py) => { const tx = Math.floor(px / size), ty = Math.floor(py / size), t = tiles.get(`${tx}/${ty}`); return t ? t.z[(py - ty * size) * size + (px - tx * size)] : NaN; };
   let filled = 0;
@@ -690,8 +690,16 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   step('find', 'run');
   let collection = coverage?.level === '2m' ? 'hrdem-mosaic-2m' : 'hrdem-mosaic-1m';
   const ca = nearCanada(f);
-  let tiles = !ca || ['30m', 'mt', 'sat'].includes(coverage?.level) ? [] : await findTiles(collection, ll);
-  if (ca && !tiles.length && !coverage) { collection = 'hrdem-mosaic-2m'; tiles = await findTiles(collection, ll); }
+  let tiles = [];
+  if (ca && !['30m', 'mt', 'sat'].includes(coverage?.level)) {
+    if (!coverage) {
+      const [t1, t2] = await Promise.all([findTiles('hrdem-mosaic-1m', ll), findTiles('hrdem-mosaic-2m', ll)]);
+      if (t1.length) { collection = 'hrdem-mosaic-1m'; tiles = t1; }
+      else { collection = 'hrdem-mosaic-2m'; tiles = t2; }
+    } else {
+      tiles = await findTiles(collection, ll);
+    }
+  }
   // United States: USGS 3DEP 1 m lidar.
   const usTiles = !tiles.length && inUS(f) && coverage?.level !== '30m' ? await usTilesSoon(f, ll, coverage?.level === 'mt' ? 0 : US_WAIT) : [];   // 'mt': the check already waited
   // British Columbia: LidarBC fills what HRDEM does not (all of the frame where HRDEM has nothing).
@@ -726,7 +734,9 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let lidarCells = 0, via = tiles.length ? 'NRCan COG' : '', mt = null;
   // NRCan's COGs by default (1 m, our own tile cache). Mapterhorn (the same HRDEM, resampled to 2 m-class web tiles;
   // RMS 0.10 m against NRCan at Cheecham) on request, or as a backup when the COGs fail.
-  const xy = cellCentres(f, nx, ny, cell);
+  // Lazy EPSG:3979 projection grid: skipped entirely when fast Mapterhorn tiles fill the model.
+  let _xy = null;
+  const getXY = () => _xy ??= cellCentres(f, nx, ny, cell);
   if (tiles.length && source === 'mapterhorn' && cell >= 2) {
     mt = await readTerrainTiles(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
     if (mt.filled > nx * ny * 0.9) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom}`; } else z.fill(NaN);
@@ -740,7 +750,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const timer = setTimeout(startNr, groundWarm ? 0 : HEDGE_MS);     // already on its way: use it
     nrP = nrGo.then(async () => {
       const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, { ...prog, signal: nrStop.signal })))).filter(Boolean);
-      return { z: zn, filled: sampleInto(zn, xy, lidar), via: 'NRCan COG' };
+      return { z: zn, filled: sampleInto(zn, getXY(), lidar), via: 'NRCan COG' };
     });
     const win = await Promise.any([mtP, nrP]).catch(() => null);
     clearTimeout(timer);
@@ -757,7 +767,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   if (!lidarCells && tiles.length) {
     try {
       const lidar = (await Promise.all(tiles.map(t => readWindow(t.href, lcc, cell, prog)))).filter(Boolean);
-      lidarCells = sampleInto(z, xy, lidar);
+      lidarCells = sampleInto(z, getXY(), lidar);
     } catch (err) {
       mt = await readTerrainTiles(f, nx, ny, cell, z, prog).catch(() => ({ filled: -1 }));
       if (mt.filled > 0) { lidarCells = mt.filled; via = `Mapterhorn z${mt.zoom} (NRCan files failed)`; } else throw err;
@@ -792,7 +802,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   if (ca && inNorth(f) && lidarCells < z.length * SAT_BELOW) {
     const sat = await findTiles(ARCTIC, ll, 'dsm').catch(() => []);
     const wins = (await Promise.all(sat.map(t => readWindow(t.href, lcc, cell, prog).catch(() => null)))).filter(Boolean);
-    satCells = sampleInto(z, xy, wins, true);
+    satCells = sampleInto(z, getXY(), wins, true);
     if (satCells) via = lidarCells ? `${via} + satellite` : 'NRCan COG (satellite)';
   }
   // Build was pressed before the lidar check, and the lidar files nearby hold nothing for this site: cells as fine as lidar would
@@ -810,12 +820,12 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     const gz = new Float32Array(z.length).fill(NaN), r = await readProjected(gemFiles(ll), f, nx, ny, cell, gz, prog).catch(() => ({ filled: 0 }));
     if (r.filled) { const n = joinIn(z, gz, nx, ny, cell, { ease: !satCells, datum: true }).filled; if (n) { gemCells += n; fill30 = fill30 ? `${fill30} + ${GEM_NAME}` : GEM_NAME; } }
   };
-  const holes = z.reduce((n, v) => n + (v !== v), 0);
+  let holes = 0; for (let k = 0; k < z.length; k++) if (z[k] !== z[k]) holes++;
   if (gemFirst(f) && holes > z.length * .005) await google();     // a few holes in lidar are water, which Google leaves blank too
   if (z.some(Number.isNaN)) {
     const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
     const mz = mr && new Float32Array(z.length).fill(NaN);
-    if (mr && sampleInto(mz, xy, [mr]) && joinIn(z, mz, nx, ny, cell, { ease: !satCells }).filled) fill30 = fill30 ? `${fill30} + MRDEM-30` : 'MRDEM-30';
+    if (mr && sampleInto(mz, getXY(), [mr]) && joinIn(z, mz, nx, ny, cell, { ease: !satCells }).filled) fill30 = fill30 ? `${fill30} + MRDEM-30` : 'MRDEM-30';
     if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
       const t10 = await tnm(US_10M, ll, 8).catch(() => []);
       const r = await readProjected(t10.map(t => t.downloadURL), f, nx, ny, cell, z, prog);
@@ -982,7 +992,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.47.2';
+export {hillshade} from './terrain-mesh.js?v=5.47.3';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -990,7 +1000,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.47.2';
+export {meshArrays} from './terrain-mesh.js?v=5.47.3';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected
