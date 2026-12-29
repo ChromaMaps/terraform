@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.51.5';
-import {bridgeOffsets} from './infrastructure.js?v=5.51.5';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.51.5';
-import {regional} from './regional.js?v=5.51.5';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.51.5';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.51.5';
-import {roofColourOf,exg} from './roof-colour.js?v=5.51.5';
-import {buildingBatches} from './building-batches.js?v=5.51.5';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.51.5';
-import {renderBudget,motionScale} from './render-budget.js?v=5.51.5';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.51.5';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.51.5';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.51.5';
-import {paintLayers} from './terrain-paint.js?v=5.51.5';
-import { coasters, removeKit } from './structures.js?v=5.51.5';
-import { profile } from './profiles.js?v=5.51.5';
-import { bindSection } from './cross-section.js?v=5.51.5';
-import { projectRoutes } from './rides.js?v=5.51.5';
-import {makeBridges} from './bridge-mesh.js?v=5.51.5';
-import {collectTrees} from './tree-placement.js?v=5.51.5';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.51.5';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.51.5';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.51.5';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.51.5';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.51.5';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.51.5';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.52.0';
+import {bridgeOffsets} from './infrastructure.js?v=5.52.0';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.52.0';
+import {regional} from './regional.js?v=5.52.0';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.52.0';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.52.0';
+import {roofColourOf,exg} from './roof-colour.js?v=5.52.0';
+import {buildingBatches} from './building-batches.js?v=5.52.0';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.52.0';
+import {renderBudget,motionScale} from './render-budget.js?v=5.52.0';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.52.0';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.52.0';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.52.0';
+import {paintLayers} from './terrain-paint.js?v=5.52.0';
+import { coasters, removeKit } from './structures.js?v=5.52.0';
+import { profile } from './profiles.js?v=5.52.0';
+import { bindSection } from './cross-section.js?v=5.52.0';
+import { projectRoutes } from './rides.js?v=5.52.0';
+import {makeBridges} from './bridge-mesh.js?v=5.52.0';
+import {collectTrees} from './tree-placement.js?v=5.52.0';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.52.0';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.52.0';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.52.0';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.52.0';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.52.0';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.52.0';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,16 +34,16 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.51.5';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.51.5';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.51.5';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.51.5';
-import { makePins } from './pins3d.js?v=5.51.5';
-import { bindLabels } from './label-layer.js?v=5.51.5';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.51.5';
-import { bindHazards } from './viewer-hazards.js?v=5.51.5';
-import { bindOverlays, inAlberta } from './viewer-overlays.js?v=5.51.5';
-import { bindUtilities } from './viewer-utilities.js?v=5.51.5';
+import * as TC from './terrain-core.js?v=5.52.0';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.52.0';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.52.0';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.52.0';
+import { makePins } from './pins3d.js?v=5.52.0';
+import { bindLabels } from './label-layer.js?v=5.52.0';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.52.0';
+import { bindHazards } from './viewer-hazards.js?v=5.52.0';
+import { bindOverlays, inAlberta } from './viewer-overlays.js?v=5.52.0';
+import { bindUtilities } from './viewer-utilities.js?v=5.52.0';
 
 // Lazy loaders for optional overlays & 3D hazard/instrumentation modules (keeps initial startup lean).
 const modP = {}, mod = {};
@@ -272,6 +272,7 @@ export function createViewer() {
     surface.aerial.value = null; surface.usePhoto.value = false;
     for (const b of M.bridges || []) b.geometry.dispose();
     for (const o of M.structs || []) o.traverse(m => m.geometry?.dispose());
+    if (M.polyfork) { things.remove(M.polyfork); M.polyfork = null; }
     group.clear(); things.clear();
     const maps=new Set();
     for(const mat of [...Object.values(mats),...Object.values(mats30)]) {
@@ -516,6 +517,7 @@ export function createViewer() {
     stepLoad('terrain', 'done', `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`);
     loadContext();
     const model = M;
+    if (!wide && nearPolyforkPilot(g.frame)) loadPolyfork(model);
     stepLoad('imagery', 'run'); const imgT0 = performance.now();
     loadImagery().finally(() => { if (M === model) M.times = { ...M.times, imagery: performance.now() - imgT0 }; }).then(() => { if (M === model) stepLoad('imagery', mats.imagery.map ? 'done' : 'err', mats.imagery.map ? '' : 'unavailable'); })
       .catch(() => { if (M === model) stepLoad('imagery', 'err', 'unavailable'); });
@@ -666,7 +668,7 @@ export function createViewer() {
     const { g, m, overlay: ov } = M, lines = M.ctx?.lines; if (painter === false || !ov || !lines?.lp || typeof OffscreenCanvas === 'undefined' || !['model', 'hillshade', 'realistic'].includes(key)) return null;
     if (!painter) {
       const quit = () => { painter = false; for (const f of painting.values()) f(null); painting.clear(); };
-      try { painter = new Worker('./paint-worker.js?v=5.51.5', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
+      try { painter = new Worker('./paint-worker.js?v=5.52.0', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
     }
     if (painter.site !== lines) { painter.site = lines; const { lp, ls, lk, lw, lb, pp, pk, rs, rpoly } = lines; painter.postMessage({ id: M.revision ?? 0, site: { lines: { lp, ls, lk, lw, lb, pp, pk, rs, rpoly }, ponds: g.ponds?.count ? { mask: g.ponds.mask, nx: g.nx, ny: g.ny } : null } }); painter.id = M.revision ?? 0; }
     const job = ++paintJob, W = ov.w, H = ov.h, gl = renderer.getContext();
@@ -890,6 +892,32 @@ export function createViewer() {
     if(M) M.rails=null;
   }
 
+  const nearPolyforkPilot = f => !!(f && (
+    (Math.abs(f.lat - 51.505) < 0.06 && Math.abs(f.lon + 0.135) < 0.08) ||
+    (Math.abs(f.lat + 22.952) < 0.05 && Math.abs(f.lon + 43.210) < 0.06)
+  ));
+  async function loadPolyfork(model) {
+    const pf = await loadMod('landmarks/polyfork').catch(() => null);
+    if (!pf || M !== model) return;
+    const entries = pf.nearbyPolyfork(model.g.frame);
+    if (!entries.length) return;
+    model.polyforkEntries = entries;
+    const grp = await pf.loadPolyforkGroup(model.g, entries, groundAt, ex, isReal(), { toUTM: TC.toUTM, signal: model.abort.signal }).catch(() => null);
+    if (!grp || M !== model) return;
+    model.polyfork = grp;
+    grp.visible = rise.up('buildings');
+    things.add(grp);
+    if (model.ctx?.buildings) {
+      const hide = pf.overlappingBuildingIndices(model.ctx.buildings, model.g, entries, TC.toUTM);
+      if (hide.size) {
+        model.hideB = new Set([...(model.hideB || []), ...hide]);
+        if (model.bld) { disposeBuildings(); makeBuildings(); }
+      }
+    }
+    applyClipping();
+    dirty = true;
+  }
+
   function makeStructures() {
     const base = M.ctx?.structs?.list || [];
     const list = M.nrcanWind?.length && mod['wind-turbines'] ? mod['wind-turbines'].mergeWindTurbines(base, M.nrcanWind) : base;
@@ -930,6 +958,7 @@ export function createViewer() {
     if (M.bld) M.bld.visible = up;
     for (const o of M.structs || []) { o.visible = up; o.scale.y = Math.max(.001, g); }
     for (const o of M.details || []) o.scale.y = Math.max(.001, g);
+    if (M.polyfork) { M.polyfork.visible = up; for (const o of M.polyfork.children) o.scale.y = Math.max(.001, g); }
     for (const st of M.treeSets || []) st.inst.visible = rise.up('trees');
   }
   // Switched on or off by the person.
@@ -956,6 +985,10 @@ export function createViewer() {
         }
         if(Number.isFinite(minX)) facadeMat.userData.arenaOrigin.value.set(minX,maxZ);
       }
+    }
+    if (M.polyforkEntries?.length && mod['landmarks/polyfork']) {
+      const pfHide = mod['landmarks/polyfork'].overlappingBuildingIndices(B, M.g, M.polyforkEntries, TC.toUTM);
+      if (pfHide.size) M.hideB = new Set([...(M.hideB || []), ...pfHide]);
     }
     const {geo,base,top,who}=prepared ?? buildingGeometry(B,M.hideB,M.ctx.structs?.list,isReal());
     M.bldBase=base; M.bldTop=top; M.bldWho=who; M.bldPacks=packsUsed(B);
@@ -1281,6 +1314,7 @@ export function createViewer() {
       raise(M.bld, M.bldBase, M.bldTop, ex);
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
+    if (M.polyfork && mod['landmarks/polyfork']) mod['landmarks/polyfork'].placePolyforkGroup(M.polyfork, groundAt, ex);
     hazards.syncEx();
     if (M.traffic) M.traffic.update(0, ex);
     utilities.placePower(); section.place();
@@ -2000,6 +2034,7 @@ export function createViewer() {
     // Preserve the schematic underground track in the analytical looks only.
     tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !utilities.xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
+    if (M.polyfork && mod['landmarks/polyfork']) mod['landmarks/polyfork'].stylePolyforkGroup(M.polyfork, isReal());
     bridgeDetailVisibility();
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' || key === 'flood' || key === 'geo' || key === 'wet' || key === 'pf' || key === 'ana' || key === 'wf' || key === 'soil' ? 'hillshade' : isReal() ? 'model' : key];
     if(M.patchMesh) M.patchMesh.material=M.mesh.material;
@@ -2044,7 +2079,7 @@ export function createViewer() {
     mats.realistic.clippingPlanes = on ? [planeL] : null;
     wallMat.clippingPlanes = null;
     if (M.mesh30) M.mesh30.visible = on;
-    for (const o of [...(M.structs || []), M.damGrp, M.seismicGrp, M.stnGrp, M.wellGrp, M.traffic?.mesh].filter(Boolean)) o.traverse(child=>{
+    for (const o of [...(M.structs || []), M.polyfork, M.damGrp, M.seismicGrp, M.stnGrp, M.wellGrp, M.traffic?.mesh].filter(Boolean)) o.traverse(child=>{
       if (child.isMesh) child.castShadow=!on;
       if (child.material) child.material.clippingPlanes=on ? [planeL] : null;
     });
@@ -2868,7 +2903,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.51.5'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.52.0'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2880,8 +2915,8 @@ export function createViewer() {
     try {
       if (ext === 'glb' && M.mesh.material.map?.isDataTexture) composeTextures();   // the file needs the picture on the page
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.51.5'),
-        import('./share-view.js?v=5.51.5'),
+        import('./export-model.js?v=5.52.0'),
+        import('./share-view.js?v=5.52.0'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.51.5';
-import { fromUTM } from './terrain-core.js?v=5.51.5';
-import { groundFeature } from './map-tools.js?v=5.51.5';
-import { trackTap } from './pointer-tap.js?v=5.51.5';
+import { $, fmt } from './app-shared.js?v=5.52.0';
+import { fromUTM } from './terrain-core.js?v=5.52.0';
+import { groundFeature } from './map-tools.js?v=5.52.0';
+import { trackTap } from './pointer-tap.js?v=5.52.0';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -22,7 +22,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
   }
   function pickBuilding({M,compareOn,planeL}) {
     if(!layers.buildings || !M.ctx) return;
-    const targets=[M.bld,...M.structs||[],...M.details||[]].filter(o=>o?.visible && o.parent?.visible!==false);
+    const targets=[M.bld,...M.structs||[],...M.details||[],...(M.polyfork?.visible ? M.polyfork.children : [])].filter(o=>o?.visible && o.parent?.visible!==false);
     const hit=ray.intersectObjects(targets,true).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
     if(!hit) return;
     if(hit.object===M.bld) {
