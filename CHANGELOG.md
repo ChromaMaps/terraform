@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.44.1: Readings, links and memory
+
+- **Clicking the model with Ground movement, Flood or Wetlands on gives that map's value again.** Since v5.35.2 the click failed, and the card kept the value of the map before.
+- Opening another site's link in the same tab, or pressing Back to one, goes to that site again. This failed since v5.37.0.
+- Building a new site frees the contour sheets of the old one. Each rebuild kept about 45 MB on the graphics card.
+- GitHub now checks every file for names that do not exist, which is what broke the first two.
+
 ## v5.44.0: Switches that answer
 
 - Switches that do nothing in the present view are grey and say why: Not in Plan, Not when apart, Not in Compare. They keep their setting for the other views.

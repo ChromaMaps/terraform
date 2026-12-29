@@ -105,6 +105,7 @@ await check('3D tool', 'dev.html#54.40200,-116.80600,600,600,rect', async (page,
   at('building again with a map on'); await page.click('[data-map=slope]'); await page.waitForSelector('[data-map=slope].on'); await page.evaluate(() => { window.first = window.terraform.viewer.model; }); await page.click('#stat [data-mode=map]'); await page.click('#buildBtn'); await page.waitForFunction(() => window.terraform.viewer.model !== window.first && window.terraform.viewer.model?.ctxDone);
   expect(await page.evaluate(() => !window.terraform.viewer.maps.shown() && !document.querySelector('.kit') && window.terraform.viewer.maps.model === window.terraform.viewer.model), 'the menus still show the first model');
   expect(await page.evaluate(() => { const v = window.terraform.viewer.getViewState(); return Math.abs(v.tx) < 400 && Math.abs(v.tz) < 400 && Number.isFinite(v.px); }), 'the view left the model');
+  at("another site's link in the same tab"); await page.evaluate(() => { location.hash = '#54.41000,-116.80600,900,900,rect'; }); await page.waitForFunction(() => !document.body.classList.contains('mode3d') && document.querySelector('#wNum').value === '900');
 });
 // The map gets its style a moment after the page is up. Ground can be pressed and a file added before that.
 // Edmonton lies near the line between two UTM zones. Dragging across updates the zone while the map stays true-north (0°).

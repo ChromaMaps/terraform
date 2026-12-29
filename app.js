@@ -1,12 +1,12 @@
-import {regional,regionPlan} from './regional.js?v=5.44.0';
-import * as TC from './terrain-core.js?v=5.44.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.44.0';
-import { offerPipes } from './map-tools.js?v=5.44.0';
-import { createViewer } from './viewer3d.js?v=5.44.0';
-import { bindMenus } from './menu-bar.js?v=5.44.0';
-import { start, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.44.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.44.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.44.0';
+import {regional,regionPlan} from './regional.js?v=5.44.1';
+import * as TC from './terrain-core.js?v=5.44.1';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.44.1';
+import { offerPipes } from './map-tools.js?v=5.44.1';
+import { createViewer } from './viewer3d.js?v=5.44.1';
+import { bindMenus } from './menu-bar.js?v=5.44.1';
+import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.44.1';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.44.1';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.44.1';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -111,7 +111,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.44.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.44.1', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -745,7 +745,8 @@ addEventListener('keydown', e => {
 
 // ---------- 3D viewer (three.js) ----------
 
-addEventListener('hashchange', () => { const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6 || s.width!==frame.width || s.height!==frame.height || s.shape!==frame.shape) { setFrame(s); fitFrame(); } });
+// Another site's link opened in this tab, or Back: go to that site. A model on screen is of the old one, so the map comes up.
+addEventListener('hashchange', () => { if (building || location.hash.split(',').length < 5) return; const s = readHash(); if (Math.abs(s.lat - frame.lat) > 1e-6 || Math.abs(s.lon - frame.lon) > 1e-6 || s.width!==frame.width || s.height!==frame.height || s.shape!==frame.shape) { if (document.body.classList.contains('mode3d')) setMode('map'); setFrame(s); fitFrame(); } });
 
 // Layers card: option toggles mirror hidden checkboxes; branches fold
 (() => {
