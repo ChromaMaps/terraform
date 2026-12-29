@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { $, fmt } from './app-shared.js?v=5.47.0';
-import { fromUTM } from './terrain-core.js?v=5.47.0';
-import { groundFeature } from './map-tools.js?v=5.47.0';
-import { trackTap } from './pointer-tap.js?v=5.47.0';
+import { $, fmt } from './app-shared.js?v=5.47.1';
+import { fromUTM } from './terrain-core.js?v=5.47.1';
+import { groundFeature } from './map-tools.js?v=5.47.1';
+import { trackTap } from './pointer-tap.js?v=5.47.1';
 
 export const KIND_NAME = { lattice: 'communication tower', mast: 'mast', chimney: 'chimney', watertower: 'water tower', wind: 'wind turbine', tower: 'tower', wheel: 'observation wheel' };
 
@@ -21,7 +21,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     dispatchEvent(new CustomEvent('spot',{detail:[point.x,point.z]}));   // the maps beside the model show the same place
   }
   function pickBuilding({M,compareOn,planeL}) {
-    if(!layers.buildings) return;
+    if(!layers.buildings || !M.ctx) return;
     const targets=[M.bld,...M.structs||[],...M.details||[]].filter(o=>o?.visible && o.parent?.visible!==false);
     const hit=ray.intersectObjects(targets,true).find(h=>!compareOn || planeL.distanceToPoint(h.point)>=0);
     if(!hit) return;
@@ -49,7 +49,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
   canvas.addEventListener('pointerup', e => {
     if (!tap.end(e)) return;
     const current=state(), {M,cam,compareOn,planeL,xray}=current;
-    if (!M?.ctx || current.sheets) return;                             // the contour sheets have their own label
+    if (!M || M.preview || current.sheets) return;                             // the contour sheets have their own label
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
     ray.camera=cam;
@@ -93,7 +93,7 @@ export function bindIdentify(canvas,{state,layers,isReal,status,groundAt,selectP
     const hit=ray.intersectObjects(M.patchMesh?[M.patchMesh,M.mesh]:[M.mesh])[0];
     if(!hit || (compareOn && planeL.distanceToPoint(hit.point)<0)) return;
     const {x,z}=hit.point;
-    const feature=groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers);
+    const feature=M.ctx?.lines ? groundFeature(M.ctx.lines,x,z,isReal() && !xray?{...layers,tunnels:false}:layers) : null;
     const ins=insarAt?.(x,z);
     const [title,detail]=feature || ['Terrain',fmt(groundAt(x,z)+M.g.zmin,1)+' m elevation'];
     describe(hit.point,title,[detail,ins].filter(Boolean).join(' · '));

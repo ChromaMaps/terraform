@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.47.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.47.0';
+import { $, fmt, toast } from './app-shared.js?v=5.47.1';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.47.1';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -57,7 +57,16 @@ export function bindMenus(V) {
   $('cmpWith').addEventListener('change', live);
   {
     const change = document.querySelector('[data-look=change]'), press = change.onclick; let back = 'model';
-    change.onclick = () => { if (change.classList.contains('on')) document.querySelector(`[data-look=${back}]`).click(); else { back = document.querySelector('.looks .on')?.dataset.look || 'model'; press(); } };
+    change.onclick = () => {
+      if (change.classList.contains('on')) {
+        const target = document.querySelector(`[data-look="${back !== 'change' ? back : 'model'}"]`) || document.querySelector('[data-look="model"]');
+        target?.click();
+      } else {
+        const cur = document.querySelector('.looks .on')?.dataset.look;
+        back = cur && cur !== 'change' ? cur : 'model';
+        press();
+      }
+    };
   }
 
   // Switches that do nothing in the present view are grey and say so. They keep their setting for the other views.
@@ -73,7 +82,7 @@ export function bindMenus(V) {
   let model = null, box = null, W = 0, H = 0, land = null;              // the site the pictures belong to
   const busy = new Set(), queue = []; let wanted = '';
   function fetchMaps(ids, again = false) {
-    for (const k of ids) if (k && k !== 'meet' && Q.state(k) === 'wait' | (again && Q.state(k) === 'failed') && !busy.has(k) && !queue.includes(k)) queue.push(k);
+    for (const k of ids) if (k && k !== 'meet' && (Q.state(k) === 'wait' || (again && Q.state(k) === 'failed')) && !busy.has(k) && !queue.includes(k)) queue.push(k);
     while (busy.size < 3 && queue.length) { const k = queue.shift(); busy.add(k); setTimeout(() => Q.load(k).finally(() => { busy.delete(k); fetchMaps([]); })); }
   }
   const pipeInk = p => /gas/i.test(p?.sub || '') ? '#c99a00' : /oil|crude|bitumen/i.test(p?.sub || '') ? '#8a4a24' : /water/i.test(p?.sub || '') ? '#2b7bc0' : INK;
@@ -125,6 +134,7 @@ export function bindMenus(V) {
   }
   panel.addEventListener('click', e => {
     const b = e.target.closest('[data-map]'); if (!b) return; const k = b.dataset.map;
+    if (Q.state(k) === 'none') { toast(`${MAPS[k].name}: ${Q.why(k) || 'none mapped here'}`); return; }
     // not here yet: fetch it, and show it once it has arrived. A second press takes the wish back.
     if (['wait', 'failed'].includes(Q.state(k))) { wanted = wanted === k ? '' : k; if (wanted) fetchMaps([k], true); return pictures(); }
     wanted = ''; Q.show(Q.shown() === k ? '' : k);
@@ -286,7 +296,7 @@ export function bindMenus(V) {
   // A new model: new pictures. The preview has none yet.
   function newModel() {
     const m = Q.model; if (!m || m === model) return; model = m; box = boxOf(m.g); const k = 320 / Math.max(m.g.nx, m.g.ny); W = Math.max(2, Math.round(m.g.nx * Math.min(1, k))); H = Math.max(2, Math.round(m.g.ny * Math.min(1, k)));
-    wanted = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
+    wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
   }
   addEventListener('modelready', newModel); addEventListener('contextready', later);
   setWall('model');

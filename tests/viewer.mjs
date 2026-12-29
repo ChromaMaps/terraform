@@ -130,3 +130,16 @@ test('viewer3d section 1 fixes: traffic disposal, compare clipping, hazard pick 
   assert.match(v3,/cb\.dataset\.layer\s*===\s*'roads'\s*&&\s*trafficOn\)\s*syncTraffic\(\)/);
   assert.match(vi,/pickHazard\?\.\(ray,\s*\{compareOn,\s*planeL\}\)/);
 });
+
+test('menu-bar and click audit fixes: fetchMaps precedence, none-tile guard, early terrain pick, Escape pipeInfo, change back fallback',()=>{
+  const mb=readFileSync(new URL('../menu-bar.js',import.meta.url),'utf8');
+  const vi=readFileSync(new URL('../viewer-identify.js',import.meta.url),'utf8');
+  const ap=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  assert.match(mb,/\(Q\.state\(k\)\s*===\s*'wait'\s*\|\|\s*\(again\s*&&\s*Q\.state\(k\)\s*===\s*'failed'\)\)\s*&&\s*!busy\.has\(k\)/);
+  assert.match(mb,/if\s*\(Q\.state\(k\)\s*===\s*'none'\)/);
+  assert.match(mb,/back !== 'change' \? back : 'model'/);
+  assert.match(mb,/wanted = ''; tapped = ''/);
+  assert.match(vi,/if \(!M \|\| M\.preview \|\| current\.sheets\) return;/);
+  assert.match(vi,/M\.ctx\?\.lines \? groundFeature/);
+  assert.match(ap,/\$?\('pipeInfo'\)\.classList\.add\('hidden'\)/);
+});
