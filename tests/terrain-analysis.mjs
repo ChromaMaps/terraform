@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeTerrainAnalysis, slopeColour, twiColour, aspectName } from '../terrain-analysis.js';
+import { gather, computeTerrainAnalysis, slopeColour, twiColour, aspectName, leaveOutWater } from '../terrain-analysis.js';
 
 test('computeTerrainAnalysis measures exact 45-degree plane slope and higher TWI in a valley channel', () => {
   // 21x21 V-shaped valley tilted south, 45-degree walls
@@ -39,4 +39,23 @@ test('slope is right up to the edge, beside gaps, and on any grid', () => {
 test('a steep bank a few metres wide keeps its slope', () => {
   const nx = 600, ny = 600, cell = 1, z = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = Math.min(6, Math.max(0, i - 300)) * 1;   // 6 m at 45 deg
   assert.ok(Math.abs(computeTerrainAnalysis({ nx, ny, cell, z }).maxSlope - 45) < .1);
+});
+
+test('water runs on through a hollow, and water from outside the site is marked', () => {
+  const w = 41, h = 21, z = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) z[j * w + i] = 100 - i + Math.abs(j - 10) * .5;   // a valley that falls to the east
+  for (let j = 9; j < 12; j++) for (let i = 18; i < 21; i++) z[j * w + i] -= 30;                                                                          // with a pit in it
+  const { acc, open } = gather({ w, h, z }), out = 10 * w + w - 1;
+  assert.ok(acc[out] > w * h * .5, `only ${acc[out]} of ${w * h} cells reach the way out`);
+  assert.equal(open[10 * w + 20], 1);                                // the valley floor starts at the edge of the site
+  const hill = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) hill[j * w + i] = -Math.hypot(i - 20, j - 10);
+  assert.equal(gather({ w, h, z: hill }).open.reduce((a, b) => a + b, 0), 0);   // nothing runs onto a hill from outside
+});
+
+test('wetness leaves out rivers and lakes, but not an island or a wetland', () => {
+  const ana = { wet: { w: 20, h: 10 }, twi: new Float32Array(200).fill(9) }, at = (c, r) => ana.twi[r * 20 + c], box = (x, y, X, Y) => [x, y, X, y, X, Y, x, Y];
+  const L = { pp: [...box(-100, -50, 0, 50), ...box(-60, -20, -40, 20), ...box(50, -50, 100, 50)], rs: [0, 4, 8, 12], rpoly: [0, 0, 1], pk: [10, 11] };
+  leaveOutWater(ana, L, 200, 100);
+  assert.ok(Number.isNaN(at(0, 0)) && Number.isNaN(at(9, 9))); assert.equal(at(5, 5), 9); assert.equal(at(10, 5), 9); assert.equal(at(18, 5), 9);
+  assert.equal(ana.twi.filter(v => v !== v).length, 100 - 8);
+  leaveOutWater(ana, { ...L, pk: [11, 11] }, 200, 100); assert.equal(ana.twi.filter(v => v !== v).length, 0);
 });

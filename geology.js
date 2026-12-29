@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.45.1';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.46.0';
 
 const AGS_SURF = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Surficial_Geology_of_Alberta_DIG_2013_0002/FeatureServer/0/query';
 const AGS_BED  = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_POLY_DIG_2013_0018/FeatureServer/0/query';
@@ -197,6 +197,14 @@ async function fetchAgsStructures(g, signal) {
   };
 }
 
+// The steps of the source's own legend: from, to (metres above sea level) and the colour in its tiles.
+export const BEDROCK_STEPS = [[130, 230, 106, 106, 255], [231, 300, 125, 136, 254], [301, 370, 135, 160, 255], [371, 400, 138, 181, 255], [401, 460, 138, 204, 255], [461, 510, 131, 229, 255], [511, 560, 115, 254, 255], [561, 600, 153, 255, 246], [601, 630, 183, 255, 226], [631, 670, 207, 255, 203], [671, 710, 225, 255, 180], [711, 750, 242, 255, 157], [751, 800, 254, 255, 134], [801, 850, 255, 254, 101], [851, 900, 255, 233, 101], [901, 1000, 254, 210, 101], [1001, 1200, 255, 190, 101], [1201, 1400, 254, 167, 100], [1401, 1800, 216, 105, 62], [1801, 3500, 202, 56, 56]];
+export function bedrockStep(r, g, b) {                               // null where the colour is none of them
+  let best = 40 * 40, at = null; for (const s of BEDROCK_STEPS) { const d = (s[2] - r) ** 2 + (s[3] - g) ** 2 + (s[4] - b) ** 2; if (d < best) { best = d; at = s; } } return at;
+}
+// How deep the rock is, from the height of the ground and the step the rock is in.
+export const depthRange = (ground, [lo, hi]) => { const a = Math.max(0, Math.round(ground - hi)), b = Math.max(0, Math.round(ground - lo)); return b <= 0 ? 'rock at or near the surface' : `about ${a} to ${b} m below ground`; };
+export const stepName = s => `${s[0].toLocaleString('en-CA')} to ${s[1].toLocaleString('en-CA')} m`;
 async function fetchAgsBedrockTopo(g, signal) {
   // Stitch Web Mercator tiles from AGS Bedrock Topography (DIG 2020-0022) + fetch sediment thickness regions for identify.
   const ring = frameRing(g.frame, 4);
@@ -247,9 +255,18 @@ async function fetchAgsBedrockTopo(g, signal) {
     features.push({ rings, bx0, by0, bx1, by1, name, detail, rgb: [160, 175, 190] });
   }
   const hasAny = bitmaps.some(Boolean); if (lost) { for (const b of bitmaps) b?.close?.(); throw new Error(`${lost} of ${tiles.length} map tiles did not load`); }
+  // Heights are read back from the colours, by the source's legend.
+  let stepAt = null; const legend = [];
+  if (hasAny && typeof OffscreenCanvas === 'function') {
+    const w = tileGrid.tw * 256, h = tileGrid.th * 256, c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); bitmaps.forEach((b, i) => { if (b) c.drawImage(b, i % tileGrid.tw * 256, Math.floor(i / tileGrid.tw) * 256); });
+    const px = c.getImageData(0, 0, w, h).data;
+    stepAt = (e, no) => { const [lon, lat] = fromUTM(g.zone, e, no), x = Math.floor((lon2x(lon) - tx0) * 256), y = Math.floor((lat2y(lat) - ty0) * 256), k = 4 * (y * w + x); return x >= 0 && y >= 0 && x < w && y < h && px[k + 3] ? bedrockStep(px[k], px[k + 1], px[k + 2]) : null; };
+    const here = new Set(); for (let j = 0; j < 48; j++) for (let i = 0; i < 48; i++) here.add(stepAt(g.x0 + (i + .5) / 48 * g.nx * g.cell, g.y0 - (j + .5) / 48 * g.ny * g.cell));
+    for (const s of BEDROCK_STEPS) if (here.has(s)) legend.push({ label: stepName(s), rgb: s.slice(2) });
+  }
   return {
     source: 'AGS_BTOP', sourceLabel: 'AGS Bedrock Topography (DIG 2020-0022)', kind: 'bedrock_topo',
-    tileGrid, features, legend: [], empty: !hasAny,
+    tileGrid, features, legend, stepAt, empty: !hasAny,
     reason: !hasAny ? 'Bedrock topography tiles unavailable for this frame' : '',
   };
 }
@@ -328,11 +345,11 @@ export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
     }
     const n = 2 ** z;
     const [lonW, latN] = fromUTM(g.zone, g.x0, g.y0);
-    const [lonE, latS] = fromUTM(g.zone, g.x0 + g.nx * g.cell, g.y0 - g.ny * g.cell);
-    const x0 = ((lonW + 180) / 360 * n - tx0) * 256, x1 = ((lonE + 180) / 360 * n - tx0) * 256;
-    const y0 = ((1 - Math.asinh(Math.tan(latN * Math.PI / 180)) / Math.PI) / 2 * n - ty0) * 256;
-    const y1 = ((1 - Math.asinh(Math.tan(latS * Math.PI / 180)) / Math.PI) / 2 * n - ty0) * 256;
-    oc.drawImage(mos, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), 0, 0, cw, ch);
+    // North on the web map leans against the site's grid: up to 2.5 degrees, hundreds of metres at the far side of a 20 km site.
+    // Three corners give the lean.
+    const [lonA, latA] = fromUTM(g.zone, g.x0 + g.nx * g.cell, g.y0), [lonB, latB] = fromUTM(g.zone, g.x0, g.y0 - g.ny * g.cell), PX = lon => ((lon + 180) / 360 * n - tx0) * 256, PY = lat => ((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n - ty0) * 256;
+    const ox = PX(lonW), oy = PY(latN), ax = (PX(lonA) - ox) / cw, ay = (PY(latA) - oy) / cw, bx = (PX(lonB) - ox) / ch, by = (PY(latB) - oy) / ch, det = ax * by - ay * bx;
+    oc.save(); oc.setTransform(by / det, -ay / det, -bx / det, ax / det, (bx * oy - by * ox) / det, (ay * ox - ax * oy) / det); oc.drawImage(mos, 0, 0); oc.restore();
   } else if (geo.image) {
     oc.drawImage(geo.image, 0, 0, cw, ch);
   }

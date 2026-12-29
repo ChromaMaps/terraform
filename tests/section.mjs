@@ -24,6 +24,7 @@ test('a ray stops at the first ground it meets, and misses when there is none', 
 test('CSV carries coordinates, leaves gaps empty and quotes names', () => {
   const s = sampleSection([0, 0], [4, 0], [x => x < 3 ? 1.234 : NaN], 2), rows = sectionCsv(s, ['Lidar, "new"'], (x, z) => [1000 + x, 2000 - z]).trim().split('\r\n');
   assert.equal(rows[0], 'distance_m,easting_m,northing_m,"Lidar, ""new"" elevation_m"'); assert.equal(rows[1], '0.00,1000.00,2000.00,1.23'); assert.equal(rows[3], '4.00,1004.00,2000.00,');
+  assert.equal(sectionCsv(s, ['Ground'], () => [0, 0], 'NAD83 UTM zone 12N').split('\r\n')[0], 'distance_m,easting_m (NAD83 UTM zone 12N),northing_m (NAD83 UTM zone 12N),Ground elevation_m');
 });
 test('slope between two points of a section: degrees, percent and H:V, either way round', () => {
   const s = sampleSection([0, 0], [100, 0], [x => 50 - x / 2], 1), a = slopeBetween(s, 20, 60), b = slopeBetween(s, 60, 20);

@@ -183,6 +183,9 @@ test('shareable 3D view state encodes, validates and builds URLs cleanly',()=>{
   assert.equal(decodeViewState('realistic,persp,1.5,warm,225,5,5,5,5,5,5'),null);
   const url=buildShareUrl('https://chromamaps.github.io/terraform/dev.html?explore=1#0,0,500,500,rect',{lat:51.05391,lon:-114.07891,width:520,height:520,shape:'rect'},s);
   assert.ok(!url.includes('explore=1') && url.includes('v=realistic') && url.endsWith('#51.05391,-114.07891,520,520,rect'));
+  const at={lat:51.05391,lon:-114.07891,width:520,height:520,shape:'rect'};
+  assert.equal(new URL(buildShareUrl(url,at,s,'flood')).searchParams.get('map'),'flood');
+  for(const none of ['','meet','<b>'])assert.equal(new URL(buildShareUrl(url+'',at,s,none)).searchParams.has('map'),false);
   assert.equal(exportFilename({lat:51.05391,lon:-114.07891,width:520,height:520},'stl'),'terraform-51.054_-114.079-520m.stl');
   assert.equal(exportFilename({lat:48.8584,lon:2.2945,width:800,height:600},'glb'),'terraform-48.858_2.295-800m.glb');
 });

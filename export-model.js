@@ -1,5 +1,7 @@
 // Lazy-loaded 3D model exporters (STL for 3D printing, GLB for Blender and 3D viewers).
 import * as THREE from 'three';
+import { block, closed, writeSTL } from './solid.js?v=5.46.0';
+import { zoneLabel } from './terrain-core.js?v=5.46.0';
 
 function floatGeometry(src) {
   const g = new THREE.BufferGeometry();
@@ -64,13 +66,13 @@ function collectExportGroup(M, ex, { withTextures = false, includeTrees = false 
   } else {
     tMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.9 }));
   }
-  terrain.add(new THREE.Mesh(tGeo, tMat));
+  const ground = new THREE.Mesh(tGeo, tMat); ground.userData.ground = true; terrain.add(ground);
 
-  const plinthMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.95 }));
-  if (M.walls) terrain.add(new THREE.Mesh(trackGeo(floatGeometry(M.walls.geometry)), plinthMat));
+  const plinthMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.95, side: THREE.DoubleSide }));
+  if (M.walls) { const wall = new THREE.Mesh(trackGeo(floatGeometry(M.walls.geometry)), plinthMat); wall.userData.wall = true; terrain.add(wall); }
   if (M.bottom) {
     const bm = new THREE.Mesh(trackGeo(floatGeometry(M.bottom.geometry)), plinthMat);
-    bm.position.copy(M.bottom.position);
+    bm.position.copy(M.bottom.position); bm.userData.wall = true;
     terrain.add(bm);
   }
   for (const br of M.bridges || []) {
@@ -161,23 +163,15 @@ function collectExportGroup(M, ex, { withTextures = false, includeTrees = false 
   };
 }
 
-// Binary STL scaled to 150 mm max footprint width, Z-up, plinth bottom at Z = 0 (3D-printer ready).
+// Binary STL, 150 mm across, z up, standing on z = 0. The ground is one closed block and so is every building.
 export async function exportSTL(M, ex, maxMm = 150) {
-  const { STLExporter } = await import('three/addons/exporters/STLExporter.js');
   const built = collectExportGroup(M, ex, { withTextures: false, includeTrees: false });
   try {
-    const wrap = new THREE.Group();
-    const span = Math.max(M.m.width, M.m.depth) || 1;
-    const scale = maxMm / span;
-    built.root.rotation.x = Math.PI / 2; // Y-up -> Z-up for slicers
-    built.root.scale.setScalar(scale);
-    built.root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(built.root);
-    if (Number.isFinite(box.min.z)) built.root.position.z = -box.min.z;
-    wrap.add(built.root);
-    wrap.updateMatrixWorld(true);
-    const buf = new STLExporter().parse(wrap, { binary: true });
-    return new Blob([buf], { type: 'model/stl' });
+    built.root.updateMatrixWorld(true); const v = new THREE.Vector3(), parts = [];
+    const flat = o => { const p = o.geometry.attributes.position, pos = new Float64Array(p.count * 3), mirror = o.matrixWorld.determinant() < 0; for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(pos, 3 * i); const idx = o.geometry.index ? Uint32Array.from(o.geometry.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i); if (mirror) for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]]; return [pos, idx]; };
+    const floor = M.m.base * ex;
+    built.root.traverse(o => { if (!o.isMesh || o.userData.wall) return; parts.push(o.userData.ground ? block(...flat(o), floor) : closed(...flat(o))); });
+    return new Blob([writeSTL(parts, maxMm / (Math.max(M.m.width, M.m.depth) || 1), floor)], { type: 'model/stl' });
   } finally {
     built.dispose();
   }
@@ -188,7 +182,9 @@ export async function exportGLB(M, ex) {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const built = collectExportGroup(M, ex, { withTextures: true, includeTrees: true });
   try {
-    built.root.updateMatrixWorld(true);
+    built.root.updateMatrixWorld(true); const g = M.g;
+    built.root.traverse(o => { o.userData = {}; });                   // where the middle of the model stands, for whoever has to place it
+    built.root.userData = { crs: `${g.zone > 0 && g.zone < 100 ? 'NAD83' : 'WGS84'} UTM zone ${zoneLabel(g.zone)}`, easting: +(g.x0 + g.nx * g.cell / 2).toFixed(3), northing: +(g.y0 - g.ny * g.cell / 2).toFixed(3), elevation: +g.zmin.toFixed(3), verticalScale: ex, axes: 'x east, y up, -z north' };
     const buf = await new GLTFExporter().parseAsync(built.root, { binary: true });
     return new Blob([buf], { type: 'model/gltf-binary' });
   } finally {

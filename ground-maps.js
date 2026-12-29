@@ -137,7 +137,7 @@ const WET = ['', 'Bog', 'Fen', 'Swamp', 'Marsh', 'Shallow water'];
 export function read(id, s, box, x, z) {
   if (!s || Math.abs(x) > box.W / 2 || Math.abs(z) > box.H / 2) return '';
   const e = box.x0 + box.W / 2 + x, n = box.y0 - box.H / 2 - z;
-  if (s.kind === 'image') { const f = s.features && areaAt(s.features, e, n); return f?.name || ''; }
+  if (s.kind === 'image') { const t = s.at?.(e, n); if (t) return t; const f = s.features && areaAt(s.features, e, n); return f?.name || ''; }
   if (s.kind === 'areas') { const f = areaAt(s.features, e, n); return f ? f.name : { wildfire: 'Not burned', permafrost: 'None mapped', aggregate: 'None mapped' }[id] || 'Not mapped'; }
   if (s.kind === 'lines') {
     let best = NEAR, name = 'None within 50 m';

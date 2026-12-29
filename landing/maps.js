@@ -1,7 +1,7 @@
 // Landing page: one valley, and the tool's own maps of it. Scroll drives one 3D stage.
 // Data: edmonton.bin (4 m heights, buildings, trees) and detail.webp (2 m surface direction, water). maps.webp holds four grey pictures, one under the other:
-// flood chance (0 to 100%), ground movement (128 = still, 20 steps = 1 mm a year), soils (0, 128, 255) and where steep
-// ground (15 deg) and flood chance (20%) meet. All four were read from the tool for this same site.
+// flood susceptibility (0 to 100%), ground movement (128 = still, 20 steps = 1 mm a year), soils (0, 128, 255) and where steep
+// ground (15 deg) and flood susceptibility (20%) meet. All four were read from the tool for this same site: 2880 x 2040 m at 53.53597, -113.49446.
 const V = new URL(import.meta.url).search, here = f => new URL(f + V, import.meta.url).href;
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };

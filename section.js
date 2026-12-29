@@ -73,8 +73,8 @@ export function readSection(svg, s, k, x, span = null) {
   g.innerHTML = hold + `<path class="sec-mark" d="M${px} ${k.t - 6}V${k.m}"/>` + s.rows.map((row, n) => row[i] === row[i] ? `<circle class="sec-dot${n}" cx="${px}" cy="${k.Y(row[i]).toFixed(1)}" r="4.5"/>` : '').reverse().join('');
   return i;
 }
-export function sectionCsv(s, names, place) {
-  const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v, out = [['distance_m', 'easting_m', 'northing_m', ...names.map(n => `${n} elevation_m`)].map(q).join(',')];
+export function sectionCsv(s, names, place, crs = '') {
+  const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v, out = [['distance_m', ...['easting_m', 'northing_m'].map(h => crs ? `${h} (${crs})` : h), ...names.map(n => `${n} elevation_m`)].map(q).join(',')];
   for (let i = 0; i <= s.n; i++) { const [e, n] = place(...s.at(i)); out.push([(i * s.step).toFixed(2), e.toFixed(2), n.toFixed(2), ...s.rows.map(r => r[i] === r[i] ? r[i].toFixed(2) : '')].join(',')); }
   return out.join('\r\n') + '\r\n';
 }

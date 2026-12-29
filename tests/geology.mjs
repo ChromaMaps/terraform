@@ -53,3 +53,11 @@ test('bedrock surface takes pictures that the server labels as plain data, and s
     await assert.rejects(GEO.fetchGeology(g, 'bedrock_topo'), /did not load/);
   } finally { globalThis.fetch = real; globalThis.createImageBitmap = bitmap; }
 });
+
+test('bedrock heights are read back from the source legend, and depth from the ground', { skip: !GEO }, () => {
+  assert.equal(GEO.stepName(GEO.bedrockStep(207, 255, 203)), '631 to 670 m');
+  assert.equal(GEO.stepName(GEO.bedrockStep(254, 211, 103)), '901 to 1,000 m');
+  assert.equal(GEO.bedrockStep(20, 20, 20), null);
+  assert.equal(GEO.depthRange(672, [631, 670]), 'about 2 to 41 m below ground');
+  assert.equal(GEO.depthRange(620, [631, 670]), 'rock at or near the surface');
+});

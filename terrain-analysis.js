@@ -48,40 +48,36 @@ function hornSlope({ w, h, dx, dy, z }) {
   return { slopeDeg, aspectDeg, slopeTan, maxSlope };
 }
 
+// Upslope cells for every cell (D8). Small hollows are filled to their lowest way out first, so water runs on through them
+// instead of stopping: many are only noise, a road bank or a culvert. Priority flood, Barnes and others 2014, with a tiny
+// fall added so that filled flats drain. open: a cell that also takes water from the edge of the ground here. Its real
+// area reaches outside the site, so the number is the least it can be.
+export function gather({ w, h, z }) {
+  const N = w * h, acc = new Float32Array(N), open = new Uint8Array(N), down = new Int32Array(N).fill(-1), fill = Float64Array.from(z), seen = new Uint8Array(N), order = new Int32Array(N);
+  const heap = new Int32Array(N + 1); let size = 0, n = 0;
+  const push = k => { let i = size++; while (i) { const p = (i - 1) >> 1; if (fill[heap[p]] <= fill[k]) break; heap[i] = heap[p]; i = p; } heap[i] = k; };
+  const pop = () => { const top = heap[0], k = heap[--size]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= size) break; if (c + 1 < size && fill[heap[c + 1]] < fill[heap[c]]) c++; if (fill[heap[c]] >= fill[k]) break; heap[i] = heap[c]; i = c; } heap[i] = k; return top; };
+  const ground = (i, j) => i >= 0 && j >= 0 && i < w && j < h && z[j * w + i] === z[j * w + i];
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { if (!ground(i, j)) continue; if (DIRS.some(([dx, dy]) => !ground(i + dx, j + dy))) { seen[k] = 1; open[k] = 1; push(k); } }
+  while (size) {
+    const k = pop(), i = k % w, j = (k - i) / w; order[n++] = k;
+    for (const [dx, dy] of DIRS) { if (!ground(i + dx, j + dy)) continue; const q = k + dy * w + dx; if (seen[q]) continue; seen[q] = 1; if (!(fill[q] > fill[k])) fill[q] = fill[k] + 1e-5; push(q); }
+  }
+  for (let m = 0; m < n; m++) {                                      // steepest way down on the filled ground
+    const k = order[m], i = k % w, j = (k - i) / w; let best = 0; acc[k] = 1;
+    for (const [dx, dy, dist] of DIRS) { if (!ground(i + dx, j + dy)) continue; const q = k + dy * w + dx, drop = (fill[k] - fill[q]) / dist; if (drop > best) { best = drop; down[k] = q; } }
+    if (open[k]) open[k] = down[k] >= 0 && DIRS.some(([dx, dy]) => !(dx && dy) && !ground(i + dx, j + dy) && ground(i - dx, j - dy) && z[k - dy * w - dx] < z[k]) ? 1 : 0;   // water comes in only where the ground falls inward from the edge
+  }
+  for (let m = n - 1; m >= 0; m--) { const k = order[m], d = down[k]; if (d >= 0) { acc[d] += acc[k]; if (open[k]) open[d] = 1; } }   // from the top down
+  return { acc, open };
+}
+
 // Slope needs the lidar's own detail: on a coarse grid short steep banks flatten out. Wetness is about where water
 // gathers over a whole slope, and its limits (8 damp, 11 wet) are set for the coarse grid.
 export function computeTerrainAnalysis(g, { slopeCells = 1024, wetCells = 256 } = {}) {
   const fine = onGrid(g, slopeCells), S = hornSlope(fine), coarse = onGrid(g, wetCells), { w, h, z } = coarse, slopeTan = hornSlope(coarse).slopeTan, N = w * h, cell = Math.sqrt(coarse.dx * coarse.dy);
 
-  // D8 flow direction + topological flow accumulation (no recursion)
-  const down = new Int32Array(N).fill(-1);
-  const indeg = new Uint16Array(N);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * w + i, zc = z[k];
-    if (!(zc === zc)) continue;
-    let bestDrop = 0, bestIdx = -1;
-    for (const [dx, dy, dist] of DIRS) {
-      const ni = i + dx, nj = j + dy;
-      if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
-      const nk = nj * w + ni, zn = z[nk];
-      if (!(zn === zn)) continue;
-      const drop = (zc - zn) / dist;
-      if (drop > bestDrop) { bestDrop = drop; bestIdx = nk; }
-    }
-    if (bestIdx >= 0) { down[k] = bestIdx; indeg[bestIdx]++; }
-  }
-
-  const acc = new Float32Array(N).fill(1);
-  const queue = new Int32Array(N);
-  let qh = 0, qt = 0;
-  for (let k = 0; k < N; k++) if (indeg[k] === 0 && z[k] === z[k]) queue[qt++] = k;
-  while (qh < qt) {
-    const k = queue[qh++], d = down[k];
-    if (d >= 0) {
-      acc[d] += acc[k];
-      if (--indeg[d] === 0) queue[qt++] = d;
-    }
-  }
+  const { acc, open } = gather({ w, h, z });
 
   const twi = new Float32Array(N).fill(NaN);
   for (let k = 0; k < N; k++) {
@@ -98,11 +94,26 @@ export function computeTerrainAnalysis(g, { slopeCells = 1024, wetCells = 256 } 
     const deg = S.slopeDeg[k]; if (!(deg === deg)) return null;
     const pct = Math.tan(deg * Math.PI / 180) * 100;
     const hv = pct > 0.5 ? `${(100 / pct).toFixed(1)}H:1V` : 'flat';
-    return { deg, pct, hv, aspect: aspectName(S.aspectDeg[k]), twi: twi[q], areaHa: (acc[q] * cell * cell) / 10000 };
+    return { deg, pct, hv, aspect: aspectName(S.aspectDeg[k]), twi: twi[q], areaHa: (acc[q] * cell * cell) / 10000, open: !!open[q] };
   }
 
   const neat = v => +v.toFixed(1);
-  return { slope: { w: fine.w, h: fine.h, cell: neat(Math.sqrt(fine.dx * fine.dy)) }, wet: { w, h, cell: neat(cell) }, slopeDeg: S.slopeDeg, aspectDeg: S.aspectDeg, maxSlope: S.maxSlope, twi, acc, sampleLocal };
+  return { slope: { w: fine.w, h: fine.h, cell: neat(Math.sqrt(fine.dx * fine.dy)) }, wet: { w, h, cell: neat(cell) }, slopeDeg: S.slopeDeg, aspectDeg: S.aspectDeg, maxSlope: S.maxSlope, twi, acc, open, sampleLocal };
+}
+
+// Wetness means nothing on a river or lake: lidar sees a flat sheet, and the index draws streaks on it. Cells inside open
+// water (kind 10 of the context layers, each polygon a run of rings in metres from the middle of the site) are left out.
+export function leaveOutWater(ana, L, W, H) {
+  if (ana.water === L) return ana; const { w, h } = ana.wet, twi = (ana.twiAll ??= ana.twi.slice()).slice(); ana.water = L;
+  for (let i = 0; i < L.rpoly.length;) {
+    const id = L.rpoly[i], first = i; while (i < L.rpoly.length && L.rpoly[i] === id) i++; if (L.pk[id] !== 10) continue;
+    for (let r = 0; r < h; r++) {
+      const y = ((r + .5) / h - .5) * H, xs = [];
+      for (let q = first; q < i; q++) for (let a = L.rs[q], end = L.rs[q + 1], b = end - 1; a < end; b = a++) { const ya = L.pp[2 * a + 1], yb = L.pp[2 * b + 1]; if (ya > y !== yb > y) xs.push(L.pp[2 * a] + (y - ya) / (yb - ya) * (L.pp[2 * b] - L.pp[2 * a])); }
+      xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) for (let c = Math.max(0, Math.ceil((xs[k] / W + .5) * w - .5)), last = Math.min(w - 1, Math.floor((xs[k + 1] / W + .5) * w - .5)); c <= last; c++) twi[r * w + c] = NaN;
+    }
+  }
+  ana.twi.set(twi); return ana;
 }
 
 export function slopeColour(deg, minDeg = 5) {

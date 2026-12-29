@@ -52,12 +52,13 @@ export function decodeViewState(raw) {
   return out;
 }
 
-export function buildShareUrl(baseHref, frame, state) {
+export function buildShareUrl(baseHref, frame, state, map = '') {
   const url = new URL(baseHref);
   url.searchParams.delete('explore');
   const v = encodeViewState(state);
   if (v) url.searchParams.set('v', v);
   else url.searchParams.delete('v');
+  if (/^[a-z_]+$/.test(map) && map !== 'meet') url.searchParams.set('map', map); else url.searchParams.delete('map');   // the map shown on the ground
   url.hash = `#${frame.lat.toFixed(5)},${frame.lon.toFixed(5)},${frame.width},${frame.height},${frame.shape}`;
   return url.href;
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## v5.46.0: Bedrock heights, wet ground and exports
+
+- **Bedrock surface shows its heights.** The key lists the height steps at the site, and a click gives the step and about how far below ground the rock is. The picture also lines up on large sites, where it could be hundreds of metres off.
+- **Wet ground follows water through small hollows.** Each pit in the lidar used to stop the flow, so channels came out broken and wet areas too small. Rivers and lakes are left out. The note says only rain on the site is counted, and a click says when more comes from outside.
+- **STL files print.** The ground and every building are closed blocks that face out. They were inside out and had open edges.
+- GLB files carry the coordinate system, the position of the middle, its elevation and the height exaggeration. Walls show from both sides.
+- Section CSV files name the coordinate system in the column headings.
+- A shared view link brings back the map that was on the ground.
+- Slope and Wet ground readings say their grid size again. They said "undefined m" since v5.45.0.
+- Landing page: the maps line up with the ground. They were about 280 m out. The percentages are redone, and flood says susceptibility, not chance.
+
 ## v5.45.1: Bedrock surface
 
 - The Bedrock surface map shows again. Its server labels the pictures as plain data, and the tool threw them away and said there was none.

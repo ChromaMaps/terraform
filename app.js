@@ -1,12 +1,12 @@
-import {regional,regionPlan} from './regional.js?v=5.45.1';
-import * as TC from './terrain-core.js?v=5.45.1';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.45.1';
-import { offerPipes } from './map-tools.js?v=5.45.1';
-import { createViewer } from './viewer3d.js?v=5.45.1';
-import { bindMenus } from './menu-bar.js?v=5.45.1';
-import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.45.1';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.45.1';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.45.1';
+import {regional,regionPlan} from './regional.js?v=5.46.0';
+import * as TC from './terrain-core.js?v=5.46.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.46.0';
+import { offerPipes } from './map-tools.js?v=5.46.0';
+import { createViewer } from './viewer3d.js?v=5.46.0';
+import { bindMenus } from './menu-bar.js?v=5.46.0';
+import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.46.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.46.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.46.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -111,7 +111,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.45.1', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.46.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
@@ -654,6 +654,7 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     const b3 = document.querySelector('[data-mode="3d"]'); b3.disabled = false; b3.title = '3D model';
     setMode('3d');
     if (pendingView) { V.applyViewState(pendingView); pendingView = null; }
+    if (pendingMap) { if (V.maps.ids().includes(pendingMap)) V.maps.show(pendingMap); pendingMap = ''; }
   } catch (err) {
     console.error(err);
     V.diagnostics.record('build failed');
@@ -763,7 +764,7 @@ addEventListener('hashchange', () => { if (building || location.hash.split(',').
 
 $('shareViewBtn').onclick = async () => {
   if (!V.model) return;
-  const url = buildShareUrl(location.href, V.model.g.frame, V.getViewState());
+  const url = buildShareUrl(location.href, V.model.g.frame, V.getViewState(), V.maps.shown());
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
     else prompt('Copy 3D view link:', url);
@@ -787,7 +788,7 @@ for (const [id, fmtType] of [['exportStlBtn', 'stl'], ['exportGlbBtn', 'glb'], [
 
 // A shared 3D view, or a link with ?build (the landing page's places), builds at once.
 const asked = new URLSearchParams(location.search);
-let pendingView = decodeViewState(asked.get('v'));
+let pendingView = decodeViewState(asked.get('v')), pendingMap = pendingView ? asked.get('map') || '' : '';
 if (asked.has('build')) history.replaceState(null, '', location.pathname + location.hash);
 if(pendingView || asked.has('build')) build();
 // A place typed on the landing page: search for it as if it was typed here.
