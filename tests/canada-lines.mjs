@@ -43,9 +43,9 @@ test('no request leaves for a site outside the covered provinces, and a dead ser
   assert.ok(touches([-79.4,43.6,-79.3,43.7],AREAS.on));
 });
 test('credits required by the licences are shown, and OpenStreetMap lines carry a warning',()=>{
-  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'), v=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'), vu=readFileSync(new URL('../viewer-utilities.js',import.meta.url),'utf8');
   for(const re of [/Government of Saskatchewan Standard Unrestricted Use Data Licence \(Version 2\.0\)/,/Open Government Licence – Ontario/,/Gouvernement du Québec, GRHQ \(CC BY 4\.0\)/,/Canadian Hydrospatial Network \(OGL – Canada\)/]) assert.match(app,re);
-  assert.match(v,/Not for locating a pipe/);
+  assert.match(vu,/Not for locating a pipe/);
 });
 test('Quebec GRHQ-HR lakes are kept even without streams, and skPipelines signals total failure when requested',async()=>{
   const real=globalThis.fetch;

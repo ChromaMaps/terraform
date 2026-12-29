@@ -1,9 +1,9 @@
-import { buildPack } from '../landmark-packs.js?v=5.47.5';
-import { buildNA } from './na.js?v=5.47.5';
-import { buildEU } from './eu.js?v=5.47.5';
-import { buildAPAC } from './apac.js?v=5.47.5';
-import { buildAncient } from './ancient.js?v=5.47.5';
-import { buildCastles } from './castles.js?v=5.47.5';
+import { buildPack } from '../landmark-packs.js?v=5.47.6';
+import { buildNA } from './na.js?v=5.47.6';
+import { buildEU } from './eu.js?v=5.47.6';
+import { buildAPAC } from './apac.js?v=5.47.6';
+import { buildAncient } from './ancient.js?v=5.47.6';
+import { buildCastles } from './castles.js?v=5.47.6';
 
 export function buildLandmark(key, add, extraSigns) {
   return buildNA(key, add, extraSigns)

@@ -1,30 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.47.5';
-import {bridgeOffsets} from './infrastructure.js?v=5.47.5';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.47.5';
-import {regional} from './regional.js?v=5.47.5';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.47.5';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.47.5';
-import {roofColourOf,exg} from './roof-colour.js?v=5.47.5';
-import {buildingBatches} from './building-batches.js?v=5.47.5';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.47.5';
-import {renderBudget,motionScale} from './render-budget.js?v=5.47.5';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.47.5';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.47.5';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.47.5';
-import {paintLayers} from './terrain-paint.js?v=5.47.5';
-import { coasters, removeKit } from './structures.js?v=5.47.5';
-import { profile } from './profiles.js?v=5.47.5';
-import { bindSection } from './cross-section.js?v=5.47.5';
-import { projectRoutes } from './rides.js?v=5.47.5';
-import {makeBridges} from './bridge-mesh.js?v=5.47.5';
-import {collectTrees} from './tree-placement.js?v=5.47.5';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.47.5';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.47.5';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.47.5';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.47.5';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.47.5';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.47.5';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.47.5';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.47.6';
+import {bridgeOffsets} from './infrastructure.js?v=5.47.6';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.47.6';
+import {regional} from './regional.js?v=5.47.6';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.47.6';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.47.6';
+import {roofColourOf,exg} from './roof-colour.js?v=5.47.6';
+import {buildingBatches} from './building-batches.js?v=5.47.6';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.47.6';
+import {renderBudget,motionScale} from './render-budget.js?v=5.47.6';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.47.6';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.47.6';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.47.6';
+import {paintLayers} from './terrain-paint.js?v=5.47.6';
+import { coasters, removeKit } from './structures.js?v=5.47.6';
+import { profile } from './profiles.js?v=5.47.6';
+import { bindSection } from './cross-section.js?v=5.47.6';
+import { projectRoutes } from './rides.js?v=5.47.6';
+import {makeBridges} from './bridge-mesh.js?v=5.47.6';
+import {collectTrees} from './tree-placement.js?v=5.47.6';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.47.6';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.47.6';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.47.6';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.47.6';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.47.6';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.47.6';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -35,33 +34,36 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.47.5';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.47.5';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.47.5';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.47.5';
-import { makePins } from './pins3d.js?v=5.47.5';
-import { bindLabels } from './label-layer.js?v=5.47.5';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.47.5';
+import * as TC from './terrain-core.js?v=5.47.6';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.47.6';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.47.6';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.47.6';
+import { makePins } from './pins3d.js?v=5.47.6';
+import { bindLabels } from './label-layer.js?v=5.47.6';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.47.6';
+import { bindHazards } from './viewer-hazards.js?v=5.47.6';
+import { bindOverlays, inAlberta } from './viewer-overlays.js?v=5.47.6';
+import { bindUtilities } from './viewer-utilities.js?v=5.47.6';
 
 // Lazy loaders for optional overlays & 3D hazard/instrumentation modules (keeps initial startup lean).
 const modP = {}, mod = {};
 const loadMod = name => (modP[name] ??= import(`./${name}.js?v=${VERSION}`).then(m => (mod[name] = m)));
-const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
-const inFlood = f => !!f && TC.nearCanada(f);
-const inGeology = f => !!f && TC.nearCanada(f);
-const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
-const inWetlands = f => !!f && TC.nearCanada(f);
-const inPermafrost = f => !!f && TC.nearCanada(f) && f.lat >= 50;
-const inWildfires = f => !!f && TC.nearCanada(f);
 
 // Session LRU cache for slow government overlays keyed by (layer, site bbox) so rebuilds & revisits are instant.
-const overlayCache = new Map();
+const overlayCache = new Map(), cachedBitmaps = new WeakSet();
 const siteKey = g => `${g.frame.lat.toFixed(5)},${g.frame.lon.toFixed(5)},${Math.round(g.frame.width)},${Math.round(g.frame.height)},${g.frame.shape || 'rect'},${g.zone},${Math.round(g.x0)},${Math.round(g.y0)}`;
+function markBitmaps(v, close = false) {
+  for (const bm of [v?.extent, v?.image, ...(v?.tileGrid?.bitmaps || [])]) {
+    if (!bm) continue;
+    if (close) { cachedBitmaps.delete(bm); bm.close?.(); } else cachedBitmaps.add(bm);
+  }
+}
 const getOverlay = (k, load) => {
   if (overlayCache.has(k)) { const v = overlayCache.get(k); overlayCache.delete(k); overlayCache.set(k, v); return Promise.resolve(v); }
   return load().then(v => {
     if (v && !v.failed?.length) {
-      if (overlayCache.size >= 64) overlayCache.delete(overlayCache.keys().next().value);
+      if (overlayCache.size >= 32) { const oldK = overlayCache.keys().next().value; markBitmaps(overlayCache.get(oldK), true); overlayCache.delete(oldK); }
+      markBitmaps(v, false);
       overlayCache.set(k, v);
     }
     return v;
@@ -238,7 +240,7 @@ export function createViewer() {
     clearInterval(loadTick); clearTimeout(loadHide);
     wheelPending=false;
     wheelUntil=0;
-    if (xray) setXray(false, { place: false });
+    if (utilities.xray) utilities.setXray(false, { place: false });
     if (stackCam || animFrame || M.stack) finishStack();
     disposeStack();                                                  // finishStack keeps the contour sheets for this model; they go with it
     M.motionGeo?.dispose();
@@ -246,25 +248,22 @@ export function createViewer() {
     M.overviewGeo?.dispose();
     M.abort.abort();
     for (const o of [M.mesh, M.walls, M.bottom]) o?.geometry.dispose();
-    $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true; $('insarPnl').classList.add('hidden'); insarOn = false; $('floodPnl').classList.add('hidden'); floodOn = false; $('geoPnl').classList.add('hidden'); geoOn = false; $('wetPnl').classList.add('hidden'); wetOn = false; $('pfPnl').classList.add('hidden'); pfOn = false;
-    $('anaPnl').classList.add('hidden'); anaOn = false; $('wfPnl').classList.add('hidden'); wfOn = false;
-    eqOn = false; $('eqTog').classList.remove('on'); $('eqNote').classList.add('hidden');
-    damOn = false; $('damTog').classList.remove('on'); $('damNote').classList.add('hidden');
-    stnOn = false; $('stnTog').classList.remove('on'); $('stnNote').classList.add('hidden');
-    wellOn = false; $('wellTog').classList.remove('on'); $('wellNote').classList.add('hidden');
-    syncAnalysisUI();
-    disposeHazardGroup('seismicGrp'); disposeHazardGroup('damGrp'); disposeHazardGroup('stnGrp'); disposeHazardGroup('wellGrp');
-    clearMarks();
-    disposeTraffic();
-    M.floodHist?.extent?.close?.();
-    for (const entry of Object.values(M.geo || {})) { entry.data?.image?.close?.(); for (const bm of entry.data?.tileGrid?.bitmaps || []) bm?.close?.(); }
-    for (const entry of Object.values(M.pf || {})) entry.data?.image?.close?.();
+    $('xrayBtn').classList.add('hidden'); const ch = document.querySelector('[data-look="change"]'); if (ch) ch.disabled = true;
+    overlays.reset();
+    hazards.reset();
+    overlays.syncAnalysisUI();
+    if (M.floodHist?.extent && !cachedBitmaps.has(M.floodHist.extent)) M.floodHist.extent.close?.();
+    for (const entry of Object.values(M.geo || {})) {
+      if (entry.data?.image && !cachedBitmaps.has(entry.data.image)) entry.data.image.close?.();
+      for (const bm of entry.data?.tileGrid?.bitmaps || []) if (bm && !cachedBitmaps.has(bm)) bm.close?.();
+    }
+    for (const entry of Object.values(M.pf || {})) if (entry.data?.image && !cachedBitmaps.has(entry.data.image)) entry.data.image.close?.();
     for (const c of Object.values(M.cmpModels || {})) c.mesh.geometry.dispose();
-    disposeSel();
+    utilities.disposeSel();
     M.grid.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); if (o.isCSS2DObject) o.element.remove(); });
     for (const l of M.cmpLabels || []) l.element.remove();
     disposeBuildings(); disposeTrees();
-    disposePipes(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
+    utilities.disposePipes(); utilities.disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     disposeDetails();
     if (M.ownLines) { group.remove(M.ownLines); M.ownLines.geometry.dispose(); M.ownLines.material.dispose(); M.ownLines = null; }
     dissolve.end();
@@ -610,10 +609,10 @@ export function createViewer() {
       const meshT0 = performance.now();
       if (!M.allLines || M.allLines !== ctx.lines?.lk?.length) { paintOverlay(); composeTextures(); await pause(); if (gone()) return; }   // else already painted
       hideGreenStructures(); if (!M.bld) makeBuildings(); await pause(); if (gone()) return;
-      makePipes(); await pause(); if (gone()) return;
+      utilities.makePipes(); await pause(); if (gone()) return;
       makeBridges(M,group,groundAt,html=>{ $('info3d').innerHTML+=html; });
       syncTransport(); await pause(); if (gone()) return;
-      makeStructures(); if (trafficOn) syncTraffic(); makePower(); await pause(); if (gone()) return;
+      makeStructures(); if (hazards.trafficOn) hazards.syncTraffic(); utilities.makePower(); await pause(); if (gone()) return;
       window.dispatchEvent(new CustomEvent('pipesready', { detail: (ctx.lines?.lprops || []).filter((p, i) => ctx.lines.lk[i] === 6 && p) }));
       makeRails(); makeRides();
       const b = ctx.buildings, w = ctx.lines;
@@ -666,7 +665,7 @@ export function createViewer() {
     const { g, m, overlay: ov } = M, lines = M.ctx?.lines; if (painter === false || !ov || !lines?.lp || typeof OffscreenCanvas === 'undefined' || !['model', 'hillshade', 'realistic'].includes(key)) return null;
     if (!painter) {
       const quit = () => { painter = false; for (const f of painting.values()) f(null); painting.clear(); };
-      try { painter = new Worker('./paint-worker.js?v=5.47.5', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
+      try { painter = new Worker('./paint-worker.js?v=5.47.6', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
     }
     if (painter.site !== lines) { painter.site = lines; const { lp, ls, lk, lw, lb, pp, pk, rs, rpoly } = lines; painter.postMessage({ id: M.revision ?? 0, site: { lines: { lp, ls, lk, lw, lb, pp, pk, rs, rpoly }, ponds: g.ponds?.count ? { mask: g.ponds.mask, nx: g.nx, ny: g.ny } : null } }); painter.id = M.revision ?? 0; }
     const job = ++paintJob, W = ov.w, H = ov.h, gl = renderer.getContext();
@@ -780,110 +779,6 @@ export function createViewer() {
     const v = (v00 * (1 - a) + v10 * a) * (1 - b) + (v01 * (1 - a) + v11 * a) * b;
     return (v === v ? v : g.z[Math.round(fz) * g.nx + Math.round(fx)]) - g.zmin;
   }
-
-  // ---------- power lines: towers or poles at each mapped support, wires sagging between them ----------
-  // Unit models (1 m tall, arms along x); instances are scaled to the line's height and turned across the line.
-  const barGeo = (a, b, r) => { const d = new THREE.Vector3().subVectors(b, a), L = d.length(), geo = new THREE.CylinderGeometry(r, r, L, 5, 1, true);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); geo.applyQuaternion(q); geo.translate(...a.clone().addScaledVector(d, 0.5).toArray()); return geo; };
-  const PYLON_ATT = [[-0.2, 0.7], [0.2, 0.7], [-0.2, 0.84], [0.2, 0.84], [0, 1]], POLE_ATT = [[-0.11, 0.93], [0, 1], [0.11, 0.93]];
-  let pylonGeo = null, poleGeo = null;
-  function unitPylon() {
-    if (pylonGeo) return pylonGeo;
-    const gs = [], c = (k, y) => { const w = 0.11 + (0.025 - 0.11) * y, s2 = [[-1, -1], [1, -1], [1, 1], [-1, 1]][k]; return V3(s2[0] * w, y, s2[1] * w * 0.8); };
-    for (let k = 0; k < 4; k++) gs.push(barGeo(c(k, 0), c(k, 1), 0.006));
-    for (let l = 0; l < 6; l++) { const y0 = l / 6, y1 = (l + 1) / 6; for (let k = 0; k < 4; k++) gs.push(barGeo(c(k, y0), c((k + 1) % 4, y1), 0.003)); }
-    for (const y of [0.7, 0.84]) { gs.push(barGeo(V3(-0.22, y, 0), V3(0.22, y, 0), 0.006)); for (const sx of [-1, 1]) gs.push(barGeo(V3(sx * 0.22, y, 0), V3(sx * 0.04, y + 0.06, 0), 0.003)); }
-    return pylonGeo = mergeGeometries(gs.map(g2 => g2.toNonIndexed()));
-  }
-  function unitPole() {
-    if (poleGeo) return poleGeo;
-    const shaft = new THREE.CylinderGeometry(0.011, 0.016, 1, 8); shaft.translate(0, 0.5, 0);
-    const arm = new THREE.BoxGeometry(0.26, 0.012, 0.012); arm.translate(0, 0.93, 0);
-    return poleGeo = mergeGeometries([shaft.toNonIndexed(), arm.toNonIndexed()]);
-  }
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x7a6552, roughness: 0.9 }), wireMat = new THREE.LineBasicMaterial({ color: 0x3a4248 });
-  function makePower() {
-    const P=[];
-    for(const line of M.ctx?.structs?.power || []) {
-      let pts=[];
-      // Discard supports in mapped water bodies and split instead of joining across them.
-      for(const [x,z] of line.pts) {
-        if(!Number.isFinite(groundAt(x,z)) || waterAt(M.ctx.lines,x,z)?.[1]==='Water body') { pts=[]; continue; }
-        pts.push([x,z]);
-        if(pts.length===2) P.push({...line,pts});
-      }
-    }
-    if(!P.length) {
-      if(!M.ctx?.structs?.overpass) $('info3d').innerHTML+='<br>Power lines: live support data unavailable. No confirmed spans in the fallback data.';
-      return;
-    }
-    const sup = [];                                                  // supports: x, z, h, across (unit), minor
-    for (const l of P) l.pts.forEach(([x, z], i) => {
-      const a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)];
-      let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-      l.sup ??= []; l.sup[i] = sup.length; sup.push({ x, z, h: l.h, ax: -dz, az: dx, minor: l.minor });
-    });
-    const mk = (geo, mat, list) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = true; im.userData.list = list; im.visible = layers.power; things.add(im); return im; };
-    const towers = sup.filter(s2 => !s2.minor), poles = sup.filter(s2 => s2.minor);
-    const wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMat); wires.visible = layers.power; things.add(wires);
-    M.power = { lines: P, sup, inst: [mk(unitPylon(), steelMat, towers), mk(unitPole(), poleMat, poles)].filter(Boolean), wires };
-    const cross=[];
-    for(const l of P) {
-      if (!M.ctx.lines?.lk) continue;
-      for (const hit of crossingsOf(l.pts,M.ctx.lines,null)) {
-        if (Number.isFinite(groundAt(hit.x,hit.z))) cross.push({...hit,line:l});
-      }
-    }
-    if (cross.length) {
-      const marks = new THREE.InstancedMesh(new THREE.CylinderGeometry(3, 3, 0.7, 16),
-        new THREE.MeshBasicMaterial({ color: 0xffdf42, toneMapped: false }), cross.length);
-      things.add(marks);
-      Object.assign(M.power, { cross, marks });
-    }
-    showPower();
-    placePower();
-    const nT = towers.length, nP = poles.length;
-    $('info3d').innerHTML += `<br>Power lines: ${P.length} (${[nT && `${fmt(nT)} towers`, nP && `${fmt(nP)} poles`].filter(Boolean).join(', ')}; OpenStreetMap) · ${cross.length} watercourse crossings (yellow)`;
-  }
-  function showPower() {
-    const W = M.power;
-    for (const im of W.inst) im.visible = layers.power;
-    W.wires.visible = layers.power;
-    if (W.marks) W.marks.visible = layers.power && layers.water && layers.crossings;
-  }
-  function placePower() {
-    const W = M?.power; if (!W || W.placedAt===ex) return;
-    W.placedAt=ex;
-    if (W.marks) {
-      W.cross.forEach(({ x, z }, i) => W.marks.setMatrixAt(i, tmpM.makeTranslation(x, groundAt(x, z) * ex + 0.5, z)));
-      W.marks.instanceMatrix.needsUpdate = true;
-      W.marks.computeBoundingSphere();
-    }
-    const yOf = s2 => { const gnd = groundAt(s2.x, s2.z); return (gnd === gnd ? gnd : 0) * ex; };
-    for (const im of W.inst) {
-      im.userData.list.forEach((s2, n) => { tmpP.set(s2.x, yOf(s2), s2.z); tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-s2.az, s2.ax)); tmpS.setScalar(s2.h); tmpM.compose(tmpP, tmpQ, tmpS); im.setMatrixAt(n, tmpM); });
-      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
-    }
-    tmpQ.identity();
-    const v = [], SEG = 10;
-    for (const l of W.lines) for (let i = 0; i < l.pts.length - 1; i++) {
-      const A = W.sup[l.sup[i]], B = W.sup[l.sup[i + 1]], ya = yOf(A), yb = yOf(B), span = Math.hypot(B.x - A.x, B.z - A.z), sag = Math.min(8, span * 0.025);
-      for (const [ox, oy] of l.minor ? POLE_ATT : PYLON_ATT) {
-        let px = A.x + A.ax * ox * A.h, pz = A.z + A.az * ox * A.h, py = ya + oy * A.h;
-        for (let k = 1; k <= SEG; k++) {
-          const t = k / SEG, x = A.x + A.ax * ox * A.h + (B.x + B.ax * ox * B.h - A.x - A.ax * ox * A.h) * t, z = A.z + A.az * ox * A.h + (B.z + B.az * ox * B.h - A.z - A.az * ox * A.h) * t;
-          const y = ya + oy * A.h + (yb + oy * B.h - ya - oy * A.h) * t - 4 * sag * t * (1 - t);
-          v.push(px, py, pz, x, y, z); px = x; py = y; pz = z;
-        }
-      }
-    }
-    W.wires.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); W.wires.geometry.computeBoundingSphere();
-    dirty = true;
-  }
-  function disposePower() {
-    const W = M?.power; if (!W) return;
-    if (W.marks) { things.remove(W.marks); W.marks.geometry.dispose(); W.marks.material.dispose(); W.marks.dispose(); }
-    for (const im of W.inst) { things.remove(im); im.dispose(); } things.remove(W.wires); W.wires.geometry.dispose(); M.power = null; }
 
   // ---------- railway tracks: ballast bed, sleepers and two rails on mapped rail lines ----------
   // On the ground the ballast slopes down to it; on bridges the track sits on the deck; in tunnels it runs below ground on a
@@ -1202,141 +1097,15 @@ export function createViewer() {
     if(M.transit) M.transit.visible=!compareOn && isReal() && layers.rails;
     for(const obj of [M.skyGlass,M.railings,M.suspension,M.walter]) if(obj) obj.visible=!compareOn && isReal() && layers.roads;
   }
-  // ---------- pipelines: draped on the ground (or at depth of cover, seen through the ground), coloured by substance ----------
-  // Click one for its licence, operator, substance, size and status, and a ground profile along it with
-  // crossings. Crossings with roads and streams are marked on the ground.
-  const pipeMat = new LineMaterial({ vertexColors: true, linewidth: 3, worldUnits: false, depthTest: true });
-  const selMat = new LineMaterial({ color: 0xffd24a, linewidth: 6, worldUnits: false, depthTest: false });
-  const COVER = 1.2;                                                // assumed depth of cover, metres: no source used here publishes the real depth
-  let xray = false;
-  const SUB_COL = [[/sour/i, 0xb07a10], [/natural gas|fuel gas|misc.*gas|gas/i, 0xe8c547], [/crude|oil$|^oil/i, 0x5b3a29], [/effluent|multi/i, 0x8e5aa8],
-    [/salt water|produced water/i, 0x2f6f8f], [/water/i, 0x3a8fd6], [/hvp|lvp|ngl|condensate|product/i, 0xd9622b]];
-  const subColor = p => { for (const [re, c] of SUB_COL) if (re.test(p?.sub || '')) return c; return 0xe8793a; };
-  function disposePipes() {
-    if (!M?.pipes) return; things.remove(M.pipes.line); M.pipes.line.geometry.dispose();
-    if (M.pipes.crossMesh) { things.remove(M.pipes.crossMesh); M.pipes.crossMesh.geometry.dispose(); M.pipes.crossMesh.material.dispose(); M.pipes.crossMesh.dispose(); }
-    disposeSel(); M.pipes = null;
-  }
-  // Join polylines that meet end to end (pieces cut at tile edges).
-  function joinLines(list) {
-    const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5, out = list.map(p => p.slice());
-    for (let merged = true; merged;) {
-      merged = false;
-      for (let a = 0; a < out.length && !merged; a++) for (let b = 0; b < out.length && !merged; b++) {
-        if (a === b) continue; const A = out[a], B = out[b];
-        if (close(A[A.length - 1], B[0])) { out[a] = A.concat(B.slice(1)); out.splice(b, 1); merged = true; }
-        else if (close(A[A.length - 1], B[B.length - 1])) { out[a] = A.concat(B.slice(0, -1).reverse()); out.splice(b, 1); merged = true; }
-        else if (close(A[0], B[0])) { out[a] = B.slice(1).reverse().concat(A); out.splice(b, 1); merged = true; }
-      }
-    }
-    return out;
-  }
-  // Where segment a–b meets c–d: fraction along a–b, or null.
-  window.addEventListener('pipeschange', () => {
-    if (!M?.ctx) return;
-    composeTextures();
-    makePipes();
-    dirty = true;
+  // ---------- Power Lines & Pipelines (towers, sagging wires, draped/x-ray pipes, info card) ----------
+  const utilities = bindUtilities({
+    getModel: () => M, getEx: () => ex, things, layers, groundAt, isReal, status, placeThings, composeTextures,
+    mats, mats30, wallMat, tunnelMat, tunnelRailMat, markDirty: () => { dirty = true; },
   });
-  function makePipes() {
-    $('info3d').innerHTML = $('info3d').innerHTML.split('<br>').filter(line => !/pipelines? \(click/.test(line)).join('<br>');
-    $('xrayBtn').classList.toggle('hidden',!M.rails?.some(o=>o.material===tunnelMat));
-    if (xray) setXray(false);
-    disposePipes();
-    const L = M.ctx?.lines; if (!L?.lk) return;
-    const xz = [], col = [], segKey = [], groups = new Map(), c = new THREE.Color();
-    for (let i = 0; i < L.lk.length; i++) {
-      if (L.lk[i] !== 6 || !matchesPipe(L.lprops?.[i])) continue;
-      const pr = L.lprops?.[i] || null, key = pipeKey(pr), live = !pr?.st || /operat|active/i.test(pr.st);
-      if (!groups.has(key)) groups.set(key, { props: pr, pieces: [] });
-      groups.get(key).pieces.push(polyOf(L, i));
-      c.setHex(subColor(pr)); if (!live) c.lerp(new THREE.Color(0xffffff), 0.55);   // abandoned, discontinued: paler
-      for (let q = L.ls[i]; q < L.ls[i + 1] - 1; q++) {             // segments in about 2 m steps, so they follow the ground
-        const ax = L.lp[2 * q], az = L.lp[2 * q + 1], bx = L.lp[2 * q + 2], bz = L.lp[2 * q + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
-        for (let k = 0; k < n; k++) {
-          const x0 = ax + (bx - ax) * k / n, z0 = az + (bz - az) * k / n, x1 = ax + (bx - ax) * (k + 1) / n, z1 = az + (bz - az) * (k + 1) / n;
-          if (groundAt(x0, z0) !== groundAt(x0, z0) || groundAt(x1, z1) !== groundAt(x1, z1)) continue;   // on the model only
-          xz.push(x0, z0, x1, z1); col.push(c.r, c.g, c.b, c.r, c.g, c.b); segKey.push(key);
-        }
-      }
-    }
-    if (!xz.length) return;
-    const geo = new LineSegmentsGeometry(); const line = new LineSegments2(geo, pipeMat); line.renderOrder = 3;
-    // crossings with roads and streams, as small discs on the ground
-    const cross = []; for (const [key, gr] of groups) for (const poly of joinLines(gr.pieces)) for (const x of crossingsOf(poly, L, key)) if (x.kind !== 'pipe' && groundAt(x.x, x.z) === groundAt(x.x, x.z)) cross.push(x);
-    let crossMesh = null;
-    if (cross.length) {
-      const disc = new THREE.CylinderGeometry(2.2, 2.2, 0.5, 16); disc.translate(0, 0.25, 0);
-      crossMesh = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), cross.length);
-      cross.forEach((x, n) => crossMesh.setColorAt(n, new THREE.Color(x.kind === 'road' ? 0x4f5a62 : 0x3a8fd6)));
-      crossMesh.visible=layers.crossings; things.add(crossMesh);
-    }
-    M.pipes = { line, xz: new Float32Array(xz), col: new Float32Array(col), segKey, groups, cross, crossMesh };
-    things.add(line);
-    const nr = cross.filter(x => x.kind === 'road').length, ns = cross.length - nr;
-    if (groups.size) $('info3d').innerHTML += `<br>${fmt(groups.size)} ${groups.size === 1 ? 'pipeline (click it' : 'pipelines (click one'} for details)${cross.length ? `; crossings: ${nr} road, ${ns} stream` : ''}`;
-    $('xrayBtn').classList.remove('hidden');
-    placeThings();
-  }
-  // Pipelines at depth of cover with the ground made see-through, or draped on the ground.
-  function setXray(on, { place = true } = {}) {
-    xray = on; $('xrayBtn').classList.toggle('on', on);
-    for (const m of [...Object.values(mats), ...Object.values(mats30), wallMat]) { m.transparent = on; m.opacity = on ? 0.38 : 1; m.depthWrite = !on; m.needsUpdate = true; }
-    tunnelMat.depthTest=tunnelRailMat.depthTest=isReal() && !on;
-    if (on) status('Assumed depths · '+(M.pipes?COVER+' m pipe cover · ':'')+'schematic underground view',3500);
-    if (place) placeThings();
-  }
-  const pipeY = (gnd) => (gnd === gnd ? gnd : 0) * ex + (xray ? -COVER : 0.4);
-
-  // ---------- selected pipeline: highlight, info card with a ground profile ----------
-  function disposeSel() {
-    if (!M?.sel) return; things.remove(M.sel.line); M.sel.line.geometry.dispose();
-    M.sel = null; $('pipeInfo').classList.add('hidden');
-  }
-  function selectPipe(key) {
-    disposeSel(); if (!M?.pipes) return;
-    const gr = M.pipes.groups.get(key); if (!gr) return;
-    const L = M.ctx.lines, polys = joinLines(gr.pieces).map(p => {     // the parts of the line on the model
-      const on = []; for (let k = 0; k < p.length - 1; k++) { const [ax, az] = p[k], [bx, bz] = p[k + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
-        for (let q = 0; q < n; q++) { const x = ax + (bx - ax) * q / n, z = az + (bz - az) * q / n; if (groundAt(x, z) === groundAt(x, z)) on.push([x, z]); } }
-      return on; }).filter(p => p.length > 2).sort((a, b) => b.length - a.length);
-    if (!polys.length) return;
-    const poly = polys[0], xz = [];
-    for (let k = 0; k < poly.length - 1; k++) xz.push(...poly[k], ...poly[k + 1]);
-    const line = new LineSegments2(new LineSegmentsGeometry(), selMat); line.renderOrder = 4; things.add(line);
-    let s = 0; for (let k = 0; k < poly.length - 1; k++) s += Math.hypot(poly[k + 1][0] - poly[k][0], poly[k + 1][1] - poly[k][1]);
-    M.sel = { key, line, xz: new Float32Array(xz), poly, length: s };
-    placeThings();
-    showPipeInfo(gr.props, poly, crossingsOf(poly, L, key), s);
-  }
-  function showPipeInfo(p, poly, cross, len) {
-    const box = $('pipeInfo'), g = M.g;
-    // ground profile every 2 m along the line (true heights), pipe at depth of cover, crossings marked
-    const prof = []; let s = 0;
-    for (let k = 0; k < poly.length; k++) { if (k) s += Math.hypot(poly[k][0] - poly[k - 1][0], poly[k][1] - poly[k - 1][1]); const h = groundAt(poly[k][0], poly[k][1]); if (h === h) prof.push([s, h + g.zmin]); }
-    const W = 360, H = 120, P = 26, zs = prof.map(q => q[1]), z0 = Math.min(...zs) - COVER - 1, z1 = Math.max(...zs) + 1;
-    const X = v => P + (v / Math.max(1, len)) * (W - P - 6), Y = v => H - 16 - (v - z0) / Math.max(1, z1 - z0) * (H - 26);
-    const path = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b).toFixed(1)}`).join('');
-    const pipe = prof.map(([a, b], n) => `${n ? 'L' : 'M'}${X(a).toFixed(1)},${Y(b - COVER).toFixed(1)}`).join('');
-    const ck = { road: ['#4f5a62', 'R'], stream: ['#3a8fd6', 'S'], pipe: ['#d9622b', 'P'] };
-    const marks = cross.map(c => `<g><line x1="${X(c.s)}" x2="${X(c.s)}" y1="10" y2="${H - 16}" stroke="${ck[c.kind][0]}" stroke-dasharray="2 2"/><text x="${X(c.s)}" y="9" text-anchor="middle" font-size="8" fill="${ck[c.kind][0]}">${ck[c.kind][1]}</text><title>${c.kind === 'pipe' ? 'Pipeline ' + esc(c.name) : c.kind}</title></g>`).join('');
-    const row = (k, v) => v === undefined || v === null || v === '' ? '' : `<div class="row"><span class="k">${k}</span><b>${esc(v)}</b></div>`;
-    const nc = k => cross.filter(c => c.kind === k).length;
-    box.innerHTML = `<button class="x" id="pipeClose" type="button" aria-label="Close">×</button>
-      <h3>${p?.src === 'OSM' ? esc(p.name || p.co || 'Pipeline') : `Licence ${esc(p?.lic)} · line ${esc(p?.line)}`}</h3><p class="sub">${esc(p?.co || 'Operator not listed')}</p>
-      ${p?.src === 'OSM' ? '<p class="sub"><b>Mapped by volunteers.</b> Position is approximate and lines can be missing. Not for locating a pipe.</p>' : ''}${row('Name', p?.src === 'OSM' ? '' : p?.name)}
-      ${row('Substance', p?.qual ? `${p.sub} (${p.qual})` : p?.sub)}${row('Status', p?.st)}${row('Outside diameter', p?.od ? `${p.od} mm` : '')}${row('Diameter', p?.dia)}${row('Built', p?.built)}${row('Material', p?.mat)}${row('MAOP', p?.maop ? `${fmt(p.maop)} kPa` : '')}${row('H₂S', p?.h2s ? `${p.h2s} mol/kmol` : '')}${row('From – to', p?.from && p?.to ? `${p.from} – ${p.to}` : '')}${row('Licensed length', p?.len ? `${p.len} km` : '')}${row('Source', PIPE_SOURCE[p?.src] || (p?.lic ? 'Alberta Energy Regulator' : ''))}
-      <h4>Profile in this model · ${(len / 1000).toFixed(2)} km</h4>
-      <svg viewBox="0 0 ${W} ${H}" class="prof"><path d="${path}" fill="none" stroke="#56636a" stroke-width="1.5"/><path d="${pipe}" fill="none" stroke="${'#' + subColor(p).toString(16).padStart(6, '0')}" stroke-width="2" stroke-dasharray="5 3"/>${marks}
-        <text x="${P}" y="${H - 3}" font-size="9" fill="#56636a">0</text><text x="${W - 6}" y="${H - 3}" font-size="9" fill="#56636a" text-anchor="end">${(len / 1000).toFixed(2)} km</text>
-        <text x="2" y="${Y(z1) + 8}" font-size="9" fill="#56636a">${z1.toFixed(0)}</text><text x="2" y="${Y(z0)}" font-size="9" fill="#56636a">${z0.toFixed(0)}</text></svg>
-      <p class="sub">Ground (grey). Dashed line assumes ${COVER} m of cover everywhere; the real depth is not in the public data. Crossings: ${nc('road')} road, ${nc('stream')} stream, ${nc('pipe')} pipeline.</p>`;
-    box.classList.remove('hidden');
-    $('pipeClose').onclick = disposeSel;
-  }
+  const { pipeMat, selMat } = utilities;
   const card=bindIdentify(renderer.domElement, {
-    pickOwn, insarAt, pickHazard,
-    state:()=>({M,cam,compareOn,planeL,xray,sheets:stackMode==='contours'}),layers,isReal,status,groundAt,selectPipe,disposeSel
+    pickOwn, insarAt: (...a) => overlays.insarAt(...a), pickHazard: (...a) => hazards.pickHazard(...a),
+    state:()=>({M,cam,compareOn,planeL,xray:utilities.xray,sheets:stackMode==='contours'}),layers,isReal,status,groundAt,selectPipe:utilities.selectPipe,disposeSel:utilities.disposeSel
   });
 
   const section = bindSection(el, scene, {
@@ -1511,24 +1280,21 @@ export function createViewer() {
       raise(M.bld, M.bldBase, M.bldTop, ex);
     }
     for (const o of M.structs || []) { const gnd = groundAt(o.userData.x, o.userData.z); o.position.set(o.userData.x, (gnd === gnd ? gnd : 0) * ex, o.userData.z); }
-    if (eqOn && M.seismicData && M.seismicGrp?.userData.ex !== ex) placeSeismic();
-    if (damOn && M.damData && M.damGrp?.userData.ex !== ex) placeDams();
-    if (stnOn && M.stnData && M.stnGrp?.userData.ex !== ex) placeStations();
-    if (wellOn && M.wellData && M.wellGrp?.userData.ex !== ex) placeWells();
+    hazards.syncEx();
     if (M.traffic) M.traffic.update(0, ex);
-    placePower(); section.place();
-    if (M.pipes && (M.pipes.ex!==ex || M.pipes.xray!==xray)) {
-      M.pipes.ex=ex; M.pipes.xray=xray;
+    utilities.placePower(); section.place();
+    if (M.pipes && (M.pipes.ex!==ex || M.pipes.xray!==utilities.xray)) {
+      M.pipes.ex=ex; M.pipes.xray=utilities.xray;
       // pipelines 0.4 m above the ground, or at depth of cover in x-ray
       const xz = M.pipes.xz, pts = new Float32Array(xz.length / 2 * 3);
-      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])); pts[3 * i + 2] = xz[2 * i + 1]; }
+      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = utilities.pipeY(groundAt(xz[2 * i], xz[2 * i + 1])); pts[3 * i + 2] = xz[2 * i + 1]; }
       M.pipes.line.geometry.setPositions(pts); M.pipes.line.geometry.setColors(M.pipes.col);
       if (M.pipes.crossMesh) M.pipes.cross.forEach((x, n) => { const gnd = groundAt(x.x, x.z); tmpP.set(x.x, (gnd === gnd ? gnd : 0) * ex, x.z); tmpS.set(1, 1, 1); tmpM.compose(tmpP, tmpQ, tmpS); M.pipes.crossMesh.setMatrixAt(n, tmpM); });
       if (M.pipes.crossMesh) M.pipes.crossMesh.instanceMatrix.needsUpdate = true;
     }
     if (M.sel) {
       const xz = M.sel.xz, pts = new Float32Array(xz.length / 2 * 3);
-      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = pipeY(groundAt(xz[2 * i], xz[2 * i + 1])) + 0.1; pts[3 * i + 2] = xz[2 * i + 1]; }
+      for (let i = 0; i < xz.length / 2; i++) { pts[3 * i] = xz[2 * i]; pts[3 * i + 1] = utilities.pipeY(groundAt(xz[2 * i], xz[2 * i + 1])) + 0.1; pts[3 * i + 2] = xz[2 * i + 1]; }
       M.sel.line.geometry.setPositions(pts);
     }
     for (const st of M.treeSets || []) {
@@ -1699,634 +1465,20 @@ export function createViewer() {
   $('chgAuto').onclick = () => { chg.thr = null; try { localStorage.removeItem('terraform.chgThr'); } catch {} redrawChange(); };
   $('chgFix').onchange = () => { chg.fix = $('chgFix').checked; try { localStorage.setItem('terraform.chgFix', chg.fix ? '1' : '0'); } catch {} redrawChange(); };
 
-  // ---------- Sentinel-1 InSAR active ground deformation (NRCan pilot 2017–2024, 40 m) ----------
-  let insarOn = false, insarMode = 'vertical', insarThr = 3, insarFlip = true, insarToken = 0;
-  function updateInSARNote(entry) {
-    $('insarThrV').textContent = `±${insarThr.toFixed(1)} mm/yr`;
-    if (!entry) { $('insarNote').textContent = 'Reading NRCan Sentinel-1 InSAR (2017–2024)…'; return; }
-    if (entry.error) { $('insarNote').textContent = `Could not load InSAR: ${entry.error}`; return; }
-    if (entry.data.empty) { $('insarNote').textContent = entry.data.reason; return; }
-    const spec = mod.insar?.INSAR_MODES?.[insarMode] || mod.insar?.INSAR_MODES?.vertical || { neg: 'subsiding', pos: 'uplifting' };
-    const { minMm, maxMm } = entry.data;
-    const negCol = insarFlip ? '#2f7ec7' : '#c93b2b', posCol = insarFlip ? '#c93b2b' : '#2f7ec7';
-    $('insarNote').innerHTML = `Range ${minMm >= 0 ? '+' : ''}${minMm.toFixed(1)} to ${maxMm >= 0 ? '+' : ''}${maxMm.toFixed(1)} mm/yr (2017–2024, 40 m).`
-      + ` <span class="leg"><i style="background:${negCol}"></i>${spec.neg} <i style="background:${posCol}"></i>${spec.pos}</span><br>NRCan Sentinel-1 pilot · may contain processing artifacts.`;
-  }
-  async function loadInSAR() {
-    if (!M || !insarOn) return;
-    const model = M, mode = insarMode, tok = ++insarToken;
-    M.insar ??= {};
-    if (M.insar[mode]) { updateInSARNote(M.insar[mode]); applyLook(); return; }
-    updateInSARNote(null);
-    status('Reading NRCan InSAR ground movement…');
-    try {
-      await bring(model, 'insar', mode);
-      if (M !== model || tok !== insarToken || !insarOn) return;
-      updateInSARNote(model.insar[mode]);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== insarToken || err.name === 'AbortError') return;
-      console.warn(err);
-      updateInSARNote({ error: err.message || 'request failed' });
-      status(null);
-    }
-  }
-  function syncAnalysisUI() {
-    dispatchEvent(new Event('mapschange'));
-  }
-  let meetCv = null;                                                 // the menu bar's own map: where the ticked ones meet
-  function clearOverlays(except = '') {
-    meetCv = null;
-    if (except !== 'ana'   && anaOn)   { anaOn = false;   $('anaPnl').classList.add('hidden'); }
-    if (except !== 'insar' && insarOn) { insarOn = false; $('insarPnl').classList.add('hidden'); }
-    if (except !== 'flood' && floodOn) { floodOn = false; $('floodPnl').classList.add('hidden'); }
-    if (except !== 'geo'   && geoOn)   { geoOn = false;   $('geoPnl').classList.add('hidden'); }
-    if (except !== 'wet'   && wetOn)   { wetOn = false;   $('wetPnl').classList.add('hidden'); }
-    if (except !== 'pf'    && pfOn)    { pfOn = false;    $('pfPnl').classList.add('hidden'); }
-    if (except !== 'wf'    && wfOn)    { wfOn = false;    $('wfPnl').classList.add('hidden'); }
-    syncAnalysisUI();
-  }
-  function setInSAR(on) {
-    insarOn = !!on && !!M && inInSAR(M.g.frame);
-    if (insarOn) clearOverlays('insar');
-    $('insarPnl').classList.toggle('hidden', !insarOn);
-    syncAnalysisUI();
-    if (insarOn) { loadInSAR(); }
-    else if (M) applyLook();
-  }
-  function insarAt(x, z) {
-    if (!M) return '';
-    const g = M.g, e = g.x0 + g.nx * g.cell / 2 + x, n = g.y0 - g.ny * g.cell / 2 - z;
-    if (anaOn && M.ana) {
-      const s = M.ana.sampleLocal(x, z);
-      if (!s) return '';
-      if (anaMode === 'twi') return !(s.twi === s.twi) ? 'Open water' : `TWI ${s.twi.toFixed(1)} · upslope ${s.open ? 'at least ' : ''}${s.areaHa >= 1 ? `${s.areaHa.toFixed(2)} ha` : `${Math.round(s.areaHa * 10000)} m²`}${s.open ? ', more comes from outside the site' : ''} · slope ${s.deg.toFixed(1)} deg`;
-      return `Slope ${s.deg.toFixed(1)} deg (${s.pct.toFixed(0)}%, ${s.hv})${s.aspect ? ` facing ${s.aspect}` : ''}, ${M.ana.slope.cell} m grid`;
-    }
-    if (wfOn && M.wf?.data && !M.wf.data.empty && mod.geohazards) {
-      const hit = mod.geohazards.wildfireAt(M.wf.data, e, n);
-      return hit ? [hit.name, hit.detail].filter(Boolean).join(' · ') : 'No mapped burn at this point';
-    }
-    if (pfOn && M.pf?.[0]?.data && !M.pf[0].data.empty && mod.geohazards) {
-      const hit = mod.geohazards.permafrostAt(M.pf[0].data, e, n);
-      return hit ? [hit.name, hit.detail].filter(Boolean).join(' · ') : 'No mapped permafrost at this point';
-    }
-    if (geoOn && M.geo?.[geoKind]?.data && !M.geo[geoKind].data.empty && mod.geology) {
-      const hit = mod.geology.geologyAt(M.geo[geoKind].data, e, n), step = M.geo[geoKind].data.stepAt?.(e, n);
-      if (step) return [`Bedrock surface ${mod.geology.stepName(step)} above sea level`, mod.geology.depthRange(groundAt(x, z) + g.zmin, step), hit && [hit.name, hit.detail].filter(Boolean).join(' · '), M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
-      if (hit) return [hit.name, hit.detail, M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
-      const d = M.geo[geoKind].data; if (d.source === 'AGS_LINES') return `${readMap(geoKind, maps.shape(geoKind), boxOf(g), x, z)} · ${d.sourceLabel}`;   // the line within 50 m, or that there is none
-      return d.source === 'AGS' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
-    }
-    if (wetOn && M.wet?.data && !M.wet.data.empty && mod.wetlands) {
-      const [lon, lat] = TC.fromUTM(g.zone, e, n);
-      const cls = M.wet.data.sampleLonLat(lon, lat);
-      const from = `${M.wet.data.source}, ${M.wet.data.res} m`; return mod.wetlands.WETLAND_CLASSES[cls] ? `Wetland: ${mod.wetlands.WETLAND_CLASSES[cls].name} (${from})` : cls === mod.wetlands.NO_DATA ? `No wetland data here (${from})` : `Not wetland (${from})`;
-    }
-    if (floodOn && M.flood?.[floodMode]?.data && !M.flood[floodMode].data.empty && mod.flood) {
-      const [lon, lat] = TC.fromUTM(g.zone, e, n);
-      const pct = M.flood[floodMode].data.sampleLonLat(lon, lat);
-      const spec = mod.flood.FLOOD_MODES[floodMode] || mod.flood.FLOOD_MODES.historic;
-      return Number.isFinite(pct) ? `Flood susceptibility (${spec.label}): ${Math.round(pct)}%` : '';
-    }
-    if (!insarOn || !M.insar?.[insarMode]?.data || M.insar[insarMode].data.empty || !mod.insar) return '';
-    const [lon, lat] = TC.fromUTM(g.zone, e, n);
-    const mm = M.insar[insarMode].data.sampleLonLat(lon, lat);
-    if (!Number.isFinite(mm)) return 'InSAR: no signal';
-    const spec = mod.insar.INSAR_MODES[insarMode] || mod.insar.INSAR_MODES.vertical;
-    const dir = Math.abs(mm) < 0.5 ? 'stable' : mm < 0 ? spec.neg : spec.pos;
-    return `InSAR ${spec.label}: ${mm >= 0 ? '+' : ''}${mm.toFixed(1)} mm/yr (${dir})`;
-  }
-  $('insarMode').onchange = () => { insarMode = $('insarMode').value; if (insarOn) loadInSAR(); };
-  $('insarThr').oninput = () => { insarThr = +$('insarThr').value; if (insarOn && M?.insar?.[insarMode]) { updateInSARNote(M.insar[insarMode]); applyLook(); } };
-  $('insarFlip').onchange = () => { insarFlip = $('insarFlip').checked; if (insarOn && M?.insar?.[insarMode]) { updateInSARNote(M.insar[insarMode]); applyLook(); } };
+  // ---------- Ground Map Overlays (InSAR, Flood, Geology, Wetlands, Permafrost, Slope/TWI, Wildfire) ----------
+  const overlays = bindOverlays({
+    getModel: () => M, getLook: () => look, setLook, group, pipeMat, groundAt, applyLook, dissolve, status,
+    markDirty: () => { dirty = true; }, markCameraDirty: () => { cameraDirty = dirty = true; },
+    loadMod, getMod: k => mod[k], getOverlay, siteKey,
+  });
+  const { maps } = overlays;
 
-  // ---------- NRCan Flood Susceptibility (30 m) + Historical Flood Archive ----------
-  let floodOn = false, floodMode = 'historic', floodThr = 20, floodExt = true, floodToken = 0;
-  function updateFloodNote(entry, hist) {
-    $('floodThrV').textContent = `${floodThr}%`;
-    if (!entry) { $('floodNote').textContent = 'Reading NRCan flood susceptibility and historical archive…'; return; }
-    if (entry.error) { $('floodNote').textContent = `Could not load flood data: ${entry.error}`; return; }
-    if (entry.data.empty) { $('floodNote').textContent = entry.data.reason; return; }
-    const evs = hist?.events || [];
-    const yrs = evs.length ? `Recorded floods nearby: ${evs.slice(0, 6).map(e => e.year).join(', ')}${evs.length > 6 ? ` (+${evs.length - 6})` : ''}.` : hist?.failed?.includes('flood records') ? '' : 'No recorded NRCan flood events near this frame.', lost = hist?.failed?.length ? `Could not load: ${hist.failed.join(' and ')}. Turn Flood off and on to try again.` : '';
-    $('floodNote').innerHTML = `Peak ${Math.round(entry.data.maxPct)}% susceptibility (30 m). A national model for regional screening: not a flood chance for one spot.`
-      + ` <span class="leg"><i style="background:#2980d6"></i>susceptibility <i style="background:#d646b2"></i>mapped flood</span><br>${[yrs, lost].filter(Boolean).join(' ')}`;
-  }
-  async function loadFlood() {
-    if (!M || !floodOn) return;
-    const model = M, mode = floodMode, tok = ++floodToken;
-    M.flood ??= {};
-    if (M.flood[mode] && M.floodHist && !M.floodHist.failed?.length) { updateFloodNote(M.flood[mode], M.floodHist); applyLook(); return; }
-    updateFloodNote(null, null);
-    status('Reading NRCan flood susceptibility & historical archive…');
-    try {
-      await bring(model, 'flood', mode);
-      if (M !== model || tok !== floodToken || !floodOn) return;
-      updateFloodNote(model.flood[mode], model.floodHist);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== floodToken || err.name === 'AbortError') return;
-      console.warn(err);
-      updateFloodNote({ error: err.message || 'request failed' }, null);
-      status(null);
-    }
-  }
-  function setFlood(on) {
-    floodOn = !!on && !!M && inFlood(M.g.frame);
-    if (floodOn) clearOverlays('flood');
-    $('floodPnl').classList.toggle('hidden', !floodOn);
-    syncAnalysisUI();
-    if (floodOn) { loadFlood(); }
-    else if (M) applyLook();
-  }
-  $('floodMode').onchange = () => { floodMode = $('floodMode').value; if (floodOn) loadFlood(); };
-  $('floodThr').oninput = () => { floodThr = +$('floodThr').value; if (floodOn && M?.flood?.[floodMode]) { updateFloodNote(M.flood[floodMode], M.floodHist); applyLook(); } };
-  $('floodExt').onchange = () => { floodExt = $('floodExt').checked; if (floodOn && M?.flood?.[floodMode]) applyLook(); };
-
-  // ---------- Surficial & Bedrock Geology (AGS in Alberta, NRCan GSC across Canada) ----------
-  let geoOn = false, geoKind = 'surficial', geoOp = 0.55, geoToken = 0;
-  function updateGeoNote(entry) {
-    $('geoOpV').textContent = `${Math.round(geoOp * 100)}%`;
-    if (!entry) { $('geoNote').textContent = 'Reading surficial / bedrock geology…'; return; }
-    if (entry.error) { $('geoNote').textContent = `Could not load geology: ${entry.error}`; return; }
-    if (entry.data.empty) { $('geoNote').textContent = entry.data.reason || 'No geology data in this frame.'; return; }
-    const escG = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const leg = entry.data.legend.slice(0, 6).map(u => `<span class="leg"><i style="background:rgb(${u.rgb.join(',')})"></i>${escG(u.label)}</span>`).join(' ');
-    $('geoNote').innerHTML = `${escG(entry.data.sourceLabel)}.${leg ? '<br>' + leg : ''}${entry.data.source === 'AGS' ? '<br>Click terrain to read unit &amp; lithology.' : ''}`;
-  }
-  async function loadGeology() {
-    if (!M || !geoOn) return;
-    const model = M, kind = geoKind, tok = ++geoToken;
-    M.geo ??= {};
-    if (M.geo[kind]) { updateGeoNote(M.geo[kind]); applyLook(); return; }
-    updateGeoNote(null);
-    status('Reading surficial / bedrock geology…');
-    try {
-      await bring(model, 'geo', kind);
-      if (M !== model || tok !== geoToken || !geoOn) return;
-      updateGeoNote(model.geo[kind]);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== geoToken || err.name === 'AbortError') return;
-      console.warn(err);
-      updateGeoNote({ error: err.message || 'request failed' });
-      status(null);
-    }
-  }
-  function setGeo(on) {
-    geoOn = !!on && !!M && inGeology(M.g.frame);
-    if (geoOn) clearOverlays('geo');
-    $('geoPnl').classList.toggle('hidden', !geoOn);
-    syncAnalysisUI();
-    if (geoOn) { loadGeology(); }
-    else if (M) applyLook();
-  }
-  $('geoOp').oninput = () => { geoOp = +$('geoOp').value / 100; if (geoOn && M?.geo?.[geoKind]) { updateGeoNote(M.geo[geoKind]); applyLook(); } };
-
-  // ---------- Canadian Wetland Inventory v3A (10 m national COG) ----------
-  let wetOn = false, wetOp = 0.65, wetToken = 0;
-  const wetClasses = new Set([1, 2, 3, 4, 5]);
-  function updateWetNote(entry) {
-    $('wetOpV').textContent = `${Math.round(wetOp * 100)}%`;
-    if (!entry) { $('wetNote').textContent = 'Reading Canadian Wetland Inventory (10 m)…'; return; }
-    if (entry.error) { $('wetNote').textContent = `Could not load wetlands: ${entry.error}`; return; }
-    if (entry.data.empty) { $('wetNote').textContent = entry.data.reason; return; }
-    const shown = [...wetClasses].reduce((s, c) => s + (entry.data.counts?.[c] || 0), 0);
-    const pct = entry.data.total ? (shown / entry.data.total * 100).toFixed(1) : '0.0';
-    $('wetNote').textContent = `${pct}% shown (${entry.data.source || 'CWI v3A'}, ${entry.data.res} m). Click terrain to identify class.`;
-  }
-  async function loadWetlands() {
-    if (!M || !wetOn) return;
-    const model = M, tok = ++wetToken;
-    if (M.wet) { updateWetNote(M.wet); applyLook(); return; }
-    updateWetNote(null);
-    status('Reading Canadian Wetland Inventory (10 m)…');
-    try {
-      await bring(model, 'wet');
-      if (M !== model || tok !== wetToken || !wetOn) return;
-      updateWetNote(model.wet);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== wetToken || err.name === 'AbortError') return;
-      console.warn(err);
-      updateWetNote({ error: err.message || 'request failed' });
-      status(null);
-    }
-  }
-  function setWet(on) {
-    wetOn = !!on && !!M && inWetlands(M.g.frame);
-    if (wetOn) clearOverlays('wet');
-    $('wetPnl').classList.toggle('hidden', !wetOn);
-    syncAnalysisUI();
-    if (wetOn) { loadWetlands(); }
-    else if (M) applyLook();
-  }
-  $('wetOp').oninput = () => { wetOp = +$('wetOp').value / 100; if (wetOn && M?.wet) { updateWetNote(M.wet); applyLook(); } };
-  for (const cb of document.querySelectorAll('[data-wcls]')) cb.onchange = () => {
-    const c = +cb.dataset.wcls;
-    if (cb.checked) wetClasses.add(c); else wetClasses.delete(c);
-    if (wetOn && M?.wet) { updateWetNote(M.wet); applyLook(); }
-  };
-
-  // ---------- Permafrost (Government of Canada / AAFC National Ecological Framework) ----------
-  let pfOn = false, pfLayer = 0, pfOp = 0.55, pfToken = 0;
-  function updatePfNote(entry) {
-    $('pfOpV').textContent = `${Math.round(pfOp * 100)}%`;
-    if (!entry) { $('pfNote').textContent = 'Reading permafrost extent & ground ice…'; return; }
-    if (entry.error) { $('pfNote').textContent = `Could not load permafrost: ${entry.error}`; return; }
-    if (entry.data.empty) { $('pfNote').textContent = entry.data.reason; return; }
-    const escP = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const leg = entry.data.legend.map(u => `<span class="leg"><i style="background:rgb(${u.rgb.join(',')})"></i>${escP(u.label)}</span>`).join(' ');
-    $('pfNote').innerHTML = `${leg}<br>Click terrain for zone &amp; ground ice content.`;
-  }
-  async function loadPermafrost() {
-    if (!M || !pfOn) return;
-    const model = M, layer = pfLayer, tok = ++pfToken;
-    M.pf ??= {};
-    if (M.pf[layer]) { updatePfNote(M.pf[layer]); applyLook(); return; }
-    updatePfNote(null);
-    status('Reading permafrost extent & ground ice…');
-    try {
-      await bring(model, 'pf', layer);
-      if (M !== model || tok !== pfToken || !pfOn) return;
-      updatePfNote(model.pf[layer]);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== pfToken || err.name === 'AbortError') return;
-      console.warn(err);
-      updatePfNote({ error: err.message || 'request failed' });
-      status(null);
-    }
-  }
-  function setPermafrost(on) {
-    pfOn = !!on && !!M && inPermafrost(M.g.frame);
-    if (pfOn) clearOverlays('pf');
-    $('pfPnl').classList.toggle('hidden', !pfOn);
-    syncAnalysisUI();
-    if (pfOn) { loadPermafrost(); }
-    else if (M) applyLook();
-  }
-  $('pfOp').oninput = () => { pfOp = +$('pfOp').value / 100; if (pfOn && M?.pf?.[pfLayer]) { updatePfNote(M.pf[pfLayer]); applyLook(); } };
-
-  // ---------- Local 1 m Lidar Slope Angle & Drainage / Topographic Wetness Index (TWI) ----------
-  let anaOn = false, anaMode = 'slope', anaThr = 5; const anaThrs = { slope: 5, twi: 8 };
-  function syncAnaControls() {
-    const sl = $('anaThr');
-    if (anaMode === 'twi') { sl.min = '4'; sl.max = '14'; sl.step = '0.5'; sl.value = String(anaThr); $('anaThrV').textContent = `TWI ${anaThr.toFixed(1)}`; }
-    else { sl.min = '0'; sl.max = '35'; sl.step = '1'; sl.value = String(anaThr); $('anaThrV').textContent = `${anaThr} deg`; }
-    if (!M?.ana) return;
-    $('anaNote').innerHTML = anaMode === 'twi'
-      ? `D8 drainage / wetness from ${M.ana.wet.cell} m grid. <span class="leg"><i style="background:#4eced0"></i>seepage <i style="background:#183492"></i>channel</span><br>Rain on this site only. Water coming from outside is not counted. Rivers and lakes are left out. Click terrain for TWI &amp; upslope area.`
-      : `Steepest ${M.ana.maxSlope.toFixed(0)} deg (${M.ana.slope.cell} m grid). <span class="leg"><i style="background:#7cb062"></i>5–15 <i style="background:#ecc244"></i>15–25 <i style="background:#e47c2e"></i>25–35 <i style="background:#c63026"></i>35–45 <i style="background:#741222"></i>45+</span><br>Click terrain for slope, %, H:V &amp; aspect.`;
-  }
-  function setAnalysis(on) {
-    anaOn = !!on && !!M;
-    if (anaOn) clearOverlays('ana');
-    $('anaPnl').classList.toggle('hidden', !anaOn);
-    syncAnalysisUI();
-    if (anaOn) {
-      const model = M;
-      if (model.ana) { syncAnaControls(); applyLook(); }
-      else loadMod('terrain-analysis').then(ta => {
-        if (M !== model || !anaOn) return;
-        model.ana ??= ta.computeTerrainAnalysis(model.g);
-        syncAnaControls();
-        applyLook();
-      }).catch(console.warn);
-    } else if (M) applyLook();
-  }
-  const setAnaMode = m => { anaMode = m; anaThr = anaThrs[m]; };
-  $('anaThr').oninput = () => { anaThrs[anaMode] = anaThr = +$('anaThr').value; syncAnaControls(); if (anaOn) applyLook(); };
-
-  // ---------- Wildfire Burn History (NRCan NBAC) ----------
-  let wfOn = false, wfOp = 0.58, wfToken = 0;
-  function updateWfNote(entry) {
-    $('wfOpV').textContent = `${Math.round(wfOp * 100)}%`;
-    if (!entry) { $('wfNote').textContent = 'Reading historical wildfire burn scars…'; return; }
-    if (entry.error) { $('wfNote').textContent = `Could not load wildfires: ${entry.error}`; return; }
-    if (entry.data.empty) { $('wfNote').textContent = entry.data.reason; return; }
-    const yrs = entry.data.years.slice(0, 6).join(', ') + (entry.data.years.length > 6 ? ` (+${entry.data.years.length - 6})` : '');
-    $('wfNote').innerHTML = `Burn years: ${yrs}. <span class="leg"><i style="background:#e0522c"></i>2015+ <i style="background:#d99234"></i>2000–14 <i style="background:#a8844c"></i>pre-2000</span><br>Click burn scar for fire year &amp; area.`;
-  }
-  async function loadWildfires() {
-    if (!M || !wfOn) return;
-    const model = M, tok = ++wfToken;
-    if (M.wf) { updateWfNote(M.wf); applyLook(); return; }
-    updateWfNote(null);
-    status('Reading historical wildfire burn scars…');
-    try {
-      await bring(model, 'wf');
-      if (M !== model || tok !== wfToken || !wfOn) return;
-      updateWfNote(model.wf);
-      status(null);
-      applyLook();
-    } catch (err) {
-      if (M !== model || tok !== wfToken || err.name === 'AbortError') return;
-      updateWfNote({ error: err.message || 'request failed' });
-      status(null);
-    }
-  }
-  function setWildfires(on) {
-    wfOn = !!on && !!M && inWildfires(M.g.frame);
-    if (wfOn) clearOverlays('wf');
-    $('wfPnl').classList.toggle('hidden', !wfOn);
-    syncAnalysisUI();
-    if (wfOn) { loadWildfires(); }
-    else if (M) applyLook();
-  }
-  $('wfOp').oninput = () => { wfOp = +$('wfOp').value / 100; if (wfOn && M?.wf) { updateWfNote(M.wf); applyLook(); } };
-
-  // ---------- one way in to every ground map, for the menus and the map wall ----------
-  // Each map is fetched once per model, whoever asks first. A failed one can be asked for again.
-  const FETCH = {
-    insar: async (m, mode) => { const im = await loadMod('insar'); const data = await getOverlay(`insar|${mode}|${siteKey(m.g)}`, () => im.fetchInSAR(m.g.frame, mode, { signal: m.abort.signal })); (m.insar ??= {})[mode] = { data, sampled: data.empty ? null : im.sampleGridInSAR(m.g, data) }; },
-    flood: async (m, mode) => {
-      const fm = await loadMod('flood'), sk = siteKey(m.g);
-      const [data, hist] = await Promise.all([
-        getOverlay(`flood|${mode}|${sk}`, () => fm.fetchFloodSusceptibility(m.g.frame, mode, { signal: m.abort.signal })),
-        (m.floodHist?.failed?.length ? null : m.floodHist) || (m.floodPast ??= getOverlay(`floodHist|${sk}`, () => fm.fetchHistoricalFloods(m.g, { signal: m.abort.signal })).catch(e => { m.floodPast = null; throw e; })),
-      ]);
-      m.floodHist = hist; if (hist.failed?.length) { m.floodPast = null; delete m.mapJobs[`flood|${mode}`]; }   // the next time Flood is turned on it asks again
-      (m.flood ??= {})[mode] = { data, sampled: data.empty ? null : fm.sampleGridFlood(m.g, data) };
-    },
-    geo: async (m, kind) => { const gm = await loadMod('geology'); const data = await getOverlay(`geo|${kind}|${siteKey(m.g)}`, () => gm.fetchGeology(m.g, kind, { signal: m.abort.signal })); (m.geo ??= {})[kind] = { data }; },
-    wet: async m => { const wm = await loadMod('wetlands'); const data = await getOverlay(`wet|${siteKey(m.g)}`, () => wm.fetchWetlands(m.g.frame, { signal: m.abort.signal })); m.wet = { data, sampled: data.empty ? null : wm.sampleGridWetlands(m.g, data) }; },
-    pf: async (m, layer) => { const gh = await loadMod('geohazards'); const data = await getOverlay(`pf|${layer}|${siteKey(m.g)}`, () => gh.fetchPermafrost(m.g, layer, { signal: m.abort.signal })); (m.pf ??= {})[layer] = { data }; },
-    wf: async m => { const gh = await loadMod('geohazards'); m.wf = { data: await getOverlay(`wf|${siteKey(m.g)}`, () => gh.fetchWildfires(m.g, { signal: m.abort.signal })) }; },
-    ana: async m => { const ta = await loadMod('terrain-analysis'); m.ana ??= ta.computeTerrainAnalysis(m.g); },
-  };
-  const bring = (m, what, part) => (m.mapJobs ??= {})[`${what}|${part ?? ''}`] ??= Promise.resolve().then(() => FETCH[what](m, part)).catch(e => { delete m.mapJobs[`${what}|${part ?? ''}`]; throw e; });
-  const geoOf = kind => ({ what: 'geo', part: () => kind, pane: 'geoPnl', here: f => inGeology(f) && (['surficial', 'bedrock'].includes(kind) || inAlberta(f)), got: m => m.geo?.[kind], on: () => geoOn && geoKind === kind, set: on => { geoKind = kind; if (on && geoOn) { syncAnalysisUI(); loadGeology(); } else setGeo(on); }, paint: (hs, e) => mod.geology.paintGeology(M.g, hs, e.data, { opacity: geoOp }), sig: () => geoOp });
-  const wetOf = m => { const L = m.ctx?.lines; if (m.ana && L?.rpoly && mod['terrain-analysis']) mod['terrain-analysis'].leaveOutWater(m.ana, L, m.m.width, m.m.depth); return m.ana; };
-  const anaOf = mode => ({ what: 'ana', part: () => '', pane: 'anaPnl', here: () => true, got: m => m.ana && { data: mode === 'twi' ? wetOf(m) : m.ana }, on: () => anaOn && anaMode === mode, set: on => { setAnaMode(mode); setAnalysis(on); }, paint: (hs, e) => mod['terrain-analysis'].paintTerrainAnalysis(hs, e.data, { mode, threshold: anaThrs[mode] }), sig: () => mode === 'twi' ? `${anaThrs[mode]} ${!!M?.ana?.water}` : anaThrs[mode] });
-  const GROUND = {
-    slope: anaOf('slope'), twi: anaOf('twi'),
-    insar: { what: 'insar', part: () => insarMode, pane: 'insarPnl', here: inInSAR, got: m => m.insar?.[insarMode], on: () => insarOn, set: on => setInSAR(on), paint: (hs, e) => mod.insar.paintInSAR(hs, e.sampled, { thresholdMm: insarThr, flip: insarFlip }), sig: () => [insarMode, insarThr, insarFlip] },
-    permafrost: { what: 'pf', part: () => pfLayer, pane: 'pfPnl', here: inPermafrost, got: m => m.pf?.[pfLayer], on: () => pfOn, set: on => setPermafrost(on), paint: (hs, e) => mod.geohazards.paintPermafrost(M.g, hs, e.data, { opacity: pfOp }), sig: () => pfOp },
-    surficial: geoOf('surficial'), bedrock: geoOf('bedrock'), bedrock_topo: geoOf('bedrock_topo'), aggregate: geoOf('aggregate'), glacial: geoOf('glacial'), structures: geoOf('structures'),
-    flood: { what: 'flood', part: () => floodMode, pane: 'floodPnl', here: inFlood, got: m => m.flood?.[floodMode], on: () => floodOn, set: on => setFlood(on), paint: (hs, e) => mod.flood.paintFlood(hs, e.sampled, M.floodHist?.extent, { thresholdPct: floodThr, showExtent: floodExt }), sig: () => [floodMode, floodThr, floodExt, !!M.floodHist] },
-    wetlands: { what: 'wet', part: () => '', pane: 'wetPnl', here: inWetlands, got: m => m.wet, on: () => wetOn, set: on => setWet(on), paint: (hs, e) => mod.wetlands.paintWetlands(hs, e.sampled, { opacity: wetOp, enabled: wetClasses }), sig: () => [wetOp, ...wetClasses] },
-    wildfire: { what: 'wf', part: () => '', pane: 'wfPnl', here: inWildfires, got: m => m.wf, on: () => wfOn, set: on => setWildfires(on), paint: (hs, e) => mod.geohazards.paintWildfires(M.g, hs, e.data, { opacity: wfOp }), sig: () => wfOp },
-  };
-  const ready = () => !!M && !M.preview;
-  let spot = null, trace = null;
-  const clearMarks = () => { maps.mark(null); maps.trace(null); };
-  const maps = {
-    ids: () => ready() ? Object.keys(GROUND).filter(k => GROUND[k].here(M.g.frame)) : [],
-    shown: () => meetCv ? 'meet' : Object.keys(GROUND).find(k => GROUND[k].on()) || '',
-    pane: id => GROUND[id]?.pane,
-    pastFloods: () => !!M?.floodHist?.extent,
-    show(id) { if (M) dissolve(() => maps.put(id), 460); },
-    // Both and the plain model: the picture changes size, so that fades as well
-    soft: change => dissolve(change, 380),
-    put(id) { if (id) { if (look === 'change') setLook('model'); GROUND[id].set(true); } else { clearOverlays(); applyLook(); } },
-    paint(cv) { if (!M) return; if (!!cv !== !!meetCv) dissolve(() => maps.lay(cv), 460); else maps.lay(cv); },   // while a limit is dragged it follows at once
-    lay(cv) { if (look === 'change') setLook('model'); clearOverlays(); meetCv = cv; applyLook(); },
-    // 'wait' until it is here, then 'ok', 'none' (nothing mapped at this site) or 'failed'
-    state(id) { const e = M && GROUND[id].got(M); return e ? (e.data.empty ? 'none' : 'ok') : M?.mapFail?.[id] ? 'failed' : 'wait'; },
-    why: id => GROUND[id].got(M)?.data.reason || M?.mapFail?.[id] || '',
-    async load(id) {
-      const m = M, G = GROUND[id]; if (!ready() || G.got(m)) return;
-      try { await bring(m, G.what, G.part()); if (m.mapFail) delete m.mapFail[id]; } catch (e) { if (e.name === 'AbortError' || M !== m) return; console.warn(e); (m.mapFail ??= {})[id] = e.message || 'request failed'; }
-      if (M === m) dispatchEvent(new CustomEvent('mapready', { detail: id }));
-    },
-    // the map as the model shows it, at most 512 cells across; kept until one of its settings changes
-    picture(id) {
-      if (!ready() || maps.state(id) !== 'ok') return null;
-      const e = GROUND[id].got(M), sig = String(GROUND[id].sig()), kept = (M.mapPics ??= {})[id];
-      if (kept?.sig === sig && kept.data === e.data) return kept.cv;
-      return (M.mapPics[id] = { sig, data: e.data, cv: GROUND[id].paint(maps.bare(), e) }).cv;
-    },
-    // Hillshade in light grey, small: on it the colours of a map read true. The model keeps its own, deeper one.
-    bare() {
-      if (M.mapBase) return M.mapBase; const k = Math.min(1, 512 / Math.max(M.g.nx, M.g.ny)), cv = document.createElement('canvas'); cv.width = Math.max(2, Math.round(M.g.nx * k)); cv.height = Math.max(2, Math.round(M.g.ny * k));
-      const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(M.hsCanvas(), 0, 0, cv.width, cv.height); const im = c.getImageData(0, 0, cv.width, cv.height), d = im.data;
-      for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.min(252, 78 + .76 * (.3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]));
-      c.putImageData(im, 0, 0); return M.mapBase = cv;
-    },
-    shape(id) {
-      const e = M && GROUND[id].got(M), d = e?.data; if (!e || d.empty) return null;
-      if (id === 'slope' || id === 'twi') return id === 'twi' ? { kind: 'grid', w: d.wet.w, h: d.wet.h, a: d.twi } : { kind: 'grid', w: d.slope.w, h: d.slope.h, a: d.slopeDeg };
-      if (e.sampled) return { kind: 'grid', w: e.sampled.cw, h: e.sampled.ch, a: e.sampled.rates || e.sampled.pcts || e.sampled.cls };
-      if (d.lines) return { kind: 'lines', lines: d.lines };
-      return d.source === 'GSC' || d.source === 'AGS_BTOP' ? { kind: 'image', features: d.features, at: d.stepAt && ((e, n) => { const s = d.stepAt(e, n); return s && mod.geology ? `Rock at ${mod.geology.stepName(s)}` : ''; }) } : { kind: 'areas', features: d.features };
-    },
-    legend: id => M && GROUND[id].got(M)?.data.legend || [],
-    years: () => M?.wf?.data.years || [],
-    signs: () => { const s = mod.insar?.INSAR_MODES?.[insarMode] || { neg: 'subsiding', pos: 'uplifting' }; return { neg: s.neg, pos: s.pos, flip: insarFlip }; },
-    source: id => ({ slope: `This model, ${M?.ana?.slope.cell} m`, twi: `This model, ${M?.ana?.wet.cell} m`, insar: 'NRCan, 40 m', flood: 'NRCan, 30 m', wetlands: `${M?.wet?.data.source || 'CWI v3A'}, ${M?.wet?.data.res || 10} m`, permafrost: 'Government of Canada', wildfire: 'NRCan, burned areas' })[id] || M?.geo?.[id]?.data.sourceLabel || '',
-    get model() { return ready() ? M : null; },
-    lines: () => M?.ctx?.lines || M?.lines0 || null,
-    trees: () => (M?.treeSets || []).filter(t => !t.trunk).flatMap(t => t.list),
-    // one place marked on the model, and the outline of a map laid on it
-    mark(at, text = '') {
-      if (spot) { group.remove(spot); spot.element.remove(); spot = null; }
-      if (at && M) { const y = groundAt(...at); if (y === y) { const d = document.createElement('div'); d.className = 'spot'; d.innerHTML = '<i></i><b></b>'; d.lastChild.textContent = text; spot = new CSS2DObject(d); spot.position.set(at[0], y, at[1]); group.add(spot); } }
-      cameraDirty = dirty = true;
-    },
-    trace(pieces) {
-      if (trace) { group.remove(trace); trace.geometry.dispose(); trace.material.dispose(); trace = null; }
-      if (M && pieces?.length) {
-        const xyz = [], step = Math.max(M.g.cell * 2, Math.max(M.m.width, M.m.depth) / 300);
-        for (const [ax, az, bx, bz] of pieces) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); let last = null; for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, y = groundAt(x, z), p = y === y ? [x, y + .4, z] : null; if (p && last) xyz.push(...last, ...p); last = p; } }
-        if (xyz.length) { const mat = new LineMaterial({ color: 0x111416, linewidth: 2.2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, toneMapped: false }); mat.resolution.copy(pipeMat.resolution); trace = new LineSegments2(new LineSegmentsGeometry().setPositions(xyz), mat); trace.renderOrder = 3; trace.frustumCulled = false; group.add(trace); }
-      }
-      dirty = true;
-    },
-  };
-
-  // ---------- Earthquakes & Faults (AGS AB + USGS) + Dams (NRCan + ON + OSM) ----------
-  let eqOn = false, eqToken = 0, damOn = false, damToken = 0, stnOn = false, stnToken = 0, wellOn = false, wellToken = 0;
-  function disposeHazardGroup(key) {
-    const grp = M?.[key]; if (!grp) return;
-    things.remove(grp);
-    grp.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
-    M[key] = null;
-  }
-  function placeSeismic() {
-    disposeHazardGroup('seismicGrp');
-    if (!M?.seismicData || !mod.geohazards) return;
-    M.seismicGrp = mod.geohazards.buildSeismicGroup(M.seismicData, groundAt, ex, Math.max(M.m.width, M.m.depth));
-    M.seismicGrp.userData.ex = ex;
-    things.add(M.seismicGrp);
-    applyClipping();
-    dirty = true;
-  }
-  function placeDams() {
-    disposeHazardGroup('damGrp');
-    if (!M?.damData || !mod.geohazards) return;
-    M.damGrp = mod.geohazards.buildDamGroup(M.damData, groundAt, ex, Math.max(M.m.width, M.m.depth));
-    M.damGrp.userData.ex = ex;
-    things.add(M.damGrp);
-    applyClipping();
-    dirty = true;
-  }
-  function placeStations() {
-    disposeHazardGroup('stnGrp');
-    if (!M?.stnData || !mod.instrumentation) return;
-    M.stnGrp = mod.instrumentation.buildStationGroup(M.stnData, groundAt, ex, Math.max(M.m.width, M.m.depth));
-    M.stnGrp.userData.ex = ex;
-    things.add(M.stnGrp);
-    applyClipping();
-    dirty = true;
-  }
-  function placeWells() {
-    disposeHazardGroup('wellGrp');
-    if (!M?.wellData || !mod.instrumentation) return;
-    M.wellGrp = mod.instrumentation.buildWellGroup(M.wellData, groundAt, ex, Math.max(M.m.width, M.m.depth));
-    M.wellGrp.userData.ex = ex;
-    things.add(M.wellGrp);
-    applyClipping();
-    dirty = true;
-  }
-  function pickHazard(ray, { compareOn: cmp = false, planeL: pl = null } = {}) {
-    if (!things.visible) return null;
-    const targets = [
-      ...(M?.seismicGrp?.userData.pickTargets || []),
-      ...(M?.damGrp?.userData.pickTargets || []),
-      ...(M?.stnGrp?.userData.pickTargets || []),
-      ...(M?.wellGrp?.userData.pickTargets || []),
-    ].filter(o => o?.visible && o.parent?.visible !== false);
-    if (!targets.length) return null;
-    const hit = ray.intersectObjects(targets, false).find(h => !cmp || !pl || pl.distanceToPoint(h.point) >= 0);
-    if (!hit) return null;
-    const u = hit.object.userData;
-    return [hit.point, u.title, u.detail];
-  }
-  const lostNote = failed => failed.length ? `Could not load: ${failed.join(', ')}. Turn this off and on to try again. ` : '';
-  async function setSeismic(on) {
-    eqOn = !!on && !!M;
-    $('eqTog').classList.toggle('on', eqOn);
-    $('eqNote').classList.toggle('hidden', !eqOn);
-    syncAnalysisUI();
-    if (!eqOn) { disposeHazardGroup('seismicGrp'); dirty = true; return; }
-    const model = M, tok = ++eqToken;
-    if (model.seismicData && !model.seismicData.failed.length) { placeSeismic(); return; }
-    $('eqNote').textContent = 'Checking earthquakes & bedrock faults…';
-    try {
-      const gh = await loadMod('geohazards');
-      const data = await getOverlay(`seismic|${siteKey(model.g)}`, () => gh.fetchSeismic(model.g, { signal: model.abort.signal }));
-      if (M !== model || tok !== eqToken || !eqOn) return;
-      model.seismicData = data;
-      placeSeismic();
-      const qn = data.quakes.length, fn = data.faults.length;
-      $('eqNote').textContent = lostNote(data.failed) + ((qn || fn)
-        ? `${data.total > qn ? `The ${qn} largest of ${fmt(data.total)} earthquakes` : `${qn} earthquake${qn === 1 ? '' : 's'}`}${fn ? ` · ${fn} fault trace${fn === 1 ? '' : 's'}` : ''}. Click markers for details.`
-        : data.failed.length ? '' : `No recorded earthquakes${inAlberta(model.g.frame) ? ' or major faults' : ' (magnitude 1.5 and up)'} in this frame.`);
-    } catch (err) {
-      if (M !== model || tok !== eqToken || err.name === 'AbortError') return;
-      $('eqNote').textContent = `Could not load seismic data: ${err.message || 'request failed'}`;
-    }
-  }
-  async function setDams(on) {
-    damOn = !!on && !!M;
-    $('damTog').classList.toggle('on', damOn);
-    $('damNote').classList.toggle('hidden', !damOn);
-    syncAnalysisUI();
-    if (!damOn) { disposeHazardGroup('damGrp'); dirty = true; return; }
-    const model = M, tok = ++damToken;
-    if (model.damData && !model.damData.failed.length) { placeDams(); return; }
-    $('damNote').textContent = 'Checking dams & hydro sites…';
-    try {
-      const gh = await loadMod('geohazards');
-      const data = await getOverlay(`dams|${siteKey(model.g)}`, () => gh.fetchDams(model.g, { signal: model.abort.signal }));
-      if (M !== model || tok !== damToken || !damOn) return;
-      model.damData = data;
-      placeDams();
-      $('damNote').textContent = lostNote(data.failed) + (data.length
-        ? `${data.length} dam${data.length === 1 ? '' : 's'} mapped. Click markers for details.`
-        : data.failed.length ? '' : 'No mapped dams in this frame.');
-    } catch (err) {
-      if (M !== model || tok !== damToken || err.name === 'AbortError') return;
-      $('damNote').textContent = `Could not load dams: ${err.message || 'request failed'}`;
-    }
-  }
-  async function setStations(on) {
-    stnOn = !!on && !!M;
-    $('stnTog').classList.toggle('on', stnOn);
-    $('stnNote').classList.toggle('hidden', !stnOn);
-    syncAnalysisUI();
-    if (!stnOn) { disposeHazardGroup('stnGrp'); dirty = true; return; }
-    const model = M, tok = ++stnToken;
-    if (model.stnData && !model.stnData.failed.length) { placeStations(); return; }
-    $('stnNote').textContent = 'Checking stream gauges, climate stations & piezometers…';
-    try {
-      const ins = await loadMod('instrumentation');
-      const data = await getOverlay(`stations|${siteKey(model.g)}`, () => ins.fetchStations(model.g, { signal: model.abort.signal }));
-      if (M !== model || tok !== stnToken || !stnOn) return;
-      model.stnData = data;
-      placeStations();
-      const nh = data.filter(s => s.kind === 'hydro').length;
-      const nc = data.filter(s => s.kind === 'climate').length;
-      const np = data.filter(s => s.kind === 'piezo').length;
-      const parts = [nh && `${nh} stream gauge${nh === 1 ? '' : 's'}`, nc && `${nc} climate`, np && `${np} piezometer${np === 1 ? '' : 's'}`].filter(Boolean);
-      $('stnNote').textContent = lostNote(data.failed) + (parts.length ? `${parts.join(' · ')}. Click a station for its record.` : data.failed.length ? '' : 'No monitoring stations in this frame.');
-    } catch (err) {
-      if (M !== model || tok !== stnToken || err.name === 'AbortError') return;
-      $('stnNote').textContent = `Could not load monitoring stations: ${err.message || 'request failed'}`;
-    }
-  }
-  async function setWells(on) {
-    wellOn = !!on && !!M && inAlberta(M.g.frame);
-    $('wellTog').classList.toggle('on', wellOn);
-    $('wellNote').classList.toggle('hidden', !wellOn);
-    syncAnalysisUI();
-    if (!wellOn) { disposeHazardGroup('wellGrp'); dirty = true; return; }
-    const model = M, tok = ++wellToken;
-    if (model.wellData && !model.wellData.failed.length) { placeWells(); return; }
-    $('wellNote').textContent = 'Checking AER ST37 wells & AGS core boreholes…';
-    try {
-      const ins = await loadMod('instrumentation');
-      const data = await getOverlay(`wells|${siteKey(model.g)}`, () => ins.fetchWells(model.g, { signal: model.abort.signal }));
-      if (M !== model || tok !== wellToken || !wellOn) return;
-      model.wellData = data;
-      placeWells();
-      const nc = data.filter(w => w.hasCore).length;
-      $('wellNote').textContent = lostNote(data.failed) + (data.length
-        ? `${data.total > data.length ? `The ${data.length} wells nearest the middle, of ${data.more ? 'more than ' : ''}${fmt(data.total)}` : `${data.length} well${data.length === 1 ? '' : 's'}`}${nc ? ` (${nc} core-logged)` : ''}. Click a well for its record.`
-        : data.failed.length ? '' : 'No mapped wells or boreholes in this frame.');
-    } catch (err) {
-      if (M !== model || tok !== wellToken || err.name === 'AbortError') return;
-      $('wellNote').textContent = `Could not load wells: ${err.message || 'request failed'}`;
-    }
-  }
-  $('eqTog').onclick = () => setSeismic(!eqOn);
-  $('damTog').onclick = () => setDams(!damOn);
-  $('stnTog').onclick = () => setStations(!stnOn);
-  $('wellTog').onclick = () => setWells(!wellOn);
-
-  // ---------- Animated city road traffic ----------
-  let trafficOn = false;
-  function disposeTraffic() {
-    if (!M?.traffic) return;
-    things.remove(M.traffic.mesh);
-    M.traffic.dispose();
-    M.traffic = null;
-  }
-  function syncTraffic() {
-    disposeTraffic();
-    if (!trafficOn || !M?.ctx?.lines || !layers.roads) { dirty = true; return; }
-    const model = M, urban = (model.ctx.buildings?.base?.length || 0) >= 8;
-    const mount = tr => {
-      if (M !== model || !trafficOn || !model.ctx?.lines || !layers.roads) return;
-      const t = tr.createTraffic(model.ctx.lines, groundAt, { urban });
-      if (!t) { dirty = true; return; }
-      t.update(0, ex);
-      model.traffic = t;
-      things.add(t.mesh);
-      applyClipping();
-      dirty = true;
-    };
-    if (mod.traffic) mount(mod.traffic);
-    else loadMod('traffic').then(mount).catch(console.warn);
-  }
-  $('trafficTog').onchange = () => { trafficOn = $('trafficTog').checked; syncTraffic(); };
+  // ---------- Earthquakes & Faults, Dams, Monitoring Stations, Wells & Animated Traffic ----------
+  const hazards = bindHazards({
+    getModel: () => M, getEx: () => ex, things, layers, groundAt, applyClipping,
+    markDirty: () => { dirty = true; }, syncAnalysisUI: overlays.syncAnalysisUI, loadMod, getMod: k => mod[k],
+    getOverlay, siteKey, inAlberta,
+  });
 
   // ---------- exploded views, shown in place of the terrain, buildings and trees ----------
   // 'contours': the ground as solid card sheets, one per contour. 'layers': the model lifts off the ground drawn once
@@ -2838,20 +1990,14 @@ export function createViewer() {
     let key = look === 'imagery' && !mats.imagery.map ? 'model' : look;
     // The map is painted once and kept (maps.picture), so putting it on again is only a change of texture.
     const wear = (k, cv) => { const m = mats[k], old = m.map; key = k; if (!cv || old?.image === cv) return; m.map = canvasTex(cv); if (!old) m.needsUpdate = true; old?.dispose(); };
-    if (meetCv) wear('ana', meetCv);
-    else if (insarOn && M.insar?.[insarMode]?.sampled) wear('insar', maps.picture('insar'));
-    else if (floodOn && M.flood?.[floodMode]?.sampled) wear('flood', maps.picture('flood'));
-    else if (geoOn && M.geo?.[geoKind]?.data && !M.geo[geoKind].data.empty) wear('geo', maps.picture(geoKind));
-    else if (wetOn && M.wet?.sampled) wear('wet', maps.picture('wetlands'));
-    else if (pfOn && M.pf?.[pfLayer]?.data && !M.pf[pfLayer].data.empty) wear('pf', maps.picture('permafrost'));
-    else if (anaOn && M.ana) wear('ana', maps.picture(anaMode));
-    else if (wfOn && M.wf?.data && !M.wf.data.empty) wear('wf', maps.picture('wildfire'));
+    const ov = overlays.activeWear();
+    if (ov) wear(ov[0], ov[1]);
     if (key === 'change' && !M.cmpZ) key = 'hillshade';
     if (key === 'change') { const old = mats.change.map; mats.change.map = canvasTex(changeCanvas()); mats.change.needsUpdate = true; old?.dispose(); $('chgTitle').textContent = `Change against ${M.cmpLabel}`; }
     $('chgPnl').classList.toggle('hidden', key !== 'change');
     ensureTextures();
     // Preserve the schematic underground track in the analytical looks only.
-    tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !xray;
+    tunnelMat.depthTest = tunnelRailMat.depthTest = isReal() && !utilities.xray;
     if (M.bld) M.bld.material = isReal() ? facadeMat : bldMat;
     bridgeDetailVisibility();
     M.mesh.material = mats[key]; if (M.mesh30) M.mesh30.material = mats30[key === 'change' || key === 'insar' || key === 'flood' || key === 'geo' || key === 'wet' || key === 'pf' || key === 'ana' || key === 'wf' ? 'hillshade' : isReal() ? 'model' : key];
@@ -2863,7 +2009,7 @@ export function createViewer() {
   }
   function setLook(l) {
     if (l === 'imagery') l = 'realistic';                             // links from before Imagery was taken out
-    clearOverlays();
+    overlays.clearOverlays();
     const switching = isReal() !== (l === 'realistic');
     if (switching) {
       if (isReal()) realScale=ex; else lastScale=ex;
@@ -3548,7 +2694,7 @@ export function createViewer() {
   });
   $('gridBtn').onclick = () => dissolve(() => { const on = !$('gridBtn').classList.contains('on'); $('gridBtn').classList.toggle('on', on); if (M) M.grid.visible = on; dirty = true; });
   $('cmpBtn').onclick = () => { if (!compareOn && stackCam) finishStackNow(); dissolve(() => setCompare(!compareOn)); };
-  $('xrayBtn').onclick = () => setXray(!xray);
+  $('xrayBtn').onclick = () => utilities.setXray(!utilities.xray);
   $('pullTog').onclick = () => pull(opened ? 0 : .5);
   $('cmpRange').oninput = () => { split = +$('cmpRange').value; applyClipping(); };
   // The switch itself answers first. What it changes follows once the browser has shown that.
@@ -3604,9 +2750,9 @@ export function createViewer() {
     card.hidden=true;
     syncTransport();
     if(M.pipes?.crossMesh) M.pipes.crossMesh.visible=layers.crossings;
-    if (M.power && ['power', 'water','crossings'].includes(cb.dataset.layer)) showPower();
+    if (M.power && ['power', 'water','crossings'].includes(cb.dataset.layer)) utilities.showPower();
     if (cb.dataset.layer === 'trees') { if (M.treeSets) raiseLayer('trees'); else if (cb.checked) loadTrees(); }
-    if (cb.dataset.layer === 'roads' && trafficOn) syncTraffic();
+    if (cb.dataset.layer === 'roads' && hazards.trafficOn) hazards.syncTraffic();
     if (PAINTED.includes(cb.dataset.layer)) { if (together) unpainted = true; else composeTextures(); }
     dirty = true;
   }
@@ -3631,8 +2777,8 @@ export function createViewer() {
     // Building fit applies to site models only.
     if (!M || M.preview || regional(M.g.frame)) return;
     disposeDetails();
-    disposeTraffic();
-    disposeBuildings(); disposePipes(); disposeStructures(); disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
+    hazards.disposeTraffic();
+    disposeBuildings(); utilities.disposePipes(); disposeStructures(); utilities.disposePower(); disposeRails(); clearRides(); removeKit(M.transit); removeKit(M.walter); M.transit=M.walter=null; removeKit(M.suspension); M.suspension=null;
     for (const b of M.bridges || []) { group.remove(b); b.geometry.dispose(); } M.bridges = M.skyGlass = M.railings = M.railBridge = M.railDecks = null;
     disposeTrees();
     M.treesLoading=false; M.treeSets = null; M.trees = null; M.ctx = null; M.overlay = null;
@@ -3721,7 +2867,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.47.5'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.47.6'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -3733,8 +2879,8 @@ export function createViewer() {
     try {
       if (ext === 'glb' && M.mesh.material.map?.isDataTexture) composeTextures();   // the file needs the picture on the page
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.47.5'),
-        import('./share-view.js?v=5.47.5'),
+        import('./export-model.js?v=5.47.6'),
+        import('./share-view.js?v=5.47.6'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);

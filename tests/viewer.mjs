@@ -83,7 +83,7 @@ test('paintLayers does not mutate caller show flags when drawing road markings',
 test('viewer3d dispose resets xray and stack state and escapes external structure names',()=>{
   const src=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
   const disposeBody=src.slice(src.indexOf('function dispose()'),src.indexOf('function niceStep('));
-  assert.match(disposeBody,/if\s*\(xray\)\s*setXray\(false,\s*\{\s*place:\s*false\s*\}\)/);
+  assert.match(disposeBody,/if\s*\(utilities\.xray\)\s*utilities\.setXray\(false,\s*\{\s*place:\s*false\s*\}\)/);
   assert.match(disposeBody,/finishStack\(\)/);
   assert.match(disposeBody,/clearTimeout\(exTimer\)/);
   assert.match(src,/map\(s2\s*=>\s*esc\(s2\.name\)\)/);
@@ -120,14 +120,15 @@ test('section 4 fixes: instanced bounds, batch attribute isolation, realistic di
 
 test('viewer3d section 1 fixes: traffic disposal, compare clipping, hazard pick guard, ex cache, and roads sync',()=>{
   const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const vh=readFileSync(new URL('../viewer-hazards.js',import.meta.url),'utf8');
   const vi=readFileSync(new URL('../viewer-identify.js',import.meta.url),'utf8');
   const reloadBody=v3.slice(v3.indexOf('function reloadContext()'),v3.indexOf('let ownFiles = []'));
-  assert.match(reloadBody,/disposeTraffic\(\)/);
+  assert.match(reloadBody,/hazards\.disposeTraffic\(\)/);
   assert.match(v3,/M\.damGrp,\s*M\.seismicGrp,\s*M\.stnGrp,\s*M\.wellGrp,\s*M\.traffic\?\.mesh/);
-  assert.match(v3,/if\s*\(!things\.visible\)\s*return null/);
-  assert.match(v3,/M\.seismicGrp\?\.userData\.ex\s*!==\s*ex/);
-  assert.match(v3,/M\.damGrp\?\.userData\.ex\s*!==\s*ex/);
-  assert.match(v3,/cb\.dataset\.layer\s*===\s*'roads'\s*&&\s*trafficOn\)\s*syncTraffic\(\)/);
+  assert.match(vh,/if\s*\(!things\.visible\)\s*return null/);
+  assert.match(vh,/M\.seismicGrp\?\.userData\.ex\s*!==\s*ex/);
+  assert.match(vh,/M\.damGrp\?\.userData\.ex\s*!==\s*ex/);
+  assert.match(v3,/cb\.dataset\.layer\s*===\s*'roads'\s*&&\s*hazards\.trafficOn\)\s*hazards\.syncTraffic\(\)/);
   assert.match(vi,/pickHazard\?\.\(ray,\s*\{compareOn,\s*planeL\}\)/);
 });
 

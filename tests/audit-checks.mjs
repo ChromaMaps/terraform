@@ -78,8 +78,9 @@ test('BC Freshwater Atlas and BCER pipeline sources stay wired', () => {
   const v3 = read('viewer3d.js');
   assert.ok(cc.includes('features.hillcrestgeo.ca/fwa/collections'), 'missing BC FWA endpoint');
   assert.ok(cc.includes('geoweb-ags.bc-er.ca/arcgis/rest/services/PASR/PASR_PL_SEGMENT_LN'), 'missing BCER pipeline endpoint');
+  const vu = read('viewer-utilities.js');
   assert.ok(v3.includes('BC Freshwater Atlas'), 'missing BC hydro credit in viewer3d.js');
-  assert.ok(v3.includes('/operat|active/i'), 'missing BCER Active status check in viewer3d.js');
+  assert.ok(vu.includes('/operat|active/i'), 'missing BCER Active status check in viewer-utilities.js');
 });
 
 test('LidarBC: BC frames, proxied object-store URLs, CSRS UTM and BC Albers projections', async () => {

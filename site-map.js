@@ -1,7 +1,7 @@
 // The map behind the frame. It starts on its own, before the 3D tool has loaded, so the site's photo is on screen first.
 // Keep this module small: whatever it imports has to arrive before the map can start.
-import * as TC from './terrain-core.js?v=5.47.5';
-import { groundInFrame } from './ground-frame.js?v=5.47.5';
+import * as TC from './terrain-core.js?v=5.47.6';
+import { groundInFrame } from './ground-frame.js?v=5.47.6';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 const DEFAULT = { lat: 53.5444, lon: -113.4909, width: 1500, height: 1500, shape: 'rect' };
