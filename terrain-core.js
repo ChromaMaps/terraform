@@ -1,5 +1,5 @@
 import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.47.0';
-import { gemFiles, fillLevelled, GEM_NAME, GEM_CELL } from './gem15.js?v=5.47.0';
+import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.47.0';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
 import {RequestCache} from './request-cache.js?v=5.47.0';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
@@ -805,13 +805,14 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
   let gemCells = 0;
   const google = async () => {
     const gz = new Float32Array(z.length).fill(NaN), r = await readProjected(gemFiles(ll), f, nx, ny, cell, gz, prog).catch(() => ({ filled: 0 }));
-    if (r.filled) { const n = fillLevelled(z, gz, { level: !satCells }).filled; if (n) { gemCells += n; fill30 = fill30 ? `${fill30} + ${GEM_NAME}` : GEM_NAME; } }
+    if (r.filled) { const n = joinIn(z, gz, nx, ny, cell, { ease: !satCells, datum: true }).filled; if (n) { gemCells += n; fill30 = fill30 ? `${fill30} + ${GEM_NAME}` : GEM_NAME; } }
   };
   const holes = z.reduce((n, v) => n + (v !== v), 0);
   if (gemFirst(f) && holes > z.length * .005) await google();     // a few holes in lidar are water, which Google leaves blank too
   if (z.some(Number.isNaN)) {
     const mr = nearCanada(f) ? await readWindow(MRDEM_DTM, frameBounds(f, 90).lcc, 30).catch(() => null) : null;
-    if (mr && sampleInto(z, xy, [mr], true)) fill30 = fill30 ? `${fill30} + MRDEM-30` : 'MRDEM-30';
+    const mz = mr && new Float32Array(z.length).fill(NaN);
+    if (mr && sampleInto(mz, xy, [mr]) && joinIn(z, mz, nx, ny, cell, { ease: !satCells }).filled) fill30 = fill30 ? `${fill30} + MRDEM-30` : 'MRDEM-30';
     if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
       const t10 = await tnm(US_10M, ll, 8).catch(() => []);
       const r = await readProjected(t10.map(t => t.downloadURL), f, nx, ny, cell, z, prog);
@@ -821,7 +822,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
       const zc = new Float32Array(z.length).fill(NaN);
       const r = await readTerrainTiles(f, nx, ny, cell, zc, prog, { zoom: 12 }).catch(() => ({ filled: 0 }));
-      if (r.filled > 0) { for (let k = 0; k < z.length; k++) if (z[k] !== z[k]) z[k] = zc[k]; fill30 = fill30 ? `${fill30} + Copernicus 30 m` : 'Copernicus 30 m'; }
+      if (r.filled > 0) { joinIn(z, zc, nx, ny, cell, { ease: !satCells }); fill30 = fill30 ? `${fill30} + Copernicus 30 m` : 'Copernicus 30 m'; }
     }
   }
   // Last-resort global terrain only. Never mix Mapzen heights into a partial survey.

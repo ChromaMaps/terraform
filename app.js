@@ -637,14 +637,14 @@ async function build({ maxCells: forceCells, keepView = false, target=null } = {
     const cv = hillshadeCanvas(g, hs, g.z);
     $('siteName').textContent = nameOf(f);
     const rest = g.gemShare > .005 ? 'Google 15 m' : '30 m';
-    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : rest}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + ${rest}` : g.source;
+    $('rSrc').textContent = g.lidarShare >= 0.98 ? g.source : g.lidarShare > 0 ? `${g.source} + ${g.satShare > 0 ? 'satellite 2 m' : rest}` : g.satShare > 0 && g.satShare < 0.98 ? `${g.source} + ${rest}` : g.gemShare > .005 && g.gemShare < .98 ? `Google 15 m (${Math.round(g.gemShare * 100)}% of site) + 30 m` : g.source;
     $('rGrid').textContent = `${fmt(g.nx)} × ${fmt(g.ny)} at ${g.cell} m`;
     $('rElev').textContent = `${fmt(g.zmin, 1)}–${fmt(g.zmax, 1)} m (relief ${fmt(g.zmax - g.zmin, 1)} m)`;
     $('rTime').textContent = g.fromStore ? (g.fromStore === 'field' ? 'Opened from Saved for field' : 'Opened from an earlier build') : `${fmt(g.ms / 1000, 1)} s`;
     $('result').classList.remove('hidden');
     $('buildTitle').textContent = 'Model built'; $('buildPnl').classList.add('hidden');   // done: the panel goes; source and grid are under Model details
     const pj = g.projects || [], newest = pj[0];
-    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : g.satShare > 0 ? 'satellite images 2017–2021, not lidar' : g.gemShare > .5 ? 'none (Google 15 m, satellite images up to 2024)' : 'none (30 m only)');
+    const survey = regional(f) ? 'Regional view' : newest ? `${newest.name}${newest.date ? ` · ${new Date(newest.date + 'T12:00').toLocaleDateString('en-CA', { month: 'short', year: 'numeric' })}` : ''}` : (g.lidarShare > 0 ? (g.tiles?.length ? 'HRDEM (project not listed)' : /GSI/.test(g.via || '') ? 'GSI Japan airborne lidar' : /Mapterhorn/.test(g.via || '') ? 'national lidar via Mapterhorn' : 'lidar') : g.satShare > 0 ? 'satellite images 2017–2021, not lidar' : g.gemShare > .5 ? 'none (Google 15 m, satellite images up to 2024)' : g.gemShare > .005 ? 'none (mostly 30 m)' : 'none (30 m only)');
     $('rSurvey').textContent = survey + (pj.length > 1 ? ` (+${pj.length - 1} older)` : '');
     g.ponds = ponds;
     V.setModel(g, mesh, cv, null, null, newest, { keepCamera: previewShown || keepView, savedImagery });

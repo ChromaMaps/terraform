@@ -3,7 +3,8 @@
 ## v5.47.0: 15 m ground where there is no lidar
 
 - **Sites without lidar are built from Google's new 15 m bare ground instead of 30 m.** At nine sites in the BC Peace it was two to four times closer to lidar than the 30 m map. Lidar still comes first everywhere.
-- It fills the rest of sites that are partly lidar, moved to meet the lidar. The 30 m map fills Google's gaps, mostly rivers and lakes.
+- It fills the rest of sites that are partly lidar. The 30 m map fills Google's gaps: rivers, lakes and some mountain ground.
+- **Where two elevation sources meet, the coarser one is eased into the better one over 150 m.** Before, the join could show a step that looks like a scarp.
 - The site panel and the model details name it. It is still too coarse for small slides and scarps.
 - Not used in the United States and Japan, which have finer 10 m models. Models kept from earlier visits without full lidar are built again once.
 
