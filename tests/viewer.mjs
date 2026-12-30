@@ -239,3 +239,8 @@ test('US & global Macrostrat geology: z14 high-res zoom + Surficial vs Bedrock c
   assert.match(geo,/Macrostrat Surficial \/ Quaternary/);
   assert.match(geo,/Exposed bedrock/);
 });
+
+test('Section C Canada provinces: non-AB/SK/ON bedrock prefers Macrostrat vector over 1:5M GSC raster',()=>{
+  const geo=readFileSync(new URL('../geology.js',import.meta.url),'utf8');
+  assert.match(geo,/if \(kind === 'bedrock'\)\s*\{\s*try\s*\{\s*const mc = await fetchMacrostrat/);
+});

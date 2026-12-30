@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.59.0';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.59.1';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([
@@ -515,6 +515,17 @@ export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
     }
   }
   if (nearCanada(g.frame)) {
+    // For provinces without a dedicated provincial vector server (BC, QC, MB, Atlantic, North),
+    // prefer Macrostrat's 1:250k–1:1M vector polygons + click-identify for Bedrock over GSC's 1:5M raster.
+    if (kind === 'bedrock') {
+      try {
+        const mc = await fetchMacrostrat(g, kind, signal);
+        if (!mc.empty) return mc;
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        console.warn('Macrostrat Canada bedrock fallback to GSC:', err);
+      }
+    }
     try {
       const gsc = await fetchGsc(g, kind, signal);
       if (!gsc.empty) return gsc;
