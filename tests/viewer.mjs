@@ -244,3 +244,20 @@ test('Section C Canada provinces: non-AB/SK/ON bedrock prefers Macrostrat vector
   const geo=readFileSync(new URL('../geology.js',import.meta.url),'utf8');
   assert.match(geo,/if \(kind === 'bedrock'\)\s*\{\s*try\s*\{\s*const mc = await fetchMacrostrat/);
 });
+
+test('D3 3D workspace & Site Framer audit fixes: toolPop left anchor, mobile close selector, search reset, bottom inspector, map ctrl bottom',()=>{
+  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const mb=readFileSync(new URL('../menu-bar.js',import.meta.url),'utf8');
+  const html=readFileSync(new URL('../dev.html',import.meta.url),'utf8');
+  assert.match(css,/#toolPop \{[^}]*left:calc\(var\(--pl\) \+ 12px\)/);
+  assert.match(css,/#toolPop:has\(\[data-pane=out\]:not\(\[hidden\]\)\)/);
+  assert.match(css,/#panel\[data-open=maps\] \[data-pane=ground\] \.cardTop \.x/);
+  assert.match(css,/\.maplibregl-ctrl-bottom-left, \.maplibregl-ctrl-bottom-right \{ bottom:calc\(14px \+ var\(--sb\)\); \}/);
+  assert.match(mb,/filterLayers\(''\)/);
+  assert.match(mb,/pipeInfo'\)\?\.classList\.add\('hidden'\)/);
+  assert.match(mb,/layerInspector'\)\?\.scrollIntoView/);
+  assert.match(mb,/name === 'look' && lookPane/);
+  assert.match(html,/id="layerSearch"/);
+  assert.match(html,/id="layersAllOff"/);
+  assert.match(html,/id="layerInspector"/);
+});

@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.61.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.61.0';
+import { $, fmt, toast } from './app-shared.js?v=5.62.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.62.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -42,14 +42,15 @@ export function bindMenus(V) {
       pop.classList.toggle('hidden', !showPop);
       for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = false;
       for (const p of pop.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
-      if (group && document.body.classList.contains('layersShut')) setLayersOpen(true);
+      if ((group || name === 'look') && document.body.classList.contains('layersShut')) setLayersOpen(true);
+      if (name === 'look' && lookPane) { lookPane.classList.add('open'); $('lookExpBtn')?.setAttribute('aria-expanded', 'true'); if ($('lookExpBtn')) $('lookExpBtn').textContent = '▴'; }
     }
     for (const b of document.querySelectorAll('#menus [data-tab], #top [data-tab]')) {
       const on = b.dataset.tab === open;
       b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on));
     }
     if (!open) return;
-    if (POP_PANES.includes(open)) $('featureCard').hidden = true;
+    if (POP_PANES.includes(open)) { $('featureCard').hidden = true; $('pipeInfo')?.classList.add('hidden'); }
     if (open !== was && POP_PANES.includes(open)) pop.scrollTop = 0;
     if (open === 'limits') drawLimits(); if (open === 'swap') drawSwap();
     pictures();
@@ -60,7 +61,7 @@ export function bindMenus(V) {
     panel.classList.toggle('hidden', !yes);
     const rb = $('layersRailBtn');
     if (rb) { rb.classList.toggle('on', yes); rb.setAttribute('aria-pressed', String(yes)); }
-    dispatchEvent(new Event('resize'));
+    later();
   }
   $('layersRailBtn')?.addEventListener('click', () => setLayersOpen(document.body.classList.contains('layersShut')));
   const lookPane = panel.querySelector('[data-pane="look"]');
@@ -69,9 +70,8 @@ export function bindMenus(V) {
     $('lookExpBtn').setAttribute('aria-expanded', String(on));
     $('lookExpBtn').textContent = on ? '▴' : '▾';
   });
-  // Live layer search filter inside SlopeWalk panel
-  $('layerSearch')?.addEventListener('input', e => {
-    const q = e.target.value.trim().toLowerCase();
+  function filterLayers(raw = '') {
+    const q = raw.trim().toLowerCase();
     for (const n of LIST_GROUPS) {
       const p = paneOf(n); let hits = 0;
       for (const el of p.querySelectorAll('.tile[data-map], .lg')) {
@@ -84,7 +84,8 @@ export function bindMenus(V) {
       if (q && hits) p.classList.remove('shut');
       else if (!q) p.classList.toggle('shut', shut.includes(n));
     }
-  });
+  }
+  $('layerSearch')?.addEventListener('input', e => filterLayers(e.target.value));
   // the groups fold, and stay as the person left them on this device
   let shut = ['land', 'points']; try { shut = JSON.parse(localStorage.getItem('terraform.shut')) || shut; } catch {}
   function fold(n, on) { shut = shut.filter(k => k !== n); if (on) shut.push(n); const p = paneOf(n); p.classList.toggle('shut', on); p.querySelector('.foldH').setAttribute('aria-expanded', String(!on)); }
@@ -356,7 +357,14 @@ export function bindMenus(V) {
     $('hov').textContent = wall === 'model' ? '' : at ? heightAt(at) : 'Point at a map to read them all there';
     for (const [t, n] of [['maps', +!!MAPS[k]], ['layers', panel.querySelectorAll('button[data-thing].on').length]]) { const u = tabOf(t).querySelector('u'); u.hidden = !n; u.textContent = n; }
   }
-  $('mapKey').onclick = e => { if (e.target.closest('[data-off]')) Q.show(''); if (e.target.closest('[data-kit]')) { const g = MAPS[Q.shown()]?.group; if (g) openTab(phone() && open === HOME[g] ? '' : g); } };
+  $('mapKey').onclick = e => {
+    if (e.target.closest('[data-off]')) Q.show('');
+    if (e.target.closest('[data-kit]')) {
+      const g = MAPS[Q.shown()]?.group;
+      if (phone()) { if (g) openTab(open === HOME[g] ? '' : g); }
+      else { if (document.body.classList.contains('layersShut')) setLayersOpen(true); $('layerInspector')?.scrollIntoView({ block: 'nearest' }); $('layerInspector')?.querySelector('input, select, button')?.focus(); }
+    }
+  };
 
   // ---------- keeping up ----------
   $('info3d').addEventListener('click', e => e.stopPropagation());
@@ -369,7 +377,9 @@ export function bindMenus(V) {
   // A new model: new pictures. The preview has none yet.
   function newModel() {
     const m = Q.model; if (!m || m === model) return; model = m; box = boxOf(m.g); const k = 320 / Math.max(m.g.nx, m.g.ny); W = Math.max(2, Math.round(m.g.nx * Math.min(1, k))); H = Math.max(2, Math.round(m.g.ny * Math.min(1, k)));
-    wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; busy.clear(); for (const q in named) delete named[q]; line = ''; outlinePieces = null; buildTiles(); outlineList(); useSet(set); seatKit(); say();
+    wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; busy.clear(); for (const q in named) delete named[q]; line = ''; outlinePieces = null;
+    if ($('layerSearch')) { $('layerSearch').value = ''; filterLayers(''); }
+    buildTiles(); outlineList(); useSet(set); seatKit(); say();
   }
   addEventListener('modelready', newModel); addEventListener('contextready', later);
   setWall('model');
