@@ -1,5 +1,5 @@
 // 3D hazard, instrumentation, and animated traffic controllers extracted from viewer3d.js.
-import { $, fmt } from './app-shared.js?v=5.56.3';
+import { $, fmt } from './app-shared.js?v=5.56.4';
 
 export function bindHazards({
   getModel, getEx, things, layers, groundAt, applyClipping, markDirty,

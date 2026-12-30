@@ -193,3 +193,12 @@ test('section 1 terrain & worker fixes: lon wrap, empty circle guard, stale extr
   assert.match(tc,/fill30 \? `\$\{fill30\} \+ USGS 10 m` : 'USGS 10 m'/);
   assert.ok((bw.match(/if \(last !== g\) throw new Error\('Replaced by a new build'\)/g) || []).length >= 2);
 });
+
+test('section 2 viewer3d & overlay fixes: soil clipping, traffic no-shadow, global wet label, pfLayer pick',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const vo=readFileSync(new URL('../viewer-overlays.js',import.meta.url),'utf8');
+  assert.match(v3,/'wf',\s*'soil'\]/);
+  assert.match(v3,/if \(child\.isMesh && o !== M\.traffic\?\.mesh\) child\.castShadow=!on/);
+  assert.match(vo,/M\.pf\?\.\[pfLayer\]\?\.data/);
+  assert.match(vo,/Reading JRC Global Surface Water wetlands \(30 m\)/);
+});

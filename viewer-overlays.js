@@ -3,9 +3,9 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=5.56.3';
-import { $ } from './app-shared.js?v=5.56.3';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.56.3';
+import * as TC from './terrain-core.js?v=5.56.4';
+import { $ } from './app-shared.js?v=5.56.4';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.56.4';
 
 export const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
 export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
@@ -95,8 +95,8 @@ export function bindOverlays({
       const hit = gh.wildfireAt(M.wf.data, e, n);
       return hit ? [hit.name, hit.detail].filter(Boolean).join(' · ') : 'No mapped burn at this point';
     }
-    if (pfOn && M.pf?.[0]?.data && !M.pf[0].data.empty && gh) {
-      const hit = gh.permafrostAt(M.pf[0].data, e, n);
+    if (pfOn && M.pf?.[pfLayer]?.data && !M.pf[pfLayer].data.empty && gh) {
+      const hit = gh.permafrostAt(M.pf[pfLayer].data, e, n);
       return hit ? [hit.name, hit.detail].filter(Boolean).join(' · ') : 'No mapped permafrost at this point';
     }
     const gm = getMod('geology');
@@ -235,8 +235,9 @@ export function bindOverlays({
   let wetOn = false, wetOp = 0.65, wetToken = 0;
   const wetClasses = new Set([1, 2, 3, 4, 5]);
   function updateWetNote(entry) {
+    const M = getModel();
     $('wetOpV').textContent = `${Math.round(wetOp * 100)}%`;
-    if (!entry) { $('wetNote').textContent = 'Reading Canadian Wetland Inventory (10 m)…'; return; }
+    if (!entry) { $('wetNote').textContent = M && TC.nearCanada(M.g.frame) ? 'Reading Canadian Wetland Inventory (10 m)…' : 'Reading JRC Global Surface Water wetlands (30 m)…'; return; }
     if (entry.error) { $('wetNote').textContent = `Could not load wetlands: ${entry.error}`; return; }
     if (entry.data.empty) { $('wetNote').textContent = entry.data.reason; return; }
     const shown = [...wetClasses].reduce((s, c) => s + (entry.data.counts?.[c] || 0), 0);
@@ -249,7 +250,7 @@ export function bindOverlays({
     const model = M, tok = ++wetToken;
     if (M.wet) { updateWetNote(M.wet); applyLook(); return; }
     updateWetNote(null);
-    status('Reading Canadian Wetland Inventory (10 m)…');
+    status(TC.nearCanada(M.g.frame) ? 'Reading Canadian Wetland Inventory (10 m)…' : 'Reading JRC Global Surface Water wetlands (30 m)…');
     try {
       await bring(model, 'wet');
       if (getModel() !== model || tok !== wetToken || !wetOn) return;
