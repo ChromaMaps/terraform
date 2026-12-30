@@ -1,7 +1,8 @@
 // NRCan Flood Susceptibility (30 m COGs, 2023 historic + 2050/2070/2100 future) and
 // Emergency Geomatics Services (EGS) satellite-mapped historical flood archive + event records.
-import { Cog } from './cog-lite.js?v=5.56.1';
-import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.56.1';
+import { Cog } from './cog-lite.js?v=5.56.2';
+import { RequestCache } from './request-cache.js?v=5.56.2';
+import { fromUTM, frameRing, nearCanada } from './terrain-core.js?v=5.56.2';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 const FS_BASE = 'https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/store/water/flood-susceptibility/';
@@ -32,7 +33,7 @@ export const FLOOD_MODES = {
 
 export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
 
-const cogs = new Map();
+const cogs = new RequestCache(16);
 function openFloodCog(url) {
   let p = cogs.get(url);
   if (!p) {

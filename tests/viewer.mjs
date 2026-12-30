@@ -171,3 +171,16 @@ test('rendering speed fixes: animDirty shadow bypass, CSS2D scoped render, M.tal
   assert.match(v3,/Math\.abs\(az\s*-\s*lastAz\)\s*>\s*1e-4/);
   assert.match(tr,/bodyMesh\.castShadow\s*=\s*false/);
 });
+
+test('memory & cache fixes: bounded RequestCache COGs, canvas release, mesh30/patchMesh dispose, markCameraDirty',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const fl=readFileSync(new URL('../flood.js',import.meta.url),'utf8');
+  const wt=readFileSync(new URL('../wetlands.js',import.meta.url),'utf8');
+  const ins=readFileSync(new URL('../insar.js',import.meta.url),'utf8');
+  assert.match(fl,/const cogs = new RequestCache\(16\)/);
+  assert.match(wt,/const cogs = new RequestCache\(16\)/);
+  assert.match(ins,/const cogs = new RequestCache\(16\)/);
+  assert.match(v3,/\[M\.mesh, M\.walls, M\.bottom, M\.patchMesh\]/);
+  assert.match(v3,/cv\.width = cv\.height = 0/);
+  assert.match(v3,/markCameraDirty:\s*\(\)\s*=>\s*\{\s*cameraDirty\s*=\s*true;\s*\}/);
+});
