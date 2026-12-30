@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.56.2';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.56.3';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([

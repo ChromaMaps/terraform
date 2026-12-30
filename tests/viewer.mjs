@@ -184,3 +184,12 @@ test('memory & cache fixes: bounded RequestCache COGs, canvas release, mesh30/pa
   assert.match(v3,/cv\.width = cv\.height = 0/);
   assert.match(v3,/markCameraDirty:\s*\(\)\s*=>\s*\{\s*cameraDirty\s*=\s*true;\s*\}/);
 });
+
+test('section 1 terrain & worker fixes: lon wrap, empty circle guard, stale extras/survey abort, border fill30',()=>{
+  const tc=readFileSync(new URL('../terrain-core.js',import.meta.url),'utf8');
+  const bw=readFileSync(new URL('../build-worker.js',import.meta.url),'utf8');
+  assert.match(tc,/lon = \(\(lon \+ 180\) % 360 \+ 360\) % 360 - 180/);
+  assert.match(tc,/if \(!Number\.isFinite\(zmin\)\) throw Error/);
+  assert.match(tc,/fill30 \? `\$\{fill30\} \+ USGS 10 m` : 'USGS 10 m'/);
+  assert.ok((bw.match(/if \(last !== g\) throw new Error\('Replaced by a new build'\)/g) || []).length >= 2);
+});

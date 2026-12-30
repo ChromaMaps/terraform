@@ -1,7 +1,7 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.56.2';
-import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.56.2';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.56.3';
+import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.56.3';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.56.2';
+import {RequestCache} from './request-cache.js?v=5.56.3';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -12,7 +12,7 @@ import {RequestCache} from './request-cache.js?v=5.56.2';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.56.2';
+import { Cog } from './cog-lite.js?v=5.56.3';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 export const VERSION = '5.21.0';
@@ -45,6 +45,7 @@ export function makeFrame({ lat, lon, width, height, shape = 'rect' }) {
   const clamp = v => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(v)));
   width = clamp(width); height = shape === 'circle' ? width : clamp(height ?? width);
   lat = Math.min(MAX_LAT, Math.max(MIN_LAT, lat));
+  lon = ((lon + 180) % 360 + 360) % 360 - 180;
   const zone = zoneCode(lon, lat);
   const [e, n] = toUTM(zone, lon, lat);
   return { lat, lon, width, height, shape, zone, e, n,
@@ -829,7 +830,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     if (inUS(f) && z.some(v => v !== v)) {                          // United States: USGS 10 m, bare ground
       const t10 = await tnm(US_10M, ll, 8).catch(() => []);
       const r = await readProjected(t10.map(t => t.downloadURL), f, nx, ny, cell, z, prog);
-      if (r.filled) fill30 = 'USGS 10 m';
+      if (r.filled) fill30 = fill30 ? `${fill30} + USGS 10 m` : 'USGS 10 m';
     }
     if (!gemFirst(f) && z.some(v => v !== v)) await google();
     if (z.some(v => v !== v)) {                                     // outside Canada (or MRDEM missing): Copernicus 30 m
@@ -851,6 +852,7 @@ export async function buildGrid(f, { maxCells = 1024, onStep = () => {}, signal,
     if (!inFrame(f, f.xmin + (i + 0.5) * cell, f.ymax - (j + 0.5) * cell)) z[j * nx + i] = NaN;
   let zmin = Infinity, zmax = -Infinity;
   for (const v of z) if (!Number.isNaN(v)) { if (v < zmin) zmin = v; if (v > zmax) zmax = v; }
+  if (!Number.isFinite(zmin)) throw Error('No elevation data inside this site frame.');
   step('grid', 'done', `${zmin.toFixed(1)}–${zmax.toFixed(1)} m`);
 
   const projects = usTiles.length ? [...usTiles.reduce((m, t) => { const p = m.get(t.project) || { id: t.project, name: t.name, date: t.date, year: t.year, hrefs: [] }; p.hrefs.push(t.href); return m.set(t.project, p); }, new Map()).values()] : satCells && !lidarCells ? [] : await projectsP;
@@ -992,7 +994,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.56.2';
+export {hillshade} from './terrain-mesh.js?v=5.56.3';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -1000,7 +1002,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.56.2';
+export {meshArrays} from './terrain-mesh.js?v=5.56.3';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected
