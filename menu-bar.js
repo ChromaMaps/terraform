@@ -2,40 +2,94 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.60.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.60.0';
+import { $, fmt, toast } from './app-shared.js?v=5.61.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.61.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
 const chev = '<svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
 const andList = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-const PANES = { list: ['ground', 'geology', 'water', 'land', 'built', 'points'], maps: ['ground', 'geology', 'water', 'land'], layers: ['water', 'land', 'built', 'points'] };
+const PANES = { list: ['look', 'ground', 'geology', 'water', 'land', 'built', 'points'], maps: ['ground', 'geology', 'water', 'land'], layers: ['look', 'water', 'land', 'built', 'points'] };
+const LIST_GROUPS = ['ground', 'geology', 'water', 'land', 'built', 'points'];
+const POP_PANES = ['pull', 'compare', 'light', 'out', 'limits', 'swap'];
 const HOME = { ground: 'maps', geology: 'maps', water: 'maps', land: 'maps', built: 'layers', points: 'layers' };   // where a group is on a phone
 
 export function bindMenus(V) {
-  const Q = V.maps, panel = $('panel'), kit = $('mapKit'), wallBox = $('wall');
+  const Q = V.maps, panel = $('panel'), pop = $('toolPop'), kit = $('mapKit'), wallBox = $('wall');
 
   // ---------- menus ----------
   let open = '', from = null, slot = '';
-  const tabOf = t => document.querySelector(`#menus [data-tab="${t}"]`), paneOf = n => panel.querySelector(`[data-pane="${n}"]`);
+  const tabOf = t => document.querySelector(`#menus [data-tab="${t}"], #top [data-tab="${t}"]`);
+  const paneOf = n => (POP_PANES.includes(n) ? pop : panel).querySelector(`[data-pane="${n}"]`);
   function openTab(name = '', at = null) {
     const group = HOME[name] ? name : '', was = open;
-    if (phone()) name = name === 'list' ? '' : HOME[name] || name; else if (!name || group || name === 'maps' || name === 'layers') name = 'list';
-    open = name; from = at; panel.dataset.open = name; panel.classList.toggle('hidden', !name);
-    for (const b of document.querySelectorAll('#menus [data-tab]')) { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-expanded', String(b.dataset.tab === name)); }
-    for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = !(PANES[name] || [name]).includes(p.dataset.pane);
-    if (!name) return;
-    if (name !== 'list') $('featureCard').hidden = true; if (name !== was) panel.scrollTop = 0;
-    if (name === 'limits') drawLimits(); if (name === 'swap') drawSwap();
+    const isPop = POP_PANES.includes(name);
+    if (phone()) {
+      name = name === 'list' ? '' : isPop ? name : HOME[name] || name;
+      open = name; from = at;
+      const showPop = POP_PANES.includes(name);
+      panel.dataset.open = showPop ? '' : name;
+      panel.classList.toggle('hidden', !name || showPop);
+      pop.classList.toggle('hidden', !showPop);
+      for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = !(PANES[name] || []).includes(p.dataset.pane);
+      for (const p of pop.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
+    } else {
+      const showPop = isPop;
+      open = showPop ? name : 'list'; from = at;
+      panel.dataset.open = 'list';
+      panel.classList.toggle('hidden', document.body.classList.contains('layersShut'));
+      pop.classList.toggle('hidden', !showPop);
+      for (const p of panel.querySelectorAll('[data-pane]')) p.hidden = false;
+      for (const p of pop.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== name;
+      if (group && document.body.classList.contains('layersShut')) setLayersOpen(true);
+    }
+    for (const b of document.querySelectorAll('#menus [data-tab], #top [data-tab]')) {
+      const on = b.dataset.tab === open;
+      b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on));
+    }
+    if (!open) return;
+    if (POP_PANES.includes(open)) $('featureCard').hidden = true;
+    if (open !== was && POP_PANES.includes(open)) pop.scrollTop = 0;
+    if (open === 'limits') drawLimits(); if (open === 'swap') drawSwap();
     pictures();
     if (group) { fold(group, false); paneOf(group).scrollIntoView({ block: 'nearest' }); }
   }
+  function setLayersOpen(yes) {
+    document.body.classList.toggle('layersShut', !yes);
+    panel.classList.toggle('hidden', !yes);
+    const rb = $('layersRailBtn');
+    if (rb) { rb.classList.toggle('on', yes); rb.setAttribute('aria-pressed', String(yes)); }
+    dispatchEvent(new Event('resize'));
+  }
+  $('layersRailBtn')?.addEventListener('click', () => setLayersOpen(document.body.classList.contains('layersShut')));
+  const lookPane = panel.querySelector('[data-pane="look"]');
+  $('lookExpBtn')?.addEventListener('click', () => {
+    const on = lookPane.classList.toggle('open');
+    $('lookExpBtn').setAttribute('aria-expanded', String(on));
+    $('lookExpBtn').textContent = on ? '▴' : '▾';
+  });
+  // Live layer search filter inside SlopeWalk panel
+  $('layerSearch')?.addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const n of LIST_GROUPS) {
+      const p = paneOf(n); let hits = 0;
+      for (const el of p.querySelectorAll('.tile[data-map], .lg')) {
+        const text = el.textContent.toLowerCase();
+        const show = !q || text.includes(q);
+        el.classList.toggle('searchHide', !show);
+        if (show && !el.classList.contains('gone')) hits++;
+      }
+      p.classList.toggle('searchEmpty', !!q && !hits);
+      if (q && hits) p.classList.remove('shut');
+      else if (!q) p.classList.toggle('shut', shut.includes(n));
+    }
+  });
   // the groups fold, and stay as the person left them on this device
-  let shut = ['geology', 'land', 'points']; try { shut = JSON.parse(localStorage.getItem('terraform.shut')) || shut; } catch {}
+  let shut = ['land', 'points']; try { shut = JSON.parse(localStorage.getItem('terraform.shut')) || shut; } catch {}
   function fold(n, on) { shut = shut.filter(k => k !== n); if (on) shut.push(n); const p = paneOf(n); p.classList.toggle('shut', on); p.querySelector('.foldH').setAttribute('aria-expanded', String(!on)); }
-  for (const n of PANES.list) { fold(n, shut.includes(n)); paneOf(n).querySelector('.foldH').onclick = () => { if (phone()) return; fold(n, !shut.includes(n)); try { localStorage.setItem('terraform.shut', JSON.stringify(shut)); } catch {} }; }
-  $('menus').addEventListener('click', e => {
+  for (const n of LIST_GROUPS) { fold(n, shut.includes(n)); paneOf(n).querySelector('.foldH').onclick = () => { if (phone()) return; fold(n, !shut.includes(n)); try { localStorage.setItem('terraform.shut', JSON.stringify(shut)); } catch {} }; }
+  const onTabClick = e => {
     const t = e.target.closest('[data-tab]')?.dataset.tab; if (!t) return;
     if (open === t) {                                                // a second press takes back what the first one did, as with Section
       const change = document.querySelector('[data-look=change]');
@@ -46,13 +100,19 @@ export function bindMenus(V) {
     openTab(t);
     if (t === 'pull' && !$('pullTog').classList.contains('on')) $('pullTog').click();   // the button does what it says; the menu holds how
     if (t === 'compare' && !$('cmpBtn').disabled && !$('cmpBtn').classList.contains('on') && !document.querySelector('[data-look=change]').classList.contains('on')) $('cmpBtn').click();
-  });
+  };
+  $('menus').addEventListener('click', onTabClick);
+  $('top').addEventListener('click', e => { if (e.target.closest('.topOut[data-tab]')) onTabClick(e); });
   // a phone has room for one thing at the bottom: Section takes the place of an open menu, and of the maps
   $('secTog').addEventListener('click', () => { if (!phone() || !document.body.classList.contains('secOpen')) return; openTab(); if (wall === 'both') setWall('model'); });
-  panel.addEventListener('click', e => { if (e.target.closest('[data-shut]')) { const b = from?.isConnected ? from : tabOf(open); openTab(); b?.focus(); } });
+  const onShut = e => { if (e.target.closest('[data-shut]')) { const b = from?.isConnected ? from : tabOf(open); openTab(); b?.focus(); } };
+  panel.addEventListener('click', onShut);
+  pop.addEventListener('click', onShut);
+  $('inspOff')?.addEventListener('click', () => Q.show(''));
+  $('layersAllOff')?.addEventListener('click', () => { if (Q.shown()) Q.show(''); });
   // on a phone a press on the model closes the menu
   $('view3d').addEventListener('pointerdown', () => { if (phone() && open && !['light', 'pull', 'compare'].includes(open)) openTab(); });
-  const live = () => { tabOf('pull').classList.toggle('live', $('pullTog').classList.contains('on')); tabOf('compare').classList.toggle('live', $('cmpBtn').classList.contains('on') || document.querySelector('[data-look=change]').classList.contains('on')); $('cmpName').textContent = $('cmpWith').selectedOptions[0]?.textContent || ''; };
+  const live = () => { tabOf('pull')?.classList.toggle('live', $('pullTog').classList.contains('on')); tabOf('compare')?.classList.toggle('live', $('cmpBtn').classList.contains('on') || document.querySelector('[data-look=change]').classList.contains('on')); $('cmpName').textContent = $('cmpWith').selectedOptions[0]?.textContent || ''; };
   for (const el of [$('pullTog'), $('cmpBtn'), document.querySelector('[data-look=change]')]) new MutationObserver(live).observe(el, { attributes: true, attributeFilter: ['class'] });
   $('cmpWith').addEventListener('change', live);
   {
@@ -118,17 +178,17 @@ export function bindMenus(V) {
     for (const el of panel.querySelectorAll('[data-maps]')) { const g = el.dataset.maps, ks = here.filter(k => MAPS[k].group === g); el.innerHTML = ks.map(k => tile(k, 'data-map')).join(''); el.closest('[data-pane]').classList.toggle('bare', !ks.length); }
   }
   function pictures() {
-    if (!open || !model) return;
-    for (const r of panel.querySelectorAll('input[type=range]')) r.style.setProperty('--fill', `${(r.value - r.min) / (r.max - r.min || 1) * 100}%`);
+    if (!model) return;
+    for (const r of document.querySelectorAll('#panel input[type=range], #toolPop input[type=range]')) r.style.setProperty('--fill', `${(r.value - r.min) / (r.max - r.min || 1) * 100}%`);
     const shown = Q.shown();
-    for (const b of panel.querySelectorAll('[data-map], [data-put]')) {
+    for (const b of document.querySelectorAll('#panel [data-map], #toolPop [data-put]')) {
       const put = b.dataset.put, k = put ?? b.dataset.map; b.className = `tile ${Q.state(k)}`;
       if (put === undefined) { b.classList.toggle('on', shown === k); b.setAttribute('aria-pressed', String(shown === k)); }
       b.lastChild.textContent = put !== undefined && pics.includes(k) && k !== slot ? 'Trade places' : word(k);
     }
     for (const el of panel.querySelectorAll('.lrow input, button[data-thing]')) el.closest('.lg').classList.toggle('gone', lacks(el.dataset.thing || el.dataset.layer || el.name));
     // beside each group's name: the map that is on, or how many layers are
-    for (const n of PANES.list) {
+    for (const n of LIST_GROUPS) {
       const p = paneOf(n), map = MAPS[shown]?.group === n && MAPS[shown].name, on = [...p.querySelectorAll('.lg:not(.gone, [hidden]) > .lrow :is(input, button[data-thing])')].filter(x => x.matches('input') ? x.checked : x.classList.contains('on')).length, all = p.querySelectorAll('[data-map]').length;
       p.querySelector('.foldH em').textContent = map || (on ? `${on} on` : all ? `${all} ${all === 1 ? 'map' : 'maps'}` : '');
     }
@@ -140,8 +200,19 @@ export function bindMenus(V) {
     if (['wait', 'failed'].includes(Q.state(k))) { wanted = wanted === k ? '' : k; if (wanted) fetchMaps([k], true); return pictures(); }
     wanted = ''; Q.show(Q.shown() === k ? '' : k);
   });
-  // the settings of the map that is on stand under the names in its own group
-  function seatKit() { const k = Q.shown(), id = k && k !== 'meet' && Q.pane(k); for (const el of document.querySelectorAll('.kit')) if (el.id !== id) { el.classList.remove('kit'); kit.append(el); } if (id) { const el = $(id); el.classList.add('kit'); panel.querySelector(`[data-maps="${MAPS[k].group}"]`).after(el); } }
+  // Pinned bottom Inspector (SlopeWalk style): seats the active ground map's settings cleanly at the bottom of #panel
+  function seatKit() {
+    const k = Q.shown(), id = k && k !== 'meet' && Q.pane(k);
+    const insp = $('layerInspector'), body = $('inspBody'), title = $('inspTitle');
+    for (const el of document.querySelectorAll('.kit')) if (el.id !== id) { el.classList.remove('kit'); kit.append(el); }
+    if (id && insp && body) {
+      const el = $(id); el.classList.add('kit'); body.replaceChildren(el);
+      if (title) title.textContent = MAPS[k]?.name || '';
+      insp.hidden = false;
+    } else if (insp) {
+      insp.hidden = true;
+    }
+  }
 
   // ---------- the wall ----------
   const saved = (() => { try { return JSON.parse(localStorage.getItem('terraform.maps')) || {}; } catch { return {}; } })();
