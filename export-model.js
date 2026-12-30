@@ -1,7 +1,7 @@
 // Lazy-loaded 3D model exporters (STL for 3D printing, GLB for Blender and 3D viewers).
 import * as THREE from 'three';
-import { block, closed, writeSTL } from './solid.js?v=5.56.4';
-import { zoneLabel } from './terrain-core.js?v=5.56.4';
+import { block, closed, writeSTL } from './solid.js?v=5.56.5';
+import { zoneLabel } from './terrain-core.js?v=5.56.5';
 
 function floatGeometry(src) {
   const g = new THREE.BufferGeometry();
@@ -109,6 +109,7 @@ function collectExportGroup(M, ex, { withTextures = false, includeTrees = false 
   bldGroup.name = 'Buildings';
   if (M.bld?.visible) addMeshClone(M.bld, bldGroup);
   if (M.tanks?.visible) addMeshClone(M.tanks, bldGroup);
+  if (M.polyfork?.visible) addMeshClone(M.polyfork, bldGroup);
   for (const s of M.structs || []) addMeshClone(s, bldGroup);
   for (const d of M.details || []) addMeshClone(d, bldGroup);
   if (bldGroup.children.length) root.add(bldGroup);

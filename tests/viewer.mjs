@@ -202,3 +202,10 @@ test('section 2 viewer3d & overlay fixes: soil clipping, traffic no-shadow, glob
   assert.match(vo,/M\.pf\?\.\[pfLayer\]\?\.data/);
   assert.match(vo,/Reading JRC Global Surface Water wetlands \(30 m\)/);
 });
+
+test('section 4 export & attribution fixes: M.polyfork included in GLB/STL export and Polyfork CC BY 4.0 credit',()=>{
+  const ex=readFileSync(new URL('../export-model.js',import.meta.url),'utf8');
+  const ap=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  assert.match(ex,/if \(M\.polyfork\?\.visible\) addMeshClone\(M\.polyfork, bldGroup\)/);
+  assert.match(ap,/Polyfork \(CC BY 4\.0\)/);
+});
