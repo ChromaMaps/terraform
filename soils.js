@@ -1,6 +1,6 @@
 // Global Soil & Ground Properties via ISRIC SoilGrids 250 m (WCS 2.0.1 GeoTIFF, CC BY 4.0).
 // Covers topsoil (0–5 cm mean) clay %, sand %, silt %, bulk density (g/cm³), and organic carbon (g/kg).
-import { fromUTM, frameRing } from './terrain-core.js?v=5.63.0';
+import { fromUTM, frameRing } from './terrain-core.js?v=5.63.1';
 
 const ISRIC_WCS = 'https://maps.isric.org/mapserv';
 

@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.63.0';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.63.0';
+import { $, fmt, toast } from './app-shared.js?v=5.63.1';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.63.1';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -370,7 +370,13 @@ export function bindMenus(V) {
   for (const n of ['mapschange', 'lookchange']) addEventListener(n, () => { seatKit(); pin(); later(); });
   addEventListener('mapready', e => { if (e.detail === wanted) { wanted = ''; if (Q.state(e.detail) !== 'failed') Q.show(e.detail); } if (e.detail === line) drawOutline(); met = null; delete named[e.detail]; if (Q.shown() === 'meet') Q.paint(meeting().cv); if (open === 'limits') drawLimits(); later(); });
   addEventListener('click', e => { if (e.target.closest('button[data-thing], [data-layer]')) later(); }); addEventListener('layerschange', later);
-  // the notes of these four say when their points are in
+  // Mirror site name into D3 top bar breadcrumb
+  const topSite = $('topSite'), siteName = $('siteName');
+  if (topSite && siteName) {
+    const syncSite = () => { topSite.textContent = siteName.textContent || 'Model'; };
+    new MutationObserver(syncSite).observe(siteName, { childList: true, characterData: true, subtree: true });
+    syncSite();
+  }
   for (const n of ['eqNote', 'damNote', 'stnNote', 'wellNote']) new MutationObserver(later).observe($(n), { childList: true, attributes: true });
 
   // A new model: new pictures. The preview has none yet.
