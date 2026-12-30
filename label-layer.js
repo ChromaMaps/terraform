@@ -48,12 +48,16 @@ export function bindLabels(el, { state, groundAt }) {
   document.fonts?.ready.then(() => { widths.clear(); draw(); });
 
   const RANK = { place: 0, water: 2, road: 3 };
+  let lastLayout = 0;
   function setNames(list) {
-    names = []; shown.clear();
+    names = []; shown.clear(); lastLayout = 0;
+    const S = state(), span = S.M ? Math.max(S.M.m.width, S.M.m.depth) : 1500;
+    const every = Math.max(90, Math.min(450, Math.round(span / 24)));
     const lines = joinNamed((list || []).filter(l => l.pts.length > 1)), dots = (list || []).filter(l => l.pts.length === 1);
-    for (const l of lines) for (const [i, a] of anchorsOf(l.pts).entries()) names.push({ ...a, key: `${l.kind}|${l.name}|${i}|${a.x | 0}`, name: l.name, kind: l.kind, rank: (RANK[l.kind] ?? 3) + (l.rank || 0) / 20 });
+    for (const l of lines) for (const [i, a] of anchorsOf(l.pts, every).entries()) names.push({ ...a, key: `${l.kind}|${l.name}|${i}|${a.x | 0}`, name: l.name, kind: l.kind, rank: (RANK[l.kind] ?? 3) + (l.rank || 0) / 20 });
     for (const l of dots) names.push({ x: l.pts[0][0], z: l.pts[0][1], room: 0, key: `${l.kind}|${l.name}`, name: l.name, kind: l.kind, rank: (RANK[l.kind] ?? 3) + (l.rank || 0) / 20 });
     names = names.filter(n => { n.y = groundAt(n.x, n.z); return n.y === n.y; });
+    names.sort((a, b) => a.rank - b.rank);
     draw();
   }
   function setPins(list) { pins = list; draw(); }
@@ -68,47 +72,93 @@ export function bindLabels(el, { state, groundAt }) {
   }
 
   function draw() {
-    const S = state(), { M, cam, ex, on, off, lift = 0 } = S, now = performance.now(), dt = Math.min(100, now - last); last = now; hits = [];
+    const S = state(), { M, cam, ex, on, off, lift = 0, moving = false } = S, now = performance.now(), dt = Math.min(100, now - last); last = now; hits = [];
     const idle = !M || off || (!on || !names.length) && !pins.length && !shown.size;
     if (idle) { if (!empty) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); empty = true; shown.clear(); } return; }
     const k = Math.min(2, devicePixelRatio || 1), W = el.clientWidth, H = el.clientHeight;
     if (W !== w || H !== h || cv.width !== Math.round(W * k)) { w = W; h = H; cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); empty = false; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.textAlign = 'center';
-    const P = (x, y, z) => { v.set(x, y * ex + lift, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; }, boxes = [], left = S.inset || 0;
-    const free = (x, y, r, half, ux, uy) => { const n = Math.max(1, Math.ceil(half / r)), mine = []; for (let i = -n; i <= n; i++) mine.push([x + ux * half * i / n, y + uy * half * i / n, r]); for (const a of mine) for (const b of boxes) if (Math.abs(a[0] - b[0]) < a[2] + b[2] && Math.abs(a[1] - b[1]) < a[2] + b[2]) return false; boxes.push(...mine); return true; };
+    const left = S.inset || 0;
+    const grid = new Map(), CELL = 32;
+    const free = (x, y, r, half, ux, uy) => {
+      const n = Math.max(1, Math.ceil(half / r)), mine = [];
+      for (let i = -n; i <= n; i++) {
+        const ax = x + ux * half * i / n, ay = y + uy * half * i / n;
+        const cx = ax / CELL | 0, cy = ay / CELL | 0;
+        for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+          const cell = grid.get(gx * 4096 + gy);
+          if (cell) for (let j = 0; j < cell.length; j += 3) if (Math.abs(ax - cell[j]) < r + cell[j + 2] && Math.abs(ay - cell[j + 1]) < r + cell[j + 2]) return false;
+        }
+        mine.push(ax, ay, r);
+      }
+      for (let i = 0; i < mine.length; i += 3) {
+        const key = (mine[i] / CELL | 0) * 4096 + (mine[i + 1] / CELL | 0);
+        let cell = grid.get(key); if (!cell) grid.set(key, cell = []);
+        cell.push(mine[i], mine[i + 1], mine[i + 2]);
+      }
+      return true;
+    };
 
     // People's own points come first.
-    const check = pins.length <= 600;
+    const check = !moving && pins.length <= 600;
     for (const p of pins) {
-      if (!p.shown) continue; v.set(p.x, p.head, p.z).project(cam); const q = [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; if (q[2] > 1 || q[0] < left - 20 || q[0] > w + 20 || q[1] < -20 || q[1] > h + 20 || check && hidden(p, S, lift)) continue;
-      hits.push([q[0], q[1], p]); boxes.push([q[0], q[1], 11], [q[0], q[1] + 16, 7]);
+      if (!p.shown) continue; v.set(p.x, p.head, p.z).project(cam);
+      const qx = (v.x + 1) / 2 * w, qy = (1 - v.y) / 2 * h;
+      if (v.z > 1 || qx < left - 20 || qx > w + 20 || qy < -20 || qy > h + 20 || check && hidden(p, S, lift)) continue;
+      hits.push([qx, qy, p]); free(qx, qy, 11, 0, 1, 0); free(qx, qy + 16, 7, 0, 1, 0);
     }
     for (const [x, y, p] of hits) { if (!p.name) continue; const t = p.name.length > 40 ? p.name.slice(0, 39) + '…' : p.name, half = wide(t, 'pin') / 2; if (free(x + 23 + half, y, 8, half, 1, 0)) write(t, 'pin', x + 16 + half, y, 0, 1); }
 
-    // Names from the map: the ones on screen already are placed first, so they do not jump about.
+    // Fast path while panning/orbiting: reproject only currently visible labels (<= 90) without scanning thousands of anchors.
+    const fastMove = moving && shown.size > 0 && now - lastLayout < 260;
+    if (fastMove) {
+      for (const [, s] of shown) {
+        const n = s.n; v.set(n.x, n.y * ex + lift, n.z).project(cam);
+        if (v.z > 1) continue;
+        const qx = (v.x + 1) / 2 * w, qy = (1 - v.y) / 2 * h;
+        if (qx < left - 60 || qx > w + 60 || qy < -30 || qy > h + 30) continue;
+        let ang = s.ang;
+        if (n.room) { v.set(n.x + n.dx * n.room / 2, n.y * ex + lift, n.z + n.dz * n.room / 2).project(cam); if (v.z <= 1) { const ex2 = (v.x + 1) / 2 * w, ey2 = (1 - v.y) / 2 * h; ang = Math.atan2(ey2 - qy, ex2 - qx); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI; } }
+        s.x = qx; s.y = qy; s.ang = ang;
+        write(n.name, n.kind, qx, qy, ang, s.a);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
+
+    // Full layout pass (names is pre-sorted by rank; previously shown labels placed first for stability, early exit at MOST).
+    lastLayout = now;
     const want = new Set(), said = new Map();
     if (on) {
-      const list = [];
-      for (const n of names) {
-        const q = P(n.x, n.y, n.z); if (q[2] > 1 || q[0] < left || q[0] > w || q[1] < 0 || q[1] > h) continue;
-        let ang = 0; const tw = wide(n.name, n.kind);
-        if (n.room) { const e = P(n.x + n.dx * n.room / 2, n.y, n.z + n.dz * n.room / 2), len = 2 * Math.hypot(e[0] - q[0], e[1] - q[1]); if (e[2] > 1 || len < tw * (shown.has(n.key) ? .95 : 1.1)) continue; ang = Math.atan2(e[1] - q[1], e[0] - q[0]); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI; }
-        list.push([n, q[0], q[1], ang, tw / 2, (shown.has(n.key) ? -.5 : 0) + n.rank]);
-      }
-      list.sort((a, b) => a[5] - b[5]);
-      for (const [n, x, y, ang, half] of list) {
-        if (want.size >= MOST) break;
-        const before = said.get(n.kind + n.name) || []; if (before.some(b => Math.hypot(b[0] - x, b[1] - y) < 320)) continue;
-        if (!free(x, y, 8, half, Math.cos(ang), Math.sin(ang))) continue;
-        want.add(n.key); before.push([x, y]); said.set(n.kind + n.name, before);
-        const s = shown.get(n.key) || { a: 0 }; Object.assign(s, { n, x, y, ang }); shown.set(n.key, s);
-      }
+      const tryPlace = n => {
+        if (want.size >= MOST || want.has(n.key)) return;
+        v.set(n.x, n.y * ex + lift, n.z).project(cam);
+        if (v.z > 1) return;
+        const qx = (v.x + 1) / 2 * w, qy = (1 - v.y) / 2 * h;
+        if (qx < left || qx > w || qy < 0 || qy > h) return;
+        const tw = n._tw ??= wide(n.name, n.kind);
+        let ang = 0;
+        if (n.room) {
+          v.set(n.x + n.dx * n.room / 2, n.y * ex + lift, n.z + n.dz * n.room / 2).project(cam);
+          if (v.z > 1) return;
+          const ex2 = (v.x + 1) / 2 * w, ey2 = (1 - v.y) / 2 * h;
+          if (2 * Math.hypot(ex2 - qx, ey2 - qy) < tw * (shown.has(n.key) ? .95 : 1.1)) return;
+          ang = Math.atan2(ey2 - qy, ex2 - qx); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+        }
+        const sk = n.kind + n.name, before = said.get(sk);
+        if (before && before.some(b => Math.hypot(b[0] - qx, b[1] - qy) < 320)) return;
+        if (!free(qx, qy, 8, tw / 2, Math.cos(ang), Math.sin(ang))) return;
+        want.add(n.key); if (before) before.push([qx, qy]); else said.set(sk, [[qx, qy]]);
+        const s = shown.get(n.key) || { a: 0 }; Object.assign(s, { n, x: qx, y: qy, ang }); shown.set(n.key, s);
+      };
+      for (const [, s] of shown) tryPlace(s.n);
+      for (let i = 0; i < names.length && want.size < MOST; i++) tryPlace(names[i]);
     }
     let changing = false;
     for (const [key, s] of shown) {
       const to = want.has(key) ? 1 : 0; s.a += Math.max(-dt / 160, Math.min(dt / 220, to - s.a)); if (!to && s.a <= .01) { shown.delete(key); continue; }
       if (Math.abs(to - s.a) > .01) changing = true;
-      if (!to) { const q = P(s.n.x, s.n.y, s.n.z); s.x = q[0]; s.y = q[1]; }
+      if (!to) { v.set(s.n.x, s.n.y * ex + lift, s.n.z).project(cam); s.x = (v.x + 1) / 2 * w; s.y = (1 - v.y) / 2 * h; }
       write(s.n.name, s.n.kind, s.x, s.y, s.ang, s.a);
     }
     c.globalAlpha = 1;

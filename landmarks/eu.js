@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.62.1';
+import { GLASS, STEEL, TURF, signMesh, clockDialMat } from './helpers.js?v=5.63.0';
 
 export function buildEU(key, add, extraSigns) {
   if (key === 'oslo_opera') {

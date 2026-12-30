@@ -261,3 +261,16 @@ test('D3 3D workspace & Site Framer audit fixes: toolPop left anchor, mobile clo
   assert.match(html,/id="layersAllOff"/);
   assert.match(html,/id="layerInspector"/);
 });
+
+test('large-map panning, LOD, and Names (label-layer) speed optimizations',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const ll=readFileSync(new URL('../label-layer.js',import.meta.url),'utf8');
+  assert.match(v3,/const largeScene = !!M && \(\(full\?\.index\?\.count \|\| 0\) > 900000/);
+  assert.match(v3,/const panBoost = \(\) => \(shiftHeld \? 2\.5/);
+  assert.match(v3,/now-lastPivot>120/);
+  assert.match(v3,/if \(moving && now - lastDetailAt < 200\) return;/);
+  assert.match(v3,/moving: inMotion/);
+  assert.match(ll,/const fastMove = moving && shown\.size > 0/);
+  assert.match(ll,/const grid = new Map\(\), CELL = 32;/);
+  assert.match(ll,/names\.sort\(\(a, b\) => a\.rank - b\.rank\);/);
+});
