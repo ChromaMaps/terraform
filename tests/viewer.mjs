@@ -160,3 +160,14 @@ test('sections 2-6 audit fixes: paint-worker bitmap cleanup, site-map early unho
   assert.match(lm,/pic\.close\(\)/);
   assert.match(lm,/if \(dirty\) raf = requestAnimationFrame\(frame\)/);
 });
+
+test('rendering speed fixes: animDirty shadow bypass, CSS2D scoped render, M.tall cache, compass guard',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const tr=readFileSync(new URL('../traffic.js',import.meta.url),'utf8');
+  assert.match(v3,/animDirty\s*=\s*falling\s*\|\|\s*gliding\s*\|\|\s*spinning\s*\|\|\s*driving/);
+  assert.match(v3,/labelR\.render\(stack\.visible\s*\?\s*stack\s*:\s*group,\s*cam\)/);
+  assert.match(v3,/function maxArr\(a\)/);
+  assert.doesNotMatch(v3,/if\s*\(M\.bld\)\s*\{\s*rise\.base\.value\s*=\s*ex;\s*M\.tall\s*=\s*undefined;\s*\}/);
+  assert.match(v3,/Math\.abs\(az\s*-\s*lastAz\)\s*>\s*1e-4/);
+  assert.match(tr,/bodyMesh\.castShadow\s*=\s*false/);
+});

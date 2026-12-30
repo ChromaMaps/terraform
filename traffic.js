@@ -129,7 +129,7 @@ export function createTraffic(L, groundAt, { urban = true, maxCars = 260 } = {})
   const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
   const bodyMesh = new THREE.InstancedMesh(body, bodyMat, cars.length);
   const trimMesh = new THREE.InstancedMesh(trim, trimMat, cars.length);
-  bodyMesh.castShadow = true;
+  bodyMesh.castShadow = false;
   bodyMesh.receiveShadow = trimMesh.receiveShadow = false;
   bodyMesh.frustumCulled = trimMesh.frustumCulled = false;
 

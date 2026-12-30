@@ -1,29 +1,29 @@
-import {cutPatch,patchHeight} from './detail-terrain.js?v=5.56.0';
-import {bridgeOffsets} from './infrastructure.js?v=5.56.0';
-import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.56.0';
-import {regional} from './regional.js?v=5.56.0';
-import {daylight,fogDensity,treeTint} from './lighting.js?v=5.56.0';
-import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.56.0';
-import {roofColourOf,exg} from './roof-colour.js?v=5.56.0';
-import {buildingBatches} from './building-batches.js?v=5.56.0';
-import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.56.0';
-import {renderBudget,motionScale} from './render-budget.js?v=5.56.0';
-import { loadPacks, packModel } from './landmark-packs.js?v=5.56.0';
-import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.56.0';
-import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.56.0';
-import {paintLayers} from './terrain-paint.js?v=5.56.0';
-import { coasters, removeKit } from './structures.js?v=5.56.0';
-import { profile } from './profiles.js?v=5.56.0';
-import { bindSection } from './cross-section.js?v=5.56.0';
-import { projectRoutes } from './rides.js?v=5.56.0';
-import {makeBridges} from './bridge-mesh.js?v=5.56.0';
-import {collectTrees} from './tree-placement.js?v=5.56.0';
-import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.56.0';
-import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.56.0';
-import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.56.0';
-import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.56.0';
-import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.56.0';
-import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.56.0';
+import {cutPatch,patchHeight} from './detail-terrain.js?v=5.56.1';
+import {bridgeOffsets} from './infrastructure.js?v=5.56.1';
+import {SIDE,neighbourhood,cityQueue,cityTrees,placeCity,cityExclusions} from './city-stream.js?v=5.56.1';
+import {regional} from './regional.js?v=5.56.1';
+import {daylight,fogDensity,treeTint} from './lighting.js?v=5.56.1';
+import {bindIdentify,KIND_NAME} from './viewer-identify.js?v=5.56.1';
+import {roofColourOf,exg} from './roof-colour.js?v=5.56.1';
+import {buildingBatches} from './building-batches.js?v=5.56.1';
+import {attachDiagnostics,meshBytes} from './diagnostics.js?v=5.56.1';
+import {renderBudget,motionScale} from './render-budget.js?v=5.56.1';
+import { loadPacks, packModel } from './landmark-packs.js?v=5.56.1';
+import {buildingGeometry,REALISTIC_LANDMARKS} from './building-mesh.js?v=5.56.1';
+import {structModel,steelMat,V3} from './landmark-mesh.js?v=5.56.1';
+import {paintLayers} from './terrain-paint.js?v=5.56.1';
+import { coasters, removeKit } from './structures.js?v=5.56.1';
+import { profile } from './profiles.js?v=5.56.1';
+import { bindSection } from './cross-section.js?v=5.56.1';
+import { projectRoutes } from './rides.js?v=5.56.1';
+import {makeBridges} from './bridge-mesh.js?v=5.56.1';
+import {collectTrees} from './tree-placement.js?v=5.56.1';
+import { observationWheels, inside, siteLandmarks, LANDMARK_HEIGHTS } from './building-data.js?v=5.56.1';
+import { groundMaterial, buildingMaterial, terrainShade, crownGeometry, branchGeometry, landmarkDetail, landmarkUniforms, fittings, rogersPlaceSigns, tankFarmDetail } from './realistic.js?v=5.56.1';
+import { waterAt, matchesPipe, crossingsOf, polyOf, pipeKey, PIPE_SOURCE } from './map-tools.js?v=5.56.1';
+import { autoInterval, contourSheets, partSheets, fieldAt, gridUV } from './contour-stack.js?v=5.56.1';
+import { sheetUniforms, sheetMaterial, MAX_SHEETS } from './sheet-material.js?v=5.56.1';
+import { sheetGrid, slopeRGBA, curvatureRGBA, SLOPE_CLASSES } from './layer-stack.js?v=5.56.1';
 // Terraform 3D viewer: three.js scene for a built site — terrain, base, looks, views, grid, compare,
 // roads / water / rights-of-way painted on the terrain, buildings, trees, ponds.
 // createViewer() returns { setModel, setExtras, status, reloadContext, wake, model }.
@@ -34,16 +34,16 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TC from './terrain-core.js?v=5.56.0';
-import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.56.0';
-import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.56.0';
-import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.56.0';
-import { makePins } from './pins3d.js?v=5.56.0';
-import { bindLabels } from './label-layer.js?v=5.56.0';
-import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.56.0';
-import { bindHazards } from './viewer-hazards.js?v=5.56.0';
-import { bindOverlays, inAlberta } from './viewer-overlays.js?v=5.56.0';
-import { bindUtilities } from './viewer-utilities.js?v=5.56.0';
+import * as TC from './terrain-core.js?v=5.56.1';
+import { $, fmt, work, hooks, VERSION } from './app-shared.js?v=5.56.1';
+import { withContourLines, lineUniforms, hillshadeMaterial, shadeUniforms, setShade } from './look-shaders.js?v=5.56.1';
+import { motion, makeDissolve, makeRise, shadowOf } from './smooth.js?v=5.56.1';
+import { makePins } from './pins3d.js?v=5.56.1';
+import { bindLabels } from './label-layer.js?v=5.56.1';
+import { bindHandles, bindDial, sayLight } from './model-handles.js?v=5.56.1';
+import { bindHazards } from './viewer-hazards.js?v=5.56.1';
+import { bindOverlays, inAlberta } from './viewer-overlays.js?v=5.56.1';
+import { bindUtilities } from './viewer-utilities.js?v=5.56.1';
 
 // Lazy loaders for optional overlays & 3D hazard/instrumentation modules (keeps initial startup lean).
 const modP = {}, mod = {};
@@ -161,9 +161,10 @@ export function createViewer() {
   }
   // The depth range hugs the model. One that reaches from a metre to 400 km cannot tell a road from the ground under it a
   // few kilometres away, and the two flicker as the view turns.
+  function maxArr(a) { let m = 0; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; }
   function fitDepth() {
     if(!M || stackCam || cam!==persp) return;
-    const p=persp.position, S=Math.max(M.m.width,M.m.depth), out=(v,h)=>Math.max(0,Math.abs(v)-h), top=M.m.relief*ex+(M.tall ??= M.bldTop ? M.bldTop.reduce((a,b)=>Math.max(a,b),0)+60 : 0);
+    const p=persp.position, S=Math.max(M.m.width,M.m.depth), out=(v,h)=>Math.max(0,Math.abs(v)-h), top=M.m.relief*ex+(M.tall ??= M.bldTop ? maxArr(M.bldTop)+60 : 0);
     const away=Math.hypot(out(p.x,M.m.width/2),out(p.z,M.m.depth/2),Math.max(0,p.y-top,M.m.base*ex-p.y)), g=groundAt(p.x,p.z);
     const near=Math.max(1,Math.min(400,away>0 ? away*.7 : 1, S), away>0 ? 0 : g===g ? Math.min(8,(p.y-g*ex)*.05) : 1), far=p.length()+S*3;
     if(near>persp.near*1.15 || near<persp.near*.98 || far>persp.far || far<persp.far*.5) { persp.near=near; persp.far=far*1.2; persp.updateProjectionMatrix(); }
@@ -177,7 +178,7 @@ export function createViewer() {
     wheelUntil=performance.now()+150;
   },{passive:true});
   ctlO.enabled = false;
-  let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, halfH = 1000, ex = 1.5;
+  let cam = persp, ctl = ctlP, view = 'persp', look = 'model', dirty = true, animDirty = false, halfH = 1000, ex = 1.5;
 
   const group = new THREE.Group(); scene.add(group);                // terrain: scaled vertically by the exaggeration
   const things = new THREE.Group(); scene.add(things);              // buildings and trees: true height, placed on the exaggerated ground
@@ -668,7 +669,7 @@ export function createViewer() {
     const { g, m, overlay: ov } = M, lines = M.ctx?.lines; if (painter === false || !ov || !lines?.lp || typeof OffscreenCanvas === 'undefined' || !['model', 'hillshade', 'realistic'].includes(key)) return null;
     if (!painter) {
       const quit = () => { painter = false; for (const f of painting.values()) f(null); painting.clear(); };
-      try { painter = new Worker('./paint-worker.js?v=5.56.0', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
+      try { painter = new Worker('./paint-worker.js?v=5.56.1', { type: 'module' }); painter.onerror = quit; painter.onmessage = ({ data }) => { const fn = painting.get(data.job); if (fn) fn(data); else data.bitmap?.close?.(); }; } catch { quit(); return null; }
     }
     if (painter.site !== lines) { painter.site = lines; const { lp, ls, lk, lw, lb, pp, pk, rs, rpoly } = lines; painter.postMessage({ id: M.revision ?? 0, site: { lines: { lp, ls, lk, lw, lb, pp, pk, rs, rpoly }, ponds: g.ponds?.count ? { mask: g.ponds.mask, nx: g.nx, ny: g.ny } : null } }); painter.id = M.revision ?? 0; }
     const job = ++paintJob, W = ov.w, H = ov.h, gl = renderer.getContext();
@@ -939,7 +940,7 @@ export function createViewer() {
     things.remove(M.bld);
     M.batches?.dispose();
     M.bld.geometry.dispose();
-    M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.orbitStats=null;
+    M.bld=M.bldBase=M.bldTop=M.bldWho=M.batches=M.orbitStats=null; M.tall=undefined;
   }
 
   const footed = (mesh, base) => { mesh.geometry.setAttribute('foot', new THREE.BufferAttribute(base, 1)); mesh.customDepthMaterial = bldShadow; };
@@ -1303,7 +1304,7 @@ export function createViewer() {
   function placeThings() {
     if(M?.rides && M.rides.scale!==ex) rideVisibility();
     if (!M) return;
-    if (M.bld) { rise.base.value = ex; M.tall = undefined; }
+    if (M.bld) rise.base.value = ex;
     if (M.bld && M.bld.userData.ex!==ex) {
       M.batches?.dispose();
       M.batches=null;
@@ -2160,7 +2161,7 @@ export function createViewer() {
       else { ortho.up.set(0, 1, 0); place(ortho, -45, 35.264, S * 3); ctlO.enableRotate = true; }
     }
     ctl.enabled = true; ctl.target.copy(target); cam.lookAt(target);
-    resize(); ctl.update(); dirty = true;
+    resize(); ctl.update(); cameraDirty = true;
   }
 
   let shape = 0;                                                     // the view's last width over height
@@ -2181,7 +2182,7 @@ export function createViewer() {
     persp.aspect = w / h; persp.updateProjectionMatrix(); pipeMat.resolution.set(w, h); selMat.resolution.set(w, h); overlays.resizeTrace(w, h); M?.ownLines?.material.resolution.set(w, h);
     if(M?.rides) for(const obj of [M.rides.edge,M.rides.ink]) obj.material.resolution.set(w,h);
     ortho.left = -halfH * w / h; ortho.right = halfH * w / h; ortho.top = halfH; ortho.bottom = -halfH; ortho.updateProjectionMatrix(); frameLens();
-    dirty = true;
+    cameraDirty = true;
   }
   new ResizeObserver(resize).observe(el);
 
@@ -2195,7 +2196,7 @@ export function createViewer() {
     const step = now => {
       if (cam !== c || interacting) return;
       const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); off.theta = from * (1 - e);
-      c.position.setFromSpherical(off).add(at); c.lookAt(at); if (tilt) tilt = null; cameraDirty = dirty = true;
+      c.position.setFromSpherical(off).add(at); c.lookAt(at); if (tilt) tilt = null; cameraDirty = true;
       if (t < 1) turning = requestAnimationFrame(step);
     };
     turning = requestAnimationFrame(step);
@@ -2210,11 +2211,11 @@ export function createViewer() {
     geo.boundingSphere=M.mesh.geometry.boundingSphere;
     return geo;
   }
-  let previousFrame=0,slowFrames=0,brisk=!lightweight,coarse=lightweight,late=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0;
+  let previousFrame=0,slowFrames=0,brisk=!lightweight,coarse=lightweight,late=0,shadowPending=false,forceShadow=false,damping=false,verySlow=0,lastAz=NaN,labelsShown=true;
   function loop(now) {
     requestAnimationFrame(loop);
     if (lost || document.hidden || el.classList.contains('hidden') || document.body.dataset.wall === 'all') return;   // All maps covers the model: draw nothing under it
-    if(!dirty && !cameraDirty && !inMotion && !damping && !interacting && !wheelPending) return;
+    if(!dirty && !animDirty && !cameraDirty && !inMotion && !damping && !interacting && !wheelPending) return;
     const wheelActive=wheelPending || now<wheelUntil;
     wheelPending=false;
     const elapsed=now-previousFrame;
@@ -2228,7 +2229,7 @@ export function createViewer() {
     if(M?.starting && (interacting || wheelActive || compareOn || look!=='model')) finishStartup();
     const startup=M?.starting || M?.preview;
     const moving=!!M && !compareOn && !M.preview && (wheelActive || animFrame!==0 || ((moved || cameraDirty) && (interacting || inMotion)));   // a take-apart in progress renders like a drag
-    if (!moved && !dirty && !cameraDirty && moving===inMotion) return;
+    if (!moved && !dirty && !animDirty && !cameraDirty && moving===inMotion) return;
     diagnostics.frame(moving, now);
     slowFrames=moving && inMotion && elapsed>50 ? slowFrames+1 : 0;
     verySlow=moving && inMotion && elapsed>100 ? verySlow+1 : 0;
@@ -2294,11 +2295,14 @@ export function createViewer() {
       if(reduced) M.mesh.geometry=full;
       if(buildings) M.bld.geometry=buildings;
     }
-    labelR.render(scene,cam);
+    const needLabels = !!(M && (M.grid?.visible || compareOn || stack.visible || group.children.some(c => c.isCSS2DObject)));
+    if (needLabels !== labelsShown) { labelsShown = needLabels; labelR.domElement.style.display = needLabels ? '' : 'none'; }
+    if (needLabels) labelR.render(stack.visible ? stack : group, cam);
     section.track(); names.draw(); const gliding=handles.follow();
     const az = view === 'plan' ? 0 : ctl.getAzimuthalAngle();
-    compass.style.transform = `rotate(${az}rad)`;
-    dirty = falling || gliding || spinning || driving;
+    if (Math.abs(az - lastAz) > 1e-4) { lastAz = az; compass.style.transform = `rotate(${az}rad)`; }
+    dirty = false;
+    animDirty = falling || gliding || spinning || driving;
   }
   requestAnimationFrame(loop);
   // The present picture, drawn again because the browser does not keep the last one.
@@ -2541,7 +2545,7 @@ export function createViewer() {
       cam.zoom=THREE.MathUtils.clamp(cam.zoom*scale,.25,500);
       cam.updateProjectionMatrix();
     }
-    ctl.update(); dirty=true;
+    ctl.update(); cameraDirty=true;
   };
   $('cityZoom').onclick=()=>{
     if(!M || !regional(M.g.frame)) return;
@@ -2899,7 +2903,7 @@ export function createViewer() {
     dirty = true;
   }
   async function exportDXF() {
-    const { siteDXF } = await import('./cad-export.js?v=5.56.0'); await new Promise(r => setTimeout(r, 30));
+    const { siteDXF } = await import('./cad-export.js?v=5.56.1'); await new Promise(r => setTimeout(r, 30));
     return siteDXF(M, { interval: lineUniforms.uIv.value || autoInterval(M.g.zmax - M.g.zmin, 28), groundAt, files: M.files?.filter(f => f.on) || [],
       show: { buildings: layers.buildings, roads: layers.roads, water: layers.water, rails: layers.rails, rows: layers.rows, power: layers.power, labels: layers.labels, pipes: true, pipe: matchesPipe },
       names: (M.ctx?.lines?.labels || []).map(l => { const p = l.pts[l.pts.length >> 1]; return { name: l.name, x: p[0], z: p[1] }; }) }).blob;
@@ -2911,8 +2915,8 @@ export function createViewer() {
     try {
       if (ext === 'glb' && M.mesh.material.map?.isDataTexture) composeTextures();   // the file needs the picture on the page
       const [{ exportSTL, exportGLB, triggerDownload }, { exportFilename }] = await Promise.all([
-        import('./export-model.js?v=5.56.0'),
-        import('./share-view.js?v=5.56.0'),
+        import('./export-model.js?v=5.56.1'),
+        import('./share-view.js?v=5.56.1'),
       ]);
       const blob = ext === 'dxf' ? await exportDXF() : ext === 'glb' ? await exportGLB(M, ex) : await exportSTL(M, ex);
       const filename = exportFilename(M.g.frame, ext);
