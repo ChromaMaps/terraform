@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.56.6';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.57.0';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([
@@ -19,10 +19,17 @@ const AGS_GLAC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/serv
 const AGS_STRUC = 'https://services2.arcgis.com/jQV6VMr2Loovu7GU/arcgis/rest/services/Bedrock_Geology_of_Alberta_Structures_LINE_DIG_2013_0021/FeatureServer/0/query';
 const GSC_SURF = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_surficial_geology_en/MapServer';
 const GSC_BED  = 'https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/gsc_bedrock_geology_en/MapServer';
+const OGS_SURF = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/GeologyOntario/GeologyOntario_Map/MapServer/52/query';
+const OGS_BED  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/GeologyOntario/GeologyOntario_Map/MapServer/57/query';
+const SGS_SURF = 'https://gis.saskatchewan.ca/egis/rest/services/Economy/Million_Scale_Geology/MapServer/5/query';
+const SGS_BED  = 'https://gis.saskatchewan.ca/egis/rest/services/Economy/Million_Scale_Geology/MapServer/6/query';
 const MACRO_MVT = 'https://tiles.macrostrat.org/carto';
 
 export const inGeology = f => !!f;
 export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
+export const inSaskatchewan = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon > -110.05 && f.lon <= -101.30;
+export const inOntario = f => !!f && f.lat >= 41.65 && f.lat <= 56.90 && f.lon >= -95.20 && f.lon <= -74.30;
+const isVectorGeo = src => src === 'AGS' || src === 'OGS' || src === 'SGS' || src === 'MACROSTRAT';
 
 export function parseHexRgb(hex, seed = '') {
   const m = String(hex || '').trim().match(/^#?([0-9a-f]{6})$/i);
@@ -54,7 +61,7 @@ function pointInRing(x, y, ring) {
 }
 
 export function geologyAt(geo, e, n) {
-  if (!geo || (geo.source !== 'AGS' && geo.source !== 'AGS_BTOP' && geo.source !== 'MACROSTRAT') || !geo.features?.length) return null;
+  if (!geo || (!isVectorGeo(geo.source) && geo.source !== 'AGS_BTOP') || !geo.features?.length) return null;
   for (const f of geo.features) {
     if (e < f.bx0 || e > f.bx1 || n < f.by0 || n > f.by1) continue;
     let hits = 0;
@@ -369,6 +376,76 @@ async function fetchMacrostrat(g, kind, signal) {
   };
 }
 
+async function fetchProvincialArcGIS(g, kind, { url, fields, source, sourceLabel, format, signal }) {
+  const epsg = utmEpsg(g.zone);
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const env = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const q = `${url}?geometry=${env}&geometryType=esriGeometryEnvelope&inSR=${epsg}&outSR=${epsg}&spatialRel=esriSpatialRelIntersects&outFields=${fields}&returnGeometry=true&maxAllowableOffset=5&geometryPrecision=1&resultRecordCount=1500&f=json`;
+  const r = await fetch(q, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok) throw new Error(`${source} ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || `${source} query error`);
+  const features = [], legendMap = new Map();
+  for (const feat of (j.features || [])) {
+    const rings = feat.geometry?.rings;
+    if (!rings?.length) continue;
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const ring of rings) for (const [x, y] of ring) {
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    const { name, code, detail } = format(feat.attributes || {});
+    const rgb = parseAgsRgb('', name + (code || ''));
+    features.push({ rings, bx0, by0, bx1, by1, name, code: code || '', detail, rgb });
+    if (!legendMap.has(name)) legendMap.set(name, { label: name, rgb });
+  }
+  return { source, sourceLabel, kind, features, legend: [...legendMap.values()], empty: features.length === 0 };
+}
+
+function fetchOgs(g, kind, signal) {
+  const isBed = kind === 'bedrock';
+  return fetchProvincialArcGIS(g, kind, {
+    url: isBed ? OGS_BED : OGS_SURF,
+    fields: isBed ? 'UNITNAME_P,ROCKTYPE_P,STRAT_P,SUPEREON_P' : 'UNIT_NAME,MATERIAL,AGE',
+    source: 'OGS',
+    sourceLabel: isBed ? 'Ontario Geological Survey (Bedrock 1:250k)' : 'Ontario Geological Survey (Quaternary / Surficial)',
+    signal,
+    format: a => {
+      const clean = v => String(v || '').trim();
+      if (isBed) {
+        const name = clean(a.UNITNAME_P) || clean(a.STRAT_P).split(';')[0] || clean(a.ROCKTYPE_P) || 'Bedrock unit';
+        const detail = [clean(a.ROCKTYPE_P), clean(a.STRAT_P), clean(a.SUPEREON_P)].filter(Boolean).join(' · ');
+        return { name, code: '', detail };
+      }
+      const name = clean(a.UNIT_NAME) || 'Quaternary unit';
+      const detail = [clean(a.MATERIAL), clean(a.AGE)].filter(Boolean).join(' · ');
+      return { name, code: '', detail };
+    },
+  });
+}
+
+function fetchSgs(g, kind, signal) {
+  const isBed = kind === 'bedrock';
+  return fetchProvincialArcGIS(g, kind, {
+    url: isBed ? SGS_BED : SGS_SURF,
+    fields: isBed ? 'ROCK_CODE_1M,LITHOLOGICAL_DESCRIPT_1M,LITHOSTRAT_LEVEL3_GROUP,LITHOSTRAT_LEVEL5_FORMAT' : 'UNIT,CODE,DESCRIPTION,RELIEF_AND_THICKNESS',
+    source: 'SGS',
+    sourceLabel: isBed ? 'Saskatchewan Geological Survey (Bedrock 1:1M)' : 'Saskatchewan Geological Survey (Surficial 1:1M)',
+    signal,
+    format: a => {
+      const clean = v => String(v || '').trim();
+      if (isBed) {
+        const name = clean(a.LITHOSTRAT_LEVEL5_FORMAT) || clean(a.LITHOSTRAT_LEVEL3_GROUP) || clean(a.ROCK_CODE_1M) || 'Bedrock unit';
+        const detail = [clean(a.LITHOLOGICAL_DESCRIPT_1M), clean(a.LITHOSTRAT_LEVEL3_GROUP), clean(a.ROCK_CODE_1M)].filter(Boolean).join(' · ');
+        return { name, code: clean(a.ROCK_CODE_1M), detail };
+      }
+      const name = clean(a.UNIT) || clean(a.CODE) || 'Surficial unit';
+      const detail = [clean(a.DESCRIPTION), clean(a.RELIEF_AND_THICKNESS)].filter(Boolean).join(' · ');
+      return { name, code: clean(a.CODE), detail };
+    },
+  });
+}
+
 export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
   if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside geology coverage' };
   if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo' || kind === 'structures') {
@@ -385,6 +462,24 @@ export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
     } catch (err) {
       if (err.name === 'AbortError') throw err;
       console.warn('AGS geology fallback to GSC:', err);
+    }
+  }
+  if (inSaskatchewan(g.frame)) {
+    try {
+      const sgs = await fetchSgs(g, kind, signal);
+      if (!sgs.empty) return sgs;
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('SGS geology fallback to GSC:', err);
+    }
+  }
+  if (inOntario(g.frame)) {
+    try {
+      const ogs = await fetchOgs(g, kind, signal);
+      if (!ogs.empty) return ogs;
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('OGS geology fallback to GSC:', err);
     }
   }
   if (nearCanada(g.frame)) {
@@ -409,7 +504,7 @@ export function paintGeology(g, hsCanvas, geo, { opacity = 0.55 } = {}) {
 
   const ov = document.createElement('canvas'); ov.width = cw; ov.height = ch;
   const oc = ov.getContext('2d');
-  if (geo.source === 'AGS' || geo.source === 'MACROSTRAT') {
+  if (isVectorGeo(geo.source)) {
     const W = g.nx * g.cell, H = g.ny * g.cell;
     const sx = cw / W, sy = ch / H;
     oc.lineJoin = 'round';

@@ -3,9 +3,9 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=5.56.6';
-import { $ } from './app-shared.js?v=5.56.6';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.56.6';
+import * as TC from './terrain-core.js?v=5.57.0';
+import { $ } from './app-shared.js?v=5.57.0';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.57.0';
 
 export const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
 export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
@@ -105,7 +105,7 @@ export function bindOverlays({
       if (step) return [`Bedrock surface ${gm.stepName(step)} above sea level`, gm.depthRange(groundAt(x, z) + g.zmin, step), hit && [hit.name, hit.detail].filter(Boolean).join(' · '), M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
       if (hit) return [hit.name, hit.detail, M.geo[geoKind].data.sourceLabel].filter(Boolean).join(' · ');
       const d = M.geo[geoKind].data; if (d.source === 'AGS_LINES') return `${readMap(geoKind, maps.shape(geoKind), boxOf(g), x, z)} · ${d.sourceLabel}`;   // the line within 50 m, or that there is none
-      return d.source === 'AGS' || d.source === 'MACROSTRAT' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
+      return d.source === 'AGS' || d.source === 'OGS' || d.source === 'SGS' || d.source === 'MACROSTRAT' ? `${geoKind === 'aggregate' ? 'No sand or gravel mapped' : 'Not mapped'} here · ${d.sourceLabel}` : `${d.sourceLabel}, read from its colours`;
     }
     if (soilOn && M.soil?.[soilProp]?.data && !M.soil[soilProp].data.empty) {
       const [lon, lat] = TC.fromUTM(g.zone, e, n);
@@ -197,7 +197,7 @@ export function bindOverlays({
     if (entry.data.empty) { $('geoNote').textContent = entry.data.reason || 'No geology data in this frame.'; return; }
     const escG = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const leg = entry.data.legend.slice(0, 6).map(u => `<span class="leg"><i style="background:rgb(${u.rgb.join(',')})"></i>${escG(u.label)}</span>`).join(' ');
-    $('geoNote').innerHTML = `${escG(entry.data.sourceLabel)}.${leg ? '<br>' + leg : ''}${entry.data.source === 'AGS' || entry.data.source === 'MACROSTRAT' ? '<br>Click terrain to read unit &amp; lithology.' : ''}`;
+    $('geoNote').innerHTML = `${escG(entry.data.sourceLabel)}.${leg ? '<br>' + leg : ''}${['AGS', 'OGS', 'SGS', 'MACROSTRAT'].includes(entry.data.source) ? '<br>Click terrain to read unit &amp; lithology.' : ''}`;
   }
   async function loadGeology() {
     const M = getModel();

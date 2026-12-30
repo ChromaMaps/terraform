@@ -209,3 +209,14 @@ test('section 4 export & attribution fixes: M.polyfork included in GLB/STL expor
   assert.match(ex,/if \(M\.polyfork\?\.visible\) addMeshClone\(M\.polyfork, bldGroup\)/);
   assert.match(ap,/Polyfork \(CC BY 4\.0\)/);
 });
+
+test('provincial geology: OGS Ontario and SGS Saskatchewan vector sources wired with click-identify',()=>{
+  const geo=readFileSync(new URL('../geology.js',import.meta.url),'utf8');
+  const vo=readFileSync(new URL('../viewer-overlays.js',import.meta.url),'utf8');
+  assert.match(geo,/GeologyOntario_Map\/MapServer\/52\/query/);
+  assert.match(geo,/GeologyOntario_Map\/MapServer\/57\/query/);
+  assert.match(geo,/Million_Scale_Geology\/MapServer\/5\/query/);
+  assert.match(geo,/Million_Scale_Geology\/MapServer\/6\/query/);
+  assert.match(geo,/isVectorGeo\s*=\s*src\s*=>.*'OGS'.*'SGS'/);
+  assert.match(vo,/\['AGS', 'OGS', 'SGS', 'MACROSTRAT'\]/);
+});
