@@ -231,3 +231,11 @@ test('european geology: UK BGS 50k, swisstopo GeoCover 25k, and Norway NGU 50k U
   assert.match(geo,/Berggrunn_nasjonal_hovedbergarter/);
   assert.match(vo,/d\.source === 'GSC' \|\| d\.source === 'WMS'/);
 });
+
+test('US & global Macrostrat geology: z14 high-res zoom + Surficial vs Bedrock classification',()=>{
+  const geo=readFileSync(new URL('../geology.js',import.meta.url),'utf8');
+  assert.match(geo,/Math\.min\(14,/);
+  assert.match(geo,/export const isSurficialUnit/);
+  assert.match(geo,/Macrostrat Surficial \/ Quaternary/);
+  assert.match(geo,/Exposed bedrock/);
+});

@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.58.0';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.59.0';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([
@@ -299,11 +299,17 @@ async function fetchAgsBedrockTopo(g, signal) {
   };
 }
 
+const SURFICIAL_RE = /\b(quaternary|holocene|pleistocene|alluvi\w*|colluvi\w*|glaci\w*|till\b|moraine|esker|outwash|loess|dune|eolian|aeolian|fluvial|lacustrine|deltaic|peat|bog|marsh|mud|clay|silt|sand|gravel|terrace|floodplain|fill|landslide|talus|unconsolidated|surficial|regolith|drift)\b/i;
+export const isSurficialUnit = p => {
+  const txt = `${p?.t_int_name || ''} ${p?.best_int_name || ''} ${p?.name || ''} ${p?.lith || ''} ${p?.descrip || ''}`;
+  return SURFICIAL_RE.test(txt);
+};
+
 async function fetchMacrostrat(g, kind, signal) {
   const ring = frameRing(g.frame, 8);
   const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
   const spanKm = Math.max(g.frame.width, g.frame.height) / 1000;
-  const z = Math.min(12, Math.max(8, Math.round(12 - Math.log2(Math.max(1, spanKm / 2)))));
+  const z = Math.min(14, Math.max(8, Math.round(13.5 - Math.log2(Math.max(0.5, spanKm / 1.5)))));
   const n = 2 ** z;
   const tx = lon => Math.max(0, Math.min(n - 1, Math.floor((lon + 180) / 360 * n)));
   const ty = lat => {
@@ -364,17 +370,21 @@ async function fetchMacrostrat(g, kind, signal) {
         if (utmRing.length >= 3) rings.push(utmRing);
       }
       if (!rings.length || bx1 < gx0 || bx0 > gx1 || by1 < gy0 || by0 > gy1) continue;
-      const name = p.name || p.strat_name || p.best_int_name || 'Geologic unit';
-      const rgb = parseHexRgb(p.color, name);
-      const detail = [p.best_int_name || p.t_int_name, p.lith, p.descrip && String(p.descrip).slice(0, 110)].filter(Boolean).join(' · ');
+      const baseName = p.name || p.strat_name || p.best_int_name || 'Geologic unit';
+      const surf = isSurficialUnit(p);
+      const muted = kind === 'surficial' && !surf;
+      const name = muted ? `Exposed bedrock (${baseName})` : baseName;
+      const rgb = muted ? [210, 208, 202] : parseHexRgb(p.color, baseName);
+      const detail = [muted && 'Pre-Quaternary bedrock at surface', p.best_int_name || p.t_int_name, p.lith, p.descrip && String(p.descrip).slice(0, 110)].filter(Boolean).join(' · ');
       features.push({ rings, bx0, by0, bx1, by1, name, code: '', detail, rgb });
-      if (!legendMap.has(name)) legendMap.set(name, { label: name, rgb });
+      const legKey = muted ? 'Exposed bedrock' : baseName;
+      if (!legendMap.has(legKey)) legendMap.set(legKey, { label: legKey, rgb });
     }
   }));
 
   return {
     source: 'MACROSTRAT',
-    sourceLabel: 'Macrostrat Global Geology (CC BY 4.0)',
+    sourceLabel: kind === 'surficial' ? 'Macrostrat Surficial / Quaternary (CC BY 4.0)' : 'Macrostrat Bedrock & Stratigraphy (CC BY 4.0)',
     kind,
     features,
     legend: [...legendMap.values()],
