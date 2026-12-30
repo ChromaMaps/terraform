@@ -220,3 +220,14 @@ test('provincial geology: OGS Ontario and SGS Saskatchewan vector sources wired 
   assert.match(geo,/isVectorGeo\s*=\s*src\s*=>.*'OGS'.*'SGS'/);
   assert.match(vo,/\['AGS', 'OGS', 'SGS', 'MACROSTRAT'\]/);
 });
+
+test('european geology: UK BGS 50k, swisstopo GeoCover 25k, and Norway NGU 50k UTM WMS wired',()=>{
+  const geo=readFileSync(new URL('../geology.js',import.meta.url),'utf8');
+  const vo=readFileSync(new URL('../viewer-overlays.js',import.meta.url),'utf8');
+  assert.match(geo,/BGS\.50k\.Superficial\.deposits/);
+  assert.match(geo,/BGS\.50k\.Bedrock/);
+  assert.match(geo,/ch\.swisstopo\.geologie-geocover/);
+  assert.match(geo,/Losmasse_flate/);
+  assert.match(geo,/Berggrunn_nasjonal_hovedbergarter/);
+  assert.match(vo,/d\.source === 'GSC' \|\| d\.source === 'WMS'/);
+});

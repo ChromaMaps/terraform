@@ -2,7 +2,7 @@
 // - Alberta: Alberta Geological Survey (AGS) Map 601 (Surficial, DIG 2013-0002) & Map 600 (Bedrock, DIG 2013-0018)
 //   vector FeatureServers with official AGS RGB colours and instant point-in-polygon identification.
 // - Rest of Canada: NRCan Geological Survey of Canada (GSC) MapServer raster export + identify.
-import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.57.0';
+import { fromUTM, toUTM, frameRing, nearCanada } from './terrain-core.js?v=5.58.0';
 
 let mvtP = null;
 const loadMvt = () => (mvtP ??= Promise.all([
@@ -23,12 +23,19 @@ const OGS_SURF = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/Geo
 const OGS_BED  = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/GeologyOntario/GeologyOntario_Map/MapServer/57/query';
 const SGS_SURF = 'https://gis.saskatchewan.ca/egis/rest/services/Economy/Million_Scale_Geology/MapServer/5/query';
 const SGS_BED  = 'https://gis.saskatchewan.ca/egis/rest/services/Economy/Million_Scale_Geology/MapServer/6/query';
+const BGS_WMS  = 'https://map.bgs.ac.uk/arcgis/services/BGS_Detailed_Geology/MapServer/WMSServer';
+const CH_WMS   = 'https://wms.geo.admin.ch/';
+const NGU_SURF = 'https://geo.ngu.no/mapserver/LosmasserWMS2';
+const NGU_BED  = 'https://geo.ngu.no/mapserver/BerggrunnWMS3';
 const MACRO_MVT = 'https://tiles.macrostrat.org/carto';
 
 export const inGeology = f => !!f;
 export const inAlberta = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon >= -120.05 && f.lon <= -109.95;
 export const inSaskatchewan = f => !!f && f.lat >= 48.95 && f.lat <= 60.05 && f.lon > -110.05 && f.lon <= -101.30;
 export const inOntario = f => !!f && f.lat >= 41.65 && f.lat <= 56.90 && f.lon >= -95.20 && f.lon <= -74.30;
+export const inUKGeo = f => !!f && f.lat >= 49.80 && f.lat <= 60.90 && f.lon >= -8.20 && f.lon <= 2.10;
+export const inSwitzerlandGeo = f => !!f && f.lat >= 45.80 && f.lat <= 47.85 && f.lon >= 5.90 && f.lon <= 10.55;
+export const inNorwayGeo = f => !!f && f.lat >= 57.90 && f.lat <= 71.30 && f.lon >= 4.50 && f.lon <= 31.30;
 const isVectorGeo = src => src === 'AGS' || src === 'OGS' || src === 'SGS' || src === 'MACROSTRAT';
 
 export function parseHexRgb(hex, seed = '') {
@@ -446,6 +453,21 @@ function fetchSgs(g, kind, signal) {
   });
 }
 
+async function fetchEuropeanWms(g, kind, { baseUrl, layer, sourceLabel, signal }) {
+  const epsg = utmEpsg(g.zone);
+  const W = g.nx * g.cell, H = g.ny * g.cell;
+  const maxDim = 768, scale = Math.min(1, maxDim / Math.max(g.nx, g.ny));
+  const w = Math.max(64, Math.round(g.nx * scale)), h = Math.max(64, Math.round(g.ny * scale));
+  const bbox = `${g.x0},${g.y0 - H},${g.x0 + W},${g.y0}`;
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  const url = `${baseUrl}${sep}SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(layer)}&STYLES=&CRS=EPSG:${epsg}&BBOX=${bbox}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/png&TRANSPARENT=TRUE`;
+  const r = await fetch(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(14000)]) : AbortSignal.timeout(14000) });
+  if (!r.ok || !(r.headers.get('content-type') || '').includes('image/png')) throw new Error(`WMS ${r.status}`);
+  const blob = await r.blob();
+  const image = blob.size > 300 && typeof createImageBitmap === 'function' ? await createImageBitmap(blob) : null;
+  return { source: 'WMS', sourceLabel, kind, image, features: [], legend: [], empty: !image };
+}
+
 export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
   if (!inGeology(g.frame)) return { source: 'none', kind, empty: true, reason: 'Outside geology coverage' };
   if (kind === 'aggregate' || kind === 'glacial' || kind === 'bedrock_topo' || kind === 'structures') {
@@ -489,6 +511,22 @@ export async function fetchGeology(g, kind = 'surficial', { signal } = {}) {
     } catch (err) {
       if (err.name === 'AbortError') throw err;
       console.warn('GSC geology fallback to Macrostrat:', err);
+    }
+  }
+  const eu = inUKGeo(g.frame)
+    ? { baseUrl: BGS_WMS, layer: kind === 'bedrock' ? 'BGS.50k.Bedrock' : 'BGS.50k.Superficial.deposits', sourceLabel: kind === 'bedrock' ? 'BGS Geology 1:50k (Bedrock · UK)' : 'BGS Geology 1:50k (Superficial · UK)' }
+    : inSwitzerlandGeo(g.frame)
+      ? { baseUrl: CH_WMS, layer: 'ch.swisstopo.geologie-geocover', sourceLabel: 'swisstopo GeoCover 1:25k (Switzerland)' }
+      : inNorwayGeo(g.frame)
+        ? { baseUrl: kind === 'bedrock' ? NGU_BED : NGU_SURF, layer: kind === 'bedrock' ? 'Berggrunn_nasjonal_hovedbergarter' : 'Losmasse_flate', sourceLabel: kind === 'bedrock' ? 'NGU Bedrock 1:50k (Norway)' : 'NGU Surficial Løsmasser 1:50k (Norway)' }
+        : null;
+  if (eu) {
+    try {
+      const res = await fetchEuropeanWms(g, kind, { ...eu, signal });
+      if (!res.empty) return res;
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('European geology WMS fallback to Macrostrat:', err);
     }
   }
   return fetchMacrostrat(g, kind, signal);

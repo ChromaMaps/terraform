@@ -3,9 +3,9 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as TC from './terrain-core.js?v=5.57.0';
-import { $ } from './app-shared.js?v=5.57.0';
-import { read as readMap, boxOf } from './ground-maps.js?v=5.57.0';
+import * as TC from './terrain-core.js?v=5.58.0';
+import { $ } from './app-shared.js?v=5.58.0';
+import { read as readMap, boxOf } from './ground-maps.js?v=5.58.0';
 
 export const inInSAR = f => !!f && TC.nearCanada(f) && f.lat <= 77;
 export const inFlood = f => !!f && f.lat > -50 && f.lat < 80;
@@ -513,7 +513,7 @@ export function bindOverlays({
       if (e.sampled) return { kind: 'grid', w: e.sampled.cw, h: e.sampled.ch, a: e.sampled.rates || e.sampled.pcts || e.sampled.cls || e.sampled.vals };
       if (d.lines) return { kind: 'lines', lines: d.lines };
       const gm = getMod('geology');
-      return d.source === 'GSC' || d.source === 'AGS_BTOP' ? { kind: 'image', features: d.features, at: d.stepAt && ((e2, n2) => { const s = d.stepAt(e2, n2); return s && gm ? `Rock at ${gm.stepName(s)}` : ''; }) } : { kind: 'areas', features: d.features };
+      return d.source === 'GSC' || d.source === 'WMS' || d.source === 'AGS_BTOP' ? { kind: 'image', features: d.features, at: d.stepAt && ((e2, n2) => { const s = d.stepAt(e2, n2); return s && gm ? `Rock at ${gm.stepName(s)}` : ''; }) } : { kind: 'areas', features: d.features };
     },
     legend: id => { const M = getModel(); return M && GROUND[id].got(M)?.data.legend || []; },
     years: () => getModel()?.wf?.data.years || [],

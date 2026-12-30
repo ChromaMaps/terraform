@@ -1,12 +1,12 @@
-import {regional,regionPlan} from './regional.js?v=5.57.0';
-import * as TC from './terrain-core.js?v=5.57.0';   // bump ?v= on every module change (Pages caches for 10 min)
-import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.57.0';
-import { offerPipes } from './map-tools.js?v=5.57.0';
-import { createViewer } from './viewer3d.js?v=5.57.0';
-import { bindMenus } from './menu-bar.js?v=5.57.0';
-import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.57.0';
-import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.57.0';
-import { buildShareUrl, decodeViewState } from './share-view.js?v=5.57.0';
+import {regional,regionPlan} from './regional.js?v=5.58.0';
+import * as TC from './terrain-core.js?v=5.58.0';   // bump ?v= on every module change (Pages caches for 10 min)
+import { $, fmt, toast, work, hooks, VERSION } from './app-shared.js?v=5.58.0';
+import { offerPipes } from './map-tools.js?v=5.58.0';
+import { createViewer } from './viewer3d.js?v=5.58.0';
+import { bindMenus } from './menu-bar.js?v=5.58.0';
+import { start, readHash, map, styleReady, frameBounds, framePad, setRing, revealGround, groundShown, stopFirst } from './site-map.js?v=5.58.0';
+import { readUserFile, placeTable, zoneFor, boundsOf, ACCEPT, COLOURS } from './user-files.js?v=5.58.0';
+import { buildShareUrl, decodeViewState } from './share-view.js?v=5.58.0';
 
 // ---------- state (kept in the URL hash so a site can be shared) ----------
 let frame = start;
@@ -17,7 +17,7 @@ const saveHash = () => { if (drag) return writeHash(); const h = `#${frame.lat.t
 
 // ---------- map (started by site-map.js) ----------
 map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
-map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Google GEM-15 (CC BY 4.0; this dataset is produced by Google), Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Geology & Soils © AGS, OGS (OGL – Ontario), SGS (Saskatchewan), Macrostrat (CC BY 4.0), ISRIC SoilGrids (CC BY 4.0) · Hazards & Water © GEM Global Active Faults (CC BY-SA 4.0), EC JRC / Google Global Surface Water, USGS Water Data, NOAA CO-OPS, UK Environment Agency (OGL v3.0), NIFC, GLIMS · 3D Landmarks © Polyfork (CC BY 4.0) · Search © OpenStreetMap' }), 'bottom-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Elevation © NRCan CanElevation (OGL – Canada; northern 2 m surface from ArcticDEM, Polar Geospatial Center), Contains information licensed under the Government of Saskatchewan Standard Unrestricted Use Data Licence (Version 2.0), and under the Open Government Licence – Ontario · Hydrography © Gouvernement du Québec, GRHQ (CC BY 4.0), Canadian Hydrospatial Network (OGL – Canada) · LidarBC © Province of British Columbia (OGL – BC), USGS 3DEP, GSI Japan DEM1A/5A/10B (processed), swisstopo swissSURFACE3D, PDOK AHN (CC0), Digitaal Vlaanderen DHMV II, Geobasis NRW DOM1 (dl-de/zero-2-0), LGLN Niedersachsen DOM1 (CC BY 4.0), ČÚZK DMP OK (CC BY 4.0), IGN LiDAR HD (Licence Ouverte 2.0), Kartverket NHM (CC BY 4.0), LINZ 1 m DSM (CC BY 4.0), Mapterhorn, Copernicus, Google GEM-15 (CC BY 4.0; this dataset is produced by Google), Mapzen Terrain Tiles via AWS · Buildings © Overture Maps, NRCan (OGL – Canada) · Objects © OpenStreetMap via OpenFreeMap · Contains information licensed under the Open Government Licence – Edmonton and the Open Government Licence – City of Calgary · Hydrography © Government of Alberta (OGL – Alberta) · Pipelines © Alberta Energy Regulator · Geology & Soils © AGS, OGS (OGL – Ontario), SGS (Saskatchewan), BGS (UK OGL), swisstopo, NGU (Norway), Macrostrat (CC BY 4.0), ISRIC SoilGrids (CC BY 4.0) · Hazards & Water © GEM Global Active Faults (CC BY-SA 4.0), EC JRC / Google Global Surface Water, USGS Water Data, NOAA CO-OPS, UK Environment Agency (OGL v3.0), NIFC, GLIMS · 3D Landmarks © Polyfork (CC BY 4.0) · Search © OpenStreetMap' }), 'bottom-right');
 // Sources start folded behind the ⓘ button. MapLibre opens them until the map is first moved.
 for (const el of document.querySelectorAll('.maplibregl-ctrl-attrib')) { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); }
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -111,7 +111,7 @@ addEventListener('pipesready', ({ detail }) => {
 async function addPipelines() {
   try {
     // The archive's own metadata also holds these lists, but it is a 17 MB download (71 MB of text).
-    const res = await fetch('./data/pipelines.json?v=5.57.0', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('./data/pipelines.json?v=5.58.0', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw Error('No pipelines manifest');
     aerFilters = (await res.json()).filters; offerPipes(aerFilters);
     $('pipeNote').textContent = 'Alberta · AER';
