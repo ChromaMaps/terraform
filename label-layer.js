@@ -3,7 +3,7 @@
 // street and shows only where it fits. Names that would touch are left out, and they come and go softly.
 import * as THREE from 'three';
 
-const FONT = { road: '500 12px Figtree, sans-serif', water: 'italic 500 13px Figtree, sans-serif', place: '600 14px Figtree, sans-serif', pin: '600 13px Figtree, sans-serif' };
+const FONT = { road: '500 12px Geologica, system-ui, sans-serif', water: 'italic 500 12.5px Geologica, system-ui, sans-serif', place: '600 13.5px Geologica, system-ui, sans-serif', pin: '600 12.5px Geologica, system-ui, sans-serif' };
 const INK = { road: '#1a1f22', water: '#1f5f7d', place: '#14484c', pin: '#1a1f22' }, MOST = 90;
 
 // Pieces of one street, joined end to end where they meet.

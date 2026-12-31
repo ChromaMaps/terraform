@@ -275,7 +275,7 @@ test('large-map panning, LOD, and Names (label-layer) speed optimizations',()=>{
   assert.match(ll,/names\.sort\(\(a, b\) => a\.rank - b\.rank\);/);
 });
 
-test('v5.64.0 instant eyeball toggles, LRU paintCache, Bottom Inspector layer settings, Grid eye icon, draggable cards',()=>{
+test('v5.64.1 instant eyeball toggles, LRU paintCache, Bottom Inspector layer settings, Grid eye icon, draggable cards',()=>{
   const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
   const mb=readFileSync(new URL('../menu-bar.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
