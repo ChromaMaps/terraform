@@ -270,12 +270,14 @@ test('large-map panning, LOD, and Names (label-layer) speed optimizations',()=>{
   assert.match(v3,/now-lastPivot>120/);
   assert.match(v3,/if \(moving && now - lastDetailAt < 200\) return;/);
   assert.match(v3,/moving: inMotion/);
-  assert.match(ll,/const fastMove = moving && shown\.size > 0/);
+  assert.match(ll,/function spriteOf\(t, f, dpr\)/);
+  assert.match(ll,/if \(moving && shown\.size > 0\)/);
+  assert.match(ll,/if \(camSig !== lastCamSig\)/);
   assert.match(ll,/const grid = new Map\(\), CELL = 32;/);
-  assert.match(ll,/names\.sort\(\(a, b\) => a\.rank - b\.rank\);/);
+  assert.match(ll,/valid\.sort\(\(a, b\) => a\.rank - b\.rank\);/);
 });
 
-test('v5.64.2 instant eyeball toggles, LRU paintCache, Bottom Inspector layer settings, Grid eye icon, draggable cards',()=>{
+test('v5.65.0 instant eyeball toggles, LRU paintCache, Bottom Inspector layer settings, Grid eye icon, draggable cards',()=>{
   const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
   const mb=readFileSync(new URL('../menu-bar.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
