@@ -1,7 +1,7 @@
-import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.64.1';
-import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.64.1';
+import {regional,regionPlan,japan,gsiHeight,mapLimited,GSI_LAYERS,gsiTileSpan,nzTopoSheets,inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates,DSM_LABELS,dsmCoverage,wcsDsmUrl} from './regional.js?v=5.64.2';
+import { gemFiles, joinIn, GEM_NAME, GEM_CELL } from './gem15.js?v=5.64.2';
 export {inCH,inNZ,inNL,inBE,inNRW,inNI,inCZ,inFR,inNO,dsmCandidates};
-import {RequestCache} from './request-cache.js?v=5.64.1';
+import {RequestCache} from './request-cache.js?v=5.64.2';
 // Terraform terrain core — shared terrain engine for ChromaMaps tools (Terraform, Slope Walk).
 // Turns a site frame (centre, size, shape) into a north-up UTM height grid from NRCan CanElevation data.
 //
@@ -12,7 +12,7 @@ import {RequestCache} from './request-cache.js?v=5.64.1';
 //
 // Data: Natural Resources Canada, CanElevation Series (HRDEM Mosaic, MRDEM-30), Open Government Licence – Canada.
 
-import { Cog } from './cog-lite.js?v=5.64.1';
+import { Cog } from './cog-lite.js?v=5.64.2';
 import proj4 from 'https://cdn.jsdelivr.net/npm/proj4@2.12.1/+esm';
 
 export const VERSION = '5.21.0';
@@ -994,7 +994,7 @@ export async function buildExtras(g, { onStep = () => {} } = {}) {
 }
 
 // ---------- analysis ----------
-export {hillshade} from './terrain-mesh.js?v=5.64.1';
+export {hillshade} from './terrain-mesh.js?v=5.64.2';
 
 // Corners of the grid as [lon, lat] (top-left, top-right, bottom-right, bottom-left) for map image overlays.
 export function gridCorners(g) {
@@ -1002,7 +1002,7 @@ export function gridCorners(g) {
   return [[g.x0, g.y0], [x1, g.y0], [x1, y1], [g.x0, y1]].map(([e, n]) => fromUTM(g.zone, e, n));
 }
 
-export {meshArrays} from './terrain-mesh.js?v=5.64.1';
+export {meshArrays} from './terrain-mesh.js?v=5.64.2';
 
 // Texture coordinates into a Web Mercator image (stitched XYZ tiles), for every grid vertex.
 // Mosaic = { z, x0, y0, width, height } in tile pixels at zoom z. A 33 × 33 control grid is projected
