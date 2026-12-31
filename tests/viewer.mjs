@@ -274,3 +274,21 @@ test('large-map panning, LOD, and Names (label-layer) speed optimizations',()=>{
   assert.match(ll,/const grid = new Map\(\), CELL = 32;/);
   assert.match(ll,/names\.sort\(\(a, b\) => a\.rank - b\.rank\);/);
 });
+
+test('v5.64.0 instant eyeball toggles, LRU paintCache, Bottom Inspector layer settings, Grid eye icon, draggable cards',()=>{
+  const v3=readFileSync(new URL('../viewer3d.js',import.meta.url),'utf8');
+  const mb=readFileSync(new URL('../menu-bar.js',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const html=readFileSync(new URL('../dev.html',import.meta.url),'utf8');
+  assert.match(v3,/const paintCache = new Map\(\);/);
+  assert.match(v3,/clearPaintCache\(\);/);
+  assert.match(v3,/if \(\['buildings', 'trees', 'rides'\]\.includes\(cb\.dataset\.layer\)\) dirty = true; else animDirty = true;/);
+  assert.match(mb,/function openLayerSub\(lg, btn\)/);
+  assert.match(mb,/function makeDraggable\(box, handleSel\)/);
+  assert.match(mb,/makeDraggable\(\$\('secPnl'\), '\.sh'\);/);
+  assert.match(mb,/makeDraggable\(pop, '\.cardTop'\);/);
+  assert.match(mb,/fetchMaps\(pics\.slice\(0, 2\)\)/);
+  assert.match(css,/#gridBtn::after/);
+  assert.match(css,/#inspBody \.lsub/);
+  assert.match(html,/id="gridBtn" class="tile on"/);
+});

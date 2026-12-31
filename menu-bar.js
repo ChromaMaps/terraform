@@ -2,8 +2,8 @@
 // the top opens. On a phone the list is two menus, Maps and Layers. Also the maps under the model or over the whole screen.
 // The viewer (viewer.maps) fetches and paints the maps. This file asks for one only when it is pressed, or when the maps
 // are on screen, so nothing here holds up a build.
-import { $, fmt, toast } from './app-shared.js?v=5.63.2';
-import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.63.2';
+import { $, fmt, toast } from './app-shared.js?v=5.64.0';
+import { MAPS, GROUPS, SETS, LIMITS, chipOf, fillSet, boxOf, mask, meet, outline, read, units, sayLimit, advice, measurable } from './ground-maps.js?v=5.64.0';
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const phone = () => innerWidth <= 760, INK = '#22272c';
@@ -108,8 +108,32 @@ export function bindMenus(V) {
   const onShut = e => { if (e.target.closest('[data-shut]')) { const b = from?.isConnected ? from : tabOf(open); openTab(); b?.focus(); } };
   panel.addEventListener('click', onShut);
   pop.addEventListener('click', onShut);
-  $('inspOff')?.addEventListener('click', () => Q.show(''));
   $('layersAllOff')?.addEventListener('click', () => { if (Q.shown()) Q.show(''); });
+  // Draggable floating cards (#secPnl Cross-Section and #toolPop Pull/Light/Compare/Export) on desktop
+  function makeDraggable(box, handleSel) {
+    if (!box) return;
+    let id = null, sx = 0, sy = 0, bx = 0, by = 0;
+    box.addEventListener('pointerdown', e => {
+      if (phone() || e.button || e.target.closest('button, input, select, a, label')) return;
+      if (!e.target.closest(handleSel)) return;
+      const r = box.getBoundingClientRect();
+      id = e.pointerId; sx = e.clientX; sy = e.clientY; bx = r.left; by = r.top;
+      box.setPointerCapture(id); box.classList.add('dragging');
+      box.style.left = `${bx}px`; box.style.top = `${by}px`; box.style.right = 'auto'; box.style.bottom = 'auto';
+      e.preventDefault();
+    });
+    box.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const r = box.getBoundingClientRect(), minTop = 58;
+      const nx = Math.max(8, Math.min(innerWidth - r.width - 8, bx + (e.clientX - sx)));
+      const ny = Math.max(minTop, Math.min(innerHeight - r.height - 8, by + (e.clientY - sy)));
+      box.style.left = `${nx}px`; box.style.top = `${ny}px`;
+    });
+    const end = e => { if (e.pointerId === id) { id = null; box.classList.remove('dragging'); } };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  }
+  makeDraggable($('secPnl'), '.sh');
+  makeDraggable(pop, '.cardTop');
   // on a phone a press on the model closes the menu
   $('view3d').addEventListener('pointerdown', () => { if (phone() && open && !['light', 'pull', 'compare'].includes(open)) openTab(); });
   const live = () => { tabOf('pull')?.classList.toggle('live', $('pullTog').classList.contains('on')); tabOf('compare')?.classList.toggle('live', $('cmpBtn').classList.contains('on') || document.querySelector('[data-look=change]').classList.contains('on')); $('cmpName').textContent = $('cmpWith').selectedOptions[0]?.textContent || ''; };
@@ -200,16 +224,52 @@ export function bindMenus(V) {
     if (['wait', 'failed'].includes(Q.state(k))) { wanted = wanted === k ? '' : k; if (wanted) fetchMaps([k], true); return pictures(); }
     wanted = ''; Q.show(Q.shown() === k ? '' : k);
   });
-  // Pinned bottom Inspector (SlopeWalk style): seats the active ground map's settings cleanly at the bottom of #panel
+  // Pinned bottom Inspector (SlopeWalk style): seats either a layer's .lsub settings (Trees, Buildings, Roads, Pipelines, Contours)
+  // OR the active ground map's .kit settings cleanly at the bottom of #panel — zero ugly inline list explosions.
+  let seatedSub = null; // { lg, sub, btn }
+  function returnSub() {
+    if (!seatedSub) return;
+    seatedSub.lg.classList.remove('inspOn');
+    seatedSub.btn.setAttribute('aria-expanded', 'false');
+    seatedSub.lg.append(seatedSub.sub);
+    seatedSub = null;
+  }
+  function openLayerSub(lg, btn) {
+    const sub = lg.querySelector('.lsub') || (seatedSub?.lg === lg ? seatedSub.sub : null);
+    if (!sub) return;
+    const same = seatedSub?.lg === lg;
+    returnSub();
+    if (same) { seatKit(); return; }
+    for (const el of document.querySelectorAll('.kit')) { el.classList.remove('kit'); kit.append(el); }
+    const insp = $('layerInspector'), body = $('inspBody'), title = $('inspTitle'), off = $('inspOff');
+    seatedSub = { lg, sub, btn };
+    lg.classList.add('inspOn');
+    btn.setAttribute('aria-expanded', 'true');
+    if (title) title.textContent = lg.querySelector('.lrow label')?.textContent?.trim() || 'Settings';
+    if (off) off.textContent = 'Close';
+    if (body) body.replaceChildren(sub);
+    if (insp) insp.hidden = false;
+  }
+  panel.addEventListener('click', e => {
+    const exp = e.target.closest('.exp'); if (!exp) return;
+    e.stopPropagation();
+    openLayerSub(exp.closest('.lg'), exp);
+  });
+  $('inspOff')?.addEventListener('click', () => {
+    if (seatedSub) { returnSub(); seatKit(); }
+    else Q.show('');
+  });
   function seatKit() {
     const k = Q.shown(), id = k && k !== 'meet' && Q.pane(k);
-    const insp = $('layerInspector'), body = $('inspBody'), title = $('inspTitle');
+    const insp = $('layerInspector'), body = $('inspBody'), title = $('inspTitle'), off = $('inspOff');
+    if (id) returnSub();
     for (const el of document.querySelectorAll('.kit')) if (el.id !== id) { el.classList.remove('kit'); kit.append(el); }
     if (id && insp && body) {
       const el = $(id); el.classList.add('kit'); body.replaceChildren(el);
       if (title) title.textContent = MAPS[k]?.name || '';
+      if (off) off.textContent = 'Turn off';
       insp.hidden = false;
-    } else if (insp) {
+    } else if (!seatedSub && insp) {
       insp.hidden = true;
     }
   }
@@ -380,11 +440,15 @@ export function bindMenus(V) {
   for (const n of ['eqNote', 'damNote', 'stnNote', 'wellNote']) new MutationObserver(later).observe($(n), { childList: true, attributes: true });
 
   // A new model: new pictures. The preview has none yet.
+  let warmTimer = 0;
   function newModel() {
     const m = Q.model; if (!m || m === model) return; model = m; box = boxOf(m.g); const k = 320 / Math.max(m.g.nx, m.g.ny); W = Math.max(2, Math.round(m.g.nx * Math.min(1, k))); H = Math.max(2, Math.round(m.g.ny * Math.min(1, k)));
+    clearTimeout(warmTimer); returnSub();
     wanted = ''; tapped = ''; land = hz = met = at = null; lim = {}; unit = {}; queue.length = 0; busy.clear(); for (const q in named) delete named[q]; line = ''; outlinePieces = null;
     if ($('layerSearch')) { $('layerSearch').value = ''; filterLayers(''); }
     buildTiles(); outlineList(); useSet(set); seatKit(); say();
+    // Pre-warm the top 2 maps in the background once the 3D scene settles so clicking Slope / Geology feels instant.
+    if (!phone()) warmTimer = setTimeout(() => { if (model === m && pics.length) fetchMaps(pics.slice(0, 2)); }, 700);
   }
   addEventListener('modelready', newModel); addEventListener('contextready', later);
   setWall('model');
